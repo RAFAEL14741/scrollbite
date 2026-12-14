@@ -99,7 +99,7 @@ function Card({ f, active, first }) {
         </div>
         <div className="mt-3 flex gap-2">
           <button onClick={() => openRestaurant(f.placeId)} className="shrink-0 flex items-center gap-2 rounded-2xl px-4 py-3.5 font-bold border border-white/40 bg-black/25 backdrop-blur active:scale-[.97] transition"><UtensilsCrossed size={18} /> Menu</button>
-          <button onClick={() => addToCart(f.placeId, it)} className="flex-1 flex items-center justify-between gap-3 rounded-2xl pl-4 pr-5 py-3.5 font-extrabold display text-[17px] text-white shadow-lg active:scale-[.98] transition" style={{ background: 'linear-gradient(90deg, var(--hot), #ff8a2c)' }}>
+          <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="shimmer flex-1 flex items-center justify-between gap-3 rounded-2xl pl-4 pr-5 py-3.5 font-extrabold display text-[17px] text-white shadow-lg active:scale-[.98] transition" style={{ background: 'linear-gradient(90deg, var(--hot), #ff8a2c)' }}>
             <span className="inline-flex items-center gap-2 whitespace-nowrap"><ShoppingBasket size={19} /> {book ? 'Add booking' : 'Add to cart'}</span><span className="whitespace-nowrap">${it.price}</span>
           </button>
         </div>
@@ -148,7 +148,7 @@ function Shell() {
             <div className="flex items-center gap-1.5">
               <button onClick={() => setSheet({ type: 'filters' })} aria-label="filters" className="relative w-10 h-10 grid place-items-center"><SlidersHorizontal size={24} />{filtersOn && <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[var(--hot)]" />}</button>
               <button onClick={() => go('discover')} aria-label="search" className="w-10 h-10 grid place-items-center"><Search size={25} /></button>
-              <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="relative w-10 h-10 grid place-items-center"><ShoppingCart size={24} />{cartCount > 0 && <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--hot)] text-[11px] font-extrabold grid place-items-center">{cartCount}</span>}</button>
+              <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="relative w-10 h-10 grid place-items-center"><ShoppingCart size={24} />{cartCount > 0 && <span key={cartCount} className="bump absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--hot)] text-[11px] font-extrabold grid place-items-center">{cartCount}</span>}</button>
             </div>
           </div>
         </div>
@@ -179,7 +179,7 @@ function Shell() {
       <nav className={`absolute bottom-0 inset-x-0 z-20 grid grid-cols-5 items-center border-t pb-[env(safe-area-inset-bottom)] ${light ? 'bg-white border-black/5 shadow-[0_-6px_20px_rgba(60,40,20,.06)]' : 'bg-black/95 border-white/10'}`} style={{ height: 'var(--navh)' }}>
         {TABS.map(([id, label, Ic]) => {
           const on = tab === id || (id === 'profile' && (tab === 'create')) || (id === 'activity' && tab === 'friends')
-          return <button key={id} onClick={() => go(id)} aria-label={label} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold h-full ${on ? 'text-[var(--hot)]' : light ? 'text-[#8a7f75]' : 'text-white/55'}`}><Ic size={23} strokeWidth={on ? 2.4 : 1.9} />{label}</button>
+          return <button key={id} onClick={() => go(id)} aria-label={label} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold h-full ${on ? 'text-[var(--hot)]' : light ? 'text-[#8a7f75]' : 'text-white/55'}`}><Ic size={23} strokeWidth={on ? 2.4 : 1.9} className={on ? 'tabon' : ''} />{label}</button>
         })}
       </nav>
 
@@ -191,4 +191,16 @@ function Shell() {
   )
 }
 
+function fly(btn) {
+  try {
+    const c = document.querySelector('[aria-label=cart]'); if (!btn || !c) return
+    const b = btn.getBoundingClientRect(), t = c.getBoundingClientRect()
+    const d = document.createElement('div')
+    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 9}px;top:${b.top + b.height / 2 - 9}px;width:18px;height:18px;border-radius:50%;background:#ff6a1f;box-shadow:0 0 14px #ff6a1f;pointer-events:none`
+    document.body.appendChild(d)
+    const dx = t.left + t.width / 2 - 9 - (b.left + b.width / 2 - 9), dy = t.top + t.height / 2 - 9 - (b.top + b.height / 2 - 9)
+    const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 60}px) scale(1.3)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: .2 }], { duration: 650, easing: 'cubic-bezier(.5,0,.3,1)' })
+    an.onfinish = () => d.remove()
+  } catch {}
+}
 export default function App() { return <Provider><Shell /></Provider> }
