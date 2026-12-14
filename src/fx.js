@@ -35,3 +35,25 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
     })
   } catch { setName(hero?.from, null); delete html.dataset.nav; delete html.dataset.vt; flushSync(update) }
 }
+
+// Apple-style spring (duration, bounce) sampled into a CSS linear() easing, so springs run as plain CSS transitions.
+export function springCSS(duration, bounce) {
+  const w = (2 * Math.PI) / duration, z = Math.min(0.999, Math.max(0.05, 1 - bounce)), wd = w * Math.sqrt(1 - z * z)
+  const pts = []
+  for (let i = 0; i <= 28; i++) {
+    const t = (i / 28) * duration * 1.15
+    const v = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t))
+    pts.push(+(i === 28 ? 1 : v).toFixed(4))
+  }
+  return `linear(${pts.join(', ')})`
+}
+export function installSprings() {
+  try {
+    const r = document.documentElement.style
+    r.setProperty('--spring-snap', springCSS(0.3, 0.15)); r.setProperty('--spring-sheet', springCSS(0.5, 0.08)); r.setProperty('--spring-pop', springCSS(0.35, 0.4))
+  } catch { /* old browser keeps the cubic-bezier fallbacks from the stylesheet */ }
+}
+// The cart icon squashes and settles when something lands in it (the "Gulp").
+export function gulp() {
+  try { if (reduced()) return; const c = document.querySelector('[aria-label=cart]'); if (!c) return; c.classList.remove('gulp'); void c.offsetWidth; c.classList.add('gulp') } catch { /* no-op */ }
+}

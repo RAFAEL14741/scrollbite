@@ -3,9 +3,11 @@ import { X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCc
 import { useApp } from './store'
 import { commentsSync, HOODS, CATEGORIES, RESTAURANTS, byId, item, DIETS, priceLines } from './api'
 import { reduced, buzz } from './fx'
-import { when } from './ui'
+import { when, Thumb } from './ui'
+import OptionsSheet from './Options'
+import { hasOpts, summary, unitPrice, keyOf, money } from './options'
 
-function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, children }) {
   const id = useId(), box = useRef(null)
   const [y, setY] = useState(0), [drag, setDrag] = useState(false), [closing, setClosing] = useState(false)
   const st = useRef(null), closeRef = useRef(onClose)
@@ -34,7 +36,7 @@ function Sheet({ title, onClose, children }) {
     <div className="absolute inset-0 z-50 flex items-end" onClick={close}>
       <div className="absolute inset-0 bg-black/60 fadein" style={{ opacity: closing ? 0 : Math.max(0.3, 1 - y / 400), transition: drag ? 'none' : 'opacity .2s' }} />
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} data-dragging={drag || undefined} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-bg px-5 pb-[max(28px,env(safe-area-inset-bottom))] sheet-in outline-none shadow-[0_-12px_40px_rgb(0_0_0/.5)]"
-        style={{ transform: `translateY(${ty})`, transition: drag ? 'none' : closing ? 'transform .2s ease-in' : 'transform .36s var(--ease-app)' }}>
+        style={{ transform: `translateY(${ty})`, transition: drag ? 'none' : closing ? 'transform .2s ease-in' : 'transform .5s var(--spring-sheet)' }}>
         <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-bg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/20" aria-hidden />
           <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button onClick={close} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
@@ -54,13 +56,15 @@ function useCopy() {
 }
 
 export default function Sheets() {
-  const { sheet, setSheet, s, set, toggle, say, completeOrder, removeWithUndo, reorder, openRestaurant } = useApp()
+  const { sheet, setSheet, s, set, toggle, say, completeOrder, removeWithUndo, reorder, openRestaurant, go } = useApp()
   const copy = useCopy()
   // The draft belongs to the sheet it was typed in, so a new sheet never inherits an old draft.
   const [draft, setDraft] = useState({ on: null, t: '' })
   const txt = draft.on === sheet ? draft.t : '', setTxt = t => setDraft({ on: sheet, t })
   if (!sheet) return null
   const close = () => setSheet(null)
+
+  if (sheet.type === 'options') return <OptionsSheet key={sheet.itemId + (sheet.editKey || '')} sheet={sheet} onClose={close} />
 
   if (sheet.type === 'hood') return (
     <Sheet title="Where are you?" onClose={close}>
@@ -90,9 +94,9 @@ export default function Sheets() {
     const { deal, off, total } = priceLines(r.id, lines, s)
     return (
       <Sheet title={`${r.cta} from ${r.name}`} onClose={close}>
-        <div className="space-y-2">{lines.map(l => <div key={l.id} className="flex justify-between bg-raised rounded-sm px-3 py-2"><span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}</span><b>${l.price * l.qty}</b></div>)}</div>
+        <div className="space-y-2">{lines.map(l => <div key={l.id} className="flex justify-between bg-raised rounded-sm px-3 py-2"><span>{l.qty > 1 ? `${l.qty}× ` : ''}{l.name}</span><b>{money(l.price * l.qty)}</b></div>)}</div>
         {deal && <div className={`flex justify-between mt-2 text-ui font-semibold ${off ? 'text-accent' : 'text-muted'}`}><span><Tag size={13} className="inline -mt-0.5" /> {deal.label}</span><span>{off ? `−$${off}` : `Add $${deal.min - (total + off)} more`}</span></div>}
-        <div className="flex justify-between mt-3 text-lg display"><span>Total</span><span>${total}</span></div>
+        <div className="flex justify-between mt-3 text-lg display"><span>Total</span><span>{money(total)}</span></div>
         <p className="text-cap text-muted mt-2">You finish on {r.name}'s own page, same price as ordering direct. ScrollBite earns a small referral fee from the {r.cta === 'Book' ? 'shop' : 'restaurant'}.</p>
         <a href={r.orderUrl} target="_blank" rel="noreferrer" onClick={() => { completeOrder(r.id, lines, sheet.source); say('Marked as ordered'); close() }} className={`mt-4 block text-center ${BTN}`}>Continue to {r.name}</a>
         <button onClick={close} className="mt-2 w-full rounded-md py-3 bg-raised font-semibold">Not yet</button>
@@ -102,20 +106,59 @@ export default function Sheets() {
 
   if (sheet.type === 'cart') {
     const groups = [...new Set(s.cart.map(c => c.placeId))]
-    const bump = (c, d) => { const next = a => a.map(x => x.placeId === c.placeId && x.itemId === c.itemId ? { ...x, qty: x.qty + d } : x).filter(x => x.qty > 0); if (c.qty + d <= 0) removeWithUndo('cart', next, `${item(c.placeId, c.itemId).name} removed`); else set('cart', next) }
+    const kOf = c => c.key || c.itemId
+    const bump = (c, d) => { const next = a => a.map(x => x.placeId === c.placeId && kOf(x) === kOf(c) ? { ...x, qty: x.qty + d } : x).filter(x => x.qty > 0); if (c.qty + d <= 0) removeWithUndo('cart', next, `${item(c.placeId, c.itemId).name} removed`); else set('cart', next) }
     return (
-      <Sheet title="Your cart" onClose={close}>
-        {groups.length === 0 && <p className="text-muted text-ui py-6 text-center">Your cart is empty. Tap Add to cart on a dish.</p>}
+      <Sheet title="Your order" onClose={close}>
+        {groups.length === 0 && (
+          <div className="py-8 text-center" data-testid="cart-empty">
+            <svg viewBox="0 0 120 120" className="w-24 h-24 mx-auto" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><circle cx="60" cy="60" r="44" className="text-ink/20" /><circle cx="60" cy="60" r="28" className="text-ink/15" /><path d="M28 18v22M22 18v14a6 6 0 0 0 12 0V18M96 18c-8 4-10 14-10 24h10v-24zM96 42v22" className="text-ink/30" /></svg>
+            <div className="display text-t3 mt-3">Your bag is empty</div>
+            <p className="text-cap text-muted mt-1">Tap + on a dish and it lands here.</p>
+            <button onClick={() => { close(); go('feed') }} className={`mt-4 ${BTN}`}>Back to the feed</button>
+          </div>)}
         {groups.map(pid => {
           const r = byId[pid], cs = s.cart.filter(c => c.placeId === pid)
-          const lines = cs.map(c => ({ ...item(pid, c.itemId), qty: c.qty }))
+          const lines = cs.map(c => { const it = item(pid, c.itemId), sum = summary(c.itemId, c.sel); return { ...it, name: sum ? `${it.name} (${sum})` : it.name, price: unitPrice(c.itemId, it.price, c.sel || {}), qty: c.qty, sel: c.sel, note: c.note } })
           const { deal, off, total, sub } = priceLines(pid, lines, s)
+          const n = cs.reduce((a, c) => a + c.qty, 0)
           return (
-          <div key={pid} className="mb-5 rounded-md bg-raised p-3">
-            <div className="font-extrabold mb-1">{r.name}</div>
-            {cs.map(c => { const it = item(pid, c.itemId); return <div key={c.itemId} className="flex items-center gap-2 py-1"><span className="flex-1 min-w-0 truncate">{it.name}</span><button aria-label={c.qty === 1 ? `remove ${it.name}` : 'less'} onClick={() => bump(c, -1)} className="w-10 h-10 rounded-full bg-raised grid place-items-center">{c.qty === 1 ? <Trash2 size={15} /> : <Minus size={16} />}</button><b className="w-5 text-center">{c.qty}</b><button aria-label="more" onClick={() => bump(c, 1)} className="w-10 h-10 rounded-full bg-raised grid place-items-center"><Plus size={16} /></button><span className="w-12 text-right font-bold">${it.price * c.qty}</span></div> })}
-            {deal && <div className={`flex justify-between text-ui font-semibold mt-1 ${off ? 'text-accent' : 'text-muted'}`}><span><Tag size={13} className="inline -mt-0.5" /> {deal.label}</span><span>{off ? `−$${off}` : `Add $${deal.min - sub} more`}</span></div>}
-            <button onClick={() => setSheet({ type: 'order', placeId: pid, items: lines, source: 'cart' })} className="mt-3 w-full rounded-md py-3 display text-ink bg-accent text-bg flex justify-between px-5"><span>Checkout</span><span>${total}</span></button>
+          <div key={pid} className="mb-5 space-y-3" data-testid="cart-group">
+            <section className="rounded-md bg-raised card-shadow p-4">
+              <div className="flex items-center gap-3">
+                <Thumb placeId={pid} cls="w-11 h-11" round="rounded-full" />
+                <div className="flex-1 min-w-0"><div className="display text-[18px] truncate">{r.name}</div><div className="text-cap text-muted">{n} item{n > 1 ? 's' : ''}</div></div>
+                <button onClick={() => { close(); openRestaurant(pid) }} className="chip">+ Add more</button>
+              </div>
+              <div className="mt-2 divide-y divide-line">
+                {cs.map(c => { const it = item(pid, c.itemId), sum = summary(c.itemId, c.sel), unit = unitPrice(c.itemId, it.price, c.sel || {}); return (
+                  <div key={kOf(c)} className="flex items-center gap-3 py-3" data-testid="cart-line">
+                    <Thumb placeId={pid} itemId={c.itemId} cls="w-14 h-14" />
+                    <button onClick={() => hasOpts(c.itemId) && setSheet({ type: 'options', placeId: pid, itemId: c.itemId, editKey: kOf(c) })} className="flex-1 min-w-0 text-left">
+                      <span className="block text-ui font-bold truncate">{it.name}</span>
+                      {(sum || c.note) && <span className="block text-cap text-muted line-clamp-2">{[sum, c.note && `“${c.note}”`].filter(Boolean).join(' · ')}</span>}
+                      <span className="block text-cap font-bold tabular-nums mt-0.5">{money(unit * c.qty)}{hasOpts(c.itemId) && <span className="text-accent font-semibold"> · Edit</span>}</span>
+                    </button>
+                    <div className="flex items-center rounded-full bg-surface p-0.5 shrink-0">
+                      <button aria-label={c.qty === 1 ? `remove ${it.name}` : 'less'} onClick={() => bump(c, -1)} className="w-10 h-10 rounded-full grid place-items-center">{c.qty === 1 ? <Trash2 size={15} /> : <Minus size={16} />}</button>
+                      <b className="w-5 text-center tabular-nums">{c.qty}</b>
+                      <button aria-label="more" onClick={() => bump(c, 1)} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={16} /></button>
+                    </div>
+                  </div>) })}
+              </div>
+            </section>
+            {deal && (
+              <section className="rounded-md bg-raised card-shadow p-4" data-testid="deal-card">
+                <div className={`flex justify-between text-ui font-bold ${off ? 'text-leaf' : ''}`}><span><Tag size={14} className="inline -mt-0.5" /> {deal.label}</span><span>{off ? `−$${off} applied` : `Add $${Math.max(0, deal.min - sub)} more`}</span></div>
+                <div className="mt-2 h-2 rounded-full bg-surface overflow-hidden"><div className={`h-full rounded-full ${off ? 'bg-leaf' : 'bg-accent'}`} style={{ width: `${Math.min(100, (sub / deal.min) * 100)}%`, transition: 'width .5s var(--spring-snap)' }} /></div>
+              </section>)}
+            <section className="rounded-md bg-raised card-shadow p-4 text-ui space-y-1.5">
+              <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums">{money(sub)}</span></div>
+              {off > 0 && <div className="flex justify-between text-leaf font-semibold"><span>Deal</span><span className="tabular-nums">−{money(off)}</span></div>}
+              <div className="flex justify-between display text-[20px] pt-1"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
+              <p className="text-mini text-muted">Same price as ordering direct. You finish on {r.name}'s own page.</p>
+            </section>
+            <button onClick={() => setSheet({ type: 'order', placeId: pid, items: lines, source: 'cart' })} className="btn btn-primary w-full !justify-between"><span>Checkout</span><span className="tabular-nums">{money(total)}</span></button>
           </div>) })}
       </Sheet>)
   }
@@ -169,7 +212,7 @@ export default function Sheets() {
     return (
       <Sheet title="Order details" onClose={close}>
         <div className="flex items-center gap-3"><span className="w-11 h-11 rounded-full bg-raised grid place-items-center"><Store size={20} /></span><div><div className="font-extrabold text-lg leading-tight">{r.name}</div><div className="text-ui text-muted">{when(o.ts)} · Sent to {r.name}'s own page</div></div></div>
-        <div className="mt-4 space-y-2">{o.lines.map(l => <div key={l.id} className="flex justify-between bg-raised rounded-sm px-3 py-2.5"><span>{l.qty > 1 ? `${l.qty}× ` : ''}{item(o.placeId, l.id)?.name || 'Dish no longer on menu'}</span><b>${l.price * l.qty}</b></div>)}</div>
+        <div className="mt-4 space-y-2">{o.lines.map(l => <div key={l.id} className="flex justify-between bg-raised rounded-sm px-3 py-2.5"><span>{l.qty > 1 ? `${l.qty}× ` : ''}{item(o.placeId, l.id)?.name || 'Dish no longer on menu'}</span><b>{money(l.price * l.qty)}</b></div>)}</div>
         <div className="mt-3 space-y-1 text-ui"><div className="flex justify-between text-muted"><span>Subtotal</span><span>${sub}</span></div>{o.off > 0 && <div className="flex justify-between text-accent font-semibold"><span>Deal</span><span>−${o.off}</span></div>}<div className="flex justify-between text-lg display pt-1"><span>Total</span><span>${o.total}</span></div></div>
         <button onClick={() => { reorder(o); close() }} className={`mt-4 flex items-center justify-center gap-2 ${BTN}`}><RotateCcw size={18} /> Reorder</button>
         <button onClick={() => openRestaurant(o.placeId)} className="mt-2 w-full rounded-md py-3 bg-raised font-semibold">View menu</button>

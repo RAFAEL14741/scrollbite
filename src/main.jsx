@@ -3,6 +3,8 @@ import './index.css'
 import App from './App.jsx'
 import { boot, place } from './api'
 import { start } from './router'
+import { installSprings } from './fx'
+installSprings()
 
 // Load the catalog (seed today, Supabase later), read the starting route, then render.
 boot().then(() => {

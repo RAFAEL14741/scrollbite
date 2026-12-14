@@ -1,3 +1,4 @@
+import { defaultSel, missingGroup, keyOf } from './options'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP } from './api'
 import { nowMins } from './hours'
@@ -104,12 +105,24 @@ export function Provider({ children }) {
   // Pull-to-refresh: new order, and never the same first card twice in a row when there is a choice.
   const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && base.length > 1 && shuffled(base, n)[0]?.id === first) n++; return n })
   const cartCount = s.cart.reduce((a, c) => a + c.qty, 0)
-  const addToCart = (placeId, it) => { setS(o => { const i = o.cart.findIndex(c => c.placeId === placeId && c.itemId === it.id); const cart = i >= 0 ? o.cart.map((c, k) => k === i ? { ...c, qty: c.qty + 1 } : c) : [...o.cart, { placeId, itemId: it.id, qty: 1 }]; return { ...o, cart } }); buzz(10); say(`${it.name} added to cart`) }
+  const addToCart = (placeId, it, extra) => {
+    const sel = extra?.sel ?? defaultSel(it.id)
+    // Quick "+" on a dish whose required choice has no default (steak temperature) opens the options sheet instead.
+    if (!extra && missingGroup(it.id, sel)) { setSheet({ type: 'options', placeId, itemId: it.id }); return }
+    const qty = extra?.qty || 1, note = extra?.note || '', key = keyOf(it.id, sel, note), line = { placeId, itemId: it.id, key, sel, note, qty }
+    setS(o => {
+      let cart = extra?.replaceKey ? o.cart.filter(c => !(c.placeId === placeId && (c.key || c.itemId) === extra.replaceKey)) : o.cart
+      const i = cart.findIndex(c => c.placeId === placeId && (c.key || c.itemId) === key)
+      cart = i >= 0 ? cart.map((c, k) => k === i ? { ...c, qty: c.qty + qty } : c) : [...cart, line]
+      return { ...o, cart }
+    })
+    buzz(10); say(`${it.name} added to cart`)
+  }
   // Batched plate -> cart: ensures every dish is in the cart (qty >= 1). Idempotent, so a second press never doubles qty.
   const addMany = (placeId, items) => {
     const uniq = [...new Map(items.map(it => [it.id, it])).values()]
     const fresh = uniq.filter(it => !s.cart.some(c => c.placeId === placeId && c.itemId === it.id)).length
-    setS(o => { const have = new Set(o.cart.filter(c => c.placeId === placeId).map(c => c.itemId)); return { ...o, cart: [...o.cart, ...uniq.filter(it => !have.has(it.id)).map(it => ({ placeId, itemId: it.id, qty: 1 }))] } })
+    setS(o => { const have = new Set(o.cart.filter(c => c.placeId === placeId).map(c => c.itemId)); return { ...o, cart: [...o.cart, ...uniq.filter(it => !have.has(it.id)).map(it => ({ placeId, itemId: it.id, qty: 1, sel: defaultSel(it.id), key: keyOf(it.id, defaultSel(it.id), '') }))] } })
     buzz([10, 40, 14]); say(fresh ? `${fresh} dish${fresh > 1 ? 'es' : ''} added to cart` : 'Already in your cart')
   }
   // Reorder: put an old order's dishes back in the cart at the same quantities (on top of what is there).

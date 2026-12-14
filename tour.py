@@ -45,7 +45,7 @@ with sync_playwright() as p:
     swipe(-180); ok('swipe left -> next dish', H2()[0]=='Margherita'); swipe(180); ok('swipe right -> back', H2()[0]=='Meat lovers pizza')
     ok('progress bars = 6 dishes', pg.locator('section.reel >> nth=0').locator('[data-testid=dish-dots] > span').count()==6)
     ok('rating + deal chips', pg.locator('section.reel >> nth=0').locator('text=4.8').count()>=1 and pg.locator('text=$6 off $15+').count()>=1)
-    ok('3 icon chips on card (open, time, deal)', pg.locator('section.reel >> nth=0').locator('[data-testid=chips] .chip-m').count()==3)
+    ok('3 icon chips on card (open, time, deal)', pg.locator('section.reel >> nth=0').locator('[data-testid=chips] > span').count()==3)
     ok('no demo/sample note on cards', pg.locator('section.reel >> nth=0').locator('text=/demo data|sample data/i').count()==0)
     # ---- rail
     pg.locator('section.reel').first.dblclick(); W(300)
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.locator('button[aria-label^="Add to cart"]').first.click(); W(250); ok('add to cart toast', pg.locator('text=added to cart').count()>=1)
     ok('cart badge 1', pg.locator('[aria-label=cart] >> text="1"').count()==1)
     pg.locator('button[aria-label^="Add to cart"]').first.click(); W(250)
-    pg.click('[aria-label=cart]'); ok('cart sheet', pg.locator('text=Your cart').count()==1)
+    pg.click('[aria-label=cart]'); ok('cart sheet', pg.locator('text=Your order').count()==1)
     ok('qty 2 shown', pg.locator('[role=dialog] b:text-is("2")').count()==1 and pg.locator('text=$36').count()>=1)
     pg.click('[aria-label=less]'); W(200); ok('less -> 1', pg.locator('[role=dialog] b:text-is("1")').count()==1)
     ok('deal row in cart', pg.locator('[role=dialog] >> text=$6 off $15+').count()>=1)
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     ok('discover is editorial: 1 hero rail, big collections, quotes, product grid', pg.locator('[data-testid=hero-rail]').count()==1 and pg.locator('[data-testid=hero-card]').count()>=5 and pg.locator('[data-testid=collections] [aria-label$=collection]').count()==4 and pg.locator('[data-testid=quotes] button').count()==3 and pg.locator('[data-testid=popular] [data-testid=product-card]').count()==8)
     pg.locator('[data-testid=hero-card] >> nth=0').click(); W(800); ok('hero card opens restaurant (morph from Discover)', pg.locator('[data-page^="/r/"] h1').count()==1 and any('hero-' in a for a in vtlast().get('anims',[])))
     pg.click('[aria-label=Back]'); W(500)
-    pg.click('[aria-label=cart]'); ok('discover cart opens', pg.locator('text=Your cart').count()>=1); pg.click('[role=dialog] button[aria-label=Close]'); W(300)
+    pg.click('[aria-label=cart]'); ok('discover cart opens', pg.locator('text=Your order').count()>=1); pg.click('[role=dialog] button[aria-label=Close]'); W(300)
     # ---- ACTIVITY (rebuilt): zero friends -> useful empty state; your order; requests; groups; collapse; read state
     pg.click('[aria-label=Activity]'); W(500)
     ok('activity: title + no card stack', pg.locator('h1:has-text("Activity")').count()==1 and pg.locator('.lite').count()==0)
@@ -232,7 +232,7 @@ with sync_playwright() as p:
     pg.mouse.move(g['x']+60, g['y']+260, steps=6); pg.mouse.up(); W(400); ok('drag down closes sheet', pg.locator('[role=dialog]').count()==0)
     pg.click('[aria-label="share place"]'); W(450); g = pg.locator('[data-testid=sheet-grab]').bounding_box()
     pg.mouse.move(g['x']+60, g['y']+20); pg.mouse.down(); pg.mouse.move(g['x']+60, g['y']+60, steps=8); pg.wait_for_timeout(200); pg.mouse.up(); W(600)
-    ok('short drag springs back (360ms ease, no overshoot)', pg.locator('[role=dialog]').count()==1 and 'translateY(0px)' in pg.locator('[role=dialog]').get_attribute('style') and '.36s' in pg.locator('[role=dialog]').get_attribute('style'))
+    ok('short drag springs back (spring, .5s)', pg.locator('[role=dialog]').count()==1 and 'translateY(0px)' in pg.locator('[role=dialog]').get_attribute('style') and '.5s' in pg.locator('[role=dialog]').get_attribute('style'))
     pg.keyboard.press('Escape'); W(300)
     pg.click('[aria-label=Back]'); W(500)
     # ---- cart undo

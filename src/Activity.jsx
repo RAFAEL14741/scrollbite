@@ -167,7 +167,7 @@ function Starter() {
         {(data || []).map(d => { const r = byId[d.placeId]; return (
           <button key={d.id} onClick={() => openRestaurant(d.placeId, { dish: d.id, from: refs.current[d.id] })} className="snap-start shrink-0 w-[168px] text-left rounded-md bg-raised card-shadow p-2.5" data-testid="trend-dish">
             <span ref={el => { refs.current[d.id] = el }} className="block h-[104px] relative rounded-sm overflow-hidden"><Thumb placeId={d.placeId} itemId={d.id} cls="w-full h-full" round="" />
-              <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-accent text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span></span>
+              <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-brown text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span></span>
             <span className="block mt-2.5 text-ui font-bold leading-tight truncate">{d.name}</span>
             <span className="block text-cap text-muted truncate mt-0.5">{r.name}</span>
             <span className="mt-1 flex items-center justify-between"><Rating v={rating(r.id)} cls="text-ink" />{d.price != null && <span className="display text-[18px] tabular-nums">${d.price}</span>}</span>

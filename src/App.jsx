@@ -1,3 +1,4 @@
+import { hasOpts } from './options'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Star, Bike, Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, BadgeCheck, Utensils, Search, User, Clock, Tag, UtensilsCrossed, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell, Play, Plus } from 'lucide-react'
 import DishArt from './DishArt'
@@ -12,7 +13,7 @@ import Activity, { useActivityFeed } from './Activity'
 import Onboarding from './Onboarding'
 import { Provider, useApp } from './store'
 import { byId, MILES, ETA, dealFor, reviewsSync } from './api'
-import { Logo, Rating } from './ui'
+import { Logo, Rating, Thumb } from './ui'
 import { CLIPS } from './videos'
 import { PHOTO } from './photos'
 import { openState, priceTag } from './hours'
@@ -21,8 +22,8 @@ import { usePull, PullIndicator } from './pull'
 
 function Action({ children, label, onClick, pop, aria }) {
   return (
-    <button onClick={onClick} aria-label={aria} className="flex flex-col items-center gap-0.5 w-12 min-h-[44px]">
-      <span className={`grid place-items-center w-11 h-11 rounded-full bg-white/92 ${pop ? 'pop' : ''}`} style={{ background: 'rgb(255 255 255 / .92)' }}>{children}</span>
+    <button onClick={onClick} aria-label={aria} className="flex flex-col items-center gap-0.5 w-12 min-h-[48px] justify-center">
+      <span className={`grid place-items-center w-9 h-9 [&_svg]:drop-shadow-[0_1px_3px_rgb(0_0_0/.55)] ${pop ? 'pop' : ''}`}>{children}</span>
       {label !== '' && <span className="text-mini font-bold text-white tabular-nums drop-shadow-[0_1px_3px_rgb(0_0_0/.85)]">{label}</span>}
     </button>
   )
@@ -83,17 +84,16 @@ function Card({ f, active, first }) {
       {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#D63E1E"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
 
 
-      <div className="absolute left-3 right-3 top-[max(8px,env(safe-area-inset-top))] z-20 flex gap-1 h-[3px] pointer-events-none" data-testid="dish-dots" aria-hidden>{dishes.map((d, i) => <span key={d.id} className={`flex-1 rounded-full ${i === di ? 'bg-white' : 'bg-white/35'}`} />)}</div>
 
       {active && first && !s.coachSeen && dishes.length > 1 && (
-        <div className="absolute left-4 bottom-[226px] z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
+        <div className="absolute left-4 bottom-[244px] z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
 
-      <div className="absolute right-3 bottom-[214px] z-10 flex flex-col items-center gap-3">
-        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={24} strokeWidth={2} fill={liked ? '#D63E1E' : 'none'} color={liked ? '#D63E1E' : '#2B1D14'} /></Action>
-        <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={23} strokeWidth={2} color="#2B1D14" /></Action>
-        <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={23} strokeWidth={2} fill={saved ? '#2B1D14' : 'none'} color="#2B1D14" /></Action>
-        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}><Share2 size={22} strokeWidth={2} color="#2B1D14" /></Action>
-        {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} color="#2B1D14" /> : <Volume2 size={22} color="#2B1D14" />}</Action>}
+      <div className="absolute right-3 bottom-[232px] z-10 flex flex-col items-center gap-3">
+        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={27} strokeWidth={2} fill={liked ? '#FF5A2C' : 'none'} color={liked ? '#FF5A2C' : '#fff'} /></Action>
+        <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={26} strokeWidth={2} color="#fff" /></Action>
+        <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={26} strokeWidth={2} fill={saved ? '#fff' : 'none'} color="#fff" /></Action>
+        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}><Share2 size={25} strokeWidth={2} color="#fff" /></Action>
+        {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={24} color="#fff" /> : <Volume2 size={24} color="#fff" />}</Action>}
       </div>
 
       <div className="absolute left-0 right-0 bottom-0 px-4 pb-3 pointer-events-none [&_button]:pointer-events-auto">
@@ -104,21 +104,26 @@ function Card({ f, active, first }) {
         </button>
         <h2 key={it.id + 'n'} className="display text-[30px] leading-[1.05] dishin text-white line-clamp-2 pointer-events-none">{it.name}</h2>
         {f.caption && di === 0 && <p className="text-ui text-white/90 mt-0.5 line-clamp-1 pointer-events-none">{f.caption}</p>}
-        <div className="mt-2 flex items-center gap-1.5 pointer-events-none overflow-hidden" data-testid="chips">
-          {st.label && <span data-testid="open-state" className="chip-m">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#22C55E]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
-          {ETA[r.id] && <span className="chip-m max-[340px]:hidden"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
-          {deal && <span className="chip-m min-w-0"><Tag size={13} className="text-accent shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
+        <div className="mt-1.5 flex items-center text-cap font-semibold text-white/95 pointer-events-none overflow-hidden whitespace-nowrap [text-shadow:0_1px_3px_rgb(0_0_0/.7)] meta-line" data-testid="chips">
+          {st.label && <span data-testid="open-state" className="inline-flex items-center gap-1.5">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#4ADE80]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
+          {ETA[r.id] && <span className="inline-flex items-center gap-1 max-[340px]:hidden"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
+          {deal && <span className="inline-flex items-center gap-1 min-w-0 text-[#9BF3B8]"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
         </div>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex gap-2 items-center">
           {st.open
-            ? <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="btn btn-primary flex-1 !justify-between" aria-label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`}>
-                <span className="inline-flex items-center gap-2"><Plus size={20} strokeWidth={2.8} /> {book ? 'Book' : 'Add'}</span><span className="tabular-nums">${it.price}</span>
-              </button>
+            ? <div className="tagin flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white p-1.5 pr-1.5 card-shadow" data-testid="bite-tag">
+                <button onClick={() => hasOpts(it.id) ? setSheet({ type: 'options', placeId: f.placeId, itemId: it.id }) : open()} aria-label={hasOpts(it.id) ? `Customize ${it.name}` : `Open ${it.name}`} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
+                  <Thumb placeId={f.placeId} itemId={it.id} cls="w-11 h-11" round="rounded-full" />
+                  <span className="min-w-0"><span className="block text-ui font-bold text-ink truncate leading-tight">{it.name}</span><span className="block text-cap text-muted leading-tight"><b className="text-ink tabular-nums">${it.price}</b>{hasOpts(it.id) ? ' · Customize' : ''}</span></span>
+                </button>
+                <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="btn btn-primary !w-11 !h-11 !p-0 shrink-0 !justify-center" aria-label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`}><Plus size={22} strokeWidth={2.8} /></button>
+              </div>
             : <button onClick={saveForLater} aria-label={`Closed, opens ${st.opens}. Save for later`} className="btn btn-media flex-1 min-w-0 !justify-between">
                 <span className="inline-flex items-center gap-2"><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved for later' : 'Save for later'}</span><span className="text-cap text-muted">Opens {st.opens}</span>
               </button>}
-          <button onClick={open} aria-label="Menu" className="btn btn-media w-[52px] shrink-0 !px-0"><UtensilsCrossed size={21} /></button>
+          <button onClick={open} aria-label="Menu" className="btn btn-media h-14 w-14 shrink-0 !px-0"><UtensilsCrossed size={22} /></button>
         </div>
+        <div className="mt-2.5 flex justify-center gap-1.5 pointer-events-none" data-testid="dish-dots" aria-hidden>{dishes.map((d, i) => <span key={d.id} className={`h-1 rounded-full transition-all ${i === di ? 'w-5 bg-white' : 'w-1.5 bg-white/45'}`} />)}</div>
       </div>
     </section>
   )

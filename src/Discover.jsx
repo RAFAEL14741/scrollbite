@@ -86,7 +86,7 @@ function ProductCard({ d }) {
     <article className="relative bg-raised rounded-md card-shadow p-2.5 text-left" data-testid="product-card">
       <button onClick={() => openRestaurant(d.placeId, { dish: d.id })} aria-label={`${d.name} from ${r.name}`} className="block w-full text-left">
         <span className="relative block aspect-[5/4] rounded-sm overflow-hidden"><DishArt thumb iid={d.id} />
-          {TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-accent text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>}
+          {TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-brown text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>}
         </span>
         <span className="block mt-2.5 text-ui font-bold leading-tight line-clamp-1">{d.name}</span>
         <span className="block text-cap text-muted line-clamp-1 mt-0.5">{r.name}</span>
