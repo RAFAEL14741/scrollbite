@@ -28,6 +28,13 @@ export function Provider({ children }) {
   const feed = feedAll.filter(f => byId[f.placeId].category === s.cat && dishesFor(f).length > 0).sort((a, b) => (s.hood === 'All' ? 0 : (byId[b.placeId].hood === s.hood) - (byId[a.placeId].hood === s.hood)))
   const cartCount = s.cart.reduce((a, c) => a + c.qty, 0)
   const addToCart = (placeId, it) => { setS(o => { const i = o.cart.findIndex(c => c.placeId === placeId && c.itemId === it.id); const cart = i >= 0 ? o.cart.map((c, k) => k === i ? { ...c, qty: c.qty + 1 } : c) : [...o.cart, { placeId, itemId: it.id, qty: 1 }]; return { ...o, cart } }); say(`${it.name} added to cart`) }
+  // Batched plate -> cart: ensures every dish is in the cart (qty >= 1). Idempotent, so a second press never doubles qty.
+  const addMany = (placeId, items) => {
+    const uniq = [...new Map(items.map(it => [it.id, it])).values()]
+    const fresh = uniq.filter(it => !s.cart.some(c => c.placeId === placeId && c.itemId === it.id)).length
+    setS(o => { const have = new Set(o.cart.filter(c => c.placeId === placeId).map(c => c.itemId)); return { ...o, cart: [...o.cart, ...uniq.filter(it => !have.has(it.id)).map(it => ({ placeId, itemId: it.id, qty: 1 }))] } })
+    say(fresh ? `${fresh} dish${fresh > 1 ? 'es' : ''} added to cart` : 'Already in your cart')
+  }
   const completeOrder = (placeId, lines) => { // lines: [{name, price, qty}]
     const sub = lines.reduce((a, l) => a + l.price * l.qty, 0), d = DEALS[placeId], off = d ? Math.min(d.off, sub) : 0
     setS(o => ({ ...o, ordered: { ...o.ordered, [placeId]: true }, saving: o.saving + off, cart: o.cart.filter(c => c.placeId !== placeId), orders: [{ id: Date.now(), placeId, items: lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`), total: sub - off, off }, ...o.orders] }))
@@ -36,5 +43,5 @@ export function Provider({ children }) {
   const go = t => { setTab(t); setRest(null); setSwipe(false); setSheet(null) }
   const reset = () => { setS(INIT); setSheet(null); setRest(null); setSwipe(false) }
 
-  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, completeOrder, toggle, say, toast, sheet, setSheet, tab, go, rest, setRest, swipe, setSwipe, feed, feedAll, openRestaurant, reset }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, completeOrder, toggle, say, toast, sheet, setSheet, tab, go, rest, setRest, swipe, setSwipe, feed, feedAll, openRestaurant, reset }}>{children}</Ctx.Provider>
 }

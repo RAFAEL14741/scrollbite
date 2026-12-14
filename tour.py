@@ -57,12 +57,21 @@ with sync_playwright() as p:
     pg.locator('.z-30 [aria-label="add item"]').first.click(); ok('add item -> order bar', pg.locator('button:has-text("Order 1 item")').count()==1)
     pg.click('button:has-text("Order 1 item")'); ok('order sheet from rest', pg.locator('text=Total').count()==1); pg.click('text=Not yet')
     pg.click('text=Swipe the menu'); W(300)
-    pg.click('[aria-label=yum]'); W(350); pg.click('[aria-label=skip]'); W(350)
+    chips=lambda: pg.locator('[aria-label="your plate"] [data-chip]').count()
+    ok('plate shows picked dish', chips()==1)
+    pg.click('[aria-label=yum]'); W(350); ok('re-yum adds no chip', chips()==1); pg.click('[aria-label=skip]'); W(350)
+    bb=pg.locator('.z-40 .cursor-grab, .z-40 [style*="grab"]').first.bounding_box(); cx,cy=bb['x']+bb['width']/2,bb['y']+bb['height']/2
+    pg.mouse.move(cx,cy); pg.mouse.down(); pg.mouse.move(cx+150,cy+6,steps=10); pg.mouse.up(); W(450)
+    ok('mouse drag swipe adds a chip', chips()==2)
+    ok('plate count text', pg.locator('[data-testid=plate-count]').inner_text().lower()=='2 dishes')
     for _ in range(6):
-        if pg.locator('text=Your picks').count(): break
+        if pg.locator('text=Finish your plate').count(): break
         pg.click('[aria-label=yum]'); W(350)
-    ok('swipe deck -> picks', pg.locator('text=Your picks').count()==1)
+    ok('swipe deck -> picks', pg.locator('text=Finish your plate').count()==1)
+    pg.click('button:has-text("Add all to cart")'); W(300)
+    ok('add all -> toast + on your plate', pg.locator('text=dishes added to cart').count()==1 and pg.locator('button:has-text("On your plate")').count()==1)
     pg.locator('button:has(svg.lucide-arrow-left)').last.click(); W(250); pg.locator('button:has(svg.lucide-arrow-left)').last.click(); W(250)
+    ok('add all raised cart badge', pg.locator('[aria-label=cart] >> text="5"').count()==1)
     # ---- category via filter sheet
     pg.click('[aria-label=filters]'); pg.click('.slideup button:has-text("Cafes")'); pg.click('button:has-text("Show videos")'); W(300)
     ok('category cafes', H2()[0]=='Brown sugar latte'); pg.click('[aria-label=filters]'); pg.click('.slideup button:has-text("Food")'); pg.click('button:has-text("Show videos")'); W(300)
