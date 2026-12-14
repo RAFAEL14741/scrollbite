@@ -22,7 +22,7 @@ export const Seg = ({ tabs, value, onChange }) => (
   </div>
 )
 export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="text-center px-8 py-10"><span className="mx-auto w-14 h-14 rounded-full bg-surface grid place-items-center"><Ic size={24} className="text-muted" /></span><div className="display text-t3 mt-3">{title}</div><p className="text-cap text-muted mt-1">{text}</p>{action}</div>
+  <div className="mx-4 my-3 rounded-lg bg-brown grain text-cream text-center px-6 py-7"><span className="mx-auto w-14 h-14 rounded-full bg-accent grid place-items-center"><Ic size={26} className="text-white" /></span><div className="display text-t3 mt-3 text-cream">{title}</div><p className="text-cap text-cream/75 mt-1">{text}</p>{action}</div>
 )
 // Section header used on every screen: Bricolage 20 + optional action.
 export const Section = ({ title, action, sub, cls = '' }) => (

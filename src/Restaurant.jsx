@@ -43,11 +43,11 @@ export default function Restaurant({ r }) {
         <span className="-mt-10 relative z-[1] w-20 h-20 rounded-full grid place-items-center display text-[36px] text-white border-4 border-bg card-shadow" style={{ background: logoBg }} aria-hidden>{r.name[0]}</span>
         <h1 className="display text-t1 mt-2">{r.name}</h1>
         <div className="mt-3 flex items-center gap-2 overflow-x-auto hide-scroll -mx-4 px-4" data-testid="rest-chips">
+          <span data-testid="rest-open" className={`chip !h-9 ${st.open ? '!bg-leaf !text-white' : ''}`}>{st.open && <span className="w-2 h-2 rounded-full bg-white" />}{st.open ? st.label : `Opens ${st.opens}`}</span>
           <span className="chip !h-9"><Rating v={rating(r.id)} cls="text-[17px] !gap-1.5" /><span className="text-muted font-medium">({nRev})</span></span>
           <span className="chip !h-9">{r.cuisine}</span>
           <span className="chip !h-9" aria-label={`price level ${priceTag(r.id).length} of 3`}>{priceTag(r.id)}</span>
           {ETA[r.id] && <span className="chip !h-9"><Bike size={15} aria-hidden />{ETA[r.id]} min</span>}
-          <span data-testid="rest-open" className={`chip !h-9 ${st.open ? '!bg-leaf !text-white' : ''}`}>{st.open && <span className="w-2 h-2 rounded-full bg-white" />}{st.open ? st.label : `Opens ${st.opens}`}</span>
         </div>
         <button onClick={() => setSwipe(true)} className="btn w-full mt-4 h-[52px] bg-brown text-cream font-extrabold text-[17px] grain"><Hand size={19} /> Build a plate</button>
         {!st.open && <div className="mt-3 rounded-md bg-surface px-4 py-3 text-cap flex gap-2.5"><Clock size={17} className="shrink-0 mt-px text-muted" /><span>Closed right now. You can still swipe the menu and pick dishes, then {r.cta === 'Book' ? 'book' : 'order'} after {st.opens}.</span></div>}
