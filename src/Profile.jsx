@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Trash2, Lock, Trophy, Receipt, Wallet, Video, Pencil, Settings as Gear, RotateCcw, ChevronRight, Share2 } from 'lucide-react'
+import { Bell, Trash2, Lock, Trophy, Receipt, Wallet, Video, Pencil, Settings as Gear, RotateCcw, ChevronRight, Share2 } from 'lucide-react'
 import { useApp } from './store'
+import { useActivityFeed } from './Activity'
 import { Thumb, Seg, Avatar, when, Empty } from './ui'
 import { byId, item, GIFT } from './api'
 
 export default function Profile() {
   const { s, set, go, say, setSheet, reset, openRestaurant, removePost, reorder } = useApp()
+  const { unread } = useActivityFeed()
   const [t, setT] = useState('court')
   const [sure, setSure] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -17,7 +19,7 @@ export default function Profile() {
   const stat = (n, l) => <div><div className="display text-[28px] leading-none tabular-nums text-cream">{n}</div><div className="text-cap text-cream/70 mt-1">{l}</div></div>
   return (
     <div className="screen pb-10">
-      <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center"><span className="display text-t3">Profile</span><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></div>
+      <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center"><span className="display text-t3">You</span><span className="flex gap-2"><button onClick={() => go('activity')} aria-label="notifications" className="icon-btn relative"><Bell size={20} />{unread > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[10px] font-bold grid place-items-center">{unread}</span>}</button><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></span></div>
       <div className="mt-3 px-4 pt-6 pb-6 flex flex-col items-center text-center bg-brown grain text-cream rounded-b-[28px]" data-testid="profile-hero">
         <span className="rounded-full ring-4 ring-accent card-shadow"><Avatar name={name} color="#D63E1E" cls="w-[92px] h-[92px] text-[38px]" /></span>
         <div className="mt-4 grid grid-cols-3 w-full max-w-[300px] text-center">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
@@ -38,7 +40,7 @@ export default function Profile() {
         {s.saving > 0 && <div className="mt-3 tile flex items-center justify-between"><span className="text-cap text-muted">Deals so far</span><span className="text-ui font-semibold">${s.saving.toFixed(2)} saved with deals</span></div>}
       </div>
 
-      <div className="mt-6"><Seg tabs={[['court', 'Food Court'], ['wallet', 'Wallet'], ['orders', 'Orders']]} value={t} onChange={setT} /></div>
+      <div className="mt-6"><Seg tabs={[['court', 'Food Court'], ['wallet', 'Wallet']]} value={t} onChange={setT} /></div>
       <div className="mt-4">
         {t === 'court' && (<>
           <div className="px-4 flex items-end justify-between gap-3"><div><h2 className="display text-t3">My Food Court</h2><div className="text-cap text-muted">{rated.length} {rated.length === 1 ? 'place' : 'places'} scored</div></div><button onClick={() => setSheet({ type: 'rate' })} className="btn btn-sm border border-line">Score places</button></div>
@@ -59,16 +61,6 @@ export default function Profile() {
             <div className="tile !p-4"><div className="text-ui font-semibold">First-order offer</div><div className="text-cap text-muted mt-0.5">{s.gift ? `Claimed. $${GIFT.off} off your first order at ${byId[GIFT.placeId].name}.` : 'Not claimed yet. Find it on the Discover tab.'}</div></div>
             <div className="tile !p-4"><div className="text-ui font-semibold">Payment</div><div className="text-cap text-muted mt-0.5">You pay on each restaurant's own page. ScrollBite never holds your card.</div></div>
           </div>)}
-        {t === 'orders' && (s.orders.length === 0 ? <Empty icon={Receipt} title="No orders yet" text="Add dishes to your cart and check out." /> :
-          <ul className="divide-y divide-line">{s.orders.map(o => { const r = byId[o.placeId], n = o.lines.reduce((x, l) => x + l.qty, 0) || o.items.length; return (
-            <li key={o.id} className="px-4 py-3" data-testid="order">
-              <button onClick={() => setSheet({ type: 'orderDetail', id: o.id })} className="w-full text-left" aria-label={`order from ${r.name}, details`}>
-                <div className="flex items-center gap-3"><Thumb placeId={o.placeId} itemId={o.lines[0]?.id} cls="w-12 h-12" /><div className="flex-1 min-w-0"><div className="flex justify-between gap-2"><b className="text-ui font-semibold truncate">{r.name}</b><b className="text-ui font-semibold tabular-nums">${o.total}</b></div><div className="text-cap text-muted">{when(o.ts)} · {n} item{n === 1 ? '' : 's'} · {o.status === 'picked' ? 'Picked up' : 'Sent'}</div></div><ChevronRight size={17} className="text-muted shrink-0" /></div>
-                <div className="text-cap text-muted mt-2 line-clamp-2">{o.items.join(', ')}</div>
-                {o.off > 0 && <div className="text-cap text-accent font-semibold mt-1">Saved ${o.off} with a deal</div>}
-              </button>
-              {o.lines.length > 0 && <button onClick={() => reorder(o)} className="mt-2 btn btn-sm border border-line"><RotateCcw size={14} /> Reorder</button>}
-            </li>) })}</ul>)}
       </div>
 
       <section className="mt-8 px-4">

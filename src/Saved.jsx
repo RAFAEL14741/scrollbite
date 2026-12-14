@@ -29,7 +29,7 @@ export default function Saved() {
   const x = 'w-10 h-10 grid place-items-center text-muted shrink-0'
   return (
     <div className="screen pb-10">
-      <Title>Saved</Title>
+      <Title>List</Title>
       <Seg tabs={[['videos', `Videos ${vids.length}`], ['dishes', `Dishes ${picks.length}`], ['places', `Places ${places.length}`]]} value={t} onChange={setT} />
       <ul className="mt-3 stagger" key={t}>
         {t === 'videos' && (vids.length === 0 ? <li><Empty icon={Bookmark} title="No saved videos" text="Tap Save on any video in the feed." action={<button onClick={() => go('feed')} className="btn btn-primary mt-5">Open the feed</button>} /></li> :
@@ -39,17 +39,7 @@ export default function Saved() {
         {t === 'places' && (places.length === 0 ? <li><Empty icon={Bookmark} title="No saved places" text="Open a place and tap its bookmark." /></li> :
           places.map(id => { const r = byId[id]; return <Row key={id} placeId={id} title={r.name} sub={<>{r.cuisine} · {r.hood} · <Rating v={rating(id)} cls="text-ink" /></>} onOpen={el => openRestaurant(id, { from: el })} right={<button aria-label="remove place" onClick={() => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${r.name} removed`)} className={x}><X size={18} /></button>} /> }))}
       </ul>
-      {trending.length > 0 && <section className="mt-8">
-        <Section title="Worth saving" />
-        <div className="grid grid-cols-2 gap-3 px-4 mt-3">{trending.map(d => { const r = byId[d.placeId]; return (
-          <div key={d.id} className="min-w-0 rounded-md bg-raised card-shadow p-2.5" data-testid="trend-card">
-            <div className="h-[104px] relative rounded-sm overflow-hidden"><DishArt mini iid={d.id} />
-              <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-brown text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>
-              <button aria-label="trend save" onClick={() => saveDish(d)} className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full grid place-items-center" style={{ background: 'rgb(255 255 255 / .95)' }}><Bookmark size={16} /></button></div>
-            <div className="mt-2.5"><div className="text-ui font-bold leading-tight line-clamp-1">{d.name}</div><div className="text-cap text-muted mt-0.5 truncate">{r.name}</div>
-              <div className="flex items-center gap-1 text-cap mt-1"><Star size={12} className="text-gold" fill="currentColor" aria-hidden /><b>{rating(r.id).toFixed(1)}</b></div>
-              <div className="flex items-center justify-between mt-1"><span className="display text-[20px] tabular-nums">${d.price}</span><button aria-label="trend add" onClick={() => addToCart(d.placeId, d)} className="w-10 h-10 rounded-full bg-accent text-white grid place-items-center"><Plus size={19} strokeWidth={2.8} /></button></div>
-</div></div>) })}</div></section>}
+
     </div>
   )
 }

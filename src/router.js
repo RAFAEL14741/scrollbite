@@ -3,8 +3,8 @@
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
-export const TABS = ['feed', 'saved', 'discover', 'activity', 'profile']
-const ROUTE_RE = /\/(feed|saved|discover|activity|profile|create|r\/[a-z0-9-]+(?:\/swipe)?)\/?$/
+export const TABS = ['feed', 'discover', 'bag', 'saved', 'profile', 'activity']
+const ROUTE_RE = /\/(feed|saved|discover|bag|activity|profile|create|r\/[a-z0-9-]+(?:\/swipe)?)\/?$/
 
 export function parse(p) {
   const m = /^\/r\/([a-z0-9-]+)(\/swipe)?$/.exec(p || '')

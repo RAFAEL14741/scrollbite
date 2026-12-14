@@ -74,7 +74,7 @@ function Row({ g }) {
     </li>)
 }
 
-function YourOrder({ o }) {
+export function YourOrder({ o }) {
   const { s, markPicked, reorder, setSheet, openRestaurant, say } = useApp()
   const r = byId[o.placeId], n = o.lines.reduce((a, l) => a + l.qty, 0) || o.items.length
   const picked = o.status === 'picked'
@@ -189,21 +189,20 @@ function Starter() {
 }
 
 export default function Activity() {
-  const { s, markRead } = useApp()
+  const { s, markRead, go } = useApp()
   const { items, unread, loaded, slow } = useActivityFeed()
   const friends = on(s.friends).length
   const fresh = collapse(items.filter(a => a.mins < 1440)), earlier = collapse(items.filter(a => a.mins >= 1440))
   const order = s.orders[0]
   return (
     <div className="screen pb-10">
-      <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}>Activity</Title>
-      {order && <YourOrder o={order} />}
+      <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}><button onClick={() => go('profile')} aria-label="back to You" className="inline-flex items-center gap-1 text-cap font-bold text-muted mb-1">‹ You</button><br />Activity</Title>
       <Requests />
       {!loaded && slow && <div className="px-4 mt-6 space-y-3" aria-label="Loading">{[0, 1, 2].map(k => <div key={k} className="h-12 rounded-sm skel" />)}</div>}
       {fresh.length > 0 && <section className="mt-6" data-testid="group-new"><Section title="New" /><ul className="mt-1 stagger">{fresh.map(g => <Row key={g.key} g={g} />)}</ul></section>}
       {earlier.length > 0 && <section className="mt-6" data-testid="group-earlier"><Section title="Earlier" /><ul className="mt-1 stagger">{earlier.map(g => <Row key={g.key} g={g} />)}</ul></section>}
       {loaded && friends > 0 && items.length === 0 && <p className="px-4 mt-6 text-cap text-muted">Nothing new from your people yet.</p>}
-      {friends === 0 && <Starter />}
+      {friends === 0 && items.length === 0 && <p className="px-4 mt-6 text-cap text-muted">Follow friends and you'll see what they order here.</p>}
       <FindPeople />
     </div>
   )

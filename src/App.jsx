@@ -1,6 +1,6 @@
-import { hasOpts } from './options'
+import { hasOpts, money } from './options'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Star, Bike, Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, BadgeCheck, Utensils, Search, User, Clock, Tag, UtensilsCrossed, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell, Play, Plus } from 'lucide-react'
+import { Star, Bike, Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, BadgeCheck, Utensils, Search, User, Clock, Tag, UtensilsCrossed, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell, Play, Plus, ShoppingBag, ChevronRight, Store } from 'lucide-react'
 import DishArt from './DishArt'
 import Discover from './Discover'
 import Restaurant from './Restaurant'
@@ -10,6 +10,7 @@ import Create from './Create'
 import Profile from './Profile'
 import Saved from './Saved'
 import Activity, { useActivityFeed } from './Activity'
+import Bag, { bagTotal, bagLines } from './Bag'
 import Onboarding from './Onboarding'
 import { Provider, useApp } from './store'
 import { byId, MILES, ETA, dealFor, reviewsSync } from './api'
@@ -86,9 +87,9 @@ function Card({ f, active, first }) {
 
 
       {active && first && !s.coachSeen && dishes.length > 1 && (
-        <div className="absolute left-4 bottom-[244px] z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
+        <div style={{ bottom: 'calc(244px + var(--bar, 0px))' }} className="absolute left-4 z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
 
-      <div className="absolute right-3 bottom-[232px] z-10 flex flex-col items-center gap-3">
+      <div style={{ bottom: 'calc(232px + var(--bar, 0px))' }} className="absolute right-3 z-10 flex flex-col items-center gap-3 [@media(max-height:700px)]:gap-0">
         <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={27} strokeWidth={2} fill={liked ? '#FF5A2C' : 'none'} color={liked ? '#FF5A2C' : '#fff'} /></Action>
         <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={26} strokeWidth={2} color="#fff" /></Action>
         <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={26} strokeWidth={2} fill={saved ? '#fff' : 'none'} color="#fff" /></Action>
@@ -96,7 +97,7 @@ function Card({ f, active, first }) {
         {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={24} color="#fff" /> : <Volume2 size={24} color="#fff" />}</Action>}
       </div>
 
-      <div className="absolute left-0 right-0 bottom-0 px-4 pb-3 pointer-events-none [&_button]:pointer-events-auto">
+      <div className="absolute left-0 right-0 bottom-0 px-4 pointer-events-none [&_button]:pointer-events-auto bar-lift">
         <button onClick={open} aria-label={`Open ${r.name}`} className="flex items-center gap-2 max-w-full text-ui text-white min-h-11 -my-1.5">
           <span className="w-7 h-7 rounded-full bg-white text-ink grid place-items-center display text-[14px] shrink-0">{r.name[0]}</span>
           <span className="font-semibold truncate">{r.name}</span>
@@ -106,7 +107,7 @@ function Card({ f, active, first }) {
         {f.caption && di === 0 && <p className="text-ui text-white/90 mt-0.5 line-clamp-1 pointer-events-none">{f.caption}</p>}
         <div className="mt-1.5 flex items-center text-cap font-semibold text-white/95 pointer-events-none overflow-hidden whitespace-nowrap [text-shadow:0_1px_3px_rgb(0_0_0/.7)] meta-line" data-testid="chips">
           {st.label && <span data-testid="open-state" className="inline-flex items-center gap-1.5">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#4ADE80]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
-          {ETA[r.id] && <span className="inline-flex items-center gap-1 max-[340px]:hidden"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
+          {ETA[r.id] && <span className="inline-flex items-center gap-1 max-[340px]:hidden"><Store size={14} aria-hidden />Pickup {ETA[r.id]} min</span>}
           {deal && <span className="inline-flex items-center gap-1 min-w-0 h-6 px-2 rounded-full bg-leaf text-white font-bold !text-[12px]"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
         </div>
         <div className="mt-3 flex gap-2 items-center">
@@ -142,7 +143,7 @@ function Toast({ toast, lift, top }) {
     </div>)
 }
 
-const TABS = [['feed', 'Feed', Clapperboard], ['saved', 'Saved', Bookmark], ['discover', 'Discover', Compass], ['activity', 'Activity', Bell], ['profile', 'Profile', User]]
+const TABS = [['feed', 'Watch', Clapperboard], ['discover', 'Explore', Compass], ['bag', 'Bag', ShoppingBag], ['saved', 'List', Bookmark], ['profile', 'You', User]]
 
 function Splash() {
   const [phase, setPhase] = useState(() => (reduced() ? 'gone' : 'in'))
@@ -161,6 +162,7 @@ function Splash() {
 
 function Nav({ tab, go }) {
   const { unread } = useActivityFeed()
+  const { cartCount } = useApp()
   return (
     <div style={{ viewTransitionName: 'nav', viewTransitionClass: 'layer', height: 'var(--navfull)' }} className="absolute bottom-0 inset-x-0 z-20 px-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-end pointer-events-none">
       <nav className="pointer-events-auto w-full h-16 rounded-full bg-raised card-shadow flex items-center justify-between px-2">
@@ -169,7 +171,8 @@ function Nav({ tab, go }) {
           return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative h-12 rounded-full flex items-center justify-center gap-2 text-cap font-bold ${on ? 'px-4 text-white' : 'w-12 text-muted'}`}>
             {on && <span data-testid="navdot" style={{ viewTransitionName: 'navdot', viewTransitionClass: 'layer' }} className="absolute inset-0 rounded-full bg-accent" />}
             <span className="relative flex items-center gap-2"><Ic size={22} strokeWidth={on ? 2.3 : 1.9} />{on && label}</span>
-            {id === 'activity' && unread > 0 && !on && <span className="absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" aria-label={`${unread} new`} />}
+            {id === 'bag' && cartCount > 0 && <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[11px] font-bold grid place-items-center tabular-nums" aria-label={`${cartCount} in bag`}>{cartCount}</span>}
+            {id === 'profile' && unread > 0 && !on && tab !== 'activity' && <span className="absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" aria-label={`${unread} new`} />}
           </button>
         })}
       </nav>
@@ -210,7 +213,7 @@ function Shell() {
 
   const filtersOn = s.diet.length > 0 || s.cat !== 'food'
   return (
-    <div className="relative mx-auto max-w-[480px] h-full overflow-hidden bg-bg">
+    <div className="relative mx-auto max-w-[480px] h-full overflow-hidden bg-bg" style={{ '--bar': cartCount > 0 && !covered && !sheetOpen && tab === 'feed' ? '62px' : '0px', '--bar2': cartCount > 0 && tab !== 'bag' && tab !== 'activity' ? '70px' : '0px' }}>
       <div ref={tabRef} data-page={'/' + tab} data-tab={tab} style={{ viewTransitionName: 'tab', viewTransitionClass: 'layer', height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" onScrollCapture={remember(tab)} inert={covered || undefined}>
         {tab === 'feed' && (<>
           <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(20px,calc(env(safe-area-inset-top)+12px))] flex items-center justify-between pointer-events-none">
@@ -236,9 +239,18 @@ function Shell() {
         </>)}
         {tab === 'discover' && <Discover />}
         {tab === 'saved' && <Saved />}
+        {tab === 'bag' && <Bag />}
         {tab === 'activity' && <Activity />}
         {tab === 'profile' && <Profile />}
       </div>
+
+      {cartCount > 0 && !covered && tab !== 'bag' && tab !== 'activity' && !sheetOpen && (
+        <button onClick={() => setSheet({ type: 'cart' })} aria-label={`Bite bar, ${cartCount} in bag`} data-testid="bite-bar" className="tagin absolute z-[19] left-3 right-3 h-14 rounded-full bg-brown text-cream grain card-shadow flex items-center gap-3 pl-2 pr-4" style={{ bottom: 'calc(var(--navfull) + 4px)' }}>
+          <span className="flex -space-x-3">{s.cart.slice(-3).map(c => <span key={(c.key || c.itemId)} className="rounded-full ring-2 ring-brown"><Thumb placeId={c.placeId} itemId={c.itemId} cls="w-10 h-10" round="rounded-full" /></span>)}</span>
+          <span className="flex-1 text-left text-ui font-bold">{cartCount} in your bag</span>
+          <span className="display text-[17px] tabular-nums">{money(bagTotal(s))}</span>
+          <ChevronRight size={18} />
+        </button>)}
 
       <Nav tab={tab} go={go} />
 
