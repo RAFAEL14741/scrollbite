@@ -25,7 +25,7 @@ export function Provider({ children }) {
   const toggle = (k, id) => set(k, o => ({ ...o, [id]: !o[id] }))
   const feedAll = [...s.posts, ...FEED]
   const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
-  const feed = feedAll.filter(f => { const r = byId[f.placeId]; return r.category === s.cat && (s.hood === 'All' || r.hood === s.hood) && dishesFor(f).length > 0 })
+  const feed = feedAll.filter(f => byId[f.placeId].category === s.cat && dishesFor(f).length > 0).sort((a, b) => (s.hood === 'All' ? 0 : (byId[b.placeId].hood === s.hood) - (byId[a.placeId].hood === s.hood)))
   const cartCount = s.cart.reduce((a, c) => a + c.qty, 0)
   const addToCart = (placeId, it) => { setS(o => { const i = o.cart.findIndex(c => c.placeId === placeId && c.itemId === it.id); const cart = i >= 0 ? o.cart.map((c, k) => k === i ? { ...c, qty: c.qty + 1 } : c) : [...o.cart, { placeId, itemId: it.id, qty: 1 }]; return { ...o, cart } }); say(`${it.name} added to cart`) }
   const completeOrder = (placeId, lines) => { // lines: [{name, price, qty}]

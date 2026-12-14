@@ -115,6 +115,12 @@ function Shell() {
   const { s, set, tab, go, rest, swipe, feed, setSheet, toast, cartCount } = useApp()
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null)
+  useEffect(() => {
+    const h = e => { if (tab !== 'feed' || rest) return; const el = feedRef.current; if (!el) return
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); el.scrollBy({ top: el.clientHeight, behavior: 'smooth' }) }
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); el.scrollBy({ top: -el.clientHeight, behavior: 'smooth' }) } }
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [tab, rest])
   const key = feed.map(f => f.id).join(',')
 
   useEffect(() => {
@@ -155,6 +161,7 @@ function Shell() {
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 pointer-events-none">
             {feed.map((d, i) => <span key={d.id} className={`w-1 rounded-full transition-all ${i === idx ? 'h-5 bg-white' : 'h-1.5 bg-white/40'}`} />)}
           </div>
+          {feed.length > 1 && idx < feed.length - 1 && tab === 'feed' && !rest && <button aria-label="next video" onClick={() => feedRef.current?.scrollBy({ top: feedRef.current.clientHeight, behavior: 'smooth' })} className="absolute left-1/2 -translate-x-1/2 bottom-24 z-30 w-9 h-9 rounded-full bg-black/45 backdrop-blur grid place-items-center text-white"><ChevronDown size={20} /></button>}
           <main ref={feedRef} className="feed">
             {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} first={i === 0} active={i === idx && !rest && tab === 'feed'} /></div>)}
           </main>
