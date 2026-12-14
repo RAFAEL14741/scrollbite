@@ -17,11 +17,11 @@ export default function Profile() {
   const stat = (n, l) => <div><div className="display text-t3 tabular-nums">{n}</div><div className="text-cap text-muted">{l}</div></div>
   return (
     <div className="screen pb-10">
-      <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-end"><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></div>
-      <div className="px-4">
-        <div className="flex items-center gap-4">
-          <Avatar name={name} color="#D63E1E" cls="w-[72px] h-[72px] text-[30px]" />
-          <div className="flex-1 grid grid-cols-3 text-center">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
+      <div className="bg-accent rounded-b-[32px] h-[132px] px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-start text-white"><span className="display text-t3 pt-2">Profile</span><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></div>
+      <div className="px-4 -mt-12">
+        <div className="flex items-end gap-4">
+          <span className="rounded-full ring-4 ring-bg card-shadow shrink-0"><Avatar name={name} color="#7A3E1D" cls="w-[88px] h-[88px] text-[36px]" /></span>
+          <div className="flex-1 grid grid-cols-3 text-center pb-1">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
         </div>
         {editing ? (
           <form className="flex gap-2 mt-4" onSubmit={e => { e.preventDefault(); saveName() }}>
@@ -30,10 +30,10 @@ export default function Profile() {
           </form>
         ) : (
           <button onClick={() => { setDraft(name); setEditing(true) }} className="mt-4 flex items-center gap-2 text-left min-h-10" aria-label="edit your name">
-            <h1 className={`display text-t1 ${name ? '' : 'text-muted'}`}>{name || 'Your name'}</h1><Pencil size={16} className="text-muted" />
+            {name ? <h1 className="display text-t1">{name}</h1> : <span className="chip !h-11 font-bold"><Pencil size={15} /> Add your name</span>}{name && <Pencil size={16} className="text-muted" />}
           </button>
         )}
-        <div className="text-cap text-muted mt-1">{handle ? <><span className="text-ink font-semibold">{handle}</span> · Eating around Philly since Dec 2026</> : 'Add your name so friends can find you.'}</div>
+        <div className="text-cap text-muted mt-1">{handle ? <><span className="text-ink font-semibold">{handle}</span> · Eating around Philly since Dec 2026</> : 'So friends can find you.'}</div>
         <div className="flex gap-2 mt-4"><button onClick={() => go('create')} className="btn btn-secondary flex-1"><Video size={17} /> Post a video</button><button onClick={() => setSheet({ type: 'share', text: 'Share your ScrollBite profile' })} className="btn btn-secondary flex-1"><Share2 size={16} /> Share profile</button></div>
         {s.saving > 0 && <div className="mt-3 tile flex items-center justify-between"><span className="text-cap text-muted">Deals so far</span><span className="text-ui font-semibold">${s.saving.toFixed(2)} saved with deals</span></div>}
       </div>

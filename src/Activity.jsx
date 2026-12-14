@@ -138,7 +138,7 @@ function FindPeople() {
   const add = p => { addFriend(p.id); set('reqs', o => (o[p.id] ? o : { ...o, [p.id]: 'accepted' })); buzz(6); say(`You follow ${p.name} now`) }
   return (
     <section className="mt-8" data-testid="find-people">
-      <Section title="Find people" sub="See what they order and post" action={<button onClick={() => setSheet({ type: 'invite' })} className="btn-tertiary inline-flex items-center gap-1.5"><Link2 size={14} /> Invite link</button>} />
+      <Section title="Find people" action={<button onClick={() => setSheet({ type: 'invite' })} className="btn-tertiary inline-flex items-center gap-1.5"><Link2 size={14} /> Invite link</button>} />
       <div className="field mx-4 mt-3 flex items-center gap-2 h-12 rounded-full bg-surface px-4">
         <Search size={18} className="text-muted shrink-0" />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by username" aria-label="search people by username" className="flex-1 min-w-0 bg-transparent outline-none text-ui" autoCapitalize="none" autoCorrect="off" />
@@ -162,7 +162,7 @@ function Starter() {
   const saved = on(s.savedPlaces).filter(id => byId[id])
   return (<>
     <section className="mt-6" data-testid="trending">
-      <Section title="Trending near you this week" sub="Most ordered, and what people said" />
+      <Section title="Trending near you this week" />
       <div className="mt-3 flex gap-3 overflow-x-auto px-4 hide-scroll snap-x snap-mandatory scroll-px-4">
         {(data || []).map(d => { const r = byId[d.placeId]; return (
           <button key={d.id} onClick={() => openRestaurant(d.placeId, { dish: d.id, from: refs.current[d.id] })} className="snap-start shrink-0 w-[232px] text-left rounded-md bg-raised overflow-hidden">

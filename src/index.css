@@ -204,8 +204,8 @@ button:not(:disabled):active { scale: .97; }
 
 /* ================= PLATE (swipe deck) — flat surfaces, one soft rim ================= */
 .dish-chip { box-shadow: 0 0 0 2px var(--color-surface); position: relative; }
-.plate { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
-.plate::before { content: ''; position: absolute; inset: 9px 18px; border-radius: 50%; pointer-events: none; background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-line); }
+.plate { background: var(--color-raised); box-shadow: 0 2px 4px #2B1D1408, 0 12px 32px #2B1D1415; }
+.plate::before { content: none; }
 .plate > * { position: relative; z-index: 1; }
 .plate > .plate-glow { position: absolute; inset: -2px; border-radius: 50%; opacity: 0; pointer-events: none; z-index: 0; box-shadow: 0 0 0 2px var(--color-accent), 0 0 24px 2px rgb(214 62 30 / .45); }
 .plate-ghost { position: absolute; left: 0; top: 0; overflow: hidden; z-index: 60; pointer-events: none; will-change: transform, width, height; }

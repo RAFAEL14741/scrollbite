@@ -45,3 +45,10 @@ C. Phase 2 (only after his OK): Supabase project "scrollbite" (org Rafaelrod.org
 - Opus final review still open: build one shared DishCard for Saved/Activity, Profile header card, cut more subtitles, swipe-plate track looks odd, Profile "Your name" placeholder.
 - Tests: tour.py updated, 191 PASS / 0 FAIL / no console errors (run: npm run build; npx vite preview --port 4173; python3 tour.py).
 - Still NOT deployed to Netlify (hard rule).
+
+## UPDATE Dec 14 round 4 (branch ui-comfort-light)
+- Saved "Worth saving" cards now same style as Discover ProductCard (white card, BESTSELLER badge, rating, price, round +). Saved rows are white cards.
+- Profile: accent header band, avatar overlapping with ring, "Add your name" chip instead of grey placeholder.
+- Activity/Saved: cut subtitles. Swipe plate: plain white pill (no beige ellipse).
+- Tour: 0 FAIL, errors []. Not deployed to Netlify.
+- Still open: Activity quote cards still text-heavy (not yet on shared card), "1/6" counter in swipe, cut-out food photos (needs bg removal; ask before paid generation).

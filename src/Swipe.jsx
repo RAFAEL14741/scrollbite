@@ -162,7 +162,7 @@ export default function Swipe({ r }) {
             </div>
           </div>
 
-          <div className="plate relative mx-4 mb-3 h-[74px] shrink-0 rounded-[50%] flex items-center pl-10 pr-11" aria-label="your plate">
+          <div className="plate relative mx-4 mb-3 h-[68px] shrink-0 rounded-full flex items-center pl-10 pr-11" aria-label="your plate">
             <div ref={glowRef} className="plate-glow" />
             <div className="flex items-center">
               {shown.map((m, k) => <Chip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
