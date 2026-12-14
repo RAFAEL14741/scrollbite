@@ -80,7 +80,7 @@ function Card({ f, active, first }) {
       <div className="absolute inset-0 scrim" />
       {clip && <span className="absolute right-3 top-[72px] z-10 inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 h-6 text-mini font-bold tracking-wide pointer-events-none"><Play size={10} fill="currentColor" /> VIDEO</span>}
       {f.lost && di === 0 && <div className="absolute left-4 right-4 top-[72px] z-10 rounded-md bg-black/70 px-4 py-3 text-cap leading-snug pointer-events-none"><b className="block">Video not saved</b><span className="text-white/75">Uploads only last until the page reloads. Showing the dish photo instead.</span></div>}
-      {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#D63E1E"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
+      {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#1F3FD1"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
 
 
       <div className="absolute left-3 right-3 top-[max(8px,env(safe-area-inset-top))] z-20 flex gap-1 h-[3px] pointer-events-none" data-testid="dish-dots" aria-hidden>{dishes.map((d, i) => <span key={d.id} className={`flex-1 rounded-full ${i === di ? 'bg-white' : 'bg-white/35'}`} />)}</div>
@@ -89,18 +89,18 @@ function Card({ f, active, first }) {
         <div className="absolute left-4 bottom-[226px] z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
 
       <div className="absolute right-3 bottom-[214px] z-10 flex flex-col items-center gap-3">
-        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={24} strokeWidth={2} fill={liked ? '#D63E1E' : 'none'} color={liked ? '#D63E1E' : '#2B1D14'} /></Action>
-        <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={23} strokeWidth={2} color="#2B1D14" /></Action>
-        <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={23} strokeWidth={2} fill={saved ? '#2B1D14' : 'none'} color="#2B1D14" /></Action>
-        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}><Share2 size={22} strokeWidth={2} color="#2B1D14" /></Action>
-        {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} color="#2B1D14" /> : <Volume2 size={22} color="#2B1D14" />}</Action>}
+        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={24} strokeWidth={2} fill={liked ? '#1F3FD1' : 'none'} color={liked ? '#1F3FD1' : '#0E1330'} /></Action>
+        <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={23} strokeWidth={2} color="#0E1330" /></Action>
+        <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={23} strokeWidth={2} fill={saved ? '#0E1330' : 'none'} color="#0E1330" /></Action>
+        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}><Share2 size={22} strokeWidth={2} color="#0E1330" /></Action>
+        {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} color="#0E1330" /> : <Volume2 size={22} color="#0E1330" />}</Action>}
       </div>
 
       <div className="absolute left-0 right-0 bottom-0 px-4 pb-3 pointer-events-none [&_button]:pointer-events-auto">
         <button onClick={open} aria-label={`Open ${r.name}`} className="flex items-center gap-2 max-w-full text-ui text-white min-h-11 -my-1.5">
           <span className="w-7 h-7 rounded-full bg-white text-ink grid place-items-center display text-[14px] shrink-0">{r.name[0]}</span>
           <span className="font-semibold truncate">{r.name}</span>
-          <span className="inline-flex items-center gap-1 font-bold shrink-0"><Star size={13} className="text-[#FFB627]" fill="currentColor" aria-hidden />{rating(r.id).toFixed(1)}</span>
+          <span className="inline-flex items-center gap-1 font-bold shrink-0"><Star size={13} className="text-[#FFE14D]" fill="currentColor" aria-hidden />{rating(r.id).toFixed(1)}</span>
         </button>
         <h2 key={it.id + 'n'} className="display text-[30px] leading-[1.05] dishin text-white line-clamp-2 pointer-events-none">{it.name}</h2>
         {f.caption && di === 0 && <p className="text-ui text-white/90 mt-0.5 line-clamp-1 pointer-events-none">{f.caption}</p>}
@@ -252,7 +252,7 @@ function fly(btn) {
     const c = document.querySelector('[aria-label=cart]'); if (!btn || !c) return
     const b = btn.getBoundingClientRect(), t = c.getBoundingClientRect()
     const d = document.createElement('div')
-    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:#D63E1E;pointer-events:none`
+    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:#1F3FD1;pointer-events:none`
     document.body.appendChild(d)
     const dx = t.left + t.width / 2 - (b.left + b.width / 2), dy = t.top + t.height / 2 - (b.top + b.height / 2)
     const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 50}px) scale(1.1)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .3 }], { duration: 560, easing: 'cubic-bezier(.5,0,.3,1)' })

@@ -19,7 +19,7 @@ export default function Profile() {
     <div className="screen pb-10">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center"><span className="display text-t3">Profile</span><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></div>
       <div className="px-4 mt-3 flex flex-col items-center text-center">
-        <span className="rounded-full ring-4 ring-accent/15 card-shadow"><Avatar name={name} color="#D63E1E" cls="w-[92px] h-[92px] text-[38px]" /></span>
+        <span className="rounded-full ring-4 ring-accent/15 card-shadow"><Avatar name={name} color="#1F3FD1" cls="w-[92px] h-[92px] text-[38px]" /></span>
         <div className="mt-4 grid grid-cols-3 w-full max-w-[300px] text-center">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
       </div>
       <div className="px-4">

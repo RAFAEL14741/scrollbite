@@ -31,7 +31,7 @@ with sync_playwright() as p:
     th = pg.evaluate('''(()=>{const cs=getComputedStyle(document.documentElement), b=getComputedStyle(document.body).backgroundColor, nav=getComputedStyle(document.querySelector('nav')).backgroundColor;
       const light=[...document.querySelectorAll('*')].filter(e=>{const c=getComputedStyle(e).backgroundColor; const r=e.getBoundingClientRect(); return r.width*r.height>2000 && (c==='rgb(245, 241, 234)'||c==='rgb(255, 255, 255)')}).length;
       return {b,nav,accent:cs.getPropertyValue('--color-accent').trim(),raised:cs.getPropertyValue('--color-raised').trim(),lite:document.querySelectorAll('.lite').length,light}})()''')
-    ok('light cream tokens on body + nav, no .lite', th['b']=='rgb(251, 245, 236)' and th['nav']=='rgb(255, 255, 255)' and th['accent'].upper()=='#D63E1E' and th['raised'].upper() in ('#FFF','#FFFFFF') and th['lite']==0)
+    ok('light cream tokens on body + nav, no .lite', th['b']=='rgb(251, 251, 248)' and th['nav']=='rgb(255, 255, 255)' and th['accent'].upper()=='#1F3FD1' and th['raised'].upper() in ('#FFF','#FFFFFF') and th['lite']==0)
     ok('route starts at /feed', path()=='/feed')
     ok('area pill = Mayfair', pg.locator('button[aria-label="change area and filters"]:has-text("Mayfair")').count()==1)
     ok('vegetarian hides pepperoni (first dish Margherita)', H2()[0]=='Margherita')

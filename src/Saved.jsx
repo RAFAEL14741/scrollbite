@@ -44,7 +44,7 @@ export default function Saved() {
         <div className="flex gap-3 overflow-x-auto px-4 mt-3 hide-scroll">{trending.map(d => { const r = byId[d.placeId]; return (
           <div key={d.id} className="shrink-0 w-[168px] rounded-md bg-raised card-shadow p-2.5" data-testid="trend-card">
             <div className="h-[104px] relative rounded-sm overflow-hidden"><DishArt mini iid={d.id} />
-              <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-accent text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>
+              <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-lemon text-ink text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>
               <button aria-label="trend save" onClick={() => saveDish(d)} className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full grid place-items-center" style={{ background: 'rgb(255 255 255 / .95)' }}><Bookmark size={16} /></button></div>
             <div className="mt-2.5"><div className="text-ui font-bold leading-tight line-clamp-1">{d.name}</div><div className="text-cap text-muted mt-0.5 truncate">{r.name}</div>
               <div className="flex items-center gap-1 text-cap mt-1"><Star size={12} className="text-gold" fill="currentColor" aria-hidden /><b>{rating(r.id).toFixed(1)}</b></div>

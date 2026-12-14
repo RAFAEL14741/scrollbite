@@ -21,19 +21,19 @@ export default function Restaurant({ r }) {
   const [tab, setTab] = useState('menu')
   const cover = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, r.menu.length >= 4 ? 4 : r.menu.length >= 3 ? 3 : 1)
   const popular = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, 3)
-  const logoBg = ['#D63E1E', '#B5532A', '#15803D', '#7A3E1D', '#C77B00'][[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]
+  const logoBg = ['#1F3FD1', '#B5532A', '#237A33', '#0E1330', '#C77B00'][[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]
   const nRev = reviewsSync(r.id).length + (s.reviews[r.id] || []).length
   return (
     <div data-page={`/r/${r.id}`} style={{ viewTransitionName: `p-r-${r.id}`, viewTransitionClass: 'layer' }} className="layer z-30">
       <div className="relative h-[230px]">
         <div data-hero={r.id} className={`absolute inset-0 overflow-hidden bg-surface`}>
           {cover.slice(0,1).map(d => <div key={d.id} className="absolute inset-0"><DishArt mini iid={d.id} /></div>)}
-          <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none" style={{ background: 'linear-gradient(to top, rgb(43 29 20 / .45), transparent)' }} />
+          <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none" style={{ background: 'linear-gradient(to top, rgb(10 10 16 / .45), transparent)' }} />
         </div>
         <div className="absolute top-[max(12px,env(safe-area-inset-top))] inset-x-3 flex justify-between">
           <button onClick={back} aria-label="Back" className="icon-btn"><ArrowLeft size={21} /></button>
           <div className="flex gap-2">
-            <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark size={20} fill={savedPlace ? '#2B1D14' : 'none'} /></button>
+            <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark size={20} fill={savedPlace ? '#0E1330' : 'none'} /></button>
             <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend` })} className="icon-btn" aria-label="share place"><Share2 size={19} /></button>
           </div>
         </div>

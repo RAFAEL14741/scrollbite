@@ -52,10 +52,10 @@ export function useQuery(key, fn) {
 export function Logo({ size = 64 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="16" fill="#D63E1E" />
+      <rect width="64" height="64" rx="16" fill="#1F3FD1" />
       <mask id="sb-bite"><rect width="64" height="64" fill="#fff" /><circle cx="47" cy="17" r="6.5" fill="#000" /><circle cx="51.5" cy="25.5" r="5.5" fill="#000" /><circle cx="39.5" cy="12.5" r="5" fill="#000" /></mask>
       <circle cx="32" cy="33" r="19" fill="#fff" mask="url(#sb-bite)" />
-      <path d="M28 25.5v15l12-7.5z" fill="#D63E1E" />
+      <path d="M28 25.5v15l12-7.5z" fill="#1F3FD1" />
     </svg>
   )
 }
@@ -73,7 +73,7 @@ export function useTaps(onTap, onDouble) {
     if (n - last.current < 300) { clearTimeout(t.current); last.current = 0; setBurst(b => b + 1); onDouble(); return }
     last.current = n; clearTimeout(t.current); t.current = setTimeout(() => { last.current = 0; onTap() }, 260)
   }
-  const heart = burst > 0 && <span key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-8 -mt-8 pointer-events-none"><svg viewBox="0 0 24 24" className="w-16 h-16" fill="#D63E1E"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></span>
+  const heart = burst > 0 && <span key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-8 -mt-8 pointer-events-none"><svg viewBox="0 0 24 24" className="w-16 h-16" fill="#1F3FD1"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></span>
   return { onClick, heart }
 }
 

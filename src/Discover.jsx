@@ -86,13 +86,13 @@ function ProductCard({ d }) {
     <article className="relative bg-raised rounded-md card-shadow p-2.5 text-left" data-testid="product-card">
       <button onClick={() => openRestaurant(d.placeId, { dish: d.id })} aria-label={`${d.name} from ${r.name}`} className="block w-full text-left">
         <span className="relative block aspect-[5/4] rounded-sm overflow-hidden"><DishArt thumb iid={d.id} />
-          {TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-accent text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>}
+          {TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-lemon text-ink text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>}
         </span>
         <span className="block mt-2.5 text-ui font-bold leading-tight line-clamp-1">{d.name}</span>
         <span className="block text-cap text-muted line-clamp-1 mt-0.5">{r.name}</span>
         <span className="mt-1 flex items-center gap-1 text-cap"><Star size={12} className="text-gold" fill="currentColor" aria-hidden /><b className="font-bold">{rating(r.id).toFixed(1)}</b>{ETA[r.id] && <span className="text-muted">· {ETA[r.id]} min</span>}</span>
       </button>
-      <button onClick={heart} aria-pressed={on} aria-label={on ? `remove ${d.name} from your dishes` : `save ${d.name}`} className="absolute right-4 top-4 w-9 h-9 rounded-full grid place-items-center card-shadow" style={{ background: 'rgb(255 255 255 / .95)' }}><Heart size={18} fill={on ? '#D63E1E' : 'none'} color={on ? '#D63E1E' : '#2B1D14'} /></button>
+      <button onClick={heart} aria-pressed={on} aria-label={on ? `remove ${d.name} from your dishes` : `save ${d.name}`} className="absolute right-4 top-4 w-9 h-9 rounded-full grid place-items-center card-shadow" style={{ background: 'rgb(255 255 255 / .95)' }}><Heart size={18} fill={on ? '#1F3FD1' : 'none'} color={on ? '#1F3FD1' : '#0E1330'} /></button>
       <div className="mt-1.5 flex items-center justify-between"><span className="display text-[20px] tabular-nums">${d.price}</span>
         <button onClick={() => addToCart(d.placeId, d)} aria-label={`add ${d.name} to cart`} className="w-10 h-10 rounded-full bg-accent text-white grid place-items-center"><Plus size={20} strokeWidth={2.8} /></button></div>
     </article>)
@@ -227,12 +227,12 @@ export default function Discover() {
       {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-2 fadein">{DIETS.map(d => <button key={d.id} aria-pressed={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className="chip">{s.diet.includes(d.id) && <Check size={13} />}{d.label}</button>)}</div>}
 
       {!active && (
-        <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-accent text-white p-5 min-h-[168px]" data-testid="offer">
+        <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-lemon text-ink p-5 min-h-[168px]" data-testid="offer">
           <div className="relative z-10 max-w-[56%]">
             <div className="text-mini font-bold tracking-[.1em] opacity-80">FIRST ORDER</div>
             <div className="display text-[24px] leading-[1.06] mt-1.5">$5 off at {byId[GIFT.placeId].name}</div>
             <div className="text-cap opacity-85 mt-1.5">{s.ordered[GIFT.placeId] ? 'Used on your first order.' : s.gift ? 'Claimed. Comes off at checkout.' : 'Ends Sunday.'}</div>
-            <button disabled={s.gift} onClick={() => { set('gift', true); buzz(8); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className="mt-3.5 h-11 pl-5 pr-1.5 rounded-full bg-white text-ink text-cap font-bold inline-flex items-center gap-3 disabled:opacity-100">{s.gift ? 'Claimed' : 'Claim offer'}<span className="w-8 h-8 rounded-full bg-accent text-white grid place-items-center"><ArrowRight size={16} /></span></button>
+            <button disabled={s.gift} onClick={() => { set('gift', true); buzz(8); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className="mt-3.5 h-11 pl-5 pr-1.5 rounded-full bg-accent text-white text-cap font-bold inline-flex items-center gap-3 disabled:opacity-100">{s.gift ? 'Claimed' : 'Claim offer'}<span className="w-8 h-8 rounded-full bg-accent text-white grid place-items-center"><ArrowRight size={16} /></span></button>
           </div>
           <div className="absolute -right-6 top-1/2 -translate-y-1/2 w-[140px] h-[140px] rounded-full overflow-hidden ring-[6px] ring-white/25"><DishArt mini iid="t1" /></div>
         </section>)}
