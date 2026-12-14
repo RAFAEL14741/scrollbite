@@ -24,9 +24,9 @@ export default function Profile() {
             <div className="text-sm text-white/50 mt-1">Eating around Philly since Dec 2026</div>
             <div className="flex gap-2.5 mt-4"><button onClick={() => go('create')} className="flex-1 rounded-2xl border-2 border-[#3a3330] py-2.5 font-bold flex items-center justify-center gap-1.5"><Video size={17} /> Post a video</button><button onClick={() => setSheet({ type: 'share', text: 'Share your ScrollBite profile' })} className="flex-1 rounded-2xl border-2 border-[#3a3330] py-2.5 font-bold">Share profile</button></div>
           </div>
-          <div className="px-5 py-3 text-center font-bold keep-white" style={{ background: 'linear-gradient(90deg,#ffb627,var(--hot))' }}>${s.saving.toFixed(2)} saved with deals</div>
+          {s.saving > 0 ? <div className="px-5 py-3 text-center font-bold keep-white" style={{ background: 'linear-gradient(90deg,#ffb627,var(--hot))' }}>${s.saving.toFixed(2)} saved with deals</div>
+          : <button onClick={() => go(s.gift ? 'feed' : 'discover')} className="w-full px-5 py-3 text-center font-bold keep-white" style={{ background: 'linear-gradient(90deg,#ffb627,var(--hot))' }}>{s.gift ? 'Deals on. Order to start saving' : 'Claim your welcome gift →'}</button>}
         </div>
-        <button onClick={() => go('friends')} className="mt-3 w-full rounded-3xl bg-white/10 p-4 text-left flex items-center justify-between"><span className="display text-lg font-extrabold leading-tight">Better with friends</span><span className="rounded-full px-4 py-2 font-bold keep-white whitespace-nowrap" style={{ background: '#3a3330' }}>Find friends</span></button>
       </div>
 
       <div className="mt-5"><Seg tabs={[['court', 'Food Court'], ['wallet', 'Wallet'], ['orders', 'Orders']]} value={t} onChange={setT} /></div>
