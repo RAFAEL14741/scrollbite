@@ -11,7 +11,7 @@ const SHOW = ALL_DISHES.filter(d => !seen.has(d.placeId) && seen.add(d.placeId))
 export default function Onboarding() {
   const { s, set, say } = useApp()
   const [step, setStep] = useState(0)
-  const next = () => step < 2 ? setStep(step + 1) : (set('onboarded', true), say('Welcome to ScrollBite'))
+  const next = () => step < 2 ? setStep(step + 1) : (set('onboarded', true))
   const Chip = ({ on, onClick, children }) => <button onClick={onClick} aria-pressed={!!on} className="chip !h-11 !px-4 !text-ui">{children}</button>
   return (
     <div className="h-full flex flex-col bg-bg">
@@ -29,7 +29,7 @@ export default function Onboarding() {
           </div>
           <div className="grid grid-cols-2 gap-2.5 mt-5">
             {DIETS.map(d => { const on = s.diet.includes(d.id), Ic = ICONS[d.id] || Leaf; return (
-              <button key={d.id} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} aria-pressed={on} className={`relative flex items-center gap-2.5 px-3.5 h-12 rounded-md text-ui font-semibold text-left ${on ? 'bg-ink text-bg' : 'bg-surface'}`}>
+              <button key={d.id} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} aria-pressed={on} className={`relative flex items-center gap-2.5 px-3.5 h-12 rounded-md text-ui font-semibold text-left ${on ? 'bg-accent text-white' : 'bg-surface'}`}>
                 <Ic size={18} />{d.label}{on && <Check size={15} strokeWidth={3} className="absolute right-3" />}
               </button>) })}
           </div>
@@ -45,7 +45,7 @@ export default function Onboarding() {
         {step === 2 && (<>
           <div className="eyebrow">Step 3 · Updates</div><h1 className="display text-t1 mt-2">Get order updates and new deals</h1>
           <p className="text-ui text-muted mt-2">Turn on notifications so you hear when a friend posts or a deal drops. You can change this later.</p>
-          <button onClick={() => set('notif', v => !v)} aria-pressed={s.notif} className={`mt-6 w-full flex items-center gap-3 rounded-md px-4 h-14 text-ui font-semibold ${s.notif ? 'bg-ink text-bg' : 'bg-surface'}`}><Bell size={19} />{s.notif ? 'Notifications on' : 'Turn on notifications'}</button>
+          <button onClick={() => set('notif', v => !v)} aria-pressed={s.notif} className={`mt-6 w-full flex items-center gap-3 rounded-md px-4 h-14 text-ui font-semibold ${s.notif ? 'bg-accent text-white' : 'bg-surface'}`}><Bell size={19} />{s.notif ? 'Notifications on' : 'Turn on notifications'}</button>
           <p className="text-cap text-muted mt-3">Nothing is sent yet. You can change this later in Settings.</p>
         </>)}
       </div></div>

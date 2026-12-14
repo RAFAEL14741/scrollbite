@@ -20,13 +20,13 @@ export default function Profile() {
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-end"><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></div>
       <div className="px-4">
         <div className="flex items-center gap-4">
-          <Avatar name={name} color="#FF5A2C" cls="w-[72px] h-[72px] text-[30px]" />
+          <Avatar name={name} color="#D63E1E" cls="w-[72px] h-[72px] text-[30px]" />
           <div className="flex-1 grid grid-cols-3 text-center">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
         </div>
         {editing ? (
           <form className="flex gap-2 mt-4" onSubmit={e => { e.preventDefault(); saveName() }}>
             <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} maxLength={30} aria-label="your name" placeholder="Your name" className="flex-1 min-w-0 rounded-md bg-surface px-4 h-12 text-ui font-semibold outline-none" />
-            <button className="btn btn-sm !h-12 !rounded-md bg-ink text-bg">Save</button>
+            <button className="btn btn-sm !h-12 !rounded-md bg-accent text-white">Save</button>
           </form>
         ) : (
           <button onClick={() => { setDraft(name); setEditing(true) }} className="mt-4 flex items-center gap-2 text-left min-h-10" aria-label="edit your name">

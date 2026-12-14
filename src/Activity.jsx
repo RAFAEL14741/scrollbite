@@ -124,7 +124,7 @@ function Requests() {
         <li key={id} className="flex items-center gap-3 px-4 py-2">
           <Avatar name={p.name} color={p.color} />
           <span className="flex-1 min-w-0 text-ui leading-snug"><b className="font-semibold">{p.name}</b> <span className="text-muted">@{p.handle}</span><span className="block text-cap text-muted">wants to follow you</span></span>
-          <button onClick={() => decide(id, true)} className="btn btn-sm bg-ink text-bg" aria-label={`accept ${p.name}`}>Accept</button>
+          <button onClick={() => decide(id, true)} className="btn btn-sm bg-accent text-white" aria-label={`accept ${p.name}`}>Accept</button>
           <button onClick={() => decide(id, false)} className="icon-btn-flat" aria-label={`decline ${p.name}`}><X size={17} /></button>
         </li>) })}</ul>
     </section>)

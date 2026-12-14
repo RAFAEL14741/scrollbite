@@ -134,7 +134,7 @@ export default function Swipe({ r }) {
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="icon-btn-flat" aria-label="Back to menu"><ArrowLeft size={21} /></button>
         <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? 'Your plate' : 'Right = plate it · Left = skip'}</div></div>
-        <div className="w-10" />
+        <div className="w-11" />
       </div>
       <div className="flex gap-2 px-4 mt-3 py-1 overflow-x-auto hide-scroll">
         {cats.map(c => <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className="chip">{c}</button>)}
@@ -149,12 +149,12 @@ export default function Swipe({ r }) {
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 scrim" />
-              <div className="absolute top-5 left-5 text-[28px] display text-ink bg-accent rounded-sm px-3 -rotate-12" style={{ opacity: Math.max(0, Math.min(1, dx / 90)) }}>YUM</div>
+              <div className="absolute top-5 left-5 text-[28px] display text-white bg-accent rounded-sm px-3 -rotate-12" style={{ opacity: Math.max(0, Math.min(1, dx / 90)) }}>YUM</div>
               <div className="absolute top-5 right-5 text-[28px] display text-bg bg-ink rounded-sm px-3 rotate-12" style={{ opacity: Math.max(0, Math.min(1, -dx / 90)) }}>NOPE</div>
               <div className="absolute bottom-0 inset-x-0 p-5">
                 <div className="flex items-end justify-between gap-3">
-                  <h3 className="display text-t1">{items[i].name}</h3>
-                  <div className="display text-t2 tabular-nums">${items[i].price}</div>
+                  <h3 className="display text-t1 text-white">{items[i].name}</h3>
+                  <div className="display text-t2 tabular-nums text-white">${items[i].price}</div>
                 </div>
                 <p className="text-ui text-white/80 mt-1">{items[i].desc}</p>
                 <p className="text-cap text-white/60 mt-1">{items[i].cat}{TOP[r.id] === items[i].id ? ' · Most ordered' : ''}</p>
@@ -166,7 +166,7 @@ export default function Swipe({ r }) {
             <div ref={glowRef} className="plate-glow" />
             <div className="flex items-center">
               {shown.map((m, k) => <Chip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
-              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'border border-dashed border-white/25' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
+              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'border border-dashed border-ink/25' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
             </div>
             {n === 0
               ? <span className="ml-3 text-cap text-muted">Swipe right to plate it</span>
@@ -175,7 +175,7 @@ export default function Swipe({ r }) {
 
           <div className="flex items-center justify-center gap-8 pb-[max(16px,env(safe-area-inset-bottom))]">
             <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-surface grid place-items-center text-ink" aria-label="skip"><X size={28} /></button>
-            <button onClick={() => decide(1)} className={`w-20 h-20 rounded-full bg-accent text-bg grid place-items-center ${i === 0 && !fly ? 'pulse' : ''}`} aria-label="yum"><Heart size={34} fill="currentColor" /></button>
+            <button onClick={() => decide(1)} className={`w-20 h-20 rounded-full bg-accent text-white grid place-items-center ${i === 0 && !fly ? 'pulse' : ''}`} aria-label="yum"><Heart size={34} fill="currentColor" /></button>
             <div className="w-16 text-center text-cap text-muted tabular-nums">{i + 1}/{items.length}</div>
           </div>
         </>

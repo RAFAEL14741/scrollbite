@@ -33,10 +33,10 @@ function Sheet({ title, onClose, children }) {
   return (
     <div className="absolute inset-0 z-50 flex items-end" onClick={close}>
       <div className="absolute inset-0 bg-black/60 fadein" style={{ opacity: closing ? 0 : Math.max(0.3, 1 - y / 400), transition: drag ? 'none' : 'opacity .2s' }} />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} data-dragging={drag || undefined} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-surface px-5 pb-[max(28px,env(safe-area-inset-bottom))] sheet-in outline-none shadow-[0_-12px_40px_rgb(0_0_0/.5)]"
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} data-dragging={drag || undefined} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-bg px-5 pb-[max(28px,env(safe-area-inset-bottom))] sheet-in outline-none shadow-[0_-12px_40px_rgb(0_0_0/.5)]"
         style={{ transform: `translateY(${ty})`, transition: drag ? 'none' : closing ? 'transform .2s ease-in' : 'transform .36s var(--ease-app)' }}>
-        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/20" aria-hidden />
+        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-bg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/20" aria-hidden />
           <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button onClick={close} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
         </div>
         {children}
@@ -54,7 +54,7 @@ function useCopy() {
 }
 
 export default function Sheets() {
-  const { sheet, setSheet, s, set, say, completeOrder, removeWithUndo, reorder, openRestaurant } = useApp()
+  const { sheet, setSheet, s, set, toggle, say, completeOrder, removeWithUndo, reorder, openRestaurant } = useApp()
   const copy = useCopy()
   // The draft belongs to the sheet it was typed in, so a new sheet never inherits an old draft.
   const [draft, setDraft] = useState({ on: null, t: '' })
@@ -66,7 +66,7 @@ export default function Sheets() {
     <Sheet title="Where are you?" onClose={close}>
       <p className="text-ui text-muted mb-3">Filters the feed and Discover to places in that neighborhood.</p>
       <div className="grid grid-cols-2 gap-2">
-        {HOODS.map(h => <button key={h} onClick={() => { set('hood', h); close(); say(h === 'All' ? 'Showing all of Philly' : `Showing ${h}`) }} className={`rounded-md py-3 font-semibold ${s.hood === h ? 'bg-ink text-bg' : 'bg-raised'}`}>{h === 'All' ? <><MapPin size={14} className="inline -mt-0.5" /> All Philly</> : h}</button>)}
+        {HOODS.map(h => <button key={h} onClick={() => { set('hood', h); close(); say(h === 'All' ? 'Showing all of Philly' : `Showing ${h}`) }} className={`rounded-md py-3 font-semibold ${s.hood === h ? 'bg-accent text-white' : 'bg-raised'}`}>{h === 'All' ? <><MapPin size={14} className="inline -mt-0.5" /> All Philly</> : h}</button>)}
       </div>
     </Sheet>)
 
@@ -122,8 +122,10 @@ export default function Sheets() {
 
   if (sheet.type === 'filters') return (
     <Sheet title="Filters" onClose={close}>
-      <div className="text-ui text-muted mb-2">What are you in the mood for</div>
-      <div className="flex gap-2 flex-wrap">{CATEGORIES.map(c => <button key={c.id} onClick={() => set('cat', c.id)} className={`rounded-full px-4 py-2.5 font-semibold ${s.cat === c.id ? 'bg-ink text-bg' : 'bg-raised'}`}>{c.label}</button>)}</div>
+      <div className="text-ui text-muted mb-2">Where</div>
+      <div className="flex gap-2 flex-wrap">{HOODS.map(h => <button key={h} onClick={() => set('hood', h)} aria-pressed={s.hood === h} className={`rounded-full px-4 py-2.5 font-semibold ${s.hood === h ? 'bg-accent text-white' : 'bg-raised'}`}>{h === 'All' ? 'All Philly' : h}</button>)}</div>
+      <div className="text-ui text-muted mt-5 mb-2">What are you in the mood for</div>
+      <div className="flex gap-2 flex-wrap">{CATEGORIES.map(c => <button key={c.id} onClick={() => set('cat', c.id)} className={`rounded-full px-4 py-2.5 font-semibold ${s.cat === c.id ? 'bg-accent text-white' : 'bg-raised'}`}>{c.label}</button>)}</div>
       <div className="text-ui text-muted mt-5 mb-2">Dietary</div>
       <div className="flex gap-2 flex-wrap">{DIETS.map(d => <button key={d.id} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className={`rounded-full px-4 py-2.5 font-semibold ${s.diet.includes(d.id) ? 'bg-accent text-bg' : 'bg-raised'}`}>{d.label}</button>)}</div>
       <p className="text-cap text-muted mt-3">Diet tags are best guesses, not allergen info. Ask the restaurant about serious allergies.</p>
@@ -147,6 +149,7 @@ export default function Sheets() {
     const post = () => { if (!txt.trim()) return; set('comments', c => ({ ...c, [f.id]: [{ who: 'You', text: txt.trim(), verified: !!s.ordered[r.id] }, ...(c[f.id] || [])] })); setTxt('') }
     return (
       <Sheet title={`Reviews (${all.length})`} onClose={close}>
+        {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-raised p-3"><span className="text-ui"><span className="text-muted">Video by </span><b>{f.by}</b></span><button onClick={() => { toggle('follows', f.by); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }} className="btn btn-sm bg-accent text-white">{s.follows[f.by] ? 'Following' : 'Follow'}</button></div>}
         <div className="space-y-3">
           {all.map((c, i) => <div key={i} className="flex gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-raised grid place-items-center text-ui font-bold">{c.who[0]}</span><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="text-mini text-accent font-bold ml-1"><BadgeCheck size={12} className="inline -mt-0.5" /> Ordered here</span>}</div><div className="text-ui text-ink/90">{c.text}</div></div></div>)}
         </div>
@@ -228,13 +231,13 @@ function Settings() {
     <div className={L + ' !mt-1'}>Display name</div>
     <input value={s.name} onChange={e => set('name', e.target.value.slice(0, 30))} maxLength={30} aria-label="display name" placeholder="Your name" className="w-full rounded-md bg-raised px-4 h-12 font-semibold outline-none placeholder:text-ink/40" />
     <div className={L}>Area</div>
-    <div className="flex flex-wrap gap-2">{HOODS.map(h => <button key={h} aria-pressed={s.hood === h} onClick={() => set('hood', h)} className={`rounded-full px-4 min-h-10 text-ui font-semibold ${s.hood === h ? 'bg-ink text-bg' : 'bg-raised'}`}>{h === 'All' ? 'All Philly' : h}</button>)}</div>
+    <div className="flex flex-wrap gap-2">{HOODS.map(h => <button key={h} aria-pressed={s.hood === h} onClick={() => set('hood', h)} className={`rounded-full px-4 min-h-10 text-ui font-semibold ${s.hood === h ? 'bg-accent text-white' : 'bg-raised'}`}>{h === 'All' ? 'All Philly' : h}</button>)}</div>
     <div className={L}>Diet</div>
     <div className="flex flex-wrap gap-2">{DIETS.map(d => { const on = s.diet.includes(d.id); return <button key={d.id} aria-pressed={on} onClick={() => set('diet', a => on ? a.filter(x => x !== d.id) : [...a, d.id])} className={`rounded-full px-4 min-h-10 text-ui font-semibold ${on ? 'bg-accent text-bg' : 'bg-raised'}`}>{d.label}</button> })}</div>
     <div className={L}>Notifications</div>
     <button role="switch" aria-checked={s.notif} aria-label="notifications" onClick={() => set('notif', v => !v)} className="w-full flex items-center gap-3 rounded-md bg-raised px-4 py-3 text-left">
       <Bell size={20} /><span className="flex-1"><span className="block font-semibold">Order updates and deals</span><span className="block text-cap text-muted">Nothing is sent yet</span></span>
-      <span className={`relative w-12 h-7 rounded-full transition-colors ${s.notif ? 'bg-accent' : 'bg-white/20'}`}><span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-[left] duration-200 ${s.notif ? 'left-[22px]' : 'left-0.5'}`} /></span>
+      <span className={`relative w-12 h-7 rounded-full transition-colors ${s.notif ? 'bg-accent' : 'bg-ink/20'}`}><span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-[left] duration-200 ${s.notif ? 'left-[22px]' : 'left-0.5'}`} /></span>
     </button>
     <div className={L}>Your data</div>
     <button onClick={clear} className={`w-full rounded-md py-3.5 font-bold ${sure ? 'bg-accent text-bg' : 'bg-raised'}`}>{sure ? 'Tap again to clear saved items' : 'Clear saved data'}</button>

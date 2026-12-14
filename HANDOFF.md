@@ -36,3 +36,12 @@ C. Phase 2 (only after his OK): Supabase project "scrollbite" (org Rafaelrod.org
 - Absolute-fill images need their own `relative` wrapper (taps got blocked once).
 - View Transitions: no !important opacity on snapshots; tag layers with view-transition-class; view-transition-name creates a stacking context.
 - Standing rules: every fixed error gets a short rule in memory /topics/lessons.md; every visual result ends with "Potential used: ~X%"; short casual answers.
+
+## UPDATE Dec 14 (UI round: "Comfort Food Light") — branch ui-comfort-light
+- WHAT THIS CHAT DID: dark theme -> light cream theme (bg #FBF5EC, white cards, ink #2B1D14, accent tomato #D63E1E, gold=stars, green=open). Font = Plus Jakarta Sans Variable, self-hosted (node_modules woff2 via @font-face). Opus judged twice (spec + final review).
+- Feed card: bottom stack cut to 4 rows (restaurant+rating, dish name, 3 icon chips open/ETA/deal, Add + menu icon). Right rail = 44px white circles with counts only. Progress = segments at top. Filter button + left chevron + feed description + Follow line removed. Location pill opens Filters sheet (now has "Where" chips). Follow moved into the Reviews sheet. Toasts: top under header on feed, top when a sheet is open, bottom elsewhere. Coach mark = small pill.
+- Floating pill nav (active tab = accent pill with label). Restaurant: collage cover + logo circle + chips + Menu/Reviews/Info tabs + Popular strip + white menu rows (96px photo). Discover: search = full-screen overlay (Cancel), trending photo tiles, red FIRST ORDER banner, round craving thumbnails, 2-up product cards (badge, heart, rating, price, round +).
+- Tried/rejected: cream bottom card on feed (hides food); filter button on feed.
+- Opus final review still open: build one shared DishCard for Saved/Activity, Profile header card, cut more subtitles, swipe-plate track looks odd, Profile "Your name" placeholder.
+- Tests: tour.py updated, 191 PASS / 0 FAIL / no console errors (run: npm run build; npx vite preview --port 4173; python3 tour.py).
+- Still NOT deployed to Netlify (hard rule).
