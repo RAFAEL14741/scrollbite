@@ -26,8 +26,9 @@ export default function Restaurant({ r }) {
   return (
     <div data-page={`/r/${r.id}`} style={{ viewTransitionName: `p-r-${r.id}`, viewTransitionClass: 'layer' }} className="layer z-30">
       <div className="relative h-[230px]">
-        <div data-hero={r.id} className={`absolute inset-0 overflow-hidden grid gap-0.5 bg-surface ${cover.length === 4 ? 'grid-cols-2 grid-rows-2' : cover.length === 3 ? 'grid-cols-3' : 'grid-cols-1'}`}>
-          {cover.map(d => <div key={d.id} className="relative overflow-hidden min-h-0"><DishArt mini iid={d.id} /></div>)}
+        <div data-hero={r.id} className={`absolute inset-0 overflow-hidden bg-surface`}>
+          {cover.slice(0,1).map(d => <div key={d.id} className="absolute inset-0"><DishArt mini iid={d.id} /></div>)}
+          <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none" style={{ background: 'linear-gradient(to top, rgb(43 29 20 / .45), transparent)' }} />
         </div>
         <div className="absolute top-[max(12px,env(safe-area-inset-top))] inset-x-3 flex justify-between">
           <button onClick={back} aria-label="Back" className="icon-btn"><ArrowLeft size={21} /></button>

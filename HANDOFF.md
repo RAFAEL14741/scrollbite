@@ -52,3 +52,8 @@ C. Phase 2 (only after his OK): Supabase project "scrollbite" (org Rafaelrod.org
 - Activity/Saved: cut subtitles. Swipe plate: plain white pill (no beige ellipse).
 - Tour: 0 FAIL, errors []. Not deployed to Netlify.
 - Still open: Activity quote cards still text-heavy (not yet on shared card), "1/6" counter in swipe, cut-out food photos (needs bg removal; ask before paid generation).
+
+## UPDATE Dec 14 round 6 (branch ui-comfort-light)
+- Opus judge: ~72% vs refs. Fixed from its list: Profile buttons shortened (Post / Share, no 320 clipping), restaurant header = one full-bleed dish photo + gradient (no collage gaps), Activity request rows hide @handle at <=360px, ETA chip hidden <=340px so deal chip reads "$6 off $15+", swipe empty slot no longer a dashed circle.
+- Lesson: shortening a button label breaks tour.py text selectors, so give such buttons an aria-label and select by it.
+- Still open from judge: Profile header still a plain red band (try cream + centered avatar), real logo instead of letter avatar on restaurant, feed video under floating nav, cart sheet empty space, "Places you saved" empty box (use food images), cut-out food photos.

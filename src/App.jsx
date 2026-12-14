@@ -106,7 +106,7 @@ function Card({ f, active, first }) {
         {f.caption && di === 0 && <p className="text-ui text-white/90 mt-0.5 line-clamp-1 pointer-events-none">{f.caption}</p>}
         <div className="mt-2 flex items-center gap-1.5 pointer-events-none overflow-hidden" data-testid="chips">
           {st.label && <span data-testid="open-state" className="chip-m">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#22C55E]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
-          {ETA[r.id] && <span className="chip-m"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
+          {ETA[r.id] && <span className="chip-m max-[340px]:hidden"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
           {deal && <span className="chip-m min-w-0"><Tag size={13} className="text-accent shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
         </div>
         <div className="mt-3 flex gap-2">

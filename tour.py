@@ -179,7 +179,7 @@ with sync_playwright() as p:
     pg.click('button:has-text("Wallet")'); ok('wallet', pg.locator('text=Saved with deals').count()>=1 and pg.locator('text=Claimed. $5 off').count()==1)
     pg.click('button:has-text("Orders")'); ok('order history', pg.locator('text=Saved $6 with a deal').count()==1)
     pg.screenshot(path='/tmp/shots/t_profile.png')
-    pg.click('button:has-text("Post a video")'); W(500); ok('create pushed at /create', path()=='/create'); ok('create screen', pg.locator('h1:has-text("Post a video")').count()==1)
+    pg.click('button[aria-label="Post a video"]'); W(500); ok('create pushed at /create', path()=='/create'); ok('create screen', pg.locator('h1:has-text("Post a video")').count()==1)
     ok('post disabled', pg.locator('button:has-text("Post to feed")').is_disabled())
     pg.set_input_files('input[type=file] >> nth=1','/tmp/t.webm'); W(300); ok('video preview', pg.locator('video').count()==1)
     pg.click('button:has-text("Brew Brothers")'); pg.click('text=Butter croissant'); pg.fill('input[placeholder^="Why"]','best croissant in Frankford')

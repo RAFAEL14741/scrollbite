@@ -166,10 +166,10 @@ export default function Swipe({ r }) {
             <div ref={glowRef} className="plate-glow" />
             <div className="flex items-center">
               {shown.map((m, k) => <Chip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
-              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'border border-dashed border-ink/25' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
+              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'bg-accent/10 text-accent' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
             </div>
             {n === 0
-              ? <span className="ml-3 text-cap text-muted">Swipe right to plate it</span>
+              ? <span className="ml-3 text-cap text-muted font-semibold">Swipe right to plate it</span>
               : <div className="ml-auto text-right leading-none"><div className="display text-[22px] tabular-nums">${shownTotal}</div><div className="eyebrow mt-1" data-testid="plate-count">{n} dish{n > 1 ? 'es' : ''}</div></div>}
           </div>
 
