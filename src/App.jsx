@@ -63,7 +63,7 @@ function Card({ f, active, first }) {
           ? <video ref={vref} src={f.video} className="absolute inset-0 w-full h-full object-cover" loop muted={muted} playsInline />
           : <DishArt kind={it.kind} iid={it.id} colors={r.bg} />}
       </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/5 to-black/55 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/55 pointer-events-none" />
       {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#ff3b5c"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
 
       {active && first && !s.coachSeen && dishes.length > 1 && (
@@ -161,7 +161,7 @@ function Shell() {
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 pointer-events-none">
             {feed.map((d, i) => <span key={d.id} className={`w-1 rounded-full transition-all ${i === idx ? 'h-5 bg-white' : 'h-1.5 bg-white/40'}`} />)}
           </div>
-          {feed.length > 1 && idx < feed.length - 1 && tab === 'feed' && !rest && <button aria-label="next video" onClick={() => feedRef.current?.scrollBy({ top: feedRef.current.clientHeight, behavior: 'smooth' })} className="absolute left-1/2 -translate-x-1/2 bottom-24 z-30 w-9 h-9 rounded-full bg-black/45 backdrop-blur grid place-items-center text-white"><ChevronDown size={20} /></button>}
+          {feed.length > 1 && idx < feed.length - 1 && tab === 'feed' && !rest && <button aria-label="next video" onClick={() => feedRef.current?.scrollBy({ top: feedRef.current.clientHeight, behavior: 'smooth' })} className="absolute left-3 top-[42%] z-30 w-9 h-9 rounded-full bg-black/45 backdrop-blur grid place-items-center text-white"><ChevronDown size={20} /></button>}
           <main ref={feedRef} className="feed">
             {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} first={i === 0} active={i === idx && !rest && tab === 'feed'} /></div>)}
           </main>

@@ -16,7 +16,7 @@ export default function Profile() {
         <div className="rounded-[32px] bg-white/10 overflow-hidden">
           <div className="p-5">
             <div className="flex items-center gap-5">
-              <Avatar name="You" color="#cfe8c4" cls="w-20 h-20 text-3xl" />
+              <Avatar name="You" color="#ff7a2f" cls="w-20 h-20 text-3xl" />
               <div className="flex gap-7 text-center"><div><div className="display text-2xl font-extrabold">0</div><div className="text-sm text-white/60">Followers</div></div><div><div className="display text-2xl font-extrabold">{following}</div><div className="text-sm text-white/60">Following</div></div><div><div className="display text-2xl font-extrabold">{s.posts.length}</div><div className="text-sm text-white/60">Videos</div></div></div>
             </div>
             <h1 className="display text-[28px] font-extrabold mt-4 leading-none">You</h1>

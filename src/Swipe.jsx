@@ -37,7 +37,7 @@ export default function Swipe({ r }) {
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="text-2xl w-10 h-10 grid place-items-center rounded-full bg-white/10"><ArrowLeft size={22} /></button>
         <div className="text-center"><div className="display font-extrabold">{r.name}</div><div className="text-[11px] text-white/60">swipe the menu</div></div>
-        <div className="w-10 h-10 grid place-items-center rounded-full bg-[var(--hot)] text-sm font-extrabold">{mine.length}</div>
+        <div className={`w-10 h-10 grid place-items-center rounded-full ${mine.length ? 'bg-[var(--hot)]' : 'bg-white/10 text-white/50'} text-sm font-extrabold`}>{mine.length}</div>
       </div>
       <div className="flex gap-2 px-4 mt-3 overflow-x-auto">
         {cats.map(c => <button key={c} onClick={() => setCat(c)} className={`text-xs font-semibold px-3 py-1.5 rounded-full whitespace-nowrap ${cat === c ? 'bg-[var(--cream)] text-black' : 'bg-white/10 text-white/80'}`}>{c}</button>)}
@@ -65,8 +65,8 @@ export default function Swipe({ r }) {
             </div>
           </div>
           <div className="flex items-center justify-center gap-8 pb-[max(20px,env(safe-area-inset-bottom))]">
-            <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-white/10 text-3xl text-red-400 active:scale-90 transition" aria-label="skip"><X size={30} /></button>
-            <button onClick={() => decide(1)} className="w-20 h-20 rounded-full bg-[var(--hot)] text-4xl active:scale-90 transition shadow-lg" aria-label="yum"><Heart size={36} fill="currentColor" /></button>
+            <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-white/10 grid place-items-center text-red-400 active:scale-90 transition" aria-label="skip"><X size={30} /></button>
+            <button onClick={() => decide(1)} className="w-20 h-20 rounded-full bg-[var(--hot)] grid place-items-center active:scale-90 transition shadow-lg" aria-label="yum"><Heart size={36} fill="currentColor" /></button>
             <div className="w-16 text-center text-xs text-white/50">{i + 1}/{items.length}</div>
           </div>
         </>
