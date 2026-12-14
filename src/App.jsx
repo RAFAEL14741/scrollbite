@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Star, Bike, Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, BadgeCheck, Utensils, Search, User, Clock, Tag, UtensilsCrossed, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell, Play, Plus } from 'lucide-react'
 import DishArt from './DishArt'
 import Discover from './Discover'
-import Restaurant from './Restaurant'
+import Restaurant from './RestaurantPage' // OWNER MODE: config-driven renderer (old look = default config)
+import OwnerMode from './OwnerMode' // OWNER MODE
 import Swipe from './Swipe'
 import Sheets from './Sheets'
 import Create from './Create'
@@ -240,6 +241,7 @@ function Shell() {
       {rest && <Restaurant r={byId[rest]} />}
       {rest && swipe && <Swipe r={byId[rest]} />}
       {creating && <Create />}
+      <OwnerMode />{/* OWNER MODE */}
       <Sheets />
       <Toast toast={toast} lift={tab === "feed" && !covered} top={!!sheetOpen} />
     </div>

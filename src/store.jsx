@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP } from './api'
+import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP, setOwnerNav } from './api'
 import { nowMins } from './hours'
 import { buzz, vt } from './fx'
 import * as router from './router'
@@ -76,7 +76,7 @@ export function Provider({ children }) {
   const routeRef = useRef(route); routeRef.current = route
   const heroSrc = useRef(null), heroDish = useRef({})
   const R = router.parse(route.path)
-  const tab = route.tab, rest = R.rest && byId[R.rest] ? R.rest : null, swipe = !!(rest && R.swipe), creating = !!R.create
+  const tab = route.tab, rest = R.rest && byId[R.rest] ? R.rest : null, swipe = !!(rest && R.swipe), creating = !!R.create, owner = !!R.owner
   const [seed, setSeed] = useState(0)
   const [now, setNow] = useState(nowMins)
   const tref = useRef()
@@ -98,7 +98,7 @@ export function Provider({ children }) {
   const removeWithUndo = (k, next, msg) => { const prev = s[k]; set(k, next); buzz(6); say(msg, () => { set(k, prev); setToast(null) }) }
   const rating = id => ratingStats(id, s.reviews[id]).avg
   const feedAll = [...s.posts, ...FEED]
-  const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
+  const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => !i.soldOut && dietOk(i.id, s.diet)); /* OWNER MODE: skip sold out */ const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
   const base = feedAll.filter(f => byId[f.placeId].category === s.cat && dishesFor(f).length > 0).sort((a, b) => (s.hood === 'All' ? 0 : (byId[b.placeId].hood === s.hood) - (byId[a.placeId].hood === s.hood)))
   const feed = shuffled(base, seed)
   // Pull-to-refresh: new order, and never the same first card twice in a row when there is a choice.
@@ -172,6 +172,10 @@ export function Provider({ children }) {
     const parent = x.swipe ? `/r/${x.rest}` : '/' + routeRef.current.tab
     run(parent, 'pop', 0, () => router.replace(parent))
   }
+  // Swap the current page for another (no new history entry). Owner "View live" uses it so Back skips the editor.
+  const swapTo = p => run(p, 'push', 0, () => router.replace(p))
+  // OWNER MODE: owner screen is the /owner route, so the phone back button closes it.
+  useEffect(() => setOwnerNav({ open: () => { if (routeRef.current.path !== '/owner') run('/owner', 'push', 0, () => router.push('/owner')) }, close: () => { if (routeRef.current.path === '/owner') back() } })) // eslint-disable-line react-hooks/exhaustive-deps
   const setRest = id => { if (id) openRestaurant(id); else back() }
   const setSwipe = on => { if (on && rest) run(`/r/${rest}/swipe`, 'push', 0, () => router.push(`/r/${rest}/swipe`)); else if (!on) back() }
   const heroFor = id => heroDish.current[id] || TOP[id]
@@ -181,5 +185,5 @@ export function Provider({ children }) {
   const markPicked = id => setS(o => ({ ...o, orders: o.orders.map(x => x.id === id ? { ...x, status: 'picked', picked: Date.now() } : x) }))
   const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
 
-  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, creating, owner, swapTo, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
 }

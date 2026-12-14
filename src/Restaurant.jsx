@@ -1,117 +1,13 @@
-import { useState } from 'react'
-import { ArrowLeft, Bookmark, Share2, Hand, Check, Plus, Clock, ThumbsUp, BadgeCheck, PenLine, Bike, MapPin, Leaf, Flame, UtensilsCrossed } from 'lucide-react'
-import DishArt from './DishArt'
+import { ThumbsUp, BadgeCheck, PenLine } from 'lucide-react'
 import { useApp } from './store'
-import { PEOPLE, TOP, MILES, ETA, dietOk, reviewsSync, ratingStats } from './api'
-import { openState, hoursText, priceTag } from './hours'
-import { ago, Stars, Avatar, Rating, Seg } from './ui'
+import { reviewsSync, ratingStats } from './api'
+import { ago, Stars } from './ui'
 import { buzz } from './fx'
 
-export default function Restaurant({ r }) {
-  const { s, set, back, setSwipe, setSheet, toggle: flip, say, now, heroFor, rating } = useApp()
-  const st = openState(r.id, now)
-  const cats = [...new Set(r.menu.map(m => m.cat))]
-  const mine = s.picks[r.id] || []
-  const friends = PEOPLE.filter(f => s.friends[f.id] && (f.most.placeId === r.id || f.goTo.placeId === r.id))
-  // Functional update: always toggles against the latest picks, never a stale copy.
-  const toggle = id => set('picks', p => { const cur = p[r.id] || []; return { ...p, [r.id]: cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id] } })
-  const chosen = r.menu.filter(m => mine.includes(m.id))
-  const lead = r.menu.find(m => m.id === heroFor(r.id)) || r.menu[0]
-  const savedPlace = !!s.savedPlaces[r.id]
-  const [tab, setTab] = useState('menu')
-  const cover = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, r.menu.length >= 4 ? 4 : r.menu.length >= 3 ? 3 : 1)
-  const popular = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, 3)
-  const logoBg = ['#D63E1E', '#B5532A', '#15803D', '#7A3E1D', '#C77B00'][[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]
-  const nRev = reviewsSync(r.id).length + (s.reviews[r.id] || []).length
-  return (
-    <div data-page={`/r/${r.id}`} style={{ viewTransitionName: `p-r-${r.id}`, viewTransitionClass: 'layer' }} className="layer z-30">
-      <div className="relative h-[230px]">
-        <div data-hero={r.id} className={`absolute inset-0 overflow-hidden bg-surface`}>
-          {cover.slice(0,1).map(d => <div key={d.id} className="absolute inset-0"><DishArt mini iid={d.id} /></div>)}
-          <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none" style={{ background: 'linear-gradient(to top, rgb(43 29 20 / .45), transparent)' }} />
-        </div>
-        <div className="absolute top-[max(12px,env(safe-area-inset-top))] inset-x-3 flex justify-between">
-          <button onClick={back} aria-label="Back" className="icon-btn"><ArrowLeft size={21} /></button>
-          <div className="flex gap-2">
-            <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark size={20} fill={savedPlace ? '#2B1D14' : 'none'} /></button>
-            <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend` })} className="icon-btn" aria-label="share place"><Share2 size={19} /></button>
-          </div>
-        </div>
-      </div>
-
-      <div className="px-4 relative">
-        <span className="-mt-10 relative z-[1] w-20 h-20 rounded-full grid place-items-center display text-[36px] text-white border-4 border-bg card-shadow" style={{ background: logoBg }} aria-hidden>{r.name[0]}</span>
-        <h1 className="display text-t1 mt-2">{r.name}</h1>
-        <div className="mt-3 flex items-center gap-2 overflow-x-auto hide-scroll -mx-4 px-4" data-testid="rest-chips">
-          <span className="chip !h-9"><Rating v={rating(r.id)} cls="text-[17px] !gap-1.5" /><span className="text-muted font-medium">({nRev})</span></span>
-          <span className="chip !h-9">{r.cuisine}</span>
-          <span className="chip !h-9" aria-label={`price level ${priceTag(r.id).length} of 3`}>{priceTag(r.id)}</span>
-          {ETA[r.id] && <span className="chip !h-9"><Bike size={15} aria-hidden />{ETA[r.id]} min</span>}
-          <span data-testid="rest-open" className="chip !h-9">{st.open && <span className="w-2 h-2 rounded-full bg-open" />}{st.open ? st.label : `Opens ${st.opens}`}</span>
-        </div>
-        <button onClick={() => setSwipe(true)} className="btn btn-primary w-full mt-4"><Hand size={19} /> Swipe the menu</button>
-        {!st.open && <div className="mt-3 rounded-md bg-surface px-4 py-3 text-cap flex gap-2.5"><Clock size={17} className="shrink-0 mt-px text-muted" /><span>Closed right now. You can still swipe the menu and pick dishes, then {r.cta === 'Book' ? 'book' : 'order'} after {st.opens}.</span></div>}
-        {friends.length > 0 && (
-          <div className="mt-4 flex items-center gap-3" data-testid="friends-here">
-            <span className="flex">{friends.slice(0, 3).map((f, k) => <span key={f.id} style={{ marginLeft: k ? -8 : 0 }}><Avatar name={f.name} color={f.color} cls="w-8 h-8 text-[14px] ring-2 ring-bg" /></span>)}</span>
-            <span className="text-cap text-muted">{friends.map(f => f.name).join(', ')} go{friends.length === 1 ? 'es' : ''} here a lot</span>
-          </div>)}
-
-        <div className="sticky top-0 z-10 bg-bg -mx-4 pt-3 pb-2"><Seg tabs={[['menu', 'Menu'], ['reviews', 'Reviews'], ['info', 'Info']]} value={tab} onChange={setTab} /></div>
-        <div className="mt-3 pb-28">
-          {tab === 'info' && (
-            <ul className="space-y-2" data-testid="info-tab">
-              <li className="tile flex items-center gap-3"><MapPin size={20} className="text-muted shrink-0" /><span className="text-ui font-semibold">{r.hood}{MILES[r.id] ? ` · ${MILES[r.id]} mi away` : ''}</span></li>
-              <li className="tile flex items-center gap-3"><Clock size={20} className="text-muted shrink-0" /><span className="text-ui font-semibold">{hoursText(r.id)}</span></li>
-              <li className="tile flex items-center gap-3"><UtensilsCrossed size={20} className="text-muted shrink-0" /><span className="text-ui font-semibold">{r.menu.length} {r.unit === 'booked' ? 'services' : 'dishes'}</span></li>
-            </ul>)}
-          {tab === 'menu' && <>
-          {popular.length > 1 && (
-            <section className="mb-6" data-testid="popular-strip">
-              <h3 className="display text-t3 mb-2">Popular</h3>
-              <div className="flex gap-3 overflow-x-auto hide-scroll -mx-4 px-4 scroll-px-4 snap-x">{popular.map(m => { const on = mine.includes(m.id); return (
-                <button key={m.id} onClick={() => { toggle(m.id); buzz(5) }} aria-pressed={on} aria-label={`${m.name}, $${m.price}`} className="relative snap-start shrink-0 w-[140px] h-[176px] rounded-md overflow-hidden text-left">
-                  <DishArt mini iid={m.id} /><span className="absolute inset-0 scrim-soft" />
-                  <span className="absolute left-2.5 bottom-2.5 right-2.5 text-white"><span className="block text-cap font-bold leading-tight line-clamp-2">{m.name}</span><span className="block display text-[20px]">${m.price}</span></span>
-                  {on && <span className="absolute top-2 right-2 w-7 h-7 rounded-full bg-accent text-white grid place-items-center"><Check size={15} strokeWidth={3} /></span>}
-                </button>) })}</div>
-            </section>)}
-          {cats.map(c => (
-            <section key={c} className="mb-6">
-              <h3 className="display text-t3 mb-1">{c}</h3>
-              <ul className="space-y-3">
-                {r.menu.filter(m => m.cat === c).map(m => { const on = mine.includes(m.id); return (
-                  <li key={m.id} className="flex items-center gap-3 p-2.5 rounded-md bg-raised card-shadow">
-                    <div className="relative w-24 h-24 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid={m.id} />{TOP[r.id] === m.id && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-accent text-white text-mini font-bold"><Flame size={11} aria-hidden />Top</span>}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-body font-semibold leading-tight line-clamp-2">{m.name}</div>
-                      <div className="text-cap text-muted truncate mt-0.5">{m.desc}</div>
-                      <div className="mt-1.5 flex items-center gap-2"><span className="display text-[20px] tabular-nums">${m.price}</span>{r.category === 'food' && dietOk(m.id, ['vegetarian']) && <Leaf size={15} className="text-muted" aria-label="vegetarian" />}</div>
-                    </div>
-                    <button onClick={() => { toggle(m.id); buzz(5) }} className={`w-11 h-11 rounded-full grid place-items-center shrink-0 ${on ? 'bg-accent text-white' : 'bg-surface text-ink'}`} aria-label={on ? `remove ${m.name}` : 'add item'} aria-pressed={on}>{on ? <Check size={19} strokeWidth={2.8} /> : <Plus size={20} />}</button>
-                  </li>) })}
-              </ul>
-            </section>
-          ))}
-          </>}
-          {tab === 'reviews' && <Reviews r={r} />}
-        </div>
-      </div>
-      {chosen.length > 0 && (
-        <div className="sticky bottom-0 inset-x-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-line fadein">
-          {st.open
-            ? <button onClick={() => setSheet({ type: 'order', placeId: r.id, items: chosen, source: 'picks' })} className="btn btn-primary w-full !justify-between">
-                <span>{r.cta} {chosen.length} item{chosen.length > 1 ? 's' : ''}</span><span className="tabular-nums">${chosen.reduce((a, m) => a + m.price, 0)}</span></button>
-            : <button onClick={() => say(`Your picks are saved. ${r.cta} after ${st.opens}`)} className="btn btn-secondary w-full !justify-between">
-                <span className="inline-flex items-center gap-2"><Clock size={17} /> Opens {st.opens}</span><span className="text-cap text-muted">{chosen.length} saved · ${chosen.reduce((a, m) => a + m.price, 0)}</span></button>}
-        </div>
-      )}
-    </div>
-  )
-}
+// The restaurant page itself is drawn from the owner config in RestaurantPage.jsx (classic template = the light layout).
 
 // Ratings breakdown + written reviews (seeded demo reviews plus yours), newest first.
-function Reviews({ r }) {
+export function Reviews({ r }) { // used by RestaurantPage.jsx
   const { s, set, setSheet } = useApp()
   const mine = s.reviews[r.id] || []
   const { dist, n, avg } = ratingStats(r.id, mine)

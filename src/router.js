@@ -1,15 +1,16 @@
-// Tiny router. Paths: /feed /saved /discover /activity /profile, /r/:slug, /r/:slug/swipe, /create.
+// Tiny router. Paths: /feed /saved /discover /activity /profile, /r/:slug, /r/:slug/swipe, /create, /owner.
 // Three modes, picked once at start:
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
 export const TABS = ['feed', 'saved', 'discover', 'activity', 'profile']
-const ROUTE_RE = /\/(feed|saved|discover|activity|profile|create|r\/[a-z0-9-]+(?:\/swipe)?)\/?$/
+const ROUTE_RE = /\/(feed|saved|discover|activity|profile|create|owner|r\/[a-z0-9-]+(?:\/swipe)?)\/?$/
 
 export function parse(p) {
   const m = /^\/r\/([a-z0-9-]+)(\/swipe)?$/.exec(p || '')
   if (m) return { rest: m[1], swipe: !!m[2], depth: m[2] ? 2 : 1 }
   if (p === '/create') return { create: true, depth: 1 }
+  if (p === '/owner') return { owner: true, depth: 1 } // OWNER MODE: phone back button closes it
   const t = (p || '').replace(/^\/|\/$/g, '')
   return { tab: TABS.includes(t) ? t : 'feed', depth: 0 }
 }

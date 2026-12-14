@@ -112,6 +112,8 @@ with sync_playwright() as p:
     ok('tab switch back: data-dir=-1, slide-right animations', d2=='-1' and 'tab-out-r' in an and 'tab-in-l' in an and path()=='/feed')
     pg.click('[aria-label=Discover]'); W(400); ok('discover screen', pg.locator('input[aria-label="search dishes"]').count()==1 and path()=='/discover')
     pg.click('[aria-label=Profile]'); W(400); ok('tab-to-tab replaces history (back -> feed)', path()=='/profile')
+    pg.click('[data-testid=owner-entry]'); W(500); ok('owner mode is the /owner route (light theme)', path()=='/owner' and pg.locator('[data-testid=owner-mode]').count()==1 and pg.evaluate("getComputedStyle(document.querySelector('[data-testid=owner-mode]')).backgroundColor")=='rgb(251, 245, 236)')
+    pg.go_back(); W(500); ok('phone back closes owner mode -> /profile', path()=='/profile' and pg.locator('[data-testid=owner-mode]').count()==0)
     pg.go_back(); W(400); ok('phone back from a tab returns to Feed', path()=='/feed' and pg.locator('section.reel').count()>=1)
     pg.click('[aria-label=Discover]'); W(400)
     pg.click('button:has-text("Claim offer")'); ok('offer claimed', pg.locator('text=Offer claimed').count()>=1 and pg.locator('button:has-text("Claimed")').count()==1)
