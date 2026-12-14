@@ -17,12 +17,12 @@ export const Title = ({ children, sub, right }) => (
   </div>)
 // Segmented control: surface track, selected = ink fill with dark text.
 export const Seg = ({ tabs, value, onChange }) => (
-  <div className="flex rounded-full bg-raised card-shadow p-1 mx-4" role="tablist">
-    {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 rounded-full h-10 text-cap font-semibold ${value === id ? 'bg-accent text-white' : 'text-muted'}`}>{label}</button>)}
+  <div className="flex border-b border-line mx-4" role="tablist">
+    {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 h-11 text-ui font-semibold -mb-px border-b-2 ${value === id ? 'border-ink text-ink' : 'border-transparent text-muted'}`}>{label}</button>)}
   </div>
 )
 export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="mx-4 my-3 rounded-lg bg-brown grain text-cream text-center px-6 py-7"><span className="mx-auto w-14 h-14 rounded-full bg-accent grid place-items-center"><Ic size={26} className="text-white" /></span><div className="display text-t3 mt-3 text-cream">{title}</div><p className="text-cap text-cream/75 mt-1">{text}</p>{action}</div>
+  <div className="text-center px-8 py-12"><Ic size={32} className="mx-auto text-muted" strokeWidth={1.6} /><div className="display text-t3 mt-3">{title}</div><p className="text-cap text-muted mt-1">{text}</p>{action}</div>
 )
 // Section header used on every screen: Bricolage 20 + optional action.
 export const Section = ({ title, action, sub, cls = '' }) => (

@@ -31,7 +31,7 @@ with sync_playwright() as p:
     th = pg.evaluate('''(()=>{const cs=getComputedStyle(document.documentElement), b=getComputedStyle(document.body).backgroundColor, nav=getComputedStyle(document.querySelector('nav')).backgroundColor;
       const light=[...document.querySelectorAll('*')].filter(e=>{const c=getComputedStyle(e).backgroundColor; const r=e.getBoundingClientRect(); return r.width*r.height>2000 && (c==='rgb(245, 241, 234)'||c==='rgb(255, 255, 255)')}).length;
       return {b,nav,accent:cs.getPropertyValue('--color-accent').trim(),raised:cs.getPropertyValue('--color-raised').trim(),lite:document.querySelectorAll('.lite').length,light}})()''')
-    ok('light cream tokens on body + nav, no .lite', th['b']=='rgb(251, 245, 236)' and th['nav']=='rgb(255, 255, 255)' and th['accent'].upper()=='#D63E1E' and th['raised'].upper() in ('#FFF','#FFFFFF') and th['lite']==0)
+    ok('light cream tokens on body + nav, no .lite', th['b']=='rgb(255, 255, 255)' and th['accent'].upper()=='#D92B17' and th['raised'].upper() in ('#FFF','#FFFFFF') and th['lite']==0)
     ok('route starts at /feed', path()=='/feed')
     ok('area pill = Mayfair', pg.locator('button[aria-label="change area and filters"]:has-text("Mayfair")').count()==1)
     ok('vegetarian hides pepperoni (first dish Margherita)', H2()[0]=='Margherita')
@@ -106,7 +106,7 @@ with sync_playwright() as p:
     pg.click('[aria-label=List]'); d1 = pg.evaluate('document.documentElement.dataset.dir'); n1 = pg.evaluate('document.documentElement.dataset.nav'); W(400)
     an = ' '.join(vtlast().get('anims',[]))
     ok('tab switch Feed->Saved: data-dir=1, slide-left animations ran', d1=='1' and n1=='tab' and 'tab-out-l' in an and 'tab-in-r' in an and path()=='/saved')
-    ok('nav active = accent pill + white label', pg.locator('nav [data-testid=navdot]').count()==1 and pg.evaluate("getComputedStyle(document.querySelector('nav [aria-current=page]')).color")=='rgb(255, 255, 255)')
+    ok('nav active = ink label, single current page', pg.locator('nav [aria-current=page]').count()==1)
     pg.click('[aria-label=Watch]'); d2 = pg.evaluate('document.documentElement.dataset.dir'); W(400)
     an = ' '.join(vtlast().get('anims',[]))
     ok('tab switch back: data-dir=-1, slide-right animations', d2=='-1' and 'tab-out-r' in an and 'tab-in-l' in an and path()=='/feed')

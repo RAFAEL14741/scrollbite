@@ -16,12 +16,12 @@ export default function Profile() {
   const following = Object.values(s.follows).filter(Boolean).length + Object.values(s.friends).filter(Boolean).length
   const name = s.name.trim(), handle = name ? '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '') : null
   const saveName = () => { set('name', draft.trim().slice(0, 30)); setEditing(false) }
-  const stat = (n, l) => <div><div className="display text-[28px] leading-none tabular-nums text-cream">{n}</div><div className="text-cap text-cream/70 mt-1">{l}</div></div>
+  const stat = (n, l) => <div><div className="display text-[22px] leading-none tabular-nums">{n}</div><div className="text-cap text-muted mt-1">{l}</div></div>
   return (
     <div className="screen pb-10">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center"><span className="display text-t3">You</span><span className="flex gap-2"><button onClick={() => go('activity')} aria-label="notifications" className="icon-btn relative"><Bell size={20} />{unread > 0 && <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[10px] font-bold grid place-items-center">{unread}</span>}</button><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></span></div>
-      <div className="mt-3 px-4 pt-6 pb-6 flex flex-col items-center text-center bg-brown grain text-cream rounded-b-[28px]" data-testid="profile-hero">
-        <span className="rounded-full ring-4 ring-accent card-shadow"><Avatar name={name} color="#D63E1E" cls="w-[92px] h-[92px] text-[38px]" /></span>
+      <div className="mt-3 px-4 pt-6 pb-6 flex flex-col items-center text-center " data-testid="profile-hero">
+        <span className="rounded-full ring-1 ring-line"><Avatar name={name} color="#D63E1E" cls="w-[84px] h-[84px] text-[34px]" /></span>
         <div className="mt-4 grid grid-cols-3 w-full max-w-[300px] text-center">{stat(0, 'Followers')}{stat(following, 'Following')}{stat(s.posts.length, 'Videos')}</div>
       </div>
       <div className="px-4">

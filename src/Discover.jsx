@@ -217,7 +217,7 @@ export default function Discover() {
       </div>
 
       <div className="flex gap-2 overflow-x-auto px-4 mt-3 py-1 hide-scroll">
-        <Pill on={f.deals} onClick={() => flip('deals')} style={{ background: f.deals ? '#1F6B3A' : '#2E8B4F', color: '#fff' }}><Tag size={14} /> Deals</Pill>
+        <Pill on={f.deals} onClick={() => flip('deals')}><Tag size={14} /> Deals</Pill>
         <Pill on={f.fast} onClick={() => flip('fast')}><Clock size={14} /> Under 30 min</Pill>
         <Pill on={f.top} onClick={() => flip('top')}>Top rated</Pill>
         <Pill on={f.price > 0} onClick={() => setF(o => ({ ...o, price: (o.price + 1) % 3 }))}>{priceLbl}</Pill>
@@ -227,7 +227,7 @@ export default function Discover() {
       {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-2 fadein">{DIETS.map(d => <button key={d.id} aria-pressed={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className="chip">{s.diet.includes(d.id) && <Check size={13} />}{d.label}</button>)}</div>}
 
       {!active && (
-        <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-accent text-white p-5 min-h-[168px]" data-testid="offer">
+        <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-brown text-white p-5 min-h-[168px]" data-testid="offer">
           <div className="relative z-10 max-w-[56%]">
             <div className="text-mini font-bold tracking-[.1em] opacity-80">FIRST ORDER</div>
             <div className="display text-[24px] leading-[1.06] mt-1.5">$5 off at {byId[GIFT.placeId].name}</div>

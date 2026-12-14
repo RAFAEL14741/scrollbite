@@ -108,7 +108,7 @@ function Card({ f, active, first }) {
         <div className="mt-1.5 flex items-center text-cap font-semibold text-white/95 pointer-events-none overflow-hidden whitespace-nowrap [text-shadow:0_1px_3px_rgb(0_0_0/.7)] meta-line" data-testid="chips">
           {st.label && <span data-testid="open-state" className="inline-flex items-center gap-1.5">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#4ADE80]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
           {ETA[r.id] && <span className="inline-flex items-center gap-1 max-[340px]:hidden"><Store size={14} aria-hidden />Pickup {ETA[r.id]} min</span>}
-          {deal && <span className="inline-flex items-center gap-1 min-w-0 h-6 px-2 rounded-full bg-leaf text-white font-bold !text-[12px]"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
+          {deal && <span className="inline-flex items-center gap-1 min-w-0 font-bold"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
         </div>
         <div className="mt-3 flex gap-2 items-center">
           {st.open
@@ -163,16 +163,18 @@ function Splash() {
 function Nav({ tab, go }) {
   const { unread } = useActivityFeed()
   const { cartCount } = useApp()
+  const dark = tab === 'feed'
   return (
-    <div style={{ viewTransitionName: 'nav', viewTransitionClass: 'layer', height: 'var(--navfull)' }} className="absolute bottom-0 inset-x-0 z-20 px-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-end pointer-events-none">
-      <nav className="pointer-events-auto w-full h-16 rounded-full bg-raised card-shadow flex items-center justify-between px-2">
+    <div style={{ viewTransitionName: 'nav', viewTransitionClass: 'layer', height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 pb-[env(safe-area-inset-bottom)] border-t ${dark ? 'bg-[#140D09] border-white/10' : 'bg-bg border-line'}`}>
+      <nav className="w-full h-[60px] flex items-stretch">
         {TABS.map(([id, label, Ic]) => {
           const on = tab === id
-          return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative h-12 rounded-full flex items-center justify-center gap-2 text-cap font-bold ${on ? 'px-4 text-white' : 'w-12 text-muted'}`}>
-            {on && <span data-testid="navdot" style={{ viewTransitionName: 'navdot', viewTransitionClass: 'layer' }} className="absolute inset-0 rounded-full bg-accent" />}
-            <span className="relative flex items-center gap-2"><Ic size={22} strokeWidth={on ? 2.3 : 1.9} />{on && label}</span>
-            {id === 'bag' && cartCount > 0 && <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[11px] font-bold grid place-items-center tabular-nums" aria-label={`${cartCount} in bag`}>{cartCount}</span>}
-            {id === 'profile' && unread > 0 && !on && tab !== 'activity' && <span className="absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" aria-label={`${unread} new`} />}
+          return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 ${on ? (dark ? 'text-white' : 'text-ink') : (dark ? 'text-white/55' : 'text-muted')}`}>
+            <span className="relative"><Ic size={24} strokeWidth={on ? 2.4 : 1.6} />
+              {id === 'bag' && cartCount > 0 && <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[11px] font-bold grid place-items-center tabular-nums" aria-label={`${cartCount} in bag`}>{cartCount}</span>}
+              {id === 'profile' && unread > 0 && !on && tab !== 'activity' && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" aria-label={`${unread} new`} />}
+            </span>
+            <span className="text-[11px] font-semibold leading-none">{label}</span>
           </button>
         })}
       </nav>
