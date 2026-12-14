@@ -15,7 +15,7 @@ export default function Create() {
   const ready = placeId && itemId && video
   const post = () => {
     const f = { id: Date.now(), placeId, itemId, by: '@you', video, caption: cap.trim(), verified: !!s.ordered[placeId] }
-    set('posts', p => [f, ...p]); set('cat', r.category); set('hood', 'All'); say('Posted to the feed'); go('home')
+    set('posts', p => [f, ...p]); set('cat', r.category); set('hood', 'All'); say('Posted to the feed'); go('feed')
   }
   const lbl = 'display text-lg font-extrabold mt-5 mb-2'
   return (

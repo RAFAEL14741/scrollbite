@@ -31,3 +31,18 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 
 @keyframes kb { from { transform: scale(1) } to { transform: scale(1.09) translateY(-1.5%) } }
 .kenburns { animation: kb 9s ease-in-out infinite alternate; }
+
+/* light screens (Discover, Activity, Saved, Profile, Friends, Create): remap the dark-theme utility classes */
+.lite { background: #f5f1ea; color: #2a221d; }
+.lite .text-white { color: #2a221d; }
+.lite .text-white\/90, .lite .text-white\/80, .lite .text-white\/70 { color: #4a413a; }
+.lite .text-white\/60, .lite .text-white\/55, .lite .text-white\/50 { color: #7a6f66; }
+.lite .text-white\/45, .lite .text-white\/40, .lite .text-white\/35 { color: #a0958b; }
+.lite .bg-white\/10, .lite .bg-white\/15 { background: #fff; box-shadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 22px rgba(60,40,20,.07); }
+.lite .bg-black\/40 { background: #efe8de; }
+.lite .bg-\[var\(--hot\)\], .lite [style*="gradient"] { color: #fff; }
+.lite input { color: #2a221d; }
+.lite .keep-white { color: #fff; }
+@keyframes dishin { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+.dishin { animation: dishin .26s ease-out; }
+.hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
