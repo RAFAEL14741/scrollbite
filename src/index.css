@@ -3,6 +3,7 @@
 /* ================= DESIGN TOKENS (Comfort Food Light: cream chrome, full-bleed food photos) =================
    bg / surface / raised = depth (no drop shadows; only sheets get one).
    gold = ratings ONLY. open = open-now ONLY. accent = primary actions + unread + active nav dot. */
+@font-face { font-family: 'Bricolage Grotesque Variable'; font-style: normal; font-display: swap; font-weight: 200 800; src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations'); }
 @font-face { font-family: 'Plus Jakarta Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 800; src: url('../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations'); }
 
 @theme static {
@@ -15,6 +16,7 @@
   --color-brown: #3A2418;   /* second main: nav ink, banners, badges */
   --color-leaf: #2E8B4F;    /* bonus: veg, deals, done ticks */
   --color-gold: #E9A100;
+  --color-cream: #FBF4EA;
   --color-open: #15803D;
   --color-line: #2B1D1414;
 
@@ -22,7 +24,7 @@
   --radius-md: 20px;
   --radius-lg: 28px;
 
-  --font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 
   /* Bricolage titles 32/24/20, Inter UI 17/15/13/11 */
@@ -232,3 +234,7 @@ button:not(:disabled):active { scale: .97; }
 @media (prefers-reduced-motion: reduce) { .tagin, .gulp, .shake { animation: none !important } }
 .meta-line > span + span::before { content: '·'; margin: 0 7px; opacity: .8; }
 .meta-line > span { flex-shrink: 0; } .meta-line > span:last-child { flex-shrink: 1; min-width: 0; }
+
+.grain { position: relative; isolation: isolate; }
+.grain::after { content:''; position:absolute; inset:0; z-index:-1; opacity:.07; pointer-events:none; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
+.sticker { transform: rotate(-3deg); box-shadow: 0 2px 0 #3A2418; }

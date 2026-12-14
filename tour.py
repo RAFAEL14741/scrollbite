@@ -78,7 +78,7 @@ with sync_playwright() as p:
     pg.click('[aria-label="share place"]'); ok('rest share sheet', pg.locator('text=Share Slice Brothers').count()==1); pg.click('[role=dialog] button[aria-label=Close]'); W(300)
     pg.locator('.layer [aria-label="add item"]').first.click(); ok('add item -> order bar', pg.locator('button:has-text("Order 1 item")').count()==1)
     pg.click('button:has-text("Order 1 item")'); ok('order sheet from rest', pg.locator('text=Total').count()==1); pg.click('text=Not yet'); W(300)
-    pg.click('text=Swipe the menu'); W(500)
+    pg.click('text=Build a plate'); W(500)
     ok('deck pushed: URL /r/slice/swipe', path()=='/r/slice/swipe' and vtlast().get('nav')=='push')
     chips=lambda: pg.locator('[aria-label="your plate"] [data-chip]').count()
     ok('plate shows picked dish', chips()==1)

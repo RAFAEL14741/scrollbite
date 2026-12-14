@@ -155,7 +155,7 @@ export default function Sheets() {
             <section className="rounded-md bg-raised card-shadow p-4 text-ui space-y-1.5">
               <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums">{money(sub)}</span></div>
               {off > 0 && <div className="flex justify-between text-leaf font-semibold"><span>Deal</span><span className="tabular-nums">−{money(off)}</span></div>}
-              <div className="flex justify-between display text-[20px] pt-1"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
+              <div className="flex justify-between display text-[20px] items-center rounded-md bg-brown text-cream px-3 py-2.5 mt-2"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
               <p className="text-mini text-muted">Same price as ordering direct. You finish on {r.name}'s own page.</p>
             </section>
             <button onClick={() => setSheet({ type: 'order', placeId: pid, items: lines, source: 'cart' })} className="btn btn-primary w-full !justify-between"><span>Checkout</span><span className="tabular-nums">{money(total)}</span></button>

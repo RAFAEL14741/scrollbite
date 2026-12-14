@@ -47,9 +47,9 @@ export default function Restaurant({ r }) {
           <span className="chip !h-9">{r.cuisine}</span>
           <span className="chip !h-9" aria-label={`price level ${priceTag(r.id).length} of 3`}>{priceTag(r.id)}</span>
           {ETA[r.id] && <span className="chip !h-9"><Bike size={15} aria-hidden />{ETA[r.id]} min</span>}
-          <span data-testid="rest-open" className="chip !h-9">{st.open && <span className="w-2 h-2 rounded-full bg-open" />}{st.open ? st.label : `Opens ${st.opens}`}</span>
+          <span data-testid="rest-open" className={`chip !h-9 ${st.open ? '!bg-leaf !text-white' : ''}`}>{st.open && <span className="w-2 h-2 rounded-full bg-white" />}{st.open ? st.label : `Opens ${st.opens}`}</span>
         </div>
-        <button onClick={() => setSwipe(true)} className="btn btn-primary w-full mt-4"><Hand size={19} /> Swipe the menu</button>
+        <button onClick={() => setSwipe(true)} className="btn w-full mt-4 h-[52px] bg-brown text-cream font-extrabold text-[17px] grain"><Hand size={19} /> Build a plate</button>
         {!st.open && <div className="mt-3 rounded-md bg-surface px-4 py-3 text-cap flex gap-2.5"><Clock size={17} className="shrink-0 mt-px text-muted" /><span>Closed right now. You can still swipe the menu and pick dishes, then {r.cta === 'Book' ? 'book' : 'order'} after {st.opens}.</span></div>}
         {friends.length > 0 && (
           <div className="mt-4 flex items-center gap-3" data-testid="friends-here">

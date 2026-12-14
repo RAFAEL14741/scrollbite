@@ -107,7 +107,7 @@ function Card({ f, active, first }) {
         <div className="mt-1.5 flex items-center text-cap font-semibold text-white/95 pointer-events-none overflow-hidden whitespace-nowrap [text-shadow:0_1px_3px_rgb(0_0_0/.7)] meta-line" data-testid="chips">
           {st.label && <span data-testid="open-state" className="inline-flex items-center gap-1.5">{st.open ? <><span className="w-2 h-2 rounded-full bg-[#4ADE80]" aria-hidden />{st.label.replace(/^Open until /, 'Open till ')}</> : <><Clock size={13} aria-hidden />Opens {st.opens}</>}</span>}
           {ETA[r.id] && <span className="inline-flex items-center gap-1 max-[340px]:hidden"><Bike size={14} aria-hidden />{ETA[r.id]} min</span>}
-          {deal && <span className="inline-flex items-center gap-1 min-w-0 text-[#9BF3B8]"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
+          {deal && <span className="inline-flex items-center gap-1 min-w-0 h-6 px-2 rounded-full bg-leaf text-white font-bold !text-[12px]"><Tag size={13} className="shrink-0" aria-hidden /><span className="truncate">{deal.short || deal.label}</span></span>}
         </div>
         <div className="mt-3 flex gap-2 items-center">
           {st.open

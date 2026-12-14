@@ -41,8 +41,8 @@ export default function Saved() {
       </ul>
       {trending.length > 0 && <section className="mt-8">
         <Section title="Worth saving" />
-        <div className="flex gap-3 overflow-x-auto px-4 mt-3 hide-scroll">{trending.map(d => { const r = byId[d.placeId]; return (
-          <div key={d.id} className="shrink-0 w-[168px] rounded-md bg-raised card-shadow p-2.5" data-testid="trend-card">
+        <div className="grid grid-cols-2 gap-3 px-4 mt-3">{trending.map(d => { const r = byId[d.placeId]; return (
+          <div key={d.id} className="min-w-0 rounded-md bg-raised card-shadow p-2.5" data-testid="trend-card">
             <div className="h-[104px] relative rounded-sm overflow-hidden"><DishArt mini iid={d.id} />
               <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-brown text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>
               <button aria-label="trend save" onClick={() => saveDish(d)} className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full grid place-items-center" style={{ background: 'rgb(255 255 255 / .95)' }}><Bookmark size={16} /></button></div>

@@ -217,7 +217,7 @@ export default function Discover() {
       </div>
 
       <div className="flex gap-2 overflow-x-auto px-4 mt-3 py-1 hide-scroll">
-        <Pill on={f.deals} onClick={() => flip('deals')}><Tag size={14} /> Deals</Pill>
+        <Pill on={f.deals} onClick={() => flip('deals')} style={{ background: f.deals ? '#1F6B3A' : '#2E8B4F', color: '#fff' }}><Tag size={14} /> Deals</Pill>
         <Pill on={f.fast} onClick={() => flip('fast')}><Clock size={14} /> Under 30 min</Pill>
         <Pill on={f.top} onClick={() => flip('top')}>Top rated</Pill>
         <Pill on={f.price > 0} onClick={() => setF(o => ({ ...o, price: (o.price + 1) % 3 }))}>{priceLbl}</Pill>
@@ -256,9 +256,9 @@ export default function Discover() {
             <div className="stagger">{results.map(d => <DishRow key={d.id} d={d} />)}</div>)}
         </div>
       ) : (<>
-        <section className="mt-7">
-          <Section title="This week in Philly" />
-          <div className="mt-3 flex gap-3 overflow-x-auto px-4 hide-scroll snap-x snap-mandatory scroll-px-4" data-testid="hero-rail">{heroes.map((d, i) => <HeroCard key={d.id} d={d} n={i + 1} />)}</div>
+        <section className="mt-7 bg-brown grain py-6" data-testid="week-band">
+          <div className="px-4 flex items-end justify-between"><h2 className="display text-t2 text-cream">This week in Philly</h2><span className="text-cap font-bold text-gold">Top 10 ordered</span></div>
+          <div className="mt-4 flex gap-3 overflow-x-auto px-4 hide-scroll snap-x snap-mandatory scroll-px-4" data-testid="hero-rail">{heroes.map((d, i) => <HeroCard key={d.id} d={d} n={i + 1} />)}</div>
         </section>
 
         <section className="mt-8" data-testid="collections">
