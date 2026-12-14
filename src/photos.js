@@ -1,91 +1,84 @@
-import acai_1 from './photos/acai_1.webp'
-import acai_2 from './photos/acai_2.webp'
-import acai_6 from './photos/acai_6.webp'
-import burger_1 from './photos/burger_1.webp'
-import burger_3 from './photos/burger_3.webp'
-import burger_4 from './photos/burger_4.webp'
-import cocktail_1 from './photos/cocktail_1.webp'
-import cocktail_2 from './photos/cocktail_2.webp'
-import cocktail_6 from './photos/cocktail_6.webp'
-import coffee_1 from './photos/coffee_1.webp'
-import coffee_2 from './photos/coffee_2.webp'
-import coffee_5 from './photos/coffee_5.webp'
-import coxinha_3 from './photos/coxinha_3.webp'
-import drink_1 from './photos/drink_1.webp'
-import edamame_4 from './photos/edamame_4.webp'
-import feijoada_4 from './photos/feijoada_4.webp'
-import fries_1 from './photos/fries_1.webp'
-import fries_5 from './photos/fries_5.webp'
-import fries_6 from './photos/fries_6.webp'
-import gyoza_1 from './photos/gyoza_1.webp'
-import icedtea_1 from './photos/icedtea_1.webp'
-import mozz_2 from './photos/mozz_2.webp'
-import paodequeijo_1 from './photos/paodequeijo_1.webp'
-import pastel_2 from './photos/pastel_2.webp'
-import pastry_3 from './photos/pastry_3.webp'
-import pastry_6 from './photos/pastry_6.webp'
-import pizza_1 from './photos/pizza_1.webp'
-import pizza_5 from './photos/pizza_5.webp'
-import pizza_6 from './photos/pizza_6.webp'
-import plate_6 from './photos/plate_6.webp'
-import pretzel_2 from './photos/pretzel_2.webp'
-import pretzel_3 from './photos/pretzel_3.webp'
-import scissors_1 from './photos/scissors_1.webp'
-import scissors_4 from './photos/scissors_4.webp'
-import scissors_5 from './photos/scissors_5.webp'
-import scissors_6 from './photos/scissors_6.webp'
-import shake_1 from './photos/shake_1.webp'
-import soda_1 from './photos/soda_1.webp'
-import sushi_1 from './photos/sushi_1.webp'
-import sushi_5 from './photos/sushi_5.webp'
-import sushi_6 from './photos/sushi_6.webp'
-import wings_1 from './photos/wings_1.webp'
-import wings_2 from './photos/wings_2.webp'
-
-export const PHOTO = {
-  s1: pizza_5,
-  s2: pizza_6,
-  s3: pizza_1,
-  s4: pretzel_3,
-  s5: mozz_2,
-  s6: drink_1,
-  g1: burger_3,
-  g2: burger_1,
-  g3: burger_4,
-  g4: fries_1,
-  g5: fries_5,
-  g6: shake_1,
-  a1: sushi_5,
-  a2: sushi_1,
-  a3: sushi_6,
-  a4: edamame_4,
-  a5: gyoza_1,
-  a6: icedtea_1,
-  t1: acai_1,
-  t2: acai_6,
-  t3: acai_2,
-  t4: coxinha_3,
-  t5: paodequeijo_1,
-  t6: soda_1,
-  v1: plate_6,
-  v2: wings_2,
-  v3: feijoada_4,
-  v4: pastel_2,
-  v5: fries_6,
-  v6: soda_1,
-  b1: coffee_2,
-  b2: coffee_5,
-  b3: coffee_1,
-  b4: pastry_3,
-  b5: pastry_6,
-  r1: cocktail_6,
-  r2: cocktail_1,
-  r3: cocktail_2,
-  r4: wings_1,
-  r5: pretzel_2,
-  f1: scissors_4,
-  f2: scissors_1,
-  f3: scissors_6,
-  f4: scissors_5,
-  f5: scissors_5,
-}
+// Photos (Unsplash license). Each dish has one photo; names in data.js are written to match it.
+// PHOTO = full size (540x720) for feed/cards, THUMB = 160px for chips, circles and list rows.
+import s1 from './photos/pizza_meat.webp'
+import s1t from './photos/t/pizza_meat.webp'
+import s2 from './photos/pizza_margherita.webp'
+import s2t from './photos/t/pizza_margherita.webp'
+import s3 from './photos/pizza_cheese.webp'
+import s3t from './photos/t/pizza_cheese.webp'
+import s4 from './photos/pretzel_soft.webp'
+import s4t from './photos/t/pretzel_soft.webp'
+import s5 from './photos/mozz_sticks.webp'
+import s5t from './photos/t/mozz_sticks.webp'
+import s6 from './photos/lemonade.webp'
+import s6t from './photos/t/lemonade.webp'
+import g1 from './photos/burger_smash.webp'
+import g1t from './photos/t/burger_smash.webp'
+import g2 from './photos/burger_deluxe.webp'
+import g2t from './photos/t/burger_deluxe.webp'
+import g3 from './photos/burger_sesame.webp'
+import g3t from './photos/t/burger_sesame.webp'
+import g4 from './photos/fries_basket.webp'
+import g4t from './photos/t/fries_basket.webp'
+import g6 from './photos/shake_cookies.webp'
+import g6t from './photos/t/shake_cookies.webp'
+import a1 from './photos/sushi_salmon.webp'
+import a1t from './photos/t/sushi_salmon.webp'
+import a2 from './photos/sushi_avocado.webp'
+import a2t from './photos/t/sushi_avocado.webp'
+import a3 from './photos/sushi_platter.webp'
+import a3t from './photos/t/sushi_platter.webp'
+import a4 from './photos/edamame.webp'
+import a4t from './photos/t/edamame.webp'
+import a5 from './photos/gyoza.webp'
+import a5t from './photos/t/gyoza.webp'
+import a6 from './photos/iced_tea.webp'
+import a6t from './photos/t/iced_tea.webp'
+import t1 from './photos/bowl_acai.webp'
+import t1t from './photos/t/bowl_acai.webp'
+import t2 from './photos/bowl_granola.webp'
+import t2t from './photos/t/bowl_granola.webp'
+import t3 from './photos/bowl_berry.webp'
+import t3t from './photos/t/bowl_berry.webp'
+import v1 from './photos/steak_plate.webp'
+import v1t from './photos/t/steak_plate.webp'
+import v2 from './photos/wings_bbq.webp'
+import v2t from './photos/t/wings_bbq.webp'
+import v3 from './photos/chili.webp'
+import v3t from './photos/t/chili.webp'
+import v4 from './photos/empanadas.webp'
+import v4t from './photos/t/empanadas.webp'
+import v7 from './photos/croquettes.webp'
+import v7t from './photos/t/croquettes.webp'
+import v5 from './photos/fries_handcut.webp'
+import v5t from './photos/t/fries_handcut.webp'
+import v6 from './photos/cola.webp'
+import v6t from './photos/t/cola.webp'
+import b1 from './photos/latte_brown.webp'
+import b1t from './photos/t/latte_brown.webp'
+import b2 from './photos/espresso.webp'
+import b2t from './photos/t/espresso.webp'
+import b3 from './photos/latte_oat.webp'
+import b3t from './photos/t/latte_oat.webp'
+import b4 from './photos/croissant.webp'
+import b4t from './photos/t/croissant.webp'
+import b5 from './photos/cheese_bites.webp'
+import b5t from './photos/t/cheese_bites.webp'
+import r1 from './photos/old_fashioned.webp'
+import r1t from './photos/t/old_fashioned.webp'
+import r2 from './photos/paloma.webp'
+import r2t from './photos/t/paloma.webp'
+import r3 from './photos/margarita.webp'
+import r3t from './photos/t/margarita.webp'
+import r4 from './photos/wings_buffalo.webp'
+import r4t from './photos/t/wings_buffalo.webp'
+import r5 from './photos/pretzels_bar.webp'
+import r5t from './photos/t/pretzels_bar.webp'
+import f1 from './photos/cut_scissor.webp'
+import f1t from './photos/t/cut_scissor.webp'
+import f2 from './photos/cut_longtop.webp'
+import f2t from './photos/t/cut_longtop.webp'
+import f4 from './photos/beard_trim.webp'
+import f4t from './photos/t/beard_trim.webp'
+export const PHOTO = { s1, s2, s3, s4, s5, s6, g1, g2, g3, g4, g6, a1, a2, a3, a4, a5, a6, t1, t2, t3, v1, v2, v3, v4, v7, v5, v6, b1, b2, b3, b4, b5, r1, r2, r3, r4, r5, f1, f2, f4 }
+export const THUMB = { s1: s1t, s2: s2t, s3: s3t, s4: s4t, s5: s5t, s6: s6t, g1: g1t, g2: g2t, g3: g3t, g4: g4t, g6: g6t, a1: a1t, a2: a2t, a3: a3t, a4: a4t, a5: a5t, a6: a6t, t1: t1t, t2: t2t, t3: t3t, v1: v1t, v2: v2t, v3: v3t, v4: v4t, v7: v7t, v5: v5t, v6: v6t, b1: b1t, b2: b2t, b3: b3t, b4: b4t, b5: b5t, r1: r1t, r2: r2t, r3: r3t, r4: r4t, r5: r5t, f1: f1t, f2: f2t, f4: f4t }

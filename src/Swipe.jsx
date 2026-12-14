@@ -19,22 +19,22 @@ function useCount(v) {
   return d
 }
 
-const Chip = ({ m, r, size = 36, z, overlap, setRef }) => (
+const Chip = ({ m, size = 36, z, overlap, setRef }) => (
   <div ref={setRef} data-chip={m.id} className="chip rounded-full overflow-hidden shrink-0" style={{ width: size, height: size, zIndex: z, marginLeft: overlap || 0 }}>
-    <DishArt mini kind={m.kind} iid={m.id} colors={r.bg} />
+    <DishArt thumb iid={m.id} />
   </div>
 )
 
-function BigPlate({ mine, r, total }) {
+function BigPlate({ mine, total }) {
   const n = mine.length, ring = n > 8 ? 7 : n, big = n <= 4, size = n === 1 ? 112 : big ? 76 : 60, R = big ? 80 : 86
   return (
     <div className="bigplate relative mx-auto mt-4 w-[272px] h-[272px] rounded-full">
       <div className="absolute inset-[18px] rounded-full bigplate-well" />
-      {n === 0 && <div className="absolute inset-0 grid place-items-center text-center text-white/45 text-sm px-16">Nothing yum yet. Try another category.</div>}
-      {n === 1 && <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rise-in"><Chip m={mine[0]} r={r} size={size} /></div>}
+      {n === 0 && <div className="absolute inset-0 grid place-items-center text-center text-white/45 text-sm px-16">Nothing on your plate yet. Try another category.</div>}
+      {n === 1 && <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rise-in"><Chip m={mine[0]} size={size} /></div>}
       {n > 1 && mine.slice(0, ring).map((m, k) => {
         const a = -Math.PI / 2 + (k / (ring + (n > 8 ? 1 : 0))) * Math.PI * 2
-        return <div key={m.id} className="absolute rise-in" style={{ left: 136 + Math.cos(a) * R - size / 2, top: 136 + Math.sin(a) * R - size / 2, animationDelay: `${k * 45}ms` }}><Chip m={m} r={r} size={size} /></div>
+        return <div key={m.id} className="absolute rise-in" style={{ left: 136 + Math.cos(a) * R - size / 2, top: 136 + Math.sin(a) * R - size / 2, animationDelay: `${k * 45}ms` }}><Chip m={m} size={size} /></div>
       })}
       {n > 8 && (() => { const a = -Math.PI / 2 + (7 / 8) * Math.PI * 2; return <div className="absolute chip rounded-full grid place-items-center bg-[#2a231d] text-sm font-extrabold" style={{ width: size, height: size, left: 136 + Math.cos(a) * R - size / 2, top: 136 + Math.sin(a) * R - size / 2 }}>+{n - 7}</div> })()}
       {n > 1 && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className="text-center"><div className="display text-[28px] font-extrabold text-[var(--gold)] leading-none tabular-nums">${total}</div><div className="text-[10px] uppercase tracking-[.18em] text-white/50 mt-1">{n} dishes</div></div></div>}
@@ -119,7 +119,7 @@ export default function Swipe({ r }) {
 
   const down = e => { if (busy.current) return; start.current = e.clientX; e.currentTarget.setPointerCapture?.(e.pointerId) }
   const move = e => { if (start.current != null) setDx(e.clientX - start.current) }
-  const up = () => { if (start.current == null) return; const d = dx; Math.abs(d) > 90 ? decide(d > 0 ? 1 : -1) : setDx(0); start.current = null }
+  const up = () => { if (start.current == null) return; const d = dx; if (Math.abs(d) > 90) decide(d > 0 ? 1 : -1); else setDx(0); start.current = null }
 
   const sig = mine.map(m => m.id).join(',')
   const added = n > 0 && addedSig === sig
@@ -128,22 +128,22 @@ export default function Swipe({ r }) {
   return (
     <div ref={rootRef} className="absolute inset-0 z-40 bg-[#0d0b09] slideup flex flex-col overflow-hidden">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
-        <button onClick={onClose} className="w-10 h-10 grid place-items-center rounded-full bg-white/10" aria-label="back"><ArrowLeft size={22} /></button>
+        <button onClick={onClose} className="w-10 h-10 grid place-items-center rounded-full bg-white/10" aria-label="Back to menu"><ArrowLeft size={22} /></button>
         <div className="text-center"><div className="display font-extrabold">{r.name}</div><div className="text-[11px] text-white/60">{done ? 'your plate' : 'swipe the menu'}</div></div>
         <div className="w-10" />
       </div>
       <div className="flex gap-2 px-4 mt-3 overflow-x-auto hide-scroll">
-        {cats.map(c => <button key={c} onClick={() => setCat(c)} className={`text-xs font-semibold px-3 py-1.5 rounded-full whitespace-nowrap ${cat === c ? 'bg-[var(--cream)] text-black' : 'bg-white/10 text-white/80'}`}>{c}</button>)}
+        {cats.map(c => <button key={c} onClick={() => setCat(c)} className={`text-[13px] font-semibold px-4 min-h-10 rounded-full whitespace-nowrap ${cat === c ? 'bg-[var(--cream)] text-black' : 'bg-white/10 text-white/80'}`}>{c}</button>)}
       </div>
 
       {!done ? (
         <>
           <div className="relative flex-1 mx-5 mt-4 mb-3">
-            {items[i + 1] && <div className="absolute inset-0 rounded-3xl overflow-hidden scale-[.94] opacity-70"><DishArt mini kind={items[i + 1].kind} iid={items[i + 1].id} colors={r.bg} /></div>}
+            {items[i + 1] && <div className="absolute inset-0 rounded-3xl overflow-hidden scale-[.94] opacity-70"><DishArt mini iid={items[i + 1].id} /></div>}
             <div ref={cardRef} key={items[i].id} className="absolute inset-0 rounded-3xl overflow-hidden shadow-2xl bg-black select-none"
               style={{ touchAction: 'none', cursor: 'grab', opacity: ghosting ? 0 : 1, transform: ghosting ? 'none' : `translateX(${off}px) rotate(${off / 18}deg)`, transition: start.current != null || ghosting ? 'none' : 'transform .23s ease-out' }}
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-              <DishArt mini kind={items[i].kind} iid={items[i].id} colors={r.bg} />
+              <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
               <div className="absolute top-5 left-5 text-3xl display font-extrabold text-emerald-400 border-4 border-emerald-400 rounded-xl px-3 -rotate-12" style={{ opacity: Math.max(0, Math.min(1, dx / 90)) }}>YUM</div>
               <div className="absolute top-5 right-5 text-3xl display font-extrabold text-red-400 border-4 border-red-400 rounded-xl px-3 rotate-12" style={{ opacity: Math.max(0, Math.min(1, -dx / 90)) }}>NOPE</div>
@@ -161,7 +161,7 @@ export default function Swipe({ r }) {
           <div className="plate relative mx-4 mb-3 h-[74px] shrink-0 rounded-[50%] flex items-center pl-10 pr-11" aria-label="your plate">
             <div ref={glowRef} className="plate-glow" />
             <div className="flex items-center">
-              {shown.map((m, k) => <Chip key={m.id} m={m} r={r} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
+              {shown.map((m, k) => <Chip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
               <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-[11px] font-extrabold ${n > MAXCHIPS ? 'chip bg-[#2c241d] text-white/85' : n === 0 ? 'border border-dashed border-white/25' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
             </div>
             {n === 0
@@ -170,8 +170,8 @@ export default function Swipe({ r }) {
           </div>
 
           <div className="flex items-center justify-center gap-8 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-white/10 grid place-items-center text-red-400 active:scale-90 transition" aria-label="skip"><X size={30} /></button>
-            <button onClick={() => decide(1)} className="w-20 h-20 rounded-full bg-[var(--hot)] grid place-items-center active:scale-90 transition shadow-lg" aria-label="yum"><Heart size={36} fill="currentColor" /></button>
+            <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-white/10 grid place-items-center text-red-400" aria-label="skip"><X size={30} /></button>
+            <button onClick={() => decide(1)} className={`w-20 h-20 rounded-full bg-[var(--hot)] grid place-items-center shadow-lg ${i === 0 && !fly ? 'pulse' : ''}`} aria-label="yum"><Heart size={36} fill="currentColor" /></button>
             <div className="w-16 text-center text-xs text-white/50 tabular-nums">{i + 1}/{items.length}</div>
           </div>
         </>
@@ -179,20 +179,20 @@ export default function Swipe({ r }) {
         <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-5 pb-8">
           <h3 className="display text-2xl font-extrabold text-center">Finish your plate</h3>
           <p className="text-sm text-white/55 text-center mt-0.5">{n ? 'Remove anything you are not feeling.' : 'Your plate is empty.'}</p>
-          <BigPlate mine={mine} r={r} total={total} />
+          <BigPlate mine={mine} total={total} />
           <div className="mt-5 space-y-2">
             {mine.map(m => (
               <div key={m.id} className="flex items-center gap-3 rounded-2xl p-2 bg-white/[.07] border border-white/[.06]">
-                <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 chip"><DishArt mini kind={m.kind} iid={m.id} colors={r.bg} /></div>
+                <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 chip"><DishArt thumb iid={m.id} /></div>
                 <div className="flex-1 min-w-0"><div className="font-semibold truncate">{m.name}</div><div className="text-xs text-white/50">{m.cat}</div></div>
                 <div className="font-bold tabular-nums">${m.price}</div>
-                <button onClick={() => setPicks(p => ({ ...p, [r.id]: p[r.id].filter(x => x !== m.id) }))} className="text-white/45 w-9 h-9 grid place-items-center rounded-full" aria-label="remove from plate"><X size={18} /></button>
+                <button onClick={() => setPicks(p => ({ ...p, [r.id]: p[r.id].filter(x => x !== m.id) }))} className="text-white/60 w-10 h-10 grid place-items-center rounded-full" aria-label="remove from plate"><X size={18} /></button>
               </div>
             ))}
           </div>
           {n > 0 && (added
             ? <button onClick={() => setSheet({ type: 'cart' })} className="mt-5 w-full rounded-2xl py-4 font-extrabold display text-lg flex items-center justify-center gap-2 bg-white/10 border border-emerald-400/40 text-emerald-300">On your plate ✓ · View cart</button>
-            : <button onClick={() => { addMany(r.id, mine); setAddedSig(sig) }} className="mt-5 w-full rounded-2xl py-4 font-extrabold display text-lg flex items-center justify-center gap-2 shadow-[0_12px_30px_-8px_rgba(255,90,44,.6)]" style={{ background: 'linear-gradient(90deg, var(--hot), #ff8a2c)' }}><ShoppingBasket size={20} /> Add all to cart · ${total}</button>)}
+            : <button onClick={() => { addMany(r.id, mine); setAddedSig(sig) }} className="mt-5 w-full rounded-2xl py-4 font-extrabold display text-lg flex items-center justify-center gap-2 bg-[var(--hot)] text-white"><ShoppingBasket size={20} /> Add all to cart · ${total}</button>)}
           <button onClick={() => { setI(0); setCat('All') }} className="mt-3 w-full rounded-2xl py-3.5 bg-white/[.06] font-semibold text-white/80">Swipe again</button>
         </div>
       )}

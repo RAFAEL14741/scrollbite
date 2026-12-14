@@ -1,5 +1,6 @@
-// Seed data. Swap `video` (feed) for a real clip URL and the card plays it instead of the code-drawn art.
-// `orderUrl` = the restaurant's OWN ordering page (referral link).
+// Demo seed data. Every place, person, rating and order count here is made up.
+// Each dish name and description is written to match its photo (see photos.js).
+// `orderUrl` = the place's OWN ordering page (referral link).
 export const CATEGORIES = [
   { id: 'food', label: 'Food' },
   { id: 'cafes', label: 'Cafes' },
@@ -7,63 +8,73 @@ export const CATEGORIES = [
   { id: 'salons', label: 'Salons' },
 ]
 
-const m = (id, name, price, cat, kind, orders, desc) => ({ id, name, price, cat, kind, orders, desc })
+const m = (id, name, price, cat, orders, desc) => ({ id, name, price, cat, orders, desc })
 
-const BASE = [
-  { id: 'slice', name: 'Slice Brothers', hood: 'Mayfair', cuisine: 'Pizza', rating: 4.8, orders: 312, hours: '11am – 11pm', orderUrl: 'https://example.com/slice-brothers', bg: ['#3a0f08', '#ff5a2c'], tags: ['wood-fired', 'late night'],
-    menu: [m('s1','Hot honey pepperoni',18,'Pizza','pizza',212,'Cup-and-char pepperoni, hot honey drizzle'), m('s2','Margherita',15,'Pizza','pizza',140,'San Marzano, fresh mozz, basil'), m('s3','White pie',17,'Pizza','pizza',88,'Ricotta, garlic, mozzarella'), m('s4','Garlic knots',7,'Sides','fries',131,'Six knots, parmesan, marinara'), m('s5','Fried mozzarella',9,'Sides','fries',64,'Crispy, with marinara'), m('s6','Fresh lemonade',4,'Drinks','drink',77,'Squeezed daily')] },
-  { id: 'griddle', name: 'Griddle & Co', hood: 'Fox Chase', cuisine: 'Burgers', rating: 4.7, orders: 204, hours: '11am – 10pm', orderUrl: 'https://example.com/griddle', bg: ['#2a1606', '#e8891a'], tags: ['smash', 'fries'],
-    menu: [m('g1','Double smash burger',14,'Burgers','burger',190,'Two smashed patties, American, pickles'), m('g2','Spicy chicken sandwich',13,'Burgers','burger',102,'Crispy thigh, hot oil, slaw'), m('g3','Veggie smash',12,'Burgers','burger',41,'Black bean patty, avocado'), m('g4','Truffle fries',8,'Sides','fries',166,'Parmesan, truffle salt'), m('g5','Loaded fries',10,'Sides','fries',90,'Cheese, bacon, scallion'), m('g6','Vanilla shake',7,'Drinks','drink',58,'Thick, real ice cream')] },
-  { id: 'sa', name: 'SA Sushi', hood: 'Northeast Philly', cuisine: 'Sushi', rating: 4.6, orders: 158, hours: '12pm – 9:30pm', orderUrl: 'https://example.com/sa-sushi', bg: ['#06222a', '#18a999'], tags: ['fresh', 'lunch'],
-    menu: [m('a1','Dragon roll (8 pc)',15,'Rolls','sushi',120,'Eel, avocado, sweet soy'), m('a2','Spicy tuna roll',12,'Rolls','sushi',98,'Tuna, sriracha mayo, cucumber'), m('a3','Rainbow roll',16,'Rolls','sushi',72,'Assorted fish over a California roll'), m('a4','Edamame',6,'Starters','plate',55,'Sea salt'), m('a5','Gyoza (6 pc)',8,'Starters','plate',49,'Pan-fried pork'), m('a6','Iced green tea',4,'Drinks','drink',33,'Unsweetened')] },
-  { id: 'tropical', name: 'Tropical Bowl', hood: 'Frankford', cuisine: 'Brazilian', rating: 4.9, orders: 97, hours: '9am – 7pm', orderUrl: 'https://example.com/tropical', bg: ['#1e0a2e', '#a23bd1'], tags: ['brazilian', 'healthy'],
-    menu: [m('t1','Açaí bowl with granola',12,'Bowls','acai',80,'Açaí, banana, strawberry, granola'), m('t2','Pitaya bowl',13,'Bowls','acai',35,'Dragon fruit base, mango, coconut'), m('t3','Protein açaí',15,'Bowls','acai',29,'Whey, peanut butter, oats'), m('t4','Coxinha (3 pc)',5,'Snacks','plate',66,'Shredded chicken, catupiry'), m('t5','Pão de queijo (6 pc)',5,'Snacks','plate',51,'Warm cheese bread'), m('t6','Guaraná',3,'Drinks','drink',60,'Brazilian soda')] },
-  { id: 'vila', name: 'Churrasco da Vila', hood: 'Northeast Philly', cuisine: 'Brazilian', rating: 4.8, orders: 271, hours: '12pm – 10pm', orderUrl: 'https://example.com/churrasco', bg: ['#2b0d0d', '#c0392b'], tags: ['brazilian', 'dinner'],
-    menu: [m('v1','Picanha plate, rice + farofa',22,'Plates','plate',201,'Grilled picanha, rice, beans, farofa'), m('v2','Frango grelhado',17,'Plates','plate',96,'Grilled chicken, rice, vinagrete'), m('v3','Feijoada',19,'Plates','plate',74,'Black bean stew, sausage, pork'), m('v4','Pastel (2 pc)',6,'Snacks','plate',88,'Crispy pastry, beef or cheese'), m('v5','Fried yuca',5,'Sides','fries',61,'Crispy, garlic aioli'), m('v6','Guaraná',3,'Drinks','drink',70,'Brazilian soda')] },
+const PLACES = [
+  { id: 'slice', name: 'Slice Brothers', hood: 'Mayfair', cuisine: 'Pizza', rating: 4.8, hours: '11am – 11pm', tags: ['brick oven', 'late night'],
+    menu: [m('s1', 'Meat lovers pizza', 18, 'Pizza', 212, 'Pepperoni, salami and ham on a thin crust'), m('s2', 'Margherita', 15, 'Pizza', 140, 'Tomato, fresh mozzarella, basil, charred crust'), m('s3', 'Plain cheese pie', 14, 'Pizza', 118, 'Red sauce, mozzarella, baked until it blisters'), m('s4', 'Soft pretzel', 4, 'Sides', 131, 'Big twist, coarse salt, baked fresh'), m('s5', 'Mozzarella sticks', 9, 'Sides', 64, 'Six sticks, side of marinara'), m('s6', 'Fresh lemonade', 4, 'Drinks', 77, 'Squeezed daily')] },
+  { id: 'griddle', name: 'Griddle & Co', hood: 'Fox Chase', cuisine: 'Burgers', rating: 4.7, hours: '11am – 10pm', tags: ['smash burgers', 'shakes'],
+    menu: [m('g1', 'Double smash burger', 14, 'Burgers', 190, 'Two smashed patties, American cheese, pickles'), m('g2', 'Deluxe double cheeseburger', 15, 'Burgers', 102, 'Two patties, cheddar, lettuce, tomato, onion, house sauce'), m('g3', 'Sesame cheeseburger', 13, 'Burgers', 41, 'Double patty, cheddar, lettuce, tomato, sesame bun'), m('g4', 'Basket fries', 5, 'Sides', 166, 'Thin cut, sea salt'), m('g6', 'Cookies & cream shake', 7, 'Drinks', 58, 'Chocolate, crushed cookies, whipped cream')] },
+  { id: 'sushilane', name: 'Sushi Lane', hood: 'Rhawnhurst', cuisine: 'Sushi', rating: 4.6, hours: '12pm – 9:30pm', tags: ['fresh fish', 'lunch'],
+    menu: [m('a1', 'Salmon lover roll (8 pc)', 15, 'Rolls', 120, 'Salmon inside and on top, scallion'), m('a2', 'Salmon avocado roll', 12, 'Rolls', 98, 'Salmon, avocado, sesame'), m('a3', 'Sushi platter for two', 38, 'Rolls', 72, 'Salmon rolls, avocado maki, ginger, wasabi'), m('a4', 'Edamame', 6, 'Starters', 55, 'Steamed, sea salt'), m('a5', 'Gyoza (6 pc)', 8, 'Starters', 49, 'Pan-fried pork dumplings'), m('a6', 'Iced black tea', 4, 'Drinks', 33, 'Unsweetened, fresh lime')] },
+  { id: 'bowls', name: 'Good Day Bowls', hood: 'Frankford', cuisine: 'Bowls', rating: 4.9, hours: '8am – 6pm', tags: ['acai', 'healthy'],
+    menu: [m('t1', 'Acai bowl', 12, 'Bowls', 80, 'Acai, banana, strawberries, blueberries, granola'), m('t2', 'Granola crunch bowl', 13, 'Bowls', 35, 'Acai base, granola, coconut, banana, berries'), m('t3', 'Mixed berry bowl', 13, 'Bowls', 29, 'Acai, blackberries, blueberries, strawberries, banana')] },
+  { id: 'grill', name: 'Copper Pan Grill', hood: 'Holmesburg', cuisine: 'American grill', rating: 4.8, hours: '12pm – 10pm', tags: ['steak', 'dinner'],
+    menu: [m('v1', 'Sliced steak plate', 24, 'Plates', 201, 'Grilled steak, sliced, with roast potatoes'), m('v2', 'Honey BBQ wings', 13, 'Plates', 96, 'Sticky glaze, side of ranch'), m('v3', 'Beef & bean chili', 11, 'Plates', 74, 'Slow-cooked beef, beans, peppers'), m('v4', 'Crispy beef croquettes (2)', 7, 'Snacks', 88, 'Crispy fried pastry, seasoned beef'), m('v7', 'Chicken croquettes (3)', 8, 'Snacks', 52, 'Crispy, with red cabbage slaw'), m('v5', 'Hand-cut fries', 5, 'Sides', 61, 'Thick cut, extra crispy'), m('v6', 'Fountain cola', 3, 'Drinks', 70, 'Over ice, with lime')] },
 ]
 
 const EXTRA = [
-  { id: 'brew', name: 'Brew Brothers', hood: 'Frankford', cuisine: 'Coffee', category: 'cafes', rating: 4.9, orders: 143, hours: '7am – 6pm', orderUrl: 'https://example.com/brew', bg: ['#24130a', '#c98a4b'], tags: ['espresso', 'pastries'],
-    menu: [m('b1','Brown sugar latte',6,'Coffee','coffee',96,'Double shot, brown sugar, oat milk'), m('b2','Cold brew',5,'Coffee','coffee',71,'Steeped 18 hours'), m('b3','Matcha latte',6,'Coffee','coffee',44,'Ceremonial matcha'), m('b4','Butter croissant',4,'Pastries','pastry',120,'Baked every morning'), m('b5','Guava pastry',4,'Pastries','pastry',83,'Flaky, with cream cheese')] },
-  { id: 'rowhome', name: 'The Rowhome Bar', hood: 'Fox Chase', cuisine: 'Cocktails', category: 'bars', rating: 4.7, orders: 88, hours: '4pm – 2am', orderUrl: 'https://example.com/rowhome', bg: ['#0e1a2b', '#3d7be0'], tags: ['cocktails', 'late night'],
-    menu: [m('r1','Old fashioned',12,'Cocktails','cocktail',77,'Bourbon, demerara, bitters'), m('r2','Caipirinha',11,'Cocktails','cocktail',64,'Cachaça, lime, sugar'), m('r3','Spicy margarita',11,'Cocktails','cocktail',52,'Tequila, jalapeño, lime'), m('r4','Wings (10)',12,'Bites','fries',90,'Buffalo or lemon pepper'), m('r5','Pretzel bites',8,'Bites','fries',39,'Beer cheese dip')] },
-  { id: 'fade', name: 'Fade Society', hood: 'Mayfair', cuisine: 'Barber', category: 'salons', cta: 'Book', unit: 'booked', rating: 4.9, orders: 210, hours: '9am – 7pm', orderUrl: 'https://example.com/fade', bg: ['#1b1b1b', '#ffb627'], tags: ['fades', 'walk-ins'],
-    menu: [m('f1','Skin fade',30,'Cuts','scissors',130,'Clean fade, line-up included'), m('f2','Cut + beard',40,'Cuts','scissors',99,'Fade plus beard shape-up'), m('f3','Kids cut',20,'Cuts','scissors',51,'Under 12'), m('f4','Beard trim',15,'Beard','scissors',60,'Shape and line'), m('f5','Hot towel shave',25,'Beard','scissors',38,'Straight razor')] },
+  { id: 'brew', name: 'Brew Brothers', hood: 'Frankford', cuisine: 'Coffee', category: 'cafes', rating: 4.9, hours: '7am – 6pm', tags: ['espresso', 'pastries'],
+    menu: [m('b1', 'Brown sugar latte', 6, 'Coffee', 96, 'Double shot, brown sugar, steamed milk'), m('b2', 'Espresso', 3, 'Coffee', 71, 'Double shot, served short'), m('b3', 'Oat latte', 6, 'Coffee', 44, 'Double shot, steamed oat milk'), m('b4', 'Butter croissant', 4, 'Pastries', 120, 'Baked every morning'), m('b5', 'Cheese bread bites (6)', 5, 'Pastries', 83, 'Warm, chewy, cheesy')] },
+  { id: 'rowhome', name: 'The Rowhome Bar', hood: 'Fox Chase', cuisine: 'Cocktails', category: 'bars', rating: 4.7, hours: '4pm – 2am', tags: ['cocktails', 'late night'],
+    menu: [m('r1', 'Old fashioned', 12, 'Cocktails', 77, 'Bourbon, demerara, bitters, dried orange'), m('r2', 'Grapefruit paloma', 11, 'Cocktails', 64, 'Tequila, grapefruit, lime, rosemary'), m('r3', 'Blood orange margarita', 11, 'Cocktails', 52, 'Tequila, blood orange, salted rim'), m('r4', 'Buffalo wings (10)', 12, 'Bites', 90, 'Hot sauce, ranch, celery'), m('r5', 'Soft pretzels (2)', 8, 'Bites', 39, 'Coarse salt, house mustard')] },
+  { id: 'barber', name: 'Steady Hand Barbers', hood: 'Mayfair', cuisine: 'Barber', category: 'salons', cta: 'Book', unit: 'booked', rating: 4.9, hours: '9am – 7pm', tags: ['scissor cuts', 'walk-ins'],
+    menu: [m('f1', 'Scissor cut', 30, 'Cuts', 130, 'Shaped by hand on top, clean neckline'), m('f2', 'Long top trim', 35, 'Cuts', 99, 'Keeps the length on top, tidies the sides'), m('f4', 'Beard trim', 15, 'Beard', 60, 'Shaped with scissors and lined up')] },
 ]
-export const RESTAURANTS = [...BASE.map(r => ({ category: 'food', cta: 'Order', unit: 'ordered', ...r })), ...EXTRA.map(r => ({ cta: 'Order', unit: 'ordered', ...r }))]
+
+const withTotals = r => ({ category: 'food', cta: 'Order', unit: 'ordered', orderUrl: `https://example.com/${r.id}`, ...r, orders: r.menu.reduce((a, d) => a + d.orders, 0) })
+export const RESTAURANTS = [...PLACES, ...EXTRA].map(withTotals)
 export const byId = Object.fromEntries(RESTAURANTS.map(r => [r.id, r]))
 export const HOODS = ['All', ...new Set(RESTAURANTS.map(r => r.hood))]
+export const item = (placeId, itemId) => byId[placeId]?.menu.find(i => i.id === itemId)
+// The single most-ordered dish per place (gets the Most ordered tag).
+export const TOP = Object.fromEntries(RESTAURANTS.map(r => [r.id, [...r.menu].sort((a, b) => b.orders - a.orders)[0].id]))
 
-// Feed = real dishes from the menus + who posted the video. `video` null = code-drawn art for now.
+// Feed = dishes from the menus + who posted. `likes` is its own number (hearts), not orders.
+// `video` null = photo for now; swap in a clip URL and the card plays it.
 export const FEED = [
-  { id: 1, placeId: 'slice', itemId: 's1', by: '@phillyeats', video: null },
-  { id: 2, placeId: 'griddle', itemId: 'g1', by: '@mukbangmaria', video: null },
-  { id: 3, placeId: 'sa', itemId: 'a1', by: '@jotaeats', video: null },
-  { id: 4, placeId: 'tropical', itemId: 't1', by: '@larissa.eats', video: null },
-  { id: 5, placeId: 'vila', itemId: 'v1', by: '@phillyeats', video: null },
-  { id: 6, placeId: 'brew', itemId: 'b1', by: '@caffeinated.phl', video: null },
-  { id: 7, placeId: 'rowhome', itemId: 'r1', by: '@nightoutphilly', video: null },
-  { id: 8, placeId: 'fade', itemId: 'f1', by: '@fadesociety', video: null },
+  { id: 1, placeId: 'slice', itemId: 's1', by: '@phillyeats', likes: 248, video: null },
+  { id: 2, placeId: 'griddle', itemId: 'g1', by: '@mukbangmaria', likes: 191, video: null },
+  { id: 3, placeId: 'sushilane', itemId: 'a1', by: '@sushisundays', likes: 87, video: null },
+  { id: 4, placeId: 'bowls', itemId: 't1', by: '@bowlsofphl', likes: 133, video: null },
+  { id: 5, placeId: 'grill', itemId: 'v1', by: '@phillyeats', likes: 176, video: null },
+  { id: 6, placeId: 'brew', itemId: 'b1', by: '@caffeinated.phl', likes: 64, video: null },
+  { id: 7, placeId: 'rowhome', itemId: 'r1', by: '@nightoutphilly', likes: 52, video: null },
+  { id: 8, placeId: 'barber', itemId: 'f1', by: '@steadyhandbarbers', likes: 41, video: null },
 ]
 
 export const FRIENDS = [
-  { id: 'maria', name: 'Maria', color: '#ff5a2c', goTo: { placeId: 'slice', itemId: 's1' }, most: { placeId: 'slice', times: 14 }, recent: [['griddle', 'g4', '2d ago'], ['slice', 's4', '5d ago']] },
-  { id: 'joao', name: 'João', color: '#18a999', goTo: { placeId: 'vila', itemId: 'v1' }, most: { placeId: 'vila', times: 9 }, recent: [['vila', 'v4', 'yesterday'], ['sa', 'a2', '4d ago']] },
-  { id: 'larissa', name: 'Larissa', color: '#a23bd1', goTo: { placeId: 'tropical', itemId: 't1' }, most: { placeId: 'tropical', times: 21 }, recent: [['tropical', 't4', 'today'], ['tropical', 't5', '3d ago']] },
-  { id: 'dev', name: 'Dev', color: '#e8891a', goTo: { placeId: 'griddle', itemId: 'g1' }, most: { placeId: 'griddle', times: 11 }, recent: [['griddle', 'g5', '3d ago'], ['sa', 'a1', '1w ago']] },
+  { id: 'maria', name: 'Maria', color: '#e0532b', goTo: { placeId: 'slice', itemId: 's1' }, most: { placeId: 'slice', times: 14 }, recent: [['griddle', 'g4', '2d ago'], ['slice', 's4', '5d ago']] },
+  { id: 'tony', name: 'Tony', color: '#148a7d', goTo: { placeId: 'grill', itemId: 'v1' }, most: { placeId: 'grill', times: 9 }, recent: [['grill', 'v4', 'yesterday'], ['sushilane', 'a2', '4d ago']] },
+  { id: 'keisha', name: 'Keisha', color: '#8a3bb8', goTo: { placeId: 'bowls', itemId: 't1' }, most: { placeId: 'bowls', times: 21 }, recent: [['bowls', 't2', 'today'], ['bowls', 't3', '3d ago']] },
+  { id: 'dev', name: 'Dev', color: '#b9650f', goTo: { placeId: 'griddle', itemId: 'g1' }, most: { placeId: 'griddle', times: 11 }, recent: [['griddle', 'g6', '3d ago'], ['sushilane', 'a1', '1w ago']] },
 ]
-
-export const item = (placeId, itemId) => byId[placeId].menu.find(i => i.id === itemId)
 
 export const SUGGESTED = [
-  { id: 'thiago', name: 'Thiago', color: '#3d7be0', goTo: { placeId: 'sa', itemId: 'a2' }, most: { placeId: 'sa', times: 12 }, recent: [['sa', 'a1', 'yesterday'], ['slice', 's2', '6d ago']] },
-  { id: 'bia', name: 'Bia', color: '#e83e8c', goTo: { placeId: 'tropical', itemId: 't2' }, most: { placeId: 'tropical', times: 8 }, recent: [['tropical', 't4', '2d ago'], ['vila', 'v4', '1w ago']] },
-  { id: 'marcus', name: 'Marcus', color: '#8bc34a', goTo: { placeId: 'griddle', itemId: 'g2' }, most: { placeId: 'griddle', times: 7 }, recent: [['griddle', 'g4', '3d ago'], ['slice', 's1', '1w ago']] },
+  { id: 'sam', name: 'Sam', color: '#2f6fd0', goTo: { placeId: 'sushilane', itemId: 'a2' }, most: { placeId: 'sushilane', times: 12 }, recent: [['sushilane', 'a1', 'yesterday'], ['slice', 's2', '6d ago']] },
+  { id: 'nina', name: 'Nina', color: '#c83271', goTo: { placeId: 'bowls', itemId: 't2' }, most: { placeId: 'bowls', times: 8 }, recent: [['bowls', 't3', '2d ago'], ['grill', 'v4', '1w ago']] },
+  { id: 'marcus', name: 'Marcus', color: '#4f8a1f', goTo: { placeId: 'griddle', itemId: 'g2' }, most: { placeId: 'griddle', times: 7 }, recent: [['griddle', 'g4', '3d ago'], ['slice', 's1', '1w ago']] },
 ]
-export const COMMENT_POOL = [
-  { who: 'Maria', text: 'Ordered this twice already, worth it 🔥', verified: true },
-  { who: 'Dev', text: 'Portion is big, easy to split', verified: true },
-  { who: 'João', text: 'Looks exactly like the video when it shows up', verified: true },
-  { who: 'Larissa', text: 'Where is this?? adding to my list', verified: false },
-  { who: 'Bia', text: 'Took my friends here, everyone loved it', verified: true },
-]
+
+// Seeded reviews, written per dish so they read like real people.
+export const COMMENTS = {
+  s1: [['Maria', 'Get it well done, the edges crisp up more.'], ['Dev', 'Lots of meat on it. A little salty, still worth it.'], ['Tony', 'Reheats great the next day in a hot pan.']],
+  g1: [['Keisha', 'Ask for extra pickles, they cut the grease.'], ['Marcus', 'Thin patties with crispy edges, exactly how a smash should be.'], ['Maria', 'Fries are not included, add them.']],
+  a1: [['Sam', 'Salmon tasted fresh. Came with real ginger, not the pink stuff.'], ['Dev', 'Eight pieces is lunch for one, not two.'], ['Nina', 'Get the spicy mayo on the side.']],
+  t1: [['Keisha', 'Thick base, not watery like most places.'], ['Maria', 'Ask for honey on top.'], ['Tony', 'Pick it up yourself, the granola stays crunchy.']],
+  v1: [['Tony', 'Asked for medium rare and got medium rare.'], ['Marcus', 'The potatoes are the sleeper hit.'], ['Keisha', 'Big portion. Half of it was my lunch the next day.']],
+  b1: [['Nina', 'Not too sweet. Oat milk is no extra charge.'], ['Sam', 'Line gets long around 8, go before 7:30.'], ['Dev', 'Pair it with the croissant, trust me.']],
+  r1: [['Marcus', 'Strong pour. They use a big clear ice cube.'], ['Maria', 'Quiet on weeknights, packed on Fridays.'], ['Sam', 'Ask for it with rye if you like it drier.']],
+  f1: [['Dev', 'He took his time on the top, no rush job.'], ['Sam', 'Book ahead on Saturdays, walk-ins wait an hour.'], ['Marcus', 'Neckline still looked clean two weeks later.']],
+}
+export const COMMENTS_FALLBACK = [['Maria', 'Saving this for Friday.'], ['Dev', 'How big is the portion?'], ['Keisha', 'Went last week, the photo is accurate.']]

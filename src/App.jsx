@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, Star, BadgeCheck, Utensils, Search, User, Flame, Clock, Tag, Store, ChevronsLeft, UtensilsCrossed, ShoppingBasket, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell } from 'lucide-react'
+import { Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, Star, BadgeCheck, Utensils, Search, User, Clock, Tag, Store, ChevronsLeft, UtensilsCrossed, ShoppingBasket, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell } from 'lucide-react'
 import DishArt from './DishArt'
 import Discover from './Discover'
 import Friends from './Friends'
@@ -12,8 +12,9 @@ import Saved from './Saved'
 import Activity from './Activity'
 import Onboarding from './Onboarding'
 import { Provider, useApp } from './store'
-import { byId } from './data'
-import { ETA, MILES, DEALS, score } from './meta'
+import { byId, TOP } from './data'
+import { ETA, MILES, dealFor } from './meta'
+import { DemoNote } from './ui'
 
 const Icon = {
   heart: on => <Heart size={30} strokeWidth={2} fill={on ? '#ff3b5c' : 'none'} color={on ? '#ff3b5c' : '#fff'} />,
@@ -31,7 +32,7 @@ function Action({ children, label, onClick, pop, aria }) {
   )
 }
 
-function Chip({ children, cls = '' }) { return <span className={`inline-flex items-center gap-1 text-[12px] font-bold px-2.5 py-1 rounded-full backdrop-blur whitespace-nowrap ${cls}`}>{children}</span> }
+function Chip({ children, cls = '' }) { return <span className={`feedchip inline-flex items-center gap-1 text-[13px] font-bold px-2.5 py-1 rounded-full backdrop-blur whitespace-nowrap ${cls}`}>{children}</span> }
 
 function Card({ f, active, first }) {
   const { s, set, toggle, say, setSheet, openRestaurant, dishesFor, addToCart } = useApp()
@@ -40,66 +41,77 @@ function Card({ f, active, first }) {
   const [di, setDi] = useState(0)
   const it = dishes[Math.min(di, dishes.length - 1)]
   const vref = useRef(null)
-  const down = useRef(null)
+  const down = useRef(null), lastTap = useRef(null)
   const [burst, setBurst] = useState(0)
   const [muted, setMuted] = useState(true)
   const liked = !!s.liked[f.id], saved = !!s.saved[f.id]
   const showVideo = f.video && di === 0
-  useEffect(() => { const v = vref.current; if (!v) return; active ? v.play().catch(() => {}) : v.pause() }, [active, di])
-  useEffect(() => { if (!(active && first && !s.coachSeen)) return; const t = setTimeout(() => set('coachSeen', true), 4200); return () => clearTimeout(t) }, [active, first, s.coachSeen])
+  // iOS only autoplays inline video that is muted before play() is called.
+  useEffect(() => { const v = vref.current; if (!v) return; if (active) { v.muted = muted; v.play().catch(() => {}) } else v.pause() }, [active, di]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (vref.current) vref.current.muted = muted }, [muted])
+  useEffect(() => { if (!(active && first && !s.coachSeen)) return; const t = setTimeout(() => set('coachSeen', true), 4200); return () => clearTimeout(t) }, [active, first, s.coachSeen]) // eslint-disable-line react-hooks/exhaustive-deps
   const like = () => { if (!liked) setBurst(b => b + 1); toggle('liked', f.id) }
-  const nComments = (s.comments[f.id] || []).length + 3
-  const go = d => { const n = di + d; if (n < 0) return; if (n >= dishes.length) { say('That is the whole menu. Tap Menu to swipe it'); return } setDi(n); set('coachSeen', true) }
-  const onDown = e => { if (e.target.closest('button')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
-  const onUp = e => { const d = down.current; down.current = null; if (!d) return; const dx = e.clientX - d[0], dy = e.clientY - d[1]; if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1) }
+  const go = d => { const n = di + d; if (n < 0) return; if (n >= dishes.length) { say('That is the whole menu. Tap Menu to see it all'); return } setDi(n); set('coachSeen', true) }
+  const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
+  const onUp = e => {
+    const d = down.current; down.current = null; if (!d) return
+    const dx = e.clientX - d[0], dy = e.clientY - d[1]
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) { lastTap.current = null; go(dx < 0 ? 1 : -1); return }
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return
+    // Double tap = like (timed by hand: dblclick is unreliable on iOS Safari).
+    const now = performance.now(), prev = lastTap.current
+    if (prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40) { lastTap.current = null; if (!liked) like() }
+    else lastTap.current = { t: now, x: e.clientX, y: e.clientY }
+  }
   const book = r.cta === 'Book'
   const eta = ETA[r.id], mi = MILES[r.id]
-  const deal = DEALS[r.id]
+  const deal = dealFor(r.id, s)
+  const top = TOP[r.id] === it.id
 
   return (
-    <section className="card" style={{ touchAction: 'pan-y' }} onPointerDown={onDown} onPointerUp={onUp} onDoubleClick={() => { if (!liked) like() }}>
+    <section className="card" style={{ touchAction: 'pan-y' }} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { down.current = null }}>
       <div key={it.id} className="absolute inset-0 dishin">
         {showVideo
-          ? <video ref={vref} src={f.video} className="absolute inset-0 w-full h-full object-cover" loop muted={muted} playsInline />
-          : <DishArt kind={it.kind} iid={it.id} colors={r.bg} />}
+          ? <video ref={vref} src={f.video} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline />
+          : <DishArt iid={it.id} active={active} />}
       </div>
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/55 pointer-events-none" />
+      {f.lost && di === 0 && <div className="absolute left-4 right-4 top-[96px] z-10 rounded-[14px] bg-black/70 backdrop-blur px-4 py-3 text-[13px] leading-snug pointer-events-none"><b className="block">Video not saved in this demo</b><span className="text-white/75">Uploads only last until the page reloads. Showing the dish photo instead.</span></div>}
       {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#ff3b5c"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
 
       {active && first && !s.coachSeen && dishes.length > 1 && (
-        <div className="absolute left-1/2 top-[38%] -translate-x-1/2 z-10 w-60 rounded-3xl bg-black/55 backdrop-blur-md px-5 py-5 text-center pointer-events-none slideup">
+        <div className="absolute left-1/2 top-[38%] -translate-x-1/2 z-10 w-60 rounded-[20px] bg-black/55 backdrop-blur-md px-5 py-5 text-center pointer-events-none fadein">
           <ChevronsLeft size={44} className="mx-auto text-white/90" /><p className="mt-2 font-semibold leading-snug">Swipe left to see more dishes from this place</p>
         </div>)}
 
-      <div className="absolute right-3 bottom-[218px] flex flex-col gap-3.5">
-        <Action label={it.orders + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}>{Icon.heart(liked)}</Action>
-        <Action label="Reviews" aria="reviews" onClick={() => setSheet({ type: 'comments', f })}>{Icon.chat()}<span className="sr-only">{nComments}</span></Action>
+      <div className="absolute right-3 bottom-[200px] flex flex-col gap-3.5">
+        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}>{Icon.heart(liked)}</Action>
+        <Action label="Reviews" aria="reviews" onClick={() => setSheet({ type: 'comments', f })}>{Icon.chat()}</Action>
         <Action label={saved ? 'Saved' : 'Save'} aria="save video" onClick={() => { toggle('saved', f.id); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}>{Icon.save(saved)}</Action>
         <Action label="Share" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}>{Icon.share()}</Action>
       </div>
 
       <div className="absolute left-0 right-16 bottom-0 px-4 pb-3">
-        <div className="text-[13px] text-white/75 mb-1 flex items-center gap-2">
+        <div className="text-[13px] text-white/80 mb-1 flex items-center gap-2 h-6">
           <span>{f.by}</span>
-          {f.by !== '@you' && <button onClick={() => { toggle('follows', f.by); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }} className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${s.follows[f.by] ? 'bg-white/20' : 'bg-white text-black'}`}>{s.follows[f.by] ? 'Following' : '+ Follow'}</button>}
-          {f.verified && <span className="text-[10px] font-bold text-emerald-400"><BadgeCheck size={12} className="inline -mt-0.5" /> VERIFIED</span>}
+          {f.by !== '@you' && <button onClick={() => { toggle('follows', f.by); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }} className="h-10 -my-2 px-1 flex items-center"><span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${s.follows[f.by] ? 'bg-white/20' : 'bg-white text-black'}`}>{s.follows[f.by] ? 'Following' : '+ Follow'}</span></button>}
+          {f.verified && <span className="text-[10px] font-bold text-emerald-400"><BadgeCheck size={12} className="inline -mt-0.5" /> ORDERED HERE</span>}
         </div>
         <h2 key={it.id + 'n'} className="display text-[32px] leading-[1.04] font-extrabold dishin">{it.name}</h2>
         <p className="text-[14px] text-white/85 mt-1 line-clamp-2">{f.caption && di === 0 ? f.caption : it.desc}</p>
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
-          <button onClick={() => openRestaurant(f.placeId)} className="inline-flex items-center gap-1.5 text-[14px] font-semibold"><Store size={16} />{r.name}</button>
-          {mi && <Chip cls="bg-white/15 font-semibold">{mi} mi</Chip>}
+        <div className="mt-2 flex items-center gap-1.5 flex-wrap text-[14px]">
+          <button onClick={() => openRestaurant(f.placeId)} className="inline-flex items-center gap-1.5 font-semibold min-h-10 -my-2"><Store size={16} />{r.name}</button>
+          {mi && <span className="text-white/75">· {mi} mi</span>}
+          <DemoNote cls="!text-white/60 ml-1">· Demo data</DemoNote>
         </div>
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
-          {it.orders >= 100 && <Chip cls="bg-[var(--hot)]"><Flame size={13} fill="currentColor" /> POPULAR</Chip>}
-          <Chip cls="bg-white/15"><Star size={12} fill="var(--gold)" color="var(--gold)" /> {score(r)}<span className="text-white/60 font-semibold">/10</span></Chip>
-          {eta && <Chip cls="bg-white/15"><Clock size={12} /> {eta} min</Chip>}
-          {deal && <Chip cls="bg-emerald-500/90"><Tag size={12} /> {deal.label}</Chip>}
-          {showVideo && <button aria-label="mute" onClick={() => setMuted(m => !m)} className="ml-auto w-8 h-8 rounded-full bg-black/40">{muted ? <VolumeX size={17} className="mx-auto" /> : <Volume2 size={17} className="mx-auto" />}</button>}
+        <div className="mt-2 flex items-center gap-2">
+          <Chip cls="bg-white/15"><Star size={12} fill="var(--gold)" color="var(--gold)" /> {r.rating.toFixed(1)}</Chip>
+          {deal ? <Chip cls="bg-emerald-600"><Tag size={12} /> {deal.label}</Chip> : eta ? <Chip cls="bg-white/15"><Clock size={12} /> {eta} min</Chip> : null}
+          {showVideo && <button aria-label={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)} className="ml-auto w-10 h-10 rounded-full bg-black/40 grid place-items-center">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
         </div>
         <div className="mt-3 flex gap-2">
-          <button onClick={() => openRestaurant(f.placeId)} className="shrink-0 flex items-center gap-2 rounded-2xl px-4 py-3.5 font-bold border border-white/40 bg-black/25 backdrop-blur active:scale-[.97] transition"><UtensilsCrossed size={18} /> Menu</button>
-          <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="shimmer flex-1 flex items-center justify-between gap-3 rounded-2xl pl-4 pr-5 py-3.5 font-extrabold display text-[17px] text-white shadow-lg active:scale-[.98] transition" style={{ background: 'linear-gradient(90deg, var(--hot), #ff8a2c)' }}>
+          <button onClick={() => openRestaurant(f.placeId)} className="shrink-0 flex items-center gap-2 rounded-[14px] px-4 py-3.5 font-bold border border-white/40 bg-black/25 backdrop-blur"><UtensilsCrossed size={18} /> Menu</button>
+          <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="flex-1 flex items-center justify-between gap-3 rounded-[14px] pl-4 pr-5 py-3.5 font-extrabold display text-[17px] text-white bg-[var(--hot)]">
             <span className="inline-flex items-center gap-2 whitespace-nowrap"><ShoppingBasket size={19} /> {book ? 'Add booking' : 'Add to cart'}</span><span className="whitespace-nowrap">${it.price}</span>
           </button>
         </div>
@@ -108,6 +120,9 @@ function Card({ f, active, first }) {
     </section>
   )
 }
+
+// Always mounted so screen readers announce each message (aria-live needs a live region that already exists).
+const Toast = ({ toast }) => <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 top-24 flex justify-center px-6 pointer-events-none">{toast && <div key={toast.k} className="toast max-w-full px-4 py-2 rounded-full bg-white text-black text-sm font-semibold shadow-xl text-center">{toast.m}</div>}</div>
 
 const TABS = [['feed', 'Feed', Clapperboard], ['saved', 'Saved', Bookmark], ['discover', 'Discover', Compass], ['activity', 'Activity', Bell], ['profile', 'Profile', User]]
 
@@ -132,7 +147,7 @@ function Shell() {
     return () => io.disconnect()
   }, [tab, key, s.onboarded])
 
-  if (!s.onboarded) return <div className="relative mx-auto max-w-[480px] h-full lite overflow-hidden"><Onboarding /><Sheets />{toast && <div className="absolute z-[60] left-1/2 -translate-x-1/2 top-24 px-4 py-2 rounded-full bg-white text-black text-sm font-semibold shadow-xl slideup">{toast}</div>}</div>
+  if (!s.onboarded) return <div className="relative mx-auto max-w-[480px] h-full lite overflow-hidden"><Onboarding /><Sheets /><Toast toast={toast} /></div>
 
   const light = tab !== 'feed'
   const filtersOn = s.diet.length > 0
@@ -176,7 +191,7 @@ function Shell() {
         {tab === 'friends' && <Friends />}
       </div>}
 
-      <nav className={`absolute bottom-0 inset-x-0 z-20 grid grid-cols-5 items-center border-t pb-[env(safe-area-inset-bottom)] ${light ? 'bg-white border-black/5 shadow-[0_-6px_20px_rgba(60,40,20,.06)]' : 'bg-black/95 border-white/10'}`} style={{ height: 'var(--navh)' }}>
+      <nav className={`absolute bottom-0 inset-x-0 z-20 grid grid-cols-5 items-center border-t pb-[env(safe-area-inset-bottom)] ${light ? 'bg-white border-black/5 shadow-[0_-6px_20px_rgba(60,40,20,.06)]' : 'bg-black/95 border-white/10'}`} style={{ height: 'calc(var(--navh) + env(safe-area-inset-bottom))' }}>
         {TABS.map(([id, label, Ic]) => {
           const on = tab === id || (id === 'profile' && (tab === 'create')) || (id === 'activity' && tab === 'friends')
           return <button key={id} onClick={() => go(id)} aria-label={label} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold h-full ${on ? 'text-[var(--hot)]' : light ? 'text-[#8a7f75]' : 'text-white/55'}`}><Ic size={23} strokeWidth={on ? 2.4 : 1.9} className={on ? 'tabon' : ''} />{label}</button>
@@ -186,7 +201,7 @@ function Shell() {
       {rest && <Restaurant r={byId[rest]} />}
       {rest && swipe && <Swipe r={byId[rest]} />}
       <Sheets />
-      {toast && <div className="absolute z-[60] left-1/2 -translate-x-1/2 top-24 px-4 py-2 rounded-full bg-white text-black text-sm font-semibold shadow-xl slideup max-w-[90%] text-center">{toast}</div>}
+      <Toast toast={toast} />
     </div>
   )
 }
