@@ -133,7 +133,7 @@ export default function Swipe({ r }) {
     <div ref={rootRef} data-page={`/r/${r.id}/swipe`} style={{ viewTransitionName: `p-r-${r.id}-swipe`, viewTransitionClass: 'layer' }} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="icon-btn-flat" aria-label="Back to menu"><ArrowLeft size={21} /></button>
-        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? 'Your plate' : 'Right = plate it · Left = skip'}</div></div>
+        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? 'Your plate' : `${Math.min(i + 1, items.length)} of ${items.length}`}</div></div>
         <div className="w-11" />
       </div>
       <div className="flex gap-2 px-4 mt-3 py-1 overflow-x-auto hide-scroll">
@@ -176,7 +176,7 @@ export default function Swipe({ r }) {
           <div className="flex items-center justify-center gap-8 pb-[max(16px,env(safe-area-inset-bottom))]">
             <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-surface grid place-items-center text-ink" aria-label="skip"><X size={28} /></button>
             <button onClick={() => decide(1)} className={`w-20 h-20 rounded-full bg-accent text-white grid place-items-center ${i === 0 && !fly ? 'pulse' : ''}`} aria-label="yum"><Heart size={34} fill="currentColor" /></button>
-            <div className="w-16 text-center text-cap text-muted tabular-nums">{i + 1}/{items.length}</div>
+            <div className="w-16" />
           </div>
         </>
       ) : (
