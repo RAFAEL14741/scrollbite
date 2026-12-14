@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X, Heart, ArrowLeft, Flame, ShoppingBasket } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
+import { buzz } from './fx'
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const MAXCHIPS = 5
@@ -65,6 +66,8 @@ export default function Swipe({ r }) {
   const shownTotal = useCount(total)
   const shown = mine.slice(0, MAXCHIPS)
   const done = i >= items.length
+  // Plate finished: one firmer double pulse.
+  useEffect(() => { if (done && items.length) buzz([12, 50, 18]) }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ghost copy of the card photo flies into the next chip slot (or the existing chip on a re-yum).
   const launch = (it, rot) => {
@@ -91,6 +94,7 @@ export default function Swipe({ r }) {
   const decide = dir => {
     if (busy.current || done) return
     busy.current = true
+    if (dir > 0) buzz(8)
     const it = items[i], already = mine.some(m => m.id === it.id)
     lastDir.current = dir
     setGhosting(dir > 0 && !reduced() && launch(it, start.current != null || dx ? dx / 18 : 0))

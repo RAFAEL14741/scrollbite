@@ -1,23 +1,44 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag } from 'lucide-react'
+import { X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCcw, Store, Bell, ChevronRight } from 'lucide-react'
 import { useApp } from './store'
 import { COMMENTS, COMMENTS_FALLBACK, HOODS, CATEGORIES, RESTAURANTS, byId, item } from './data'
 import { DIETS, priceLines } from './meta'
+import { reduced, buzz } from './fx'
+import { when } from './ui'
 
 function Sheet({ title, onClose, children }) {
   const id = useId(), box = useRef(null)
+  const [y, setY] = useState(0), [drag, setDrag] = useState(false), [closing, setClosing] = useState(false)
+  const st = useRef(null), closeRef = useRef(onClose)
+  closeRef.current = onClose
+  // Animated close (slide down), used by X, backdrop, Escape and drag-release.
+  const close = () => { if (reduced()) { closeRef.current(); return } setClosing(true); setTimeout(() => closeRef.current(), 170) }
   useEffect(() => {
     const prev = document.activeElement
     box.current?.focus()
-    const h = e => { if (e.key === 'Escape') onClose() }
+    const h = e => { if (e.key === 'Escape') close() }
     window.addEventListener('keydown', h)
     return () => { window.removeEventListener('keydown', h); prev?.focus?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Drag the handle/header down to close. Past 110px (or a quick flick) it closes, otherwise it springs back.
+  const down = e => { if (e.target.closest('button,a,input,textarea')) return; st.current = { y: e.clientY, t: performance.now() }; setDrag(true); e.currentTarget.setPointerCapture?.(e.pointerId) }
+  const move = e => { if (!st.current) return; const dy = e.clientY - st.current.y; setY(dy > 0 ? dy : dy / 6) }
+  const up = e => {
+    if (!st.current) return
+    const dy = e.clientY - st.current.y, v = dy / Math.max(1, performance.now() - st.current.t)
+    st.current = null; setDrag(false)
+    if (dy > 110 || (v > 0.6 && dy > 30)) close(); else setY(0)
+  }
+  const ty = closing ? '100%' : `${Math.max(-12, y)}px`
   return (
-    <div className="absolute inset-0 z-50 flex items-end" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60" />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()} className="relative w-full max-h-[82%] overflow-y-auto rounded-t-[20px] bg-[#17130f] p-5 pb-8 slideup outline-none">
-        <div className="flex justify-between items-center mb-3"><h3 id={id} className="display text-xl font-extrabold">{title}</h3><button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-full bg-white/10 grid place-items-center"><X size={18} /></button></div>
+    <div className="absolute inset-0 z-50 flex items-end" onClick={close}>
+      <div className="absolute inset-0 bg-black/60" style={{ opacity: closing ? 0 : Math.max(0.3, 1 - y / 400), transition: drag ? 'none' : 'opacity .17s' }} />
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()} className="relative w-full max-h-[86%] overflow-y-auto rounded-t-[20px] bg-[#17130f] px-5 pb-8 slideup outline-none"
+        style={{ transform: `translateY(${ty})`, transition: drag ? 'none' : closing ? 'transform .17s ease-in' : 'transform .45s cubic-bezier(.34,1.45,.64,1)' }}>
+        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-[#17130f]" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-white/25" aria-hidden />
+          <div className="flex justify-between items-center"><h3 id={id} className="display text-xl font-extrabold">{title}</h3><button onClick={close} aria-label="Close" className="w-10 h-10 rounded-full bg-white/10 grid place-items-center"><X size={18} /></button></div>
+        </div>
         {children}
       </div>
     </div>
@@ -33,7 +54,7 @@ function useCopy() {
 }
 
 export default function Sheets() {
-  const { sheet, setSheet, s, set, say, completeOrder } = useApp()
+  const { sheet, setSheet, s, set, say, completeOrder, removeWithUndo, reorder, openRestaurant } = useApp()
   const copy = useCopy()
   // The draft belongs to the sheet it was typed in, so a new sheet never inherits an old draft.
   const [draft, setDraft] = useState({ on: null, t: '' })
@@ -81,7 +102,7 @@ export default function Sheets() {
 
   if (sheet.type === 'cart') {
     const groups = [...new Set(s.cart.map(c => c.placeId))]
-    const bump = (c, d) => set('cart', a => a.map(x => x.placeId === c.placeId && x.itemId === c.itemId ? { ...x, qty: x.qty + d } : x).filter(x => x.qty > 0))
+    const bump = (c, d) => { const next = a => a.map(x => x.placeId === c.placeId && x.itemId === c.itemId ? { ...x, qty: x.qty + d } : x).filter(x => x.qty > 0); if (c.qty + d <= 0) removeWithUndo('cart', next, `${item(c.placeId, c.itemId).name} removed`); else set('cart', next) }
     return (
       <Sheet title="Your cart" onClose={close}>
         {groups.length === 0 && <p className="text-white/70 text-sm py-6 text-center">Your cart is empty. Tap Add to cart on a dish.</p>}
@@ -134,7 +155,89 @@ export default function Sheets() {
           <button onClick={post} className="px-5 min-h-10 rounded-full font-bold bg-[var(--hot)] text-white">Post</button>
         </div>
         {!s.ordered[r.id] && <p className="text-[12px] text-white/60 mt-2">Ordered from {r.name}? Your review gets an "Ordered" tag.</p>}
+        <button onClick={() => { openRestaurant(r.id); setTimeout(() => document.getElementById('reviews')?.scrollIntoView({ block: 'start' }), 60) }} className="mt-3 w-full min-h-10 rounded-[14px] bg-white/10 font-semibold text-sm flex items-center justify-center gap-1.5">All reviews for {r.name} <ChevronRight size={16} /></button>
       </Sheet>)
   }
+  if (sheet.type === 'review') return <Sheet title={`Review ${byId[sheet.placeId].name}`} onClose={close}><WriteReview placeId={sheet.placeId} onDone={close} /></Sheet>
+
+  if (sheet.type === 'orderDetail') {
+    const o = s.orders.find(x => x.id === sheet.id); if (!o) return null
+    const r = byId[o.placeId], sub = o.lines.reduce((a, l) => a + l.price * l.qty, 0)
+    return (
+      <Sheet title="Order details" onClose={close}>
+        <div className="flex items-center gap-3"><span className="w-11 h-11 rounded-full bg-white/10 grid place-items-center"><Store size={20} /></span><div><div className="font-extrabold text-lg leading-tight">{r.name}</div><div className="text-sm text-white/60">{when(o.ts)} · Sent to {r.name}'s own page</div></div></div>
+        <div className="mt-4 space-y-2">{o.lines.map(l => <div key={l.id} className="flex justify-between bg-white/10 rounded-xl px-3 py-2.5"><span>{l.qty > 1 ? `${l.qty}× ` : ''}{item(o.placeId, l.id)?.name || 'Dish no longer on menu'}</span><b>${l.price * l.qty}</b></div>)}</div>
+        <div className="mt-3 space-y-1 text-sm"><div className="flex justify-between text-white/70"><span>Subtotal</span><span>${sub}</span></div>{o.off > 0 && <div className="flex justify-between text-emerald-400 font-semibold"><span>Deal</span><span>−${o.off}</span></div>}<div className="flex justify-between text-lg font-extrabold display pt-1"><span>Total</span><span>${o.total}</span></div></div>
+        <button onClick={() => { reorder(o); close() }} className={`mt-4 flex items-center justify-center gap-2 ${BTN}`}><RotateCcw size={18} /> Reorder</button>
+        <button onClick={() => openRestaurant(o.placeId)} className="mt-2 w-full rounded-[14px] py-3 bg-white/10 font-semibold">View menu</button>
+        <p className="text-[11px] text-white/60 mt-3 text-center">Demo: prices are from when you ordered. Payment happens on the restaurant's page.</p>
+      </Sheet>)
+  }
+
+  if (sheet.type === 'settings') return <Sheet title="Settings" onClose={close}><Settings /></Sheet>
   return null
+}
+
+const STAR_WORDS = ['', 'Bad', 'Not great', 'Good', 'Great', 'Loved it']
+// Shrinks a picked photo to max 640px JPEG so it fits in local storage.
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image()
+    im.onload = () => { const k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.72)) }
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad image')) }
+    im.src = url
+  })
+}
+
+function WriteReview({ placeId, onDone }) {
+  const { s, set, say } = useApp()
+  const [stars, setStars] = useState(0), [text, setText] = useState(''), [photo, setPhoto] = useState(null)
+  const ok = stars > 0 && text.trim().length >= 10
+  const pick = async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setPhoto(await shrink(f)) } catch { say('That photo could not be read') } }
+  const post = () => {
+    if (!ok) return
+    const rv = { id: 'u' + Date.now(), stars, text: text.trim().slice(0, 500), photo, ts: Date.now(), ordered: !!s.ordered[placeId] }
+    set('reviews', o => ({ ...o, [placeId]: [rv, ...(o[placeId] || [])] })); buzz(10); say('Review posted'); onDone()
+  }
+  return (<>
+    <div role="radiogroup" aria-label="Your rating" className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map(n => <button key={n} role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => { setStars(n); buzz(4) }} className="w-11 h-11 grid place-items-center"><Star size={30} strokeWidth={1.8} fill={n <= stars ? 'var(--gold)' : 'none'} color={n <= stars ? 'var(--gold)' : 'rgba(255,255,255,.45)'} className={n === stars ? 'pop' : ''} /></button>)}
+      <span className="ml-2 text-sm font-semibold text-white/80">{STAR_WORDS[stars] || 'Tap to rate'}</span>
+    </div>
+    <textarea value={text} onChange={e => setText(e.target.value)} maxLength={500} rows={4} aria-label="your review" placeholder="What did you get, and how was it?" className="mt-3 w-full rounded-[14px] bg-white/10 px-4 py-3 text-[15px] outline-none resize-none placeholder:text-white/40" />
+    <div className="flex justify-between text-[12px] text-white/60 mt-1"><span>{text.trim().length < 10 ? `${10 - text.trim().length} more characters` : 'Looks good'}</span><span>{text.length}/500</span></div>
+    {photo
+      ? <div className="mt-3 relative w-28 h-28 rounded-[14px] overflow-hidden"><img src={photo} alt="Your photo" className="w-full h-full object-cover" /><button onClick={() => setPhoto(null)} aria-label="remove photo" className="absolute top-1 right-1 w-10 h-10 rounded-full bg-black/60 grid place-items-center"><X size={16} /></button></div>
+      : <label className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 min-h-10 text-sm font-semibold cursor-pointer"><Camera size={17} /> Add a photo <span className="text-white/50 font-normal">(optional)</span><input type="file" accept="image/*" aria-label="add a photo" className="sr-only" onChange={pick} /></label>}
+    <p className="text-[12px] text-white/60 mt-3">{s.ordered[placeId] ? 'You ordered here, so your review shows an Ordered tag.' : 'Order through ScrollBite first and your reviews get an Ordered tag.'} Saved on this device only.</p>
+    <button disabled={!ok} onClick={post} className={`mt-4 ${BTN} ${ok ? '' : 'opacity-40'}`}>Post review</button>
+  </>)
+}
+
+function Settings() {
+  const { s, set, say } = useApp()
+  const [sure, setSure] = useState(false), t = useRef()
+  useEffect(() => () => clearTimeout(t.current), [])
+  const clear = () => {
+    if (!sure) { setSure(true); clearTimeout(t.current); t.current = setTimeout(() => setSure(false), 3000); return }
+    clearTimeout(t.current); setSure(false)
+    set('saved', {}); set('picks', {}); set('savedPlaces', {}); set('recent', []); buzz(12); say('Saved videos, dishes and places cleared')
+  }
+  const L = 'text-[12px] font-bold uppercase tracking-wide text-white/60 mt-5 mb-2'
+  return (<>
+    <div className={L + ' !mt-1'}>Display name</div>
+    <input value={s.name} onChange={e => set('name', e.target.value.slice(0, 30))} maxLength={30} aria-label="display name" placeholder="Your name" className="w-full rounded-[14px] bg-white/10 px-4 h-12 font-semibold outline-none placeholder:text-white/40" />
+    <div className={L}>Area</div>
+    <div className="flex flex-wrap gap-2">{HOODS.map(h => <button key={h} aria-pressed={s.hood === h} onClick={() => set('hood', h)} className={`rounded-full px-4 min-h-10 text-sm font-semibold ${s.hood === h ? 'bg-[var(--cream)] text-black' : 'bg-white/10'}`}>{h === 'All' ? 'All Philly' : h}</button>)}</div>
+    <div className={L}>Diet</div>
+    <div className="flex flex-wrap gap-2">{DIETS.map(d => { const on = s.diet.includes(d.id); return <button key={d.id} aria-pressed={on} onClick={() => set('diet', a => on ? a.filter(x => x !== d.id) : [...a, d.id])} className={`rounded-full px-4 min-h-10 text-sm font-semibold ${on ? 'bg-[var(--hot)] text-white' : 'bg-white/10'}`}>{d.label}</button> })}</div>
+    <div className={L}>Notifications</div>
+    <button role="switch" aria-checked={s.notif} aria-label="notifications" onClick={() => set('notif', v => !v)} className="w-full flex items-center gap-3 rounded-[14px] bg-white/10 px-4 py-3 text-left">
+      <Bell size={20} /><span className="flex-1"><span className="block font-semibold">Order updates and deals</span><span className="block text-[12px] text-white/60">Demo: nothing is actually sent</span></span>
+      <span className={`relative w-12 h-7 rounded-full transition-colors ${s.notif ? 'bg-emerald-500' : 'bg-white/25'}`}><span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-[left] duration-200 ${s.notif ? 'left-[22px]' : 'left-0.5'}`} /></span>
+    </button>
+    <div className={L}>Your data</div>
+    <button onClick={clear} className={`w-full rounded-[14px] py-3.5 font-bold ${sure ? 'bg-red-600 text-white' : 'bg-white/10'}`}>{sure ? 'Tap again to clear saved items' : 'Clear saved data'}</button>
+    <p className="text-[12px] text-white/60 mt-2">Clears saved videos, dishes, places and recent searches. Orders and reviews stay. Everything lives on this device only.</p>
+  </>)
 }

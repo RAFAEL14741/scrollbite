@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react'
+import { RotateCw } from 'lucide-react'
+import { buzz, reduced } from './fx'
+
+const FIRE = 64 // px of (damped) pull needed to refresh
+
+// Pull-to-refresh on a scroll container: touch drag down at the top, or scroll-wheel up while already at the top.
+export function usePull(ref, onRefresh, on = true) {
+  const [pull, setPull] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [drag, setDrag] = useState(false)
+  const cb = useRef(onRefresh), busyRef = useRef(false)
+  cb.current = onRefresh
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !on) return
+    let y0 = null, d = 0, acc = 0, wt, armed = false
+    const atTop = () => el.scrollTop <= 0
+    const fire = () => {
+      busyRef.current = true; setBusy(true); setDrag(false); setPull(FIRE); buzz(8)
+      setTimeout(() => { cb.current(); busyRef.current = false; setBusy(false); setPull(0) }, reduced() ? 250 : 800)
+    }
+    const ts = e => { if (busyRef.current) return; y0 = atTop() ? e.touches[0].clientY : null; d = 0; armed = false }
+    const tm = e => {
+      if (y0 == null) return
+      const dy = e.touches[0].clientY - y0
+      if (dy <= 0 || !atTop()) { if (d) { d = 0; setPull(0); setDrag(false) } if (dy < 0) y0 = null; return }
+      e.preventDefault() // stop the page from scrolling/bouncing while we pull
+      d = Math.min(110, dy * 0.5); setDrag(true); setPull(d)
+      if (d >= FIRE && !armed) { armed = true; buzz(4) } else if (d < FIRE) armed = false
+    }
+    const te = () => { if (y0 == null) return; y0 = null; setDrag(false); if (d >= FIRE) fire(); else setPull(0); d = 0 }
+    const wh = e => {
+      if (busyRef.current || !atTop() || e.deltaY >= 0) { acc = 0; return }
+      acc += -e.deltaY; clearTimeout(wt)
+      if (acc >= 240) { acc = 0; fire(); return }
+      setDrag(true); setPull(Math.min(FIRE - 4, acc * 0.3))
+      wt = setTimeout(() => { acc = 0; setDrag(false); if (!busyRef.current) setPull(0) }, 260)
+    }
+    el.addEventListener('touchstart', ts, { passive: true })
+    el.addEventListener('touchmove', tm, { passive: false })
+    el.addEventListener('touchend', te); el.addEventListener('touchcancel', te)
+    el.addEventListener('wheel', wh, { passive: true })
+    return () => {
+      clearTimeout(wt)
+      el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm)
+      el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', te); el.removeEventListener('wheel', wh)
+    }
+  }, [ref, on])
+  return { pull, busy, drag }
+}
+
+export function PullIndicator({ pull, busy, drag, top = 64 }) {
+  return (
+    <div className="absolute left-1/2 z-40 pointer-events-none" style={{ top, transform: `translate(-50%, ${pull - 56}px)`, opacity: Math.min(1, pull / 36), transition: drag ? 'none' : 'transform .35s cubic-bezier(.34,1.56,.64,1), opacity .25s' }}>
+      <div data-testid="pull" className="w-10 h-10 rounded-full bg-white shadow-[0_6px_20px_rgba(0,0,0,.25)] grid place-items-center">
+        <RotateCw size={20} color="#ff5a2c" strokeWidth={2.5} className={busy ? 'spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
+      </div>
+      <span className="sr-only" role="status">{busy ? 'Refreshing' : ''}</span>
+    </div>
+  )
+}

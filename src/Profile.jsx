@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Trash2, Lock, Trophy, Receipt, Wallet, Video, Pencil } from 'lucide-react'
+import { Trash2, Lock, Trophy, Receipt, Wallet, Video, Pencil, Settings as Gear, RotateCcw, ChevronRight } from 'lucide-react'
 import { useApp } from './store'
-import { Thumb, Seg, Avatar } from './ui'
+import { Thumb, Seg, Avatar, when } from './ui'
 import { byId, item } from './data'
 import { GIFT } from './meta'
 
 export default function Profile() {
-  const { s, set, go, say, setSheet, reset, openRestaurant, removePost } = useApp()
+  const { s, set, go, say, setSheet, reset, openRestaurant, removePost, reorder } = useApp()
   const [t, setT] = useState('court')
   const [sure, setSure] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -17,8 +17,9 @@ export default function Profile() {
   const saveName = () => { set('name', draft.trim().slice(0, 30)); setEditing(false) }
   return (
     <div className="screen pb-8">
-      <div className="px-4 pt-[max(16px,env(safe-area-inset-top))]">
-        <div className="rounded-3xl bg-white/10 overflow-hidden">
+      <div className="px-4 pt-[max(10px,env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between mb-2"><span className="display text-[22px] font-extrabold">Profile</span><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="w-11 h-11 -mr-1.5 rounded-full grid place-items-center"><Gear size={23} /></button></div>
+        <div className="relative rounded-3xl bg-white/10 overflow-hidden">
           <div className="p-5">
             <div className="flex items-center gap-5">
               <Avatar name={name} color="#3a3330" cls="w-20 h-20 text-3xl" />
@@ -58,7 +59,15 @@ export default function Profile() {
             <div className="rounded-3xl bg-white/10 p-5"><div className="font-extrabold">Payment</div><div className="text-sm text-white/60 mt-0.5">You pay on each restaurant's own page. ScrollBite never holds your card.</div></div>
           </div>)}
         {t === 'orders' && (s.orders.length === 0 ? <div className="text-center py-10"><Receipt size={40} className="mx-auto text-white/40" /><div className="display text-xl font-extrabold mt-3">No orders yet</div><p className="text-sm text-white/60 mt-1">Add dishes to your cart and check out.</p></div> :
-          <div className="space-y-3">{s.orders.map(o => <button key={o.id} onClick={() => openRestaurant(o.placeId)} className="w-full text-left rounded-3xl bg-white/10 p-4"><div className="flex justify-between"><b className="text-[17px]">{byId[o.placeId].name}</b><b>${o.total}</b></div><div className="text-sm text-white/60 mt-0.5">{o.items.join(', ')}</div>{o.off > 0 && <div className="text-xs text-[#047857] font-bold mt-1">Saved ${o.off} with a deal</div>}</button>)}</div>)}
+          <div className="space-y-3">{s.orders.map(o => { const r = byId[o.placeId], n = o.lines.reduce((x, l) => x + l.qty, 0) || o.items.length; return (
+            <div key={o.id} className="rounded-3xl bg-white/10 p-4" data-testid="order">
+              <button onClick={() => setSheet({ type: 'orderDetail', id: o.id })} className="w-full text-left" aria-label={`order from ${r.name}, details`}>
+                <div className="flex items-center gap-3"><Thumb placeId={o.placeId} itemId={o.lines[0]?.id} cls="w-12 h-12" /><div className="flex-1 min-w-0"><div className="flex justify-between gap-2"><b className="text-[17px] truncate">{r.name}</b><b className="tabular-nums">${o.total}</b></div><div className="text-xs text-white/60">{when(o.ts)} · {n} item{n === 1 ? '' : 's'}</div></div><ChevronRight size={18} className="text-white/40 shrink-0" /></div>
+                <div className="text-sm text-white/60 mt-2 line-clamp-2">{o.items.join(', ')}</div>
+                {o.off > 0 && <div className="text-xs text-[#047857] font-bold mt-1">Saved ${o.off} with a deal</div>}
+              </button>
+              {o.lines.length > 0 && <button onClick={() => reorder(o)} className="mt-3 w-full rounded-full bg-[#3a3330] keep-white min-h-10 font-bold text-sm inline-flex items-center justify-center gap-1.5"><RotateCcw size={15} /> Reorder</button>}
+            </div>) })}</div>)}
       </div>
 
       <div className="px-4 mt-6">
