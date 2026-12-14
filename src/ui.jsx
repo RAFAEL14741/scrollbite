@@ -1,34 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
-import { User } from 'lucide-react'
+import { User, Star } from 'lucide-react'
 import DishArt from './DishArt'
-import { byId, item } from './data'
+import { byId, item } from './api'
 
-export const Thumb = ({ placeId, itemId, cls = 'w-16 h-16' }) => {
+export const Thumb = ({ placeId, itemId, cls = 'w-16 h-16', round = 'rounded-sm' }) => {
   const it = itemId ? item(placeId, itemId) : byId[placeId].menu[0]
-  return <div className={`${cls} rounded-[14px] overflow-hidden shrink-0`}><DishArt thumb iid={it.id} /></div>
+  return <div className={`${cls} ${round} overflow-hidden shrink-0`}><DishArt thumb iid={it.id} /></div>
 }
-export const Avatar = ({ name, color, cls = 'w-11 h-11 text-lg' }) => name
-  ? <span className={`${cls} rounded-full grid place-items-center display font-extrabold shrink-0 keep-white`} style={{ background: color }}>{name[0]}</span>
-  : <span className={`${cls} rounded-full grid place-items-center shrink-0 bg-[#e9e1d6] text-[#7a6f66]`}><User className="w-1/2 h-1/2" strokeWidth={1.8} /></span>
-export const Title = ({ children, sub }) => <div className="px-4 pt-[max(18px,env(safe-area-inset-top))] pb-2"><h1 className="display text-[34px] leading-none font-extrabold">{children}</h1>{sub && <p className="text-sm text-white/60 mt-1">{sub}</p>}</div>
+export const Avatar = ({ name, color, cls = 'w-10 h-10 text-[17px]' }) => name
+  ? <span className={`${cls} rounded-full grid place-items-center display shrink-0 text-bg`} style={{ background: color }}>{name[0]}</span>
+  : <span className={`${cls} rounded-full grid place-items-center shrink-0 bg-raised text-muted`}><User className="w-1/2 h-1/2" strokeWidth={1.8} /></span>
+// Screen title: Bricolage 32, optional right slot.
+export const Title = ({ children, sub, right }) => (
+  <div className="px-4 pt-[max(20px,env(safe-area-inset-top))] pb-3 flex items-end justify-between gap-3">
+    <div className="min-w-0"><h1 className="display text-t1">{children}</h1>{sub && <p className="text-cap text-muted mt-1">{sub}</p>}</div>{right}
+  </div>)
+// Segmented control: surface track, selected = ink fill with dark text.
 export const Seg = ({ tabs, value, onChange }) => (
-  <div className="flex rounded-full bg-[#e9e1d6] p-1 mx-4">
-    {tabs.map(([id, label]) => <button key={id} onClick={() => onChange(id)} className={`flex-1 rounded-full py-2.5 text-[14px] font-bold transition ${value === id ? 'bg-[#3a3330] !text-white' : 'text-[#5f564e]'}`}>{label}</button>)}
+  <div className="flex rounded-full bg-surface p-1 mx-4" role="tablist">
+    {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 rounded-full h-10 text-cap font-semibold ${value === id ? 'bg-ink text-bg' : 'text-muted'}`}>{label}</button>)}
   </div>
 )
 export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="text-center px-8 py-12"><Ic size={44} className="mx-auto text-white/40" /><div className="display text-xl font-extrabold mt-3">{title}</div><p className="text-sm text-white/60 mt-1">{text}</p>{action}</div>
+  <div className="text-center px-8 py-10"><span className="mx-auto w-14 h-14 rounded-full bg-surface grid place-items-center"><Ic size={24} className="text-muted" /></span><div className="display text-t3 mt-3">{title}</div><p className="text-cap text-muted mt-1">{text}</p>{action}</div>
 )
-export const DemoNote = ({ children = 'Demo data', cls = '' }) => <span className={`text-[11px] font-semibold text-white/60 ${cls}`}>{children}</span>
+// Section header used on every screen: Bricolage 20 + optional action.
+export const Section = ({ title, action, sub, cls = '' }) => (
+  <div className={`px-4 flex items-end justify-between gap-3 ${cls}`}><div className="min-w-0"><h2 className="display text-t3">{title}</h2>{sub && <p className="text-cap text-muted mt-0.5">{sub}</p>}</div>{action}</div>)
+// "4.8" with a gold star. Gold is for ratings only.
+export const Rating = ({ v, cls = '' }) => <span className={`inline-flex items-center gap-1 font-semibold ${cls}`}><Star size={12} className="text-gold" fill="currentColor" aria-hidden />{v.toFixed(1)}</span>
+// Green dot only means open now.
+export const OpenDot = ({ st }) => st.open ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full bg-open" aria-hidden />{st.soon ? st.label : 'Open'}</span> : <span className="whitespace-nowrap text-muted">{`Opens ${st.opens}`}</span>
+
+// Async data with a skeleton only when loading takes >150ms. Keeps the last data while it refreshes.
+const cache = new Map()
+export function useQuery(key, fn) {
+  const k = JSON.stringify(key)
+  const [st, setSt] = useState(() => ({ k, data: cache.get(k) }))
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    let live = true
+    if (cache.has(k)) { setSt({ k, data: cache.get(k) }); return }
+    const t = setTimeout(() => live && setSlow(true), 150)
+    fn().then(d => { cache.set(k, d); if (live) { setSt({ k, data: d }); setSlow(false) } }).finally(() => clearTimeout(t))
+    return () => { live = false; clearTimeout(t) }
+  }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
+  return { data: st.data, loading: st.k !== k || st.data === undefined, slow }
+}
 
 // App mark: plate with a bite out of it and a play button (feed of dishes).
 export function Logo({ size = 64 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="16" fill="#ff5a2c" />
+      <rect width="64" height="64" rx="16" fill="#FF5A2C" />
       <mask id="sb-bite"><rect width="64" height="64" fill="#fff" /><circle cx="47" cy="17" r="6.5" fill="#000" /><circle cx="51.5" cy="25.5" r="5.5" fill="#000" /><circle cx="39.5" cy="12.5" r="5" fill="#000" /></mask>
       <circle cx="32" cy="33" r="19" fill="#fff" mask="url(#sb-bite)" />
-      <path d="M28 25.5v15l12-7.5z" fill="#ff5a2c" />
+      <path d="M28 25.5v15l12-7.5z" fill="#FF5A2C" />
     </svg>
   )
 }
@@ -46,7 +73,7 @@ export function useTaps(onTap, onDouble) {
     if (n - last.current < 300) { clearTimeout(t.current); last.current = 0; setBurst(b => b + 1); onDouble(); return }
     last.current = n; clearTimeout(t.current); t.current = setTimeout(() => { last.current = 0; onTap() }, 260)
   }
-  const heart = burst > 0 && <span key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-8 -mt-8 pointer-events-none"><svg viewBox="0 0 24 24" className="w-16 h-16 drop-shadow-lg" fill="#ff3b5c"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></span>
+  const heart = burst > 0 && <span key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-8 -mt-8 pointer-events-none"><svg viewBox="0 0 24 24" className="w-16 h-16" fill="#FF5A2C"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></span>
   return { onClick, heart }
 }
 
@@ -62,4 +89,4 @@ export function when(ts) {
 // Days ago, short: "Today", "2d ago", "3w ago".
 export const ago = days => days < 1 ? 'Today' : days < 7 ? `${days}d ago` : `${Math.floor(days / 7)}w ago`
 // Row of 5 small stars for a 1..5 rating.
-export const Stars = ({ n, size = 12 }) => <span className="inline-flex gap-px" aria-label={`${n} out of 5 stars`} role="img">{[1, 2, 3, 4, 5].map(i => <svg key={i} viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={i <= n ? 'var(--gold)' : 'rgba(255,255,255,.22)'} /></svg>)}</span>
+export const Stars = ({ n, size = 12 }) => <span className="inline-flex gap-px" aria-label={`${n} out of 5 stars`} role="img">{[1, 2, 3, 4, 5].map(i => <svg key={i} viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={i <= n ? 'var(--color-gold)' : 'rgba(255,255,255,.2)'} /></svg>)}</span>

@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { FEED, byId, item } from './data'
-import { dietOk, priceLines } from './meta'
+import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP } from './api'
 import { nowMins } from './hours'
-import { ratingStats } from './reviews'
-import { buzz } from './fx'
+import { buzz, vt } from './fx'
+import * as router from './router'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -13,7 +12,7 @@ const VERSION = 6
 const KEY = 'scrollbite-v6'
 const PREV_KEY = 'scrollbite-v5' // migrated once, then removed
 const OLD_KEYS = ['scrollbite-v1', 'scrollbite-v2', 'scrollbite-v3', 'scrollbite-v4']
-const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [] }
+const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [], friends: {}, reqs: {}, read: {} }
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const arr = x => (Array.isArray(x) ? x : [])
@@ -49,10 +48,11 @@ function load() {
       cart: arr(s.cart).filter(c => c && item(c.placeId, c.itemId) && c.qty > 0),
       picks: Object.fromEntries(Object.entries(keepPlaces(s.picks)).map(([p, ids]) => [p, arr(ids).filter(i => item(p, i))])),
       posts: arr(s.posts).filter(p => p && item(p.placeId, p.itemId)).map(p => ({ ...p, video: null, lost: true })),
-      orders: arr(s.orders).filter(o => o && byId[o.placeId]).map(o => { const lines = orderLines(o); return { id: Number(o.id) || Date.now(), ts: Number(o.ts) || Number(o.id) || Date.now(), placeId: o.placeId, lines, items: arr(o.items).map(t => str(t, 80)), total: Number(o.total) || 0, off: Number(o.off) || 0 } }),
+      orders: arr(s.orders).filter(o => o && byId[o.placeId]).map(o => { const lines = orderLines(o); return { id: Number(o.id) || Date.now(), ts: Number(o.ts) || Number(o.id) || Date.now(), placeId: o.placeId, lines, items: arr(o.items).map(t => str(t, 80)), total: Number(o.total) || 0, off: Number(o.off) || 0, status: o.status === 'picked' ? 'picked' : 'sent', picked: Number(o.picked) || 0 } }),
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       ratings: keepPlaces(s.ratings), savedPlaces: keepPlaces(s.savedPlaces), ordered: keepPlaces(s.ordered),
+      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read),
       liked: obj(s.liked), saved: obj(s.saved), follows: obj(s.follows), added: obj(s.added), comments: obj(s.comments),
       saving: Number(s.saving) || 0, name: str(s.name, 30), notif: !!s.notif,
     }
@@ -71,9 +71,12 @@ export function Provider({ children }) {
   const [s, setS] = useState(load)
   const [toast, setToast] = useState(null)
   const [sheet, setSheet] = useState(null)
-  const [tab, setTab] = useState('feed')
-  const [rest, setRest] = useState(null)
-  const [swipe, setSwipe] = useState(false)
+  // Route lives in the URL (router.js). tab = the tab under any pushed page.
+  const [route, setRoute] = useState(() => { const p = router.current(); return { path: p, tab: router.parse(p).tab || 'feed' } })
+  const routeRef = useRef(route); routeRef.current = route
+  const heroSrc = useRef(null), heroDish = useRef({})
+  const R = router.parse(route.path)
+  const tab = route.tab, rest = R.rest && byId[R.rest] ? R.rest : null, swipe = !!(rest && R.swipe), creating = !!R.create
   const [seed, setSeed] = useState(0)
   const [now, setNow] = useState(nowMins)
   const tref = useRef()
@@ -124,13 +127,59 @@ export function Provider({ children }) {
       ordered: { ...o.ordered, [placeId]: true }, saving: o.saving + off,
       cart: source === 'cart' ? o.cart.filter(c => c.placeId !== placeId) : o.cart,
       picks: { ...o.picks, [placeId]: (o.picks[placeId] || []).filter(i => !ids.has(i)) },
-      orders: [{ id: t, ts: t, placeId, lines: lines.map(l => ({ id: l.id, qty: l.qty || 1, price: l.price })), items: lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`), total, off }, ...o.orders],
+      orders: [{ id: t, ts: t, status: 'sent', picked: 0, placeId, lines: lines.map(l => ({ id: l.id, qty: l.qty || 1, price: l.price })), items: lines.map(l => `${l.qty > 1 ? l.qty + '× ' : ''}${l.name}`), total, off }, ...o.orders],
     }
   })
   const removePost = id => setS(o => { const p = o.posts.find(x => x.id === id); if (p?.video) URL.revokeObjectURL(p.video); return { ...o, posts: o.posts.filter(x => x.id !== id) } })
-  const openRestaurant = id => { setRest(id); setSwipe(false); setSheet(null) }
-  const go = t => { setTab(t); setRest(null); setSwipe(false); setSheet(null) }
-  const reset = () => { s.posts.forEach(p => p.video && URL.revokeObjectURL(p.video)); setS(INIT); setSheet(null); setRest(null); setSwipe(false); setSeed(0) }
+  // ---- navigation (every route change is a view transition) ----
+  const apply = p => setRoute(r => { const x = router.parse(p); return { path: p, tab: x.depth === 0 ? x.tab : r.tab } })
+  const pageEl = p => document.querySelector(`[data-page="${p}"]`)
+  const run = (p, type, dir, commit, hero) => {
+    const from = router.parse(routeRef.current.path), to = router.parse(p)
+    // Pop from a place back to the screen it came from: its hero photo morphs back into the card that opened it.
+    if (!hero && type === 'pop' && from.rest && !from.swipe && !to.rest) {
+      const src = heroSrc.current
+      if (src?.isConnected && src.dataset.heroSrc === from.rest) hero = { name: `hero-${from.rest}`, from: document.querySelector(`[data-hero="${from.rest}"]`), to: src }
+    }
+    const leaving = type === 'pop' && from.depth > to.depth ? pageEl(routeRef.current.path) : null
+    vt(() => { commit(); apply(p); setSheet(null) }, { type, dir, hero, leaving })
+  }
+  useEffect(() => router.listen((p, type, dir) => run(p, type, dir, () => {})), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const tabDir = t => Math.sign(router.TABS.indexOf(t) - router.TABS.indexOf(routeRef.current.tab))
+  const go = t => {
+    const cur = routeRef.current, p = '/' + t
+    if (t === 'create') { run(p, 'push', 0, () => router.push(p)); return }
+    if (cur.path === p) { setSheet(null); return }
+    const dir = tabDir(t)
+    if (router.parse(cur.path).depth > 0) { run(p, 'pop', 0, () => router.replace(p)); return }
+    if (t === 'feed' && router.previous() === '/feed' && router.back('tab', dir)) return
+    run(p, 'tab', dir, () => (cur.path === '/feed' ? router.push(p) : router.replace(p)))
+  }
+  // opts.dish = which dish photo leads the place page; opts.from = element that morphs into its hero.
+  const openRestaurant = (id, opts = {}) => {
+    const p = `/r/${id}`
+    if (opts.dish) heroDish.current[id] = opts.dish
+    else if (!opts.keepDish) delete heroDish.current[id]
+    if (routeRef.current.path === p) { setSheet(null); return }
+    const from = opts.from || null
+    if (from) { from.dataset.heroSrc = id; heroSrc.current = from }
+    run(p, 'push', 0, () => router.push(p), from ? { name: `hero-${id}`, from, to: () => document.querySelector(`[data-hero="${id}"]`) } : null)
+  }
+  // Back from a pushed page. With no history under it (deep link), go to its parent instead.
+  const back = () => {
+    const cur = routeRef.current.path, x = router.parse(cur)
+    if (router.back('pop')) return
+    const parent = x.swipe ? `/r/${x.rest}` : '/' + routeRef.current.tab
+    run(parent, 'pop', 0, () => router.replace(parent))
+  }
+  const setRest = id => { if (id) openRestaurant(id); else back() }
+  const setSwipe = on => { if (on && rest) run(`/r/${rest}/swipe`, 'push', 0, () => router.push(`/r/${rest}/swipe`)); else if (!on) back() }
+  const heroFor = id => heroDish.current[id] || TOP[id]
+  const reset = () => { s.posts.forEach(p => p.video && URL.revokeObjectURL(p.video)); setS(INIT); setSheet(null); setSeed(0); router.replace('/feed'); setRoute({ path: '/feed', tab: 'feed' }) }
+  // ---- activity / friends / order status ----
+  const markRead = ids => set('read', o => { const n = { ...o }; ids.forEach(i => { n[i] = true }); return n })
+  const markPicked = id => setS(o => ({ ...o, orders: o.orders.map(x => x.id === id ? { ...x, status: 'picked', picked: Date.now() } : x) }))
+  const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
 
-  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, rest, setRest, swipe, setSwipe, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
 }

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, X, ShoppingCart, Flame, Star, Clock, Tag, Check, History, TrendingUp, Store, ChevronRight } from 'lucide-react'
+import { Search, X, ShoppingCart, Clock, Tag, Check, History, TrendingUp, Store, ChevronRight, ChevronDown } from 'lucide-react'
 import { useApp } from './store'
-import { Avatar, DemoNote, useTaps } from './ui'
-import { CUISINES, ALL_DISHES, ETA, HEALTHY, ACTIVITY, DIETS, GIFT, dietOk, dealFor } from './meta'
-import { RESTAURANTS, byId, TOP } from './data'
-import { HOURS, openState, priceTag } from './hours'
+import { Rating, Stars, Section, useTaps } from './ui'
+import { CUISINES, ALL_DISHES, ETA, HEALTHY, DIETS, GIFT, dietOk, dealFor, RESTAURANTS, byId, TOP, reviewsSync } from './api'
+import { HOURS, openState } from './hours'
 import { THUMB } from './photos'
 import { buzz } from './fx'
 import { usePull, PullIndicator } from './pull'
 import DishArt from './DishArt'
 
-const Pill = ({ on, onClick, children, ...p }) => <button onClick={onClick} aria-pressed={!!on} {...p} className={`shrink-0 flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-semibold transition ${on ? 'bg-[#3a3330] !text-white' : 'bg-white/10'}`}>{children}</button>
+const Pill = ({ on, onClick, children, ...p }) => <button onClick={onClick} aria-pressed={!!on} {...p} className="chip">{children}</button>
 
 // Hand-picked lists. Each one is a plain filter over the dishes, so counts are always real.
 const COLLECTIONS = [
@@ -28,23 +27,67 @@ const matches = (text, q) => { const ws = text.split(/[^a-z0-9$]+/); return word
 function Hi({ text, q }) {
   const i = text.toLowerCase().indexOf(q.trim().toLowerCase())
   if (!q.trim() || i < 0) return text
-  return <>{text.slice(0, i)}<b className="font-extrabold">{text.slice(i, i + q.trim().length)}</b>{text.slice(i + q.trim().length)}</>
+  return <>{text.slice(0, i)}<b className="font-bold text-ink">{text.slice(i, i + q.trim().length)}</b>{text.slice(i + q.trim().length)}</>
 }
 const seeded = (list, n) => { if (!n) return list; const a = [...list]; for (let i = 0; i < n % a.length; i++) a.push(a.shift()); return a }
 
-// Dish card: tap opens the place; double-tap the photo saves the dish (heart burst).
-function DishCard({ d, wide }) {
-  const { set, say, openRestaurant, rating } = useApp()
-  const r = byId[d.placeId]
+// Tap opens the place (its photo morphs into the place hero); double-tap the photo saves the dish.
+function useDishTap(d) {
+  const { set, say, openRestaurant } = useApp()
+  const photo = useRef(null)
   const save = () => { set('picks', p => ({ ...p, [d.placeId]: [...new Set([...(p[d.placeId] || []), d.id])] })); buzz(8); say(`${d.name} saved to your dishes`) }
-  const { onClick, heart } = useTaps(() => openRestaurant(d.placeId), save)
-  if (wide) return (
-    <button onClick={onClick} className="text-left rounded-3xl bg-white/10 overflow-hidden active:scale-[.98] transition">
-      <div data-photo className="h-36 relative"><DishArt mini iid={d.id} />{TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/65 text-white keep-white"><Flame size={11} className="inline -mt-0.5" /> Most ordered</span>}{heart}</div>
-      <div className="p-3"><div className="font-bold leading-tight line-clamp-2">{d.name}</div><div className="text-xs text-white/60 mt-0.5 truncate">{r.name} · {priceTag(r.id)}</div><div className="flex justify-between mt-1.5 text-sm"><b>${d.price}</b><span className="text-[#8a5f00] font-bold"><Star size={12} className="inline -mt-0.5" fill="currentColor" /> {rating(r.id).toFixed(1)}</span></div></div>
-    </button>)
+  const { onClick, heart } = useTaps(() => openRestaurant(d.placeId, { dish: d.id, from: photo.current }), save)
+  return { photo, onClick, heart }
+}
+
+// The one hero rail: tall dish photos, numbered.
+function HeroCard({ d, n }) {
+  const { rating } = useApp()
+  const { photo, onClick, heart } = useDishTap(d)
+  const r = byId[d.placeId]
   return (
-    <button onClick={onClick} className="shrink-0 w-40 text-left rounded-3xl bg-white/10 overflow-hidden"><div data-photo className="h-28 relative"><DishArt mini iid={d.id} />{heart}</div><div className="p-3"><div className="font-bold text-[14px] leading-tight line-clamp-2">{d.name}</div><div className="text-xs text-white/60 mt-0.5 truncate">{r.name}</div><div className="text-sm font-bold mt-1">${d.price}</div></div></button>)
+    <button onClick={onClick} className="snap-start shrink-0 w-[272px] h-[340px] relative rounded-lg overflow-hidden text-left" data-testid="hero-card">
+      <span ref={photo} data-photo className="absolute inset-0"><DishArt mini iid={d.id} /></span>
+      <span className="absolute inset-0 scrim" />
+      <span className="absolute left-3 top-3 h-8 min-w-8 px-2 rounded-full bg-black/45 grid place-items-center display text-[15px] text-white tabular-nums">{String(n).padStart(2, '0')}</span>
+      <span className="absolute inset-x-4 bottom-4">
+        <span className="block display text-t2 text-white">{d.name}</span>
+        <span className="mt-1.5 flex items-center gap-2 text-cap text-white/85"><span className="truncate">{r.name}</span><Rating v={rating(r.id)} /><span className="ml-auto font-semibold tabular-nums">${d.price}</span></span>
+      </span>
+      {heart}
+    </button>)
+}
+
+// Chart row: rank, photo, name. Used for "Popular" and search results.
+function DishRow({ d, rank }) {
+  const { rating } = useApp()
+  const { photo, onClick, heart } = useDishTap(d)
+  const r = byId[d.placeId]
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
+      {rank != null && <span className="w-7 display text-t3 text-muted tabular-nums text-right shrink-0">{rank}</span>}
+      <span ref={photo} data-photo className="relative w-16 h-16 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid={d.id} />{heart}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-ui font-semibold leading-tight truncate">{d.name}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 text-cap text-muted"><span className="truncate">{r.name}</span><span aria-hidden>·</span><Rating v={rating(r.id)} cls="text-ink" /></span>
+        {TOP[d.placeId] === d.id && <span className="block text-mini font-bold uppercase tracking-wide text-accent mt-0.5">Most ordered</span>}
+      </span>
+      <span className="text-ui font-semibold tabular-nums">${d.price}</span>
+    </button>)
+}
+
+// Collection block: a big dish photo with the list name on it.
+function CollectionBlock({ c, n, on, toggle, shape }) {
+  const thumbs = ALL_DISHES.filter(d => c.test(d) && d.id !== c.iid).slice(0, 3)
+  return (
+    <button onClick={toggle} aria-pressed={on} aria-label={`${c.title} collection`} className={`relative rounded-lg overflow-hidden text-left ${shape}`}>
+      <DishArt mini iid={c.iid} /><span className="absolute inset-0 scrim" />
+      {on && <span className="absolute top-3 right-3 w-7 h-7 rounded-full bg-ink text-bg grid place-items-center"><Check size={15} strokeWidth={3} /></span>}
+      <span className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
+        <span className="min-w-0"><span className="block display text-t2 text-white">{c.title}</span><span className="block text-cap text-white/80 mt-0.5">{c.sub} · {n} dishes</span></span>
+        {shape.includes('aspect-[16') && <span className="flex shrink-0">{thumbs.map((d, k) => <span key={d.id} className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-bg" style={{ marginLeft: k ? -10 : 0 }}><DishArt thumb iid={d.id} /></span>)}</span>}
+      </span>
+    </button>)
 }
 
 export default function Discover() {
@@ -70,8 +113,11 @@ export default function Discover() {
       && (!f.fast || (ETA[r.id] && ETA[r.id] <= 30)) && (!f.top || rating(r.id) >= 4.8) && d.price <= priceMax && dietOk(d.id, s.diet)
       && (s.hood === 'All' || r.hood === s.hood)
   }).sort((a, b) => q.trim() ? matches(b.name.toLowerCase(), q) - matches(a.name.toLowerCase(), q) : 0), [q, cu, col, f, s]) // eslint-disable-line react-hooks/exhaustive-deps
-  const popular = seeded([...ALL_DISHES].filter(d => byId[d.placeId].category !== 'salons' && dietOk(d.id, s.diet)).sort((a, b) => b.orders - a.orders).slice(0, 8), spin * 3)
-  const rated = seeded(ACTIVITY.filter(a => a.kind === 'rated'), spin)
+  // Hero rail = each place's signature dish (best rated first). Chart = the next most ordered dishes, no repeats.
+  const heroes = RESTAURANTS.filter(r => r.category !== 'salons').sort((a, b) => rating(b.id) - rating(a.id)).map(r => ALL_DISHES.find(d => d.id === TOP[r.id])).filter(d => dietOk(d.id, s.diet)).slice(0, 6)
+  const popular = seeded([...ALL_DISHES].filter(d => byId[d.placeId].category !== 'salons' && dietOk(d.id, s.diet) && !heroes.includes(d)).sort((a, b) => b.orders - a.orders).slice(0, 8), spin * 3)
+  // Best 5-star line per place, rotated on refresh.
+  const quotes = seeded(RESTAURANTS.map(r => ({ ...[...reviewsSync(r.id)].filter(x => x.stars === 5).sort((a, b) => b.helpful - a.helpful)[0], placeId: r.id })).filter(x => x.text), spin).slice(0, 3)
 
   // Suggestions while typing: dishes, places, cuisines.
   const t = q.trim()
@@ -100,45 +146,47 @@ export default function Discover() {
   const clearAll = () => { setQ(''); setCu('all'); setCol(null); setF({ deals: false, healthy: false, fast: false, top: false, price: 0 }); set('diet', []) }
 
   return (
-    <div ref={rootRef} className="screen pb-6 relative">
+    <div ref={rootRef} className="screen pb-10 relative">
       <PullIndicator pull={pull} busy={busy} drag={drag} top={8} />
-      <div style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .35s cubic-bezier(.2,.9,.25,1)' }}>
-      <div className="px-4 pt-[max(16px,env(safe-area-inset-top))] flex items-center justify-between">
-        <button onClick={() => setSheet({ type: 'hood' })} className="text-left"><span className="block text-[12px] text-white/60 leading-none">Delivering to</span><span className="block font-bold text-[18px]">{s.hood === 'All' ? 'All Philly' : s.hood}</span></button>
-        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="relative w-10 h-10 grid place-items-center"><ShoppingCart size={25} />{cartCount > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--hot)] text-[11px] font-extrabold grid place-items-center keep-white">{cartCount}</span>}</button>
+      <div style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
+      <div className="px-4 pt-[max(20px,env(safe-area-inset-top))] flex items-end justify-between">
+        <div>
+          <h1 className="display text-t1">Discover</h1>
+          <button onClick={() => setSheet({ type: 'hood' })} aria-label="change area" className="mt-1 -ml-1 px-1 min-h-8 inline-flex items-center gap-1 text-cap text-muted">Near {s.hood === 'All' ? 'all of Philly' : s.hood}<ChevronDown size={14} /></button>
+        </div>
+        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="icon-btn-flat relative mb-1"><ShoppingCart size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-bg text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
       </div>
       <div ref={boxRef} className="px-4 mt-3 relative z-30">
-        <div className={`flex items-center gap-2 bg-white/10 rounded-full pl-4 pr-1 h-[52px] ${open ? 'ring-2 ring-[#3a3330]/15' : ''}`}>
-          <Search size={20} className="text-white/50" />
+        <div className="field flex items-center gap-2 bg-surface rounded-full pl-4 pr-1 h-12">
+          <Search size={19} className="text-muted" />
           <input ref={inputRef} value={q} onChange={e => { setQ(e.target.value); setOpen(true); setHi(-1) }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey} enterKeyHint="search"
             role="combobox" aria-expanded={showPanel} aria-controls="search-panel" aria-autocomplete="list" aria-activedescendant={hi >= 0 && sug[hi] ? `sug-${sug[hi].key}` : undefined}
-            placeholder="Search dishes, restaurants…" aria-label="search dishes" className="flex-1 bg-transparent outline-none text-[15px]" />
-          {q && <button aria-label="clear search" onClick={() => { setQ(''); close() }} className="w-10 h-10 grid place-items-center"><X size={18} className="text-white/60" /></button>}
+            placeholder="Dishes, places, cravings" aria-label="search dishes" className="flex-1 min-w-0 bg-transparent outline-none text-ui" />
+          {q && <button aria-label="clear search" onClick={() => { setQ(''); close() }} className="w-10 h-10 grid place-items-center"><X size={17} className="text-muted" /></button>}
         </div>
-        {showPanel && <div aria-hidden data-testid="search-scrim" onPointerDown={close} className="fixed inset-0 -z-10 bg-[#2a221d]/25 fadein" />}
+        {showPanel && <div aria-hidden data-testid="search-scrim" onPointerDown={close} className="fixed inset-0 -z-10 bg-black/60 fadein" />}
         {showPanel && (
-          <div id="search-panel" className="dropin absolute left-4 right-4 top-[58px] rounded-[20px] bg-white/10 !bg-white shadow-[0_18px_50px_rgba(40,25,10,.22)] overflow-hidden max-h-[60vh] overflow-y-auto" onMouseDown={e => e.preventDefault()}>
+          <div id="search-panel" className="dropin absolute left-4 right-4 top-[56px] rounded-md bg-raised overflow-hidden max-h-[60vh] overflow-y-auto" onMouseDown={e => e.preventDefault()}>
             {t ? (
               <ul role="listbox" aria-label="Suggestions" className="py-1.5">
                 {sug.map((it, i) => { const Ic = it.icon; return (
                   <li key={it.key} id={`sug-${it.key}`} role="option" aria-selected={i === hi}>
-                    <button onClick={() => choose(it)} className={`w-full flex items-center gap-3 px-3.5 py-2 text-left ${i === hi ? 'bg-[#f3ede4]' : ''}`}>
-                      <span className="w-10 h-10 rounded-[10px] overflow-hidden shrink-0 grid place-items-center bg-[#f3ede4]">{it.iid ? <img src={THUMB[it.iid]} alt="" className="w-full h-full object-cover" /> : <Ic size={19} className="text-[#6b6158]" />}</span>
-                      <span className="flex-1 min-w-0"><span className="block font-semibold truncate"><Hi text={it.title} q={t} /></span><span className="block text-[12px] text-white/60 truncate">{it.sub}</span></span>
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-white/45">{it.kind}</span>
+                    <button onClick={() => choose(it)} className={`w-full flex items-center gap-3 px-3.5 py-2 text-left ${i === hi ? 'bg-surface' : ''}`}>
+                      <span className="w-10 h-10 rounded-sm overflow-hidden shrink-0 grid place-items-center bg-surface">{it.iid ? <img src={THUMB[it.iid]} alt="" className="w-full h-full object-cover" /> : <Ic size={18} className="text-muted" />}</span>
+                      <span className="flex-1 min-w-0"><span className="block text-ui text-ink/85 truncate"><Hi text={it.title} q={t} /></span><span className="block text-cap text-muted truncate">{it.sub}</span></span>
+                      <span className="eyebrow">{it.kind}</span>
                     </button>
                   </li>) })}
-                <li role="presentation"><button onClick={() => searchFor(q)} className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left border-t border-black/5 text-sm font-semibold"><Search size={16} className="text-white/60" /> See all results for “{t}”</button></li>
+                <li role="presentation"><button onClick={() => searchFor(q)} className="w-full flex items-center gap-3 px-3.5 py-3 text-left border-t border-line text-cap font-semibold"><Search size={15} className="text-muted" /> See all results for “{t}”</button></li>
               </ul>
             ) : (
               <div className="py-3">
                 {recents.length > 0 && <>
-                  <div className="flex items-center justify-between px-4"><span className="text-[12px] font-bold uppercase tracking-wide text-white/60">Recent</span><button onClick={() => { set('recent', []); buzz(5) }} className="text-[13px] font-bold text-[#b5401b] min-h-10 px-1">Clear</button></div>
-                  <ul aria-label="Recent searches">{recents.map(x => <li key={x}><button onClick={() => searchFor(x)} className="w-full flex items-center gap-3 px-4 min-h-10 py-1.5 text-left"><History size={17} className="text-white/50" /><span className="flex-1 truncate">{x}</span><ChevronRight size={16} className="text-white/40" /></button></li>)}</ul>
+                  <div className="flex items-center justify-between px-4"><span className="eyebrow">Recent</span><button onClick={() => { set('recent', []); buzz(5) }} className="btn-tertiary">Clear</button></div>
+                  <ul aria-label="Recent searches">{recents.map(x => <li key={x}><button onClick={() => searchFor(x)} className="w-full flex items-center gap-3 px-4 min-h-10 py-1.5 text-left text-ui"><History size={16} className="text-muted" /><span className="flex-1 truncate">{x}</span><ChevronRight size={15} className="text-muted" /></button></li>)}</ul>
                 </>}
-                <div className={`px-4 ${recents.length ? 'mt-2 pt-3 border-t border-black/5' : ''}`}><span className="text-[12px] font-bold uppercase tracking-wide text-white/60 inline-flex items-center gap-1.5"><TrendingUp size={14} /> Trending in Philly</span>
-                  <div className="flex flex-wrap gap-2 mt-2">{TRENDING.map(x => <button key={x} onClick={() => searchFor(x)} className="rounded-full bg-[#f3ede4] px-3.5 min-h-10 text-[14px] font-semibold">{x}</button>)}</div>
-                  <DemoNote cls="block mt-2">Demo data</DemoNote>
+                <div className={`px-4 ${recents.length ? 'mt-2 pt-3 border-t border-line' : ''}`}><span className="eyebrow inline-flex items-center gap-1.5"><TrendingUp size={13} /> Trending in Philly</span>
+                  <div className="flex flex-wrap gap-2 mt-3">{TRENDING.map(x => <button key={x} onClick={() => searchFor(x)} className="chip !bg-bg">{x}</button>)}</div>
                 </div>
               </div>
             )}
@@ -146,66 +194,71 @@ export default function Discover() {
         )}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto px-4 mt-3 hide-scroll">
-        <Pill on={f.deals} onClick={() => flip('deals')}><Tag size={16} /> Deals only</Pill>
-        <Pill on={dietOpen || s.diet.length > 0} onClick={() => setDietOpen(o => !o)}>Dietary{s.diet.length ? ` · ${s.diet.length}` : ''}</Pill>
-        <Pill on={f.healthy} onClick={() => flip('healthy')}>Healthy</Pill>
+      <div className="flex gap-2 overflow-x-auto px-4 mt-3 py-1 hide-scroll">
+        <Pill on={f.deals} onClick={() => flip('deals')}><Tag size={14} /> Deals</Pill>
+        <Pill on={f.fast} onClick={() => flip('fast')}><Clock size={14} /> Under 30 min</Pill>
+        <Pill on={f.top} onClick={() => flip('top')}>Top rated</Pill>
         <Pill on={f.price > 0} onClick={() => setF(o => ({ ...o, price: (o.price + 1) % 3 }))}>{priceLbl}</Pill>
-        <Pill on={f.fast} onClick={() => flip('fast')}><Clock size={16} /> Under 30 min</Pill>
-        <Pill on={f.top} onClick={() => flip('top')}><Star size={16} /> Top rated</Pill>
+        <Pill on={f.healthy} onClick={() => flip('healthy')}>Healthy</Pill>
+        <Pill on={dietOpen || s.diet.length > 0} onClick={() => setDietOpen(o => !o)}>Dietary{s.diet.length ? ` · ${s.diet.length}` : ''}</Pill>
       </div>
-      {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-3">{DIETS.map(d => <button key={d.id} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className={`rounded-full px-3.5 py-2 text-[13px] font-semibold ${s.diet.includes(d.id) ? 'bg-[var(--hot)]' : 'bg-white/10'}`}>{s.diet.includes(d.id) && <Check size={13} className="inline -mt-0.5 mr-1" />}{d.label}</button>)}</div>}
+      {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-2 fadein">{DIETS.map(d => <button key={d.id} aria-pressed={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className="chip">{s.diet.includes(d.id) && <Check size={13} />}{d.label}</button>)}</div>}
 
-      <div className="flex gap-4 overflow-x-auto px-4 mt-4 hide-scroll">
-        {CUISINES.map(c => (
-          <button key={c.id} onClick={() => setCu(c.id)} className="shrink-0 w-[72px] text-center" aria-label={c.label} aria-pressed={cu === c.id}>
-            <span className={`block w-[68px] h-[68px] mx-auto rounded-full overflow-hidden ring-[3px] transition ${cu === c.id ? 'ring-[var(--hot)]' : 'ring-transparent'} ${c.iid ? '' : 'bg-[#3a3330] grid place-items-center keep-white'}`}>{c.iid ? <img src={THUMB[c.iid]} alt="" className="w-full h-full object-cover" /> : <span className="display font-extrabold text-lg">All</span>}</span>
-            <span className={`block mt-1.5 text-[13px] font-bold ${cu === c.id ? 'text-[var(--hot)]' : ''}`}>{c.label}</span>
-          </button>))}
-      </div>
-
-      <div className="mt-5">
-        <div className="px-4 flex items-baseline justify-between"><h2 className="display text-2xl font-extrabold">Collections</h2>{col && <button onClick={() => setCol(null)} className="text-[13px] font-bold text-[#b5401b] min-h-10">Clear</button>}</div>
-        <div className="flex gap-3 overflow-x-auto px-4 mt-2 hide-scroll" role="group" aria-label="Collections">
-          {COLLECTIONS.map(c => { const on = col === c.id, n = ALL_DISHES.filter(d => c.test(d) && dietOk(d.id, s.diet)).length; return (
-            <button key={c.id} onClick={() => { setCol(on ? null : c.id); buzz(4) }} aria-pressed={on} aria-label={`${c.title} collection`} className={`shrink-0 w-[150px] h-[96px] relative rounded-[20px] overflow-hidden text-left ring-[3px] transition ${on ? 'ring-[var(--hot)]' : 'ring-transparent'}`}>
-              <DishArt mini iid={c.iid} /><span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-              <span className="absolute left-3 right-3 bottom-2.5 keep-white"><span className="block display font-extrabold text-[17px] leading-tight">{c.title}</span><span className="block text-[12px] font-semibold opacity-85">{n} dishes</span></span>
-              {on && <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[var(--hot)] grid place-items-center keep-white"><Check size={14} /></span>}
+      {/* Cravings as a type index, not icon circles */}
+      <div className="px-4 mt-6" role="group" aria-label="Cravings">
+        <div className="eyebrow">Browse by craving</div>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5">
+          {CUISINES.map(c => { const n = c.iid ? ALL_DISHES.filter(d => byId[d.placeId].cuisine === c.id).length : ALL_DISHES.length; const sel = cu === c.id; return (
+            <button key={c.id} onClick={() => setCu(sel && c.id !== 'all' ? 'all' : c.id)} aria-label={c.label} aria-pressed={sel} className={`display text-t2 min-h-10 transition-colors ${sel ? 'text-ink' : 'text-ink/35'}`}>
+              {c.label}<sup className="ml-0.5 font-sans text-mini font-semibold align-super text-muted">{n}</sup>{sel && <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-1 align-middle" />}
             </button>) })}
         </div>
       </div>
 
       {active ? (
-        <div className="px-4 mt-5">
-          <div className="text-sm text-white/60 mb-3 flex justify-between gap-3" data-testid="result-count"><span>{C ? <b className="text-white">{C.title} · </b> : null}{results.length} {results.length === 1 ? 'dish' : 'dishes'}</span><DemoNote cls="shrink-0">Demo data</DemoNote></div>
-          {results.length === 0 ? <div className="text-center py-12"><div className="display text-xl font-extrabold">Nothing matches</div><p className="text-sm text-white/60 mt-1">Try fewer filters.</p><button onClick={clearAll} className="mt-4 px-5 py-2.5 rounded-full bg-[var(--hot)] font-bold keep-white">Clear filters</button></div> : (
-            <div className="rise-list grid grid-cols-2 gap-3">{results.map(d => <DishCard key={d.id} d={d} wide />)}</div>)}
+        <div className="mt-6" data-testid="results">
+          <div className="px-4 mb-1 flex items-baseline justify-between gap-3" data-testid="result-count"><span className="text-cap text-muted">{C ? <b className="text-ink font-semibold">{C.title} · </b> : null}{results.length} {results.length === 1 ? 'dish' : 'dishes'}</span>{active && <button onClick={clearAll} className="btn-tertiary">Clear all</button>}</div>
+          {results.length === 0 ? <div className="text-center py-12 px-8"><div className="display text-t3">Nothing matches</div><p className="text-cap text-muted mt-1">Try fewer filters.</p><button onClick={clearAll} className="btn btn-primary mt-5">Clear filters</button></div> : (
+            <div className="stagger">{results.map(d => <DishRow key={d.id} d={d} />)}</div>)}
         </div>
       ) : (<>
-        <div className="px-4 mt-5">
-          <div className="rounded-3xl bg-white/10 p-4">
-            <div className="flex gap-4 items-center">
-              <div className="w-[72px] h-[72px] rounded-2xl overflow-hidden shrink-0"><DishArt thumb iid="t1" /></div>
-              <div className="flex-1 min-w-0">
-                <div className="text-[12px] font-bold uppercase tracking-wide text-[#b5401b]">First-order offer</div>
-                <div className="font-extrabold text-[17px] leading-tight mt-0.5">$5 off your first order at {byId[GIFT.placeId].name}.</div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-black/5">
-              <span className="text-[13px] text-white/60">{s.ordered[GIFT.placeId] ? 'Used on your first order.' : s.gift ? 'Claimed. Comes off at checkout.' : 'Ends Sunday.'}</span>
-              <button disabled={s.gift} onClick={() => { set('gift', true); buzz(8); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className={`shrink-0 whitespace-nowrap rounded-full px-5 min-h-10 text-sm font-bold ${s.gift ? 'bg-[#e9e1d6] text-[#5f564e]' : 'bg-[var(--hot)]'}`}>{s.gift ? 'Claimed' : 'Claim offer'}</button>
-            </div>
+        <section className="mt-7">
+          <Section title="This week in Philly" sub="Double-tap a photo to save the dish" />
+          <div className="mt-3 flex gap-3 overflow-x-auto px-4 hide-scroll snap-x snap-mandatory scroll-px-4" data-testid="hero-rail">{heroes.map((d, i) => <HeroCard key={d.id} d={d} n={i + 1} />)}</div>
+        </section>
+
+        <section className="mt-8" data-testid="collections">
+          <Section title="Collections" action={col && <button onClick={() => setCol(null)} className="btn-tertiary">Clear</button>} />
+          <div className="px-4 mt-3 grid grid-cols-2 gap-3" role="group" aria-label="Collections">
+            {COLLECTIONS.map((c, k) => { const n = ALL_DISHES.filter(d => c.test(d) && dietOk(d.id, s.diet)).length; return (
+              <CollectionBlock key={c.id} c={c} n={n} on={col === c.id} toggle={() => { setCol(col === c.id ? null : c.id); buzz(4) }}
+                shape={k === 0 ? 'col-span-2 aspect-[16/10]' : k === 3 ? 'col-span-2 aspect-[16/7]' : 'aspect-[3/4]'} />) })}
           </div>
-          <DemoNote cls="block mt-1.5 px-1">Demo data: offers, places and ratings are made up.</DemoNote>
-        </div>
-        <div className="mt-5"><div className="px-4"><h2 className="display text-2xl font-extrabold">Popular near you</h2><p className="text-[13px] text-white/60 mt-0.5">Double-tap a photo to save the dish</p></div>
-          <div className="flex gap-3 overflow-x-auto px-4 mt-3 hide-scroll">{popular.map(d => <DishCard key={d.id} d={d} />)}</div></div>
-        <div className="mt-6"><div className="flex justify-between items-baseline px-4"><h2 className="display text-2xl font-extrabold">Friends are rating</h2></div>
-          <div className="flex gap-3 overflow-x-auto px-4 mt-3 hide-scroll">{rated.map((a, i) => (
-            <button key={i} onClick={() => openRestaurant(a.placeId)} className="shrink-0 w-72 text-left rounded-3xl bg-white/10 p-4">
-              <div className="flex items-center gap-2.5"><Avatar name={a.who} color={a.color} cls="w-9 h-9 text-base" /><div className="text-[13px] text-white/60 leading-tight">{a.who} rated<div className="font-extrabold text-[17px] text-white">{byId[a.placeId].name}</div></div><span className="ml-auto rounded-full bg-[#3a3330] keep-white font-extrabold px-2.5 py-1 text-sm whitespace-nowrap"><Star size={12} fill="var(--gold)" color="var(--gold)" className="inline -mt-0.5" /> {a.score.toFixed(1)}</span></div>
-              <p className="text-[14px] italic text-white/70 mt-2.5 line-clamp-2">“{a.quote}”</p></button>))}</div></div>
+        </section>
+
+        <section className="mx-4 mt-8 tile flex gap-3 items-center" data-testid="offer">
+          <div className="w-16 h-16 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid="t1" /></div>
+          <div className="flex-1 min-w-0">
+            <div className="eyebrow !text-accent">First order</div>
+            <div className="text-ui font-semibold leading-snug mt-0.5">$5 off at {byId[GIFT.placeId].name}</div>
+            <div className="text-cap text-muted">{s.ordered[GIFT.placeId] ? 'Used on your first order.' : s.gift ? 'Claimed. Comes off at checkout.' : 'Ends Sunday.'}</div>
+          </div>
+          <button disabled={s.gift} onClick={() => { set('gift', true); buzz(8); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className={`btn btn-sm ${s.gift ? 'text-muted' : 'bg-accent text-bg'}`}>{s.gift ? 'Claimed' : 'Claim offer'}</button>
+        </section>
+
+        <section className="mt-8" data-testid="quotes">
+          <Section title="Rated this week" />
+          <div className="mt-2 divide-y divide-line">{quotes.map(x => (
+            <button key={x.id} onClick={() => openRestaurant(x.placeId)} className="w-full text-left px-4 py-4">
+              <p className="display text-t3 text-ink/95">“{x.text}”</p>
+              <span className="mt-2 flex items-center gap-2 text-cap text-muted"><Stars n={x.stars} size={11} /> {x.who} on <b className="text-ink font-semibold">{byId[x.placeId].name}</b></span>
+            </button>))}</div>
+        </section>
+
+        <section className="mt-6" data-testid="popular">
+          <Section title="Popular near you" sub="Most ordered right now" />
+          <div className="mt-1">{popular.map((d, i) => <DishRow key={d.id} d={d} rank={i + 1} />)}</div>
+        </section>
       </>)}
       </div>
     </div>

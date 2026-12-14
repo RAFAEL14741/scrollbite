@@ -52,9 +52,9 @@ export function usePull(ref, onRefresh, on = true) {
 
 export function PullIndicator({ pull, busy, drag, top = 64 }) {
   return (
-    <div className="absolute left-1/2 z-40 pointer-events-none" style={{ top, transform: `translate(-50%, ${pull - 56}px)`, opacity: Math.min(1, pull / 36), transition: drag ? 'none' : 'transform .35s cubic-bezier(.34,1.56,.64,1), opacity .25s' }}>
-      <div data-testid="pull" className="w-10 h-10 rounded-full bg-white shadow-[0_6px_20px_rgba(0,0,0,.25)] grid place-items-center">
-        <RotateCw size={20} color="#ff5a2c" strokeWidth={2.5} className={busy ? 'spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
+    <div className="absolute left-1/2 z-40 pointer-events-none" style={{ top, transform: `translate(-50%, ${pull - 56}px)`, opacity: Math.min(1, pull / 36), transition: drag ? 'none' : 'transform .36s var(--ease-app), opacity .2s' }}>
+      <div data-testid="pull" className="w-10 h-10 rounded-full bg-ink grid place-items-center">
+        <RotateCw size={20} color="#0E0C0A" strokeWidth={2.5} className={busy ? 'spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
       </div>
       <span className="sr-only" role="status">{busy ? 'Refreshing' : ''}</span>
     </div>

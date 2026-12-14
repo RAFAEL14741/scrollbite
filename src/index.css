@@ -1,104 +1,207 @@
 @import "tailwindcss";
 
-/* One radius scale: 8 (xl) / 14 (2xl) / 20 (3xl) / pill (full). */
-@theme {
-  --radius-xl: 8px;
-  --radius-2xl: 14px;
-  --radius-3xl: 20px;
+/* ================= DESIGN TOKENS (one warm-dark theme everywhere) =================
+   bg / surface / raised = depth (no drop shadows; only sheets get one).
+   gold = ratings ONLY. open = open-now ONLY. accent = primary actions + unread + active nav dot. */
+@theme static {
+  --color-bg: #0E0C0A;
+  --color-surface: #1A1613;
+  --color-raised: #26201B;
+  --color-ink: #F6ECDC;
+  --color-muted: #A3978A;
+  --color-accent: #FF5A2C;
+  --color-gold: #FFB627;
+  --color-open: #3DDC84;
+  --color-line: #FFFFFF14;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+
+  --font-display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+
+  /* Bricolage titles 32/24/20, Inter UI 17/15/13/11 */
+  --text-t1: 32px; --text-t1--line-height: 1.04;
+  --text-t2: 24px; --text-t2--line-height: 1.1;
+  --text-t3: 20px; --text-t3--line-height: 1.15;
+  --text-body: 17px; --text-body--line-height: 1.4;
+  --text-ui: 15px; --text-ui--line-height: 1.35;
+  --text-cap: 13px; --text-cap--line-height: 1.35;
+  --text-mini: 11px; --text-mini--line-height: 1.3;
+
+  --ease-app: cubic-bezier(.2, .8, .2, 1);
+  --ease-morph: cubic-bezier(.3, 0, .1, 1);
 }
 
 :root {
-  --bg: #0d0b09;
-  --cream: #f6ecdc;
-  --hot: #ff5a2c;
-  --gold: #ffb627;
   --navh: 64px;
   --navfull: calc(var(--navh) + env(safe-area-inset-bottom));
+  --appw: min(100vw, 480px);
+  color-scheme: dark;
 }
-html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--cream); font-family: Inter, system-ui, sans-serif; overscroll-behavior: none; }
-.display { font-family: 'Bricolage Grotesque', Inter, sans-serif; letter-spacing: -0.02em; }
+html, body, #root { height: 100%; margin: 0; background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+.display { font-family: var(--font-display); letter-spacing: -0.02em; font-weight: 800; }
 .hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
+input, textarea { color: var(--color-ink); }
+input::placeholder, textarea::placeholder { color: var(--color-muted); }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabindex='-1']:focus-visible { outline: none; }
+.field:focus-within { box-shadow: inset 0 0 0 1px rgb(246 236 220 / .35); }
 
-/* feed + screens sit above the nav bar (nav = 64px + iPhone home-indicator inset) */
+/* screens sit above the nav bar (nav = 64px + iPhone home-indicator inset) */
 .feed { height: calc(100dvh - var(--navfull)); overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
-.card { height: calc(100dvh - var(--navfull)); scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; }
+.reel { height: calc(100dvh - var(--navfull)); scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; background: var(--color-bg); }
 .screen { height: calc(100dvh - var(--navfull)); overflow-y: auto; scrollbar-width: none; }
 .screen::-webkit-scrollbar { display: none; }
+.layer { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; background: var(--color-bg); }
+.layer::-webkit-scrollbar { display: none; }
 
-/* light screens (Discover, Activity, Saved, Profile, Friends, Create): remap the dark-theme utility classes.
-   Muted text stays at 5:1+ contrast on both the page and white cards. */
-.lite { background: #f5f1ea; color: #2a221d; }
-.lite .text-white { color: #2a221d; }
-.lite .text-white\/90, .lite .text-white\/80, .lite .text-white\/75, .lite .text-white\/70 { color: #4a413a; }
-.lite .text-white\/60, .lite .text-white\/55, .lite .text-white\/50 { color: #6b6158; }
-.lite .text-white\/45, .lite .text-white\/40, .lite .text-white\/35 { color: #6f655c; }
-.lite .bg-white\/10, .lite .bg-white\/15 { background: #fff; box-shadow: 0 1px 2px rgba(60,40,20,.05), 0 8px 22px rgba(60,40,20,.07); }
-.lite .bg-black\/40, .lite .bg-black\/30 { background: #f3ede4; }
-.lite .bg-\[var\(--hot\)\] { color: #fff; }
-.lite input { color: #2a221d; }
-.lite .keep-white { color: #fff; }
+/* ================= COMPONENTS ================= */
+@layer components {
+  /* Card = raised, 16 radius, 12 padding */
+  .tile { background: var(--color-raised); border-radius: var(--radius-md); padding: 12px; }
+  /* Chip 32px, surface; selected = ink fill, dark text */
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--color-surface); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; position: relative; }
+  .chip::after { content: ''; position: absolute; inset: -4px 0; } /* 40px tap target */
+  .chip[aria-pressed="true"], .chip.on { background: var(--color-ink); color: var(--color-bg); }
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius-md); font-weight: 700; white-space: nowrap; }
+  .btn-primary { height: 52px; padding: 0 20px; background: var(--color-accent); color: var(--color-bg); font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: -0.01em; }
+  .btn-secondary { height: 52px; padding: 0 18px; border: 1px solid var(--color-line); color: var(--color-ink); font-size: 15px; }
+  .btn-sm { height: 40px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
+  .btn-tertiary { min-height: 40px; padding: 0 4px; color: var(--color-ink); font-weight: 600; font-size: 13px; text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 4px; }
+  .btn:disabled { opacity: .4; }
+  .btn-primary:disabled { background: var(--color-raised); color: var(--color-muted); opacity: 1; }
+  /* Round icon button over media: solid black/45, no blur */
+  .icon-btn { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; background: rgb(0 0 0 / .45); color: #fff; }
+  .icon-btn-flat { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; background: var(--color-surface); color: var(--color-ink); }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
+  .hairline { border-color: var(--color-line); }
+  /* Media scrim: bottom only, 2 stops */
+  .scrim { background: linear-gradient(to top, rgb(14 12 10 / .94), rgb(14 12 10 / 0) 58%); pointer-events: none; }
+  .scrim-soft { background: linear-gradient(to top, rgb(14 12 10 / .9), rgb(14 12 10 / 0) 70%); pointer-events: none; }
+}
 
-/* ---- motion ---- */
-button { transition: transform .18s cubic-bezier(.34,1.56,.64,1), filter .15s, background-color .2s, opacity .2s; -webkit-tap-highlight-color: transparent }
-button:not(:disabled):active { transform: scale(.94) !important }
-@media (hover:hover) { button:not(:disabled):hover { filter: brightness(1.08) } }
-@keyframes pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) } 100% { transform: scale(1) } }
-.pop { animation: pop .35s ease; }
-@keyframes heart { 0% { opacity: 0; transform: scale(.3) } 30% { opacity: 1; transform: scale(1.2) } 100% { opacity: 0; transform: scale(1.6) translateY(-30px) } }
-.bigheart { animation: heart .8s ease-out forwards; }
-@keyframes kb { from { transform: scale(1) } to { transform: scale(1.09) translateY(-1.5%) } }
-.kenburns { animation: kb 9s ease-in-out infinite alternate; }  /* only the active feed card gets this class */
-@keyframes dishin { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
-.dishin { animation: dishin .26s ease-out; }
+/* ================= MOTION =================
+   Only transform/opacity animate. Tap 100ms, toast 200ms, tab 220ms, push 320ms, morph 380ms, sheet 360ms. */
+button, a, label { -webkit-tap-highlight-color: transparent; }
+button { transition: scale 100ms ease-out, opacity .2s, background-color .2s, color .2s; }
+button:not(:disabled):active { scale: .97; }
+@media (hover: hover) { button:not(:disabled):hover { opacity: .92; } }
+
+@keyframes pop { 0% { transform: scale(1) } 45% { transform: scale(1.18) } 100% { transform: scale(1) } }
+.pop { animation: pop .24s var(--ease-app); }
+@keyframes heart { 0% { opacity: 0; transform: scale(.4) } 30% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.25) translateY(-24px) } }
+.bigheart { animation: heart .7s ease-out forwards; }
+@keyframes kb { from { transform: scale(1) } to { transform: scale(1.06) translateY(-1%) } }
+.kenburns { animation: kb 9s ease-in-out infinite alternate; }  /* only the active feed card */
+@keyframes dishin { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
+.dishin { animation: dishin .22s var(--ease-app); }
 @keyframes sheetin { from { transform: translateY(100%) } to { transform: none } }
-.slideup { animation: sheetin .35s cubic-bezier(.2,.9,.25,1) }
-@keyframes fadein { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
-.fadein { animation: fadein .3s ease-out both }
-@keyframes toastin { 0% { transform: translateY(-20px) scale(.85); opacity: 0 } 60% { transform: translateY(4px) scale(1.04); opacity: 1 } 100% { transform: none } }
-.toast { animation: toastin .4s cubic-bezier(.34,1.56,.64,1) }
-@keyframes bump { 0% { transform: scale(1) } 35% { transform: scale(1.7) } 70% { transform: scale(.9) } 100% { transform: scale(1) } }
-.bump { animation: bump .45s cubic-bezier(.34,1.56,.64,1) }
-@keyframes tabon { 0% { transform: translateY(0) scale(.8) } 45% { transform: translateY(-5px) scale(1.2) } 100% { transform: none } }
-.tabon { animation: tabon .42s cubic-bezier(.34,1.56,.64,1) }
-@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.98) } to { opacity: 1; transform: none } }
-.lite .rise-list > * { animation: rise .5s cubic-bezier(.2,.8,.2,1) both }
-.rise-list > *:nth-child(2) { animation-delay: .06s }
-.rise-list > *:nth-child(3) { animation-delay: .12s }
-.rise-list > *:nth-child(4) { animation-delay: .18s }
-.rise-list > *:nth-child(5) { animation-delay: .24s }
-.rise-list > *:nth-child(n+6) { animation-delay: .3s }
-@keyframes pulsering { 0% { box-shadow: 0 0 0 0 rgba(255,106,31,.55) } 100% { box-shadow: 0 0 0 16px rgba(255,106,31,0) } }
-.pulse { animation: pulsering 1.8s 3 }  /* yum hint: only on the open deck, and only until the first swipe */
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important } }
-
-/* ---- plate (swipe deck) ---- */
-.chip { box-shadow: 0 0 0 2px #1a1511, 0 4px 10px rgba(0,0,0,.65); position: relative }
-.plate { background: radial-gradient(130% 160% at 50% -10%, #463c33 0%, #26201b 42%, #120e0b 100%);
-  box-shadow: inset 0 1.5px 0 rgba(255,236,210,.22), inset 0 -6px 14px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.05), 0 18px 34px -14px rgba(0,0,0,.95), 0 4px 0 -1px #0a0806; }
-.plate::before { content: ''; position: absolute; inset: 8px 16px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(90% 120% at 50% 80%, #1f1915 0%, #15110e 70%); box-shadow: inset 0 3px 8px rgba(0,0,0,.7), 0 1px 0 rgba(255,236,210,.09); }
-.plate::after { content: ''; position: absolute; left: 14%; right: 14%; top: 1px; height: 36%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(60% 100% at 50% 0%, rgba(255,240,220,.16), transparent 70%); }
-.plate > * { position: relative; z-index: 1 }
-.plate > .plate-glow { position: absolute; inset: -2px; border-radius: 50%; opacity: 0; pointer-events: none; z-index: 0;
-  box-shadow: 0 0 0 2px rgba(255,120,40,.95), 0 0 26px 4px rgba(255,100,30,.55), inset 0 0 18px rgba(255,110,40,.35); }
-.plate-ghost { position: absolute; left: 0; top: 0; overflow: hidden; z-index: 60; pointer-events: none; will-change: transform, width, height; }
-.plate-ghost > * { width: 100%; height: 100% }
-.bigplate { background: radial-gradient(70% 70% at 35% 25%, #4a4037 0%, #2a231d 45%, #14100d 100%);
-  box-shadow: inset 0 2px 0 rgba(255,236,210,.2), inset 0 -10px 24px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.05), 0 30px 60px -20px rgba(0,0,0,.95), 0 0 80px -10px rgba(255,106,31,.18); }
-.bigplate-well { background: radial-gradient(80% 80% at 50% 60%, #1e1814 0%, #15110e 75%); box-shadow: inset 0 6px 16px rgba(0,0,0,.75), 0 1px 0 rgba(255,236,210,.1); }
-@keyframes risein { from { opacity: 0; transform: translateY(10px) scale(.6) } to { opacity: 1; transform: none } }
-.rise-in { animation: risein .45s cubic-bezier(.34,1.56,.64,1) both }
-
-/* ---- loading + feel ---- */
-@keyframes shimmer { from { background-position: 150% 0 } to { background-position: -50% 0 } }
-.skel { background: linear-gradient(100deg, #221c17 30%, #362d26 50%, #221c17 70%) 0 0 / 220% 100%; animation: shimmer 1.3s linear infinite; }
-.lite .skel { background-image: linear-gradient(100deg, #ece4d9 30%, #f7f2ea 50%, #ece4d9 70%); }
-@keyframes spin { to { transform: rotate(360deg) } }
-.spin { animation: spin .7s linear infinite; }
-@keyframes splashin { from { opacity: 0; transform: scale(.86) } 60% { opacity: 1; transform: scale(1.03) } to { opacity: 1; transform: none } }
-.splash-in { animation: splashin .55s cubic-bezier(.2,.9,.25,1) both; }
+.sheet-in { animation: sheetin .36s var(--ease-app); }
+@keyframes fadein { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.fadein { animation: fadein .22s var(--ease-app) both; }
+@keyframes toastin { from { transform: translateY(-8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.toast { animation: toastin .2s ease-out; }
 @keyframes dropin { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 .dropin { animation: dropin .16s ease-out both; }
+/* list stagger: 30ms per item, max 6 */
+@keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.stagger > * { animation: rise .26s var(--ease-app) both; }
+.stagger > *:nth-child(2) { animation-delay: 30ms } .stagger > *:nth-child(3) { animation-delay: 60ms }
+.stagger > *:nth-child(4) { animation-delay: 90ms } .stagger > *:nth-child(5) { animation-delay: 120ms }
+.stagger > *:nth-child(n+6) { animation-delay: 150ms }
+@keyframes pulsering { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(1.5); opacity: 0 } }
+.pulse { position: relative; }
+.pulse::after { content: ''; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--color-accent); animation: pulsering 1.6s ease-out 3; pointer-events: none; } /* yum hint, first card only */
+@keyframes spin { to { transform: rotate(360deg) } }
+.spin { animation: spin .7s linear infinite; }
+@keyframes splashin { from { opacity: 0; transform: scale(.92) } to { opacity: 1; transform: none } }
+.splash-in { animation: splashin .45s var(--ease-app) both; }
+@keyframes risein { from { opacity: 0; transform: translateY(8px) scale(.7) } to { opacity: 1; transform: none } }
+.rise-in { animation: risein .3s var(--ease-app) both; }
+
+/* Skeleton: plain surface first, shimmer only appears if loading takes >150ms. Shimmer = moving transform. */
+@keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+@keyframes appear { from { opacity: 0 } to { opacity: 1 } }
+.skel { background: var(--color-surface); position: relative; overflow: hidden; }
+.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear infinite, appear .2s 150ms both; }
 .sheet-grab { touch-action: none; cursor: grab; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; animation-delay: 0ms !important; }
+}
+
+/* ================= VIEW TRANSITIONS (document.startViewTransition) =================
+   Named groups: tab (the tab screen), nav (bar), navdot (active dot glides), p-* (pushed pages), hero-* (shared media).
+   html[data-nav] = tab | push | pop. html[data-dir] = 1 | -1 for tabs. Reduced motion = plain crossfade. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(*) { animation-duration: 220ms; animation-timing-function: var(--ease-app); }
+::view-transition-group(navdot) { animation-duration: 220ms; }
+::view-transition-old(nav), ::view-transition-new(nav) { animation: none; }
+::view-transition-group(*.hero) { animation-duration: 380ms; animation-timing-function: var(--ease-morph); overflow: hidden; border-radius: var(--radius-md); }
+::view-transition-old(*.hero), ::view-transition-new(*.hero) { height: 100%; object-fit: cover; animation-duration: 380ms; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---- tab switch: 24px slide + fade toward data-dir ---- */
+  html[data-nav="tab"]::view-transition-group(tab) { animation: none; }
+  html[data-nav="tab"][data-dir="1"]::view-transition-old(tab) { animation: 220ms var(--ease-app) both tab-out-l; }
+  html[data-nav="tab"][data-dir="1"]::view-transition-new(tab) { animation: 220ms var(--ease-app) both tab-in-r; }
+  html[data-nav="tab"][data-dir="-1"]::view-transition-old(tab) { animation: 220ms var(--ease-app) both tab-out-r; }
+  html[data-nav="tab"][data-dir="-1"]::view-transition-new(tab) { animation: 220ms var(--ease-app) both tab-in-l; }
+
+  /* ---- push: new page slides in from the right, everything it covers shifts -30% and dims ----
+     Layers (tab, nav, navdot, pages) carry view-transition-class "layer". Rules for layers that stay come first;
+     the :only-child rules after them win for the page that enters or leaves. */
+  html[data-nav="push"]::view-transition-group(*) { animation-duration: 320ms; }
+  html[data-nav="push"]::view-transition-old(*.layer) { animation: 320ms var(--ease-app) both page-back; }
+  html[data-nav="push"]::view-transition-new(*.layer) { animation: none; opacity: 0; }
+  html[data-nav="push"]::view-transition-new(*.layer):only-child { animation: 320ms var(--ease-app) both page-in; opacity: 1; }
+  html[data-nav="push"]::view-transition-old(*.layer):only-child { animation: 320ms var(--ease-app) both page-back; }
+
+  /* ---- pop: reverse ---- */
+  html[data-nav="pop"]::view-transition-group(*) { animation-duration: 320ms; }
+  html[data-nav="pop"]::view-transition-old(*.layer) { animation: none; opacity: 0; }
+  html[data-nav="pop"]::view-transition-new(*.layer) { animation: 320ms var(--ease-app) both page-fwd; }
+  html[data-nav="pop"]::view-transition-old(*.layer):only-child { animation: 320ms var(--ease-app) both page-out; opacity: 1; }
+  html[data-nav="pop"]::view-transition-new(*.layer):only-child { animation: 320ms var(--ease-app) both page-fwd; }
+
+  /* ---- shared element (hero-*) morphs on its own clock, above the pages ---- */
+  html[data-nav]::view-transition-group(*.hero) { animation-duration: 380ms !important; animation-timing-function: var(--ease-morph) !important; z-index: 5; }
+  /* push grows the photo: the sharp new image takes over early. pop shrinks it: the sharp old image stays until the end. */
+  html[data-nav]::view-transition-old(*.hero) { animation: 380ms var(--ease-morph) both vt-fade-out !important; }
+  html[data-nav]::view-transition-new(*.hero) { animation: 380ms var(--ease-morph) both vt-fade-in-early !important; }
+  html[data-nav="pop"]::view-transition-old(*.hero) { animation: 380ms linear both vt-fade-out-late !important; }
+  html[data-nav="pop"]::view-transition-new(*.hero) { animation: 380ms linear both vt-fade-in-late !important; }
+  /* the page that leaves on pop paints above the one it uncovers */
+  html[data-nav="pop"]::view-transition-group(*.leaving) { z-index: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) { animation-name: none; animation-duration: 180ms; }
+}
+@keyframes tab-out-l { to { opacity: 0; transform: translateX(-24px) } }
+@keyframes tab-out-r { to { opacity: 0; transform: translateX(24px) } }
+@keyframes tab-in-r { from { opacity: 0; transform: translateX(24px) } }
+@keyframes tab-in-l { from { opacity: 0; transform: translateX(-24px) } }
+@keyframes vt-fade-out { to { opacity: 0 } }
+@keyframes vt-fade-in { from { opacity: 0 } }
+@keyframes vt-fade-in-early { from { opacity: 0 } 35% { opacity: 1 } }
+@keyframes vt-fade-out-late { 0%, 70% { opacity: 1 } to { opacity: 0 } }
+@keyframes vt-fade-in-late { 0%, 60% { opacity: 0 } to { opacity: 1 } }
+@keyframes page-in { from { transform: translateX(100%) } }
+@keyframes page-out { to { transform: translateX(100%) } }
+@keyframes page-back { to { transform: translateX(calc(var(--appw) * -0.3)); opacity: .45 } }
+@keyframes page-fwd { from { transform: translateX(calc(var(--appw) * -0.3)); opacity: .45 } }
+
+/* ================= PLATE (swipe deck) — flat surfaces, one soft rim ================= */
+.dish-chip { box-shadow: 0 0 0 2px var(--color-surface); position: relative; }
+.plate { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
+.plate::before { content: ''; position: absolute; inset: 9px 18px; border-radius: 50%; pointer-events: none; background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-line); }
+.plate > * { position: relative; z-index: 1; }
+.plate > .plate-glow { position: absolute; inset: -2px; border-radius: 50%; opacity: 0; pointer-events: none; z-index: 0; box-shadow: 0 0 0 2px var(--color-accent), 0 0 24px 2px rgb(255 90 44 / .45); }
+.plate-ghost { position: absolute; left: 0; top: 0; overflow: hidden; z-index: 60; pointer-events: none; will-change: transform, width, height; }
+.plate-ghost > * { width: 100%; height: 100%; }
+.bigplate { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
+.bigplate-well { background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-line); }

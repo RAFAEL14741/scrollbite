@@ -37,6 +37,7 @@ const DEALS = {
   sushilane: { label: '$5 off $25+', off: 5, min: 25 },
   brew: { label: '$1 off $8+', off: 1, min: 8 },
 }
+export const DEALS_BY_PLACE = DEALS
 // Welcome offer from Discover: $5 off the first order at one place, once claimed.
 export const GIFT = { placeId: 'bowls', off: 5, label: '$5 off first order' }
 
@@ -51,16 +52,6 @@ export const priceLines = (placeId, lines, s) => {
   return { sub, deal, off, total: sub - off }
 }
 
-// Demo friend activity (friends are made up). Ratings use the same 5-star scale as places.
-export const ACTIVITY = [
-  { who: 'Maria', color: '#e0532b', kind: 'ordered', placeId: 'slice', when: 'Today' },
-  { who: 'Keisha', color: '#8a3bb8', kind: 'saved', placeId: 'bowls', itemId: 't1', when: 'Today' },
-  { who: 'Tony', color: '#148a7d', kind: 'rated', placeId: 'grill', score: 4.7, quote: 'Steak came out medium rare like I asked. Go early, it fills up.', when: 'Yesterday' },
-  { who: 'Dev', color: '#b9650f', kind: 'ordered', placeId: 'griddle', when: 'Yesterday' },
-  { who: 'Maria', color: '#e0532b', kind: 'saved', placeId: 'brew', itemId: 'b1', when: '3d ago' },
-  { who: 'Keisha', color: '#8a3bb8', kind: 'rated', placeId: 'bowls', score: 4.9, quote: 'Thickest acai base I have had around here. Granola stays crunchy.', when: '4d ago' },
-  { who: 'Tony', color: '#148a7d', kind: 'ordered', placeId: 'sushilane', when: '5d ago' },
-]
 export const CUISINES = [
   { id: 'all', label: 'All', iid: null },
   { id: 'Pizza', label: 'Pizza', iid: 's2' }, { id: 'Burgers', label: 'Burgers', iid: 'g1' }, { id: 'Sushi', label: 'Sushi', iid: 'a2' },
