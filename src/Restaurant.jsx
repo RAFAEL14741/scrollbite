@@ -90,7 +90,8 @@ export default function Restaurant({ r }) {
 }
 
 // Ratings breakdown + written reviews (seeded demo reviews plus yours), newest first.
-function Reviews({ r }) {
+export function Reviews({ r }) // OWNER MODE: exported for RestaurantPage.jsx
+ {
   const { s, set, setSheet } = useApp()
   const mine = s.reviews[r.id] || []
   const { dist, n, avg } = ratingStats(r.id, mine)

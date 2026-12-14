@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Trash2, Lock, Trophy, Receipt, Wallet, Video, Pencil, Settings as Gear, RotateCcw, ChevronRight, Share2 } from 'lucide-react'
 import { useApp } from './store'
 import { Thumb, Seg, Avatar, when, Empty } from './ui'
-import { byId, item, GIFT } from './api'
+import { byId, item, GIFT, openOwner, useOwnerState } from './api'
+import { Store } from 'lucide-react' // OWNER MODE
 
 export default function Profile() {
   const { s, set, go, say, setSheet, reset, openRestaurant, removePost, reorder } = useApp()
@@ -10,6 +11,7 @@ export default function Profile() {
   const [sure, setSure] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const ownedId = Object.keys(useOwnerState().owned)[0] // OWNER MODE
   const rated = Object.entries(s.ratings).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
   const following = Object.values(s.follows).filter(Boolean).length + Object.values(s.friends).filter(Boolean).length
   const name = s.name.trim(), handle = name ? '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '') : null
@@ -35,6 +37,8 @@ export default function Profile() {
         )}
         <div className="text-cap text-muted mt-1">{handle ? <><span className="text-ink font-semibold">{handle}</span> · Eating around Philly since Dec 2026</> : 'Add your name so friends can find you.'}</div>
         <div className="flex gap-2 mt-4"><button onClick={() => go('create')} className="btn btn-secondary flex-1"><Video size={17} /> Post a video</button><button onClick={() => setSheet({ type: 'share', text: 'Share your ScrollBite profile' })} className="btn btn-secondary flex-1"><Share2 size={16} /> Share profile</button></div>
+        {/* OWNER MODE: entry point */}
+        <button onClick={() => openOwner()} data-testid="owner-entry" className="mt-3 w-full tile flex items-center gap-3 text-left"><span className="w-10 h-10 rounded-full bg-accent text-bg grid place-items-center shrink-0"><Store size={19} /></span><span className="flex-1 min-w-0"><span className="block text-ui font-semibold">{ownedId ? 'Your restaurant page' : 'I own a restaurant'}</span><span className="block text-cap text-muted truncate">{ownedId ? byId[ownedId].name : 'Make your page yours. Free.'}</span></span><ChevronRight size={17} className="text-muted shrink-0" /></button>
         {s.saving > 0 && <div className="mt-3 tile flex items-center justify-between"><span className="text-cap text-muted">Deals so far</span><span className="text-ui font-semibold">${s.saving.toFixed(2)} saved with deals</span></div>}
       </div>
 

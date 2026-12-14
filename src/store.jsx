@@ -98,7 +98,7 @@ export function Provider({ children }) {
   const removeWithUndo = (k, next, msg) => { const prev = s[k]; set(k, next); buzz(6); say(msg, () => { set(k, prev); setToast(null) }) }
   const rating = id => ratingStats(id, s.reviews[id]).avg
   const feedAll = [...s.posts, ...FEED]
-  const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
+  const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => !i.soldOut && dietOk(i.id, s.diet)); /* OWNER MODE: skip sold out */ const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
   const base = feedAll.filter(f => byId[f.placeId].category === s.cat && dishesFor(f).length > 0).sort((a, b) => (s.hood === 'All' ? 0 : (byId[b.placeId].hood === s.hood) - (byId[a.placeId].hood === s.hood)))
   const feed = shuffled(base, seed)
   // Pull-to-refresh: new order, and never the same first card twice in a row when there is a choice.

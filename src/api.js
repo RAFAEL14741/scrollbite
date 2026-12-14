@@ -18,6 +18,8 @@ import { HOURS, openState } from './hours'
 
 // Catalog (sync after boot). When this moves to Supabase, boot() fills these from the server.
 export { RESTAURANTS, byId, item, TOP, CATEGORIES, HOODS, ALL_DISHES, CUISINES, DIETS, HEALTHY, GIFT, ETA, MILES, dietOk, dealFor, priceLines, ratingStats }
+// OWNER MODE: page configs, claims, owner stats (src/ownerApi.js)
+export * from './ownerApi'
 export const place = id => byId[id] || null
 export const dish = (placeId, id) => item(placeId, id) || null
 

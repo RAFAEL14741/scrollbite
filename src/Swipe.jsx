@@ -48,7 +48,7 @@ export default function Swipe({ r }) {
   const picks = s.picks, setPicks = v => set('picks', v), onClose = back
   const cats = ['All', ...new Set(r.menu.map(m => m.cat))]
   const [cat, setCat] = useState('All')
-  const items = r.menu.filter(m => cat === 'All' || m.cat === cat)
+  const items = r.menu.filter(m => !m.soldOut && (cat === 'All' || m.cat === cat)) // OWNER MODE: sold-out dishes skip the deck
   const [i, setI] = useState(0)
   const [dx, setDx] = useState(0)
   const [fly, setFly] = useState(0)
