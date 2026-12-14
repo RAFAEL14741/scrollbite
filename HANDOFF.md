@@ -57,3 +57,8 @@ C. Phase 2 (only after his OK): Supabase project "scrollbite" (org Rafaelrod.org
 - Opus judge: ~72% vs refs. Fixed from its list: Profile buttons shortened (Post / Share, no 320 clipping), restaurant header = one full-bleed dish photo + gradient (no collage gaps), Activity request rows hide @handle at <=360px, ETA chip hidden <=340px so deal chip reads "$6 off $15+", swipe empty slot no longer a dashed circle.
 - Lesson: shortening a button label breaks tour.py text selectors, so give such buttons an aria-label and select by it.
 - Still open from judge: Profile header still a plain red band (try cream + centered avatar), real logo instead of letter avatar on restaurant, feed video under floating nav, cart sheet empty space, "Places you saved" empty box (use food images), cut-out food photos.
+
+## UPDATE Dec 14 round 7 (branch ui-comfort-light)
+- Profile: cream header, centered avatar with soft ring, stats row centered under it, centered name chip. "Places you saved" empty state = 3 overlapping place photos + "Save a place" + Browse.
+- Checked Opus claims: feed already runs full-bleed behind the nav (no cream strip seen in 320/390 shots); cart sheet has no big empty area. Not changed.
+- Still open: toast shows over the top-bar pill while a sheet is open; restaurant letter avatar (needs real logos); cut-out food photos.

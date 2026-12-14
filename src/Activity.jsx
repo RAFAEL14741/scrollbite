@@ -177,7 +177,7 @@ function Starter() {
     <section className="mt-7" data-testid="saved-places">
       <Section title="Places you saved" />
       {saved.length === 0
-        ? <div className="mx-4 mt-2 rounded-md bg-surface p-4 flex items-center gap-3"><span className="flex-1 text-cap text-muted">Save a place from its page. Its deals and opening times land here.</span><button onClick={() => go('discover')} className="btn btn-sm border border-line">Browse</button></div>
+        ? <div className="mx-4 mt-2 rounded-md bg-raised card-shadow p-3 flex items-center gap-3"><span className="flex -space-x-3 shrink-0">{['slice', 'griddle', 'sushilane'].filter(id => byId[id]).map(id => <span key={id} className="ring-2 ring-white rounded-full"><Thumb placeId={id} cls="w-11 h-11" /></span>)}</span><span className="flex-1 text-ui font-semibold leading-tight">Save a place</span><button onClick={() => go('discover')} className="btn btn-sm btn-primary">Browse</button></div>
         : <ul className="mt-1">{saved.map(id => { const r = byId[id], deal = dealFor(id, s), st = openState(id, now); return (
             <li key={id}><button onClick={() => openRestaurant(id)} className="w-full flex items-center gap-3 px-4 py-2 text-left">
               <Thumb placeId={id} cls="w-12 h-12" />
