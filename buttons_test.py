@@ -195,8 +195,10 @@ with sync_playwright() as p:
     # ---- 3 again: restaurant menu row stepper + rest bag badge
     pg.click('button[aria-label=Watch]'); W(600)
     pg.locator('section.reel[data-active] button[aria-label="Menu"]').click(); W(900)
-    mr = pg.locator('[data-testid=menu-row]').nth(1); mr.scroll_into_view_if_needed(); c0 = cart()
+    idx = pg.locator('[data-testid=menu-row]').evaluate_all("l=>l.findIndex(e=>e.querySelector('[data-testid=qa-add]'))")
+    mr = pg.locator('[data-testid=menu-row]').nth(idx); mr.scroll_into_view_if_needed(); c0 = cart()
     mr.locator('[data-testid=qa-add]').click(); W(500)
+    mr = pg.locator('[data-testid=menu-row]').nth(idx)
     ok('3 menu row + -> stepper, bag +1', mr.locator('[data-testid=qa-count]').inner_text() == '1' and cart() == c0 + 1)
     ok('3 restaurant bag button shows count', pg.locator('[data-testid=rest-bag]').inner_text().strip() == str(cart()))
     shot('menu_rows')

@@ -21,7 +21,7 @@ import { CLIPS } from './videos'
 import { PHOTO } from './photos'
 import { openState, priceTag } from './hours'
 import { buzz, reduced, flyToBag, heartAt, floatUp, success, impact } from './fx'
-import { QuickAdd, usePeek, useLongPress, Peek } from './interact'
+import { QuickAddView, usePeek, useLongPress, Peek } from './interact'
 import { REACTIONS } from './store'
 import { friendReactions } from './Friends'
 import { usePull, PullIndicator } from './pull'
@@ -67,6 +67,7 @@ function CardBody({ f, active, first }) {
   const lp = useLongPress(() => { setBar(true); impact() }, 350)
   const pickReaction = e => { const on = mine !== e; A.react(f.id, e); if (on) { floatUp(e, heartBtn.current, 4); success(); if (!liked) toggle('liked', f.id) } setBar(false) }
   const peekDish = usePeek(f.placeId, it.id)
+  const inBag = A.get().qtyOf(f.placeId, it.id)
   const go = d => { const n = di + d; if (n < 0) return; if (n >= dishes.length) { say('That is the whole menu. Tap Menu to see it all'); return } setDi(n); set('coachSeen', true) }
   const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
   const onUp = e => {
@@ -145,10 +146,10 @@ function CardBody({ f, active, first }) {
           {st.open
             ? <div className="tagin flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white p-1.5 pr-1.5 card-shadow" data-testid="bite-tag">
                 <button {...peekDish} onClick={() => hasOpts(it.id) ? setSheet({ type: 'options', placeId: f.placeId, itemId: it.id }) : open()} aria-label={hasOpts(it.id) ? `Customize ${it.name}` : `Open ${it.name}`} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
-                  <Thumb placeId={f.placeId} itemId={it.id} cls="w-11 h-11" round="rounded-full" />
-                  <span className="min-w-0"><span className="block text-ui font-bold text-ink truncate leading-tight">{it.name}</span><span className="block text-cap text-muted leading-tight"><b className="text-ink tabular-nums">${it.price}</b>{hasOpts(it.id) ? ' · Customize' : ''}</span></span>
+                  <span className={inBag ? 'max-[359px]:hidden' : ''}><Thumb placeId={f.placeId} itemId={it.id} cls="w-11 h-11" round="rounded-full" /></span>
+                  <span className="min-w-0"><span className="block text-ui font-bold text-ink truncate leading-tight">{it.name}</span><span className="block text-cap text-muted leading-tight truncate"><b className="text-ink tabular-nums">${it.price}</b>{hasOpts(it.id) && !inBag ? ' · Customize' : ''}</span></span>
                 </button>
-                <QuickAdd placeId={f.placeId} it={it} tone="accent" label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`} />
+                <QuickAddView placeId={f.placeId} it={it} n={inBag} tone="accent" label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`} />
               </div>
             : <button onClick={saveForLater} aria-label={`Closed, opens ${st.opens}. Save for later`} className="btn btn-media flex-1 min-w-0 !justify-between">
                 <span className="inline-flex items-center gap-2"><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved for later' : 'Save for later'}</span><span className="text-cap text-muted">Opens {st.opens}</span>
@@ -215,7 +216,7 @@ function Nav({ tab, go }) {
 function Shell() {
   const { s, set, tab, go, rest, swipe, creating, feed, sheet: sheetOpen, setSheet, toast, say, cartCount, refresh, now } = useApp()
   const fk = Object.keys(s.friends).filter(k => s.friends[k]).join()
-  const cardVer = f => [!!s.liked[f.id], !!s.saved[f.id], s.reactions[f.id] || '', s.coachSeen, s.diet.join(), now, (s.reviews[f.placeId] || []).length, fk, s.gift, !!s.ordered[f.placeId]].join('|')
+  const cardVer = f => [!!s.liked[f.id], !!s.saved[f.id], s.reactions[f.id] || '', s.cart.filter(c => c.placeId === f.placeId).map(c => c.itemId + c.qty).join(), s.coachSeen, s.diet.join(), now, (s.reviews[f.placeId] || []).length, fk, s.gift, !!s.ordered[f.placeId]].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null), tabRef = useRef(null)
   const scrolls = useRef({}), lastKey = useRef('')

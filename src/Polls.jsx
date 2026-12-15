@@ -24,7 +24,7 @@ export function PollSheet({ placeId, onClose, Sheet }) {
         {r.menu.map(m => { const k = pick.indexOf(m.id); return (
           <button key={m.id} onClick={() => toggle(m.id)} aria-pressed={k >= 0} aria-label={`${m.name}, $${m.price}`} data-testid="poll-pick" className={`relative rounded-md overflow-hidden text-left bg-surface ${k >= 0 ? 'ring-2 ring-ink' : ''}`}>
             <span className="block aspect-[4/3]"><DishArt thumb iid={m.id} /></span>
-            <span className="block px-2.5 py-2"><span className="block text-cap font-bold leading-tight line-clamp-1">{m.name}</span><span className="block text-cap text-muted tabular-nums">${m.price}</span></span>
+            <span className="block px-2.5 py-2"><span className="text-cap font-bold leading-tight line-clamp-1">{m.name}</span><span className="block text-cap text-muted tabular-nums">${m.price}</span></span>
             {k >= 0 && <span className="react-in absolute top-2 left-2 w-7 h-7 rounded-full bg-ink text-white grid place-items-center display text-[14px]">{'AB'[k]}</span>}
           </button>) })}
       </div>
@@ -63,10 +63,10 @@ export function PollCard({ poll, cls = '' }) {
               {mineV && <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-ink text-white grid place-items-center" aria-hidden><Check size={13} strokeWidth={3} /></span>}
             </span>
             <span className="block px-2.5 pt-2 pb-2.5">
-              <span className="block text-cap font-bold leading-tight line-clamp-1">{it.name}</span>
+              <span className="text-cap font-bold leading-tight line-clamp-1">{it.name}</span>
               <span className="mt-2 block h-1.5 rounded-full bg-bg overflow-hidden"><span data-testid="poll-bar" className={`poll-bar block h-full rounded-full ${won ? 'bg-accent' : 'bg-ink'}`} style={{ transform: `scaleX(${pct})` }} /></span>
               <span className="mt-1.5 flex items-center justify-between gap-1 text-mini text-muted"><span className="tabular-nums font-semibold">{Math.round(pct * 100)}%</span>
-                <span className="flex">{who.map((p, i) => <span key={p.id} className="rise-in" style={{ marginLeft: i ? -5 : 0 }}><Avatar name={p.name} color={p.color} cls="w-5 h-5 text-[10px] ring-2 ring-surface" /></span>)}{mineV && <span className="rise-in" style={{ marginLeft: who.length ? -5 : 0 }}><span className="w-5 h-5 rounded-full bg-ink text-white grid place-items-center text-[9px] font-bold ring-2 ring-surface">You</span></span>}</span>
+                <span className="flex">{who.map((p, i) => <span key={p.id} className="rise-in" style={{ marginLeft: i ? -5 : 0 }}><Avatar name={p.name} color={p.color} cls="w-5 h-5 text-[10px] ring-2 ring-surface" /></span>)}</span>
               </span>
             </span>
           </button>) })}

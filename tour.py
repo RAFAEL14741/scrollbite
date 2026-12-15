@@ -75,7 +75,8 @@ with sync_playwright() as p:
     ok('shared element: feed media morphs into restaurant hero (hero-slice)', 'hero-morph|hero-slice' in an and 'hero-fade-in-early' in an)
     pg.click('[aria-label="save place"]'); ok('place saved', pg.locator('button[aria-label="save place"][aria-pressed=true]').count()==1)
     pg.click('[aria-label="share place"]'); ok('rest share sheet', pg.locator('text=Share Slice Brothers').count()==1); pg.click('[role=dialog] button[aria-label=Close]'); W(300)
-    pg.locator('.layer [aria-label="add item"]').first.click(); ok('add item -> order bar', pg.locator('button:has-text("Order 1 item")').count()==1)
+    # ui-buttons: the menu-row + now adds straight to the bag (quick-add stepper); picks are made on the Popular strip.
+    pg.locator('.layer [data-testid=popular-strip] button').first.click(); ok('add item -> order bar', pg.locator('button:has-text("Order 1 item")').count()==1)
     pg.click('button:has-text("Order 1 item")'); ok('order sheet from rest', pg.locator('text=Total').count()==1); pg.click('text=Not yet'); W(300)
     pg.click('text=Build a plate'); W(500)
     ok('deck pushed: URL /r/slice/swipe', path()=='/r/slice/swipe' and vtlast().get('nav')=='push')

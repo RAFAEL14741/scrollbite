@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Plus, Minus, ShoppingBag, Trash2, ArrowUpRight, Star } from 'lucide-react'
-import { useApp } from './store'
+import { useApp, useAct } from './store'
 import DishArt from './DishArt'
 import { byId, item } from './api'
 import { money } from './options'
@@ -11,9 +11,13 @@ const SPRING = () => document.documentElement.style.getPropertyValue('--spring-p
 // ---------------- Quick-add: round + that turns into a [− n +] stepper ----------------
 // tone: 'accent' = red pill (inside the white bite tag on the feed), 'light' = white pill on a photo (menu rows).
 // label = aria-label of the first + (kept as "Add to cart, $x" on the feed so old tests still find it).
-export function QuickAdd({ placeId, it, tone = 'light', label, cls = '' }) {
-  const { qtyOf, addToCart, less } = useApp()
-  const n = qtyOf(placeId, it.id)
+export function QuickAdd(props) {
+  const { qtyOf } = useApp()
+  return <QuickAddView {...props} n={qtyOf(props.placeId, props.it.id)} />
+}
+// Context-free version for memoized feed cards: the count comes in as a prop (part of the card's memo key).
+export function QuickAddView({ placeId, it, n, tone = 'light', label, cls = '' }) {
+  const { addToCart, less } = useAct()
   const pill = useRef(null), last = useRef(n), dir = useRef(1)
   if (n !== last.current) { dir.current = n > last.current ? 1 : -1 }
   // Opening: the pill grows out of the + (scaleX from the right edge) on a spring, then the controls fade in.
@@ -125,9 +129,10 @@ export function Peek() {
     </div>)
 }
 // Hook for anything that should peek a dish on long-press.
+// Uses the stable act handle (not the context) so memoized feed cards do not re-render on every app change.
 export function usePeek(placeId, itemId) {
-  const { setPeek } = useApp()
-  return useLongPress(() => setPeek({ placeId, itemId, k: Date.now() }))
+  const A = useAct()
+  return useLongPress(() => A.setPeek({ placeId, itemId, k: Date.now() }))
 }
 
 // ---------------- Swipe row ----------------
