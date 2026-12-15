@@ -26,7 +26,7 @@ export default function Create() {
   const lbl = 'display text-t3 mt-7 mb-3 flex items-center gap-2'
   const num = n => <span className="w-6 h-6 rounded-full bg-raised text-cap font-sans font-bold grid place-items-center">{n}</span>
   return (
-    <div data-page="/create" style={{ viewTransitionName: 'p-create', viewTransitionClass: 'layer' }} className="layer z-30 px-4 pb-10">
+    <div data-page="/create" className="layer z-30 px-4 pb-10">
       <div className="pt-[max(12px,env(safe-area-inset-top))] -mx-1"><button onClick={back} aria-label="Back" className="icon-btn-flat"><ArrowLeft size={20} /></button></div>
       <h1 className="display text-t1 mt-4">Post a video</h1>
       <p className="text-ui text-muted mt-1">Show a dish and tag the place. This is how the feed fills up.</p>

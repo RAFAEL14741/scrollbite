@@ -30,35 +30,113 @@ export const success = () => buzz([10, 40, 16]) // something finished
 let skip = false
 export const skipVT = () => { skip = true }
 
-const setName = (el, name, cls) => { if (!el) return; el.style.viewTransitionName = name || ''; el.style.viewTransitionClass = name ? cls || '' : '' }
-let seq = 0
+// ---- Page transitions without the View Transitions API ----
+// VT snapshots the whole screen (several full-screen textures at 3x on iPhone), re-styles the document every frame,
+// and eats taps until it ends. Here the real layers move instead: WAAPI transform/opacity only (compositor), the
+// page that leaves is a throwaway DOM clone, and the shared photo is a small ghost. Taps keep working mid-transition.
+// type: tab | push | pop. dir: +1/-1 for tabs. hero: { name, from: el, to: el | () => el }. leaving: page that goes away on pop.
+let live = [], seq = 0
+const DUR = 460
+const smooth = () => document.documentElement.style.getPropertyValue('--spring-smooth') || 'cubic-bezier(.2,1,.3,1)'
+const log = e => { try { const l = (window.__nav = window.__nav || []); l.push(e); if (l.length > 30) l.shift() } catch { /* */ } }
+const settle = () => { const l = live; live = []; l.forEach(a => { try { a.finish() } catch { /* */ } }) }
+const pagesNow = () => [...document.querySelectorAll('[data-page]:not([data-tab])')]
+const baseLayers = () => [document.querySelector('[data-tab]'), document.querySelector('[data-navbar]')].filter(Boolean)
 
-// Run a React state change as a view transition (no animation library).
-// type: tab | push | pop. dir: +1/-1 for tabs. hero: { name, from: el, to: el | () => el } shared-element morph.
-// leaving: element of the page that goes away on pop (painted on top while it slides out).
-// Where startViewTransition is missing the change just happens (instant swap).
+// Parts of the copy that are off screen keep their size but skip layout/paint (content-visibility), so copying a
+// long page costs about one screen of layout instead of the whole menu.
+function pruneOffscreen(orig, copy, depth) {
+  const H = innerHeight, kids = orig.children, ck = copy.children
+  for (let i = 0; i < kids.length && i < ck.length; i++) {
+    const r = kids[i].getBoundingClientRect()
+    if (r.bottom < 0 || r.top > H) Object.assign(ck[i].style, { contentVisibility: 'hidden', height: r.height + 'px', overflow: 'hidden' })
+    else if (depth > 0 && kids[i].children.length) pruneOffscreen(kids[i], ck[i], depth - 1)
+  }
+}
+function cloneOut(el) {
+  const c = el.cloneNode(true)
+  try { pruneOffscreen(el, c, 3) } catch { /* only an optimisation */ }
+  c.removeAttribute('data-page'); c.querySelectorAll('[data-testid],[id]').forEach(n => { n.removeAttribute('data-testid'); n.removeAttribute('id') })
+  c.querySelectorAll('[data-hero]').forEach(n => { n.dataset.heroGhost = n.dataset.hero; n.removeAttribute('data-hero') })
+  c.removeAttribute('data-testid'); c.setAttribute('aria-hidden', 'true'); c.inert = true
+  c.style.pointerEvents = 'none'; c.style.zIndex = '45'
+  return c
+}
+// A copy of an element's look sitting at (0,0) in the ghost, natural size w x h.
+function ghostLayer(el, w, h) {
+  const c = el.cloneNode(true)
+  c.querySelectorAll('.kenburns').forEach(n => n.classList.remove('kenburns'))
+  c.querySelectorAll('[data-testid],[id]').forEach(n => { n.removeAttribute('data-testid'); n.removeAttribute('id') })
+  Object.assign(c.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: w + 'px', height: h + 'px', margin: '0', transformOrigin: '0 0', visibility: 'visible' })
+  return c
+}
+// Shared photo morph. Outer box = window that moves/resizes (non-uniform scale); each inner copy is counter-scaled
+// so it keeps its own aspect ratio and covers the window. Sampled keyframes (spring progress) keep the counter-scale exact.
+function morph(fromEl, A, toEl, B, pop) {
+  if (!A || !B.width || !A.width) return []
+  const outer = document.createElement('div')
+  Object.assign(outer.style, { position: 'fixed', left: B.left + 'px', top: B.top + 'px', width: B.width + 'px', height: B.height + 'px', overflow: 'hidden', zIndex: '46', pointerEvents: 'none', transformOrigin: '0 0', contain: 'strict' })
+  outer.setAttribute('aria-hidden', 'true')
+  const la = ghostLayer(fromEl, A.width, A.height), lb = ghostLayer(toEl, B.width, B.height)
+  outer.append(la, lb); document.body.appendChild(outer)
+  toEl.style.visibility = 'hidden'
+  const N = 24, w = (2 * Math.PI) / 0.4, o = [], ka = [], kb = []
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * (DUR / 1000), p = i === N ? 1 : 1 - Math.exp(-w * t) * (1 + w * t) // critically damped spring
+    const x = A.left + (B.left - A.left) * p, y = A.top + (B.top - A.top) * p, ww = A.width + (B.width - A.width) * p, hh = A.height + (B.height - A.height) * p
+    const ox = ww / B.width, oy = hh / B.height
+    o.push({ transform: `translate(${x - B.left}px,${y - B.top}px) scale(${ox},${oy})` })
+    const inner = (nw, nh) => { const k = Math.max(ww / nw, hh / nh); return `translate(${(ww - k * nw) / 2 / ox}px,${(hh - k * nh) / 2 / oy}px) scale(${k / ox},${k / oy})` }
+    const f = i / N
+    ka.push({ transform: inner(A.width, A.height), opacity: pop ? (f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3) : Math.max(0, 1 - f / 0.5) })
+    kb.push({ transform: inner(B.width, B.height), opacity: pop ? (f < 0.6 ? 0 : (f - 0.6) / 0.4) : Math.min(1, f / 0.35) })
+  }
+  const opt = { duration: DUR, easing: 'linear' }
+  const a1 = outer.animate(o, { ...opt, id: 'hero-morph' }), a2 = la.animate(ka, { ...opt, id: pop ? 'hero-fade-out-late' : 'hero-fade-out' }), a3 = lb.animate(kb, { ...opt, id: pop ? 'hero-fade-in-late' : 'hero-fade-in-early' })
+  a1.finished.catch(() => {}).finally(() => { outer.remove(); toEl.style.visibility = '' })
+  return [a1, a2, a3]
+}
+
 export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null } = {}) {
   const html = document.documentElement
   html.dataset.dir = dir > 0 ? '1' : dir < 0 ? '-1' : '0'
-  if (skip || !document.startViewTransition || document.visibilityState === 'hidden') { skip = false; flushSync(update); return }
-  const id = ++seq
-  html.dataset.nav = type
-  html.dataset.vt = '1'
-  if (hero?.from) setName(hero.from, hero.name, 'hero')
-  if (leaving) leaving.style.viewTransitionClass = 'layer leaving'
-  let to = null
-  try {
-    const t = document.startViewTransition(() => {
-      setName(hero?.from, null)
-      if (leaving?.isConnected) leaving.style.viewTransitionClass = 'layer'
-      flushSync(update)
-      if (hero) { to = typeof hero.to === 'function' ? hero.to() : hero.to; if (to && to.isConnected) setName(to, hero.name, 'hero') }
-    })
-    t.finished.catch(() => {}).finally(() => {
-      setName(to, null); setName(hero?.from, null)
-      if (id === seq) { delete html.dataset.nav; delete html.dataset.vt }
-    })
-  } catch { setName(hero?.from, null); delete html.dataset.nav; delete html.dataset.vt; flushSync(update) }
+  settle()
+  if (skip || document.visibilityState === 'hidden' || typeof Element === 'undefined' || !Element.prototype.animate) { skip = false; flushSync(update); return }
+  const id = ++seq, red = reduced(), W = document.querySelector('[data-tab]')?.offsetWidth || innerWidth
+  // Before the change: copy the page that leaves (pop) and measure the shared photo's start.
+  let ghost = null
+  if (type === 'pop' && leaving?.isConnected) {
+    ghost = cloneOut(leaving); const st = leaving.scrollTop
+    leaving.parentNode.insertBefore(ghost, leaving.nextSibling); ghost.scrollTop = st
+  }
+  const heroFrom = !red && hero?.from?.isConnected ? hero.from : null, A = heroFrom?.getBoundingClientRect()
+  if (heroFrom && ghost) { const h = ghost.querySelector('[data-hero-ghost]'); if (h) h.style.visibility = 'hidden' }
+  flushSync(update)
+  html.dataset.nav = type; html.dataset.vt = '1'
+  // Measure the shared photo's end BEFORE any page animation starts (getBoundingClientRect includes transforms).
+  const heroTo = heroFrom && A ? (typeof hero.to === 'function' ? hero.to() : hero.to) : null, B = heroTo?.isConnected ? heroTo.getBoundingClientRect() : null
+  const anims = [], ease = smooth()
+  const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
+  const pages = pagesNow(), top = pages[pages.length - 1], under = pages.length > 1 ? [pages[pages.length - 2]] : baseLayers()
+  const back = [{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-0.3 * W}px,0,0)`, opacity: 0.85 }]
+  if (type === 'tab' || red) {
+    const el = type === 'tab' ? document.querySelector('[data-tab]') : type === 'push' ? top : null
+    if (el) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }, 'fade-in')
+    if (ghost) run(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }, 'fade-out')
+  } else if (type === 'push') {
+    run(top, [{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }], {}, 'page-in')
+    under.forEach(el => run(el, back, {}, 'page-back'))
+  } else if (type === 'pop') {
+    if (ghost) run(ghost, [{ transform: 'none' }, { transform: 'translate3d(100%,0,0)' }], {}, 'page-out')
+    const now = pages.length ? [top] : baseLayers()
+    now.forEach(el => run(el, [...back].reverse(), {}, 'page-fwd'))
+  }
+  if (B) morph(heroFrom, A, heroTo, B, type === 'pop').forEach(a => anims.push(a))
+  live = anims
+  log({ nav: type, dir: html.dataset.dir, anims: anims.map(a => a.id + (a.id.startsWith('hero') && hero ? '|' + hero.name : '')) })
+  const end = () => { ghost?.remove(); if (id === seq) { delete html.dataset.nav; delete html.dataset.vt } }
+  if (!anims.length) { end(); return }
+  Promise.all(anims.map(a => a.finished.catch(() => {}))).then(end)
 }
 
 // Apple-style spring (duration, bounce) sampled into a CSS linear() easing, so springs run as plain CSS transitions.

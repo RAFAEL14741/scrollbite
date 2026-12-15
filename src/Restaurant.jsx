@@ -24,7 +24,7 @@ export default function Restaurant({ r }) {
   const logoBg = ['#D63E1E', '#B5532A', '#15803D', '#7A3E1D', '#C77B00'][[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]
   const nRev = reviewsSync(r.id).length + (s.reviews[r.id] || []).length
   return (
-    <div data-page={`/r/${r.id}`} style={{ viewTransitionName: `p-r-${r.id}`, viewTransitionClass: 'layer' }} className="layer z-30">
+    <div data-page={`/r/${r.id}`} className="layer z-30">
       <div className="relative h-[230px]">
         <div data-hero={r.id} className={`absolute inset-0 overflow-hidden bg-surface`}>
           {cover.slice(0,1).map(d => <div key={d.id} className="absolute inset-0"><DishArt mini iid={d.id} /></div>)}

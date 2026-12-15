@@ -10,17 +10,18 @@ import { friendPicks } from './Friends'
 
 const MAXCHIPS = 5
 
-// Counts a number up/down to its new value (~300ms, ease-out).
-function useCount(v) {
-  const [d, setD] = useState(v), from = useRef(v)
+// Counts a number up/down to its new value (~300ms, ease-out). Writes the text node directly each frame
+// (no React re-render of the whole deck per frame); React renders the final value, so the two always agree.
+function useCount(v, ref, fmt) {
+  const from = useRef(v)
   useEffect(() => {
-    if (reduced() || from.current === v) { from.current = v; setD(v); return }
+    const node = ref.current?.firstChild
+    if (reduced() || from.current === v || !node) { from.current = v; return }
     const a = from.current, t0 = performance.now(); let raf
-    const tick = t => { const k = Math.min(1, (t - t0) / 300), val = Math.round(a + (v - a) * (1 - (1 - k) ** 3)); from.current = val; setD(val); if (k < 1) raf = requestAnimationFrame(tick) }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [v])
-  return d
+    const tick = t => { const k = Math.min(1, (t - t0) / 300), val = Math.round(a + (v - a) * (1 - (1 - k) ** 3)); from.current = val; node.nodeValue = fmt(val); if (k < 1) raf = requestAnimationFrame(tick) }
+    node.nodeValue = fmt(a); raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); from.current = v; node.nodeValue = fmt(v) }
+  }, [v]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const Chip = ({ m, size = 36, z, overlap, setRef }) => (
@@ -109,7 +110,8 @@ export default function Swipe({ r }) {
   const mine = (picks[r.id] || []).map(id => r.menu.find(m => m.id === id)).filter(Boolean)
   const n = mine.length
   const total = mine.reduce((a, m) => a + m.price, 0)
-  const shownTotal = useCount(total)
+  const totalRef = useRef(null)
+  useCount(total, totalRef, x => '$' + x)
   const shown = mine.slice(0, MAXCHIPS)
   const done = i >= items.length
   // Plate finished: one firmer double pulse.
@@ -210,7 +212,7 @@ export default function Swipe({ r }) {
   const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : 0
 
   return (
-    <div ref={rootRef} data-page={`/r/${r.id}/swipe`} style={{ viewTransitionName: `p-r-${r.id}-swipe`, viewTransitionClass: 'layer' }} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
+    <div ref={rootRef} data-page={`/r/${r.id}/swipe`} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="icon-btn-flat" aria-label="Back to menu"><ArrowLeft size={21} /></button>
         <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? (fr ? `You and ${fr.name}` : 'Your plate') : `${Math.min(i + 1, items.length)} of ${items.length}${fr ? ' · with ' + fr.name : ''}`}</div></div>
@@ -250,7 +252,7 @@ export default function Swipe({ r }) {
             </div>
             {n === 0
               ? <span className="ml-3 text-cap text-muted font-semibold">Swipe right to plate it</span>
-              : <div className="ml-auto text-right leading-none"><div className="display text-[22px] tabular-nums">${shownTotal}</div><div className="eyebrow mt-1" data-testid="plate-count">{n} dish{n > 1 ? 'es' : ''}</div></div>}
+              : <div className="ml-auto text-right leading-none"><div ref={totalRef} className="display text-[22px] tabular-nums">{'$' + total}</div><div className="eyebrow mt-1" data-testid="plate-count">{n} dish{n > 1 ? 'es' : ''}</div></div>}
           </div>
 
           <div className="flex items-center justify-center gap-8 pb-[max(16px,env(safe-area-inset-bottom))]">

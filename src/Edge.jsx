@@ -22,7 +22,6 @@ export default function EdgeBack() {
   const down = e => {
     const { top, under } = pages(); if (!top) return
     g.current = { top, under, x0: e.clientX, W: top.offsetWidth || 390, s: [[performance.now(), e.clientX]], x: 0, past: false, anim: null }
-    top.style.viewTransitionName = 'none'; if (under) under.style.viewTransitionName = 'none'
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const move = e => {

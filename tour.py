@@ -4,15 +4,14 @@ def ok(name, cond): log.append(('PASS' if cond else 'FAIL', name))
 with sync_playwright() as p:
   b = p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':844}); ctx.grant_permissions(['clipboard-read','clipboard-write'])
   ctx.add_init_script("navigator.vibrate=(p)=>{(window.__vib=window.__vib||[]).push(p);return true}")
-  # Log every view transition: nav type, dir, and the pseudo-element animations that actually ran.
-  ctx.add_init_script("""(()=>{const o=document.startViewTransition&&document.startViewTransition.bind(document); if(!o) return; window.__vt=[];
-    document.startViewTransition=cb=>{const t=o(cb), h=document.documentElement; t.ready.then(()=>{window.__vt.push({nav:h.dataset.nav,dir:h.dataset.dir,anims:document.getAnimations().map(a=>(a.effect&&a.effect.pseudoElement||'')+'|'+(a.animationName||''))})}).catch(()=>{}); return t}})()""")
+  # Page transitions are WAAPI animations on the real layers (ui-perf: View Transitions removed, too heavy on iPhone).
+  # fx.js logs each one to window.__nav: { nav, dir, anims: [animation ids, 'hero-*|hero-<place>' for the shared photo] }.
   pg = ctx.new_page(); errs=[]
   pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type=='error' and errs.append(m.text))
   def W(ms=300):
       pg.wait_for_timeout(ms); pg.wait_for_function('!document.documentElement.dataset.vt', timeout=4000)
   path=lambda: pg.evaluate('location.pathname')
-  vtlast=lambda: pg.evaluate('(window.__vt||[]).slice(-1)[0]||{}')
+  vtlast=lambda: pg.evaluate('(window.__nav||[]).slice(-1)[0]||{}')
   H2=lambda: [h.inner_text() for h in pg.locator('h2').all()]
   def swipe(dx):
       pg.mouse.move(250 if dx<0 else 120,400); pg.mouse.down(); pg.mouse.move((250 if dx<0 else 120)+dx,410,steps=8); pg.mouse.up(); W(500)
@@ -73,7 +72,7 @@ with sync_playwright() as p:
     pg.locator('section.reel[data-active] button[aria-label="Menu"]').click(); W(500); ok('restaurant page', pg.locator('h1:has-text("Slice Brothers")').count()==1)
     v = vtlast(); an = ' '.join(v.get('anims',[]))
     ok('push: URL /r/slice + push transition ran (page-in, page-back)', path()=='/r/slice' and v.get('nav')=='push' and 'page-in' in an and 'page-back' in an)
-    ok('shared element: feed media morphs into restaurant hero (hero-slice group)', '::view-transition-group(hero-slice)' in an and 'vt-fade-in-early' in an)
+    ok('shared element: feed media morphs into restaurant hero (hero-slice)', 'hero-morph|hero-slice' in an and 'hero-fade-in-early' in an)
     pg.click('[aria-label="save place"]'); ok('place saved', pg.locator('button[aria-label="save place"][aria-pressed=true]').count()==1)
     pg.click('[aria-label="share place"]'); ok('rest share sheet', pg.locator('text=Share Slice Brothers').count()==1); pg.click('[role=dialog] button[aria-label=Close]'); W(300)
     pg.locator('.layer [aria-label="add item"]').first.click(); ok('add item -> order bar', pg.locator('button:has-text("Order 1 item")').count()==1)
@@ -97,7 +96,7 @@ with sync_playwright() as p:
     pg.go_forward(); W(500); ok('forward re-opens deck', path()=='/r/slice/swipe' and (pg.locator('[aria-label=yum]').count()+pg.locator('text=Finish your plate').count())>=1)
     pg.click('[aria-label="Back to menu"]'); W(500); pg.click('[aria-label=Back]'); W(500)
     v = vtlast(); an=' '.join(v.get('anims',[]))
-    ok('in-app back pops to /feed with page-out + hero morph back', path()=='/feed' and v.get('nav')=='pop' and 'page-out' in an and 'hero-slice' in an and 'vt-fade-out-late' in an and pg.locator('[data-page^="/r/"]').count()==0)
+    ok('in-app back pops to /feed with page-out + hero morph back', path()=='/feed' and v.get('nav')=='pop' and 'page-out' in an and 'hero-slice' in an and 'hero-fade-out-late' in an and pg.locator('[data-page^="/r/"]').count()==0)
     ok('add all raised cart badge', pg.locator('[aria-label=cart] >> text="5"').count()==1)
     # ---- category via filter sheet
     pg.click('[aria-label="change area and filters"]'); pg.click('[role=dialog] button:has-text("Cafes")'); pg.click('button:has-text("Show videos")'); W(300)
@@ -105,11 +104,11 @@ with sync_playwright() as p:
     # ---- discover
     pg.click('[aria-label=List]'); d1 = pg.evaluate('document.documentElement.dataset.dir'); n1 = pg.evaluate('document.documentElement.dataset.nav'); W(400)
     an = ' '.join(vtlast().get('anims',[]))
-    ok('tab switch Feed->Saved: data-dir=1, crossfade ran, no slide', d1=='1' and n1=='tab' and 'vt-fade-out' in an and 'vt-fade-in' in an and 'tab-out' not in an and path()=='/saved')
+    ok('tab switch Feed->Saved: data-dir=1, fade ran, no slide', d1=='1' and n1=='tab' and 'fade-in' in an and 'page-in' not in an and path()=='/saved')
     ok('nav active = ink label, single current page', pg.locator('nav [aria-current=page]').count()==1)
     pg.click('[aria-label=Watch]'); d2 = pg.evaluate('document.documentElement.dataset.dir'); W(400)
     an = ' '.join(vtlast().get('anims',[]))
-    ok('tab switch back: data-dir=-1, crossfade', d2=='-1' and 'vt-fade-out' in an and 'vt-fade-in' in an and path()=='/feed')
+    ok('tab switch back: data-dir=-1, fade', d2=='-1' and 'fade-in' in an and 'page-in' not in an and path()=='/feed')
     pg.click('[aria-label=Explore]'); W(400); ok('discover screen', pg.locator('input[aria-label="search dishes"]').count()==1 and path()=='/discover')
     pg.click('[aria-label=You]'); W(400); ok('tab-to-tab replaces history (back -> feed)', path()=='/profile')
     pg.go_back(); W(400); ok('phone back from a tab returns to Feed', path()=='/feed' and pg.locator('section.reel').count()>=1)
@@ -322,11 +321,10 @@ with sync_playwright() as p:
     fp.go_back(); fp.wait_for_timeout(700); ok('file:// build: phone back closes the restaurant', fp.locator('[data-page^="/r/"]').count()==0)
     fc.close()
     # ---- reduced motion: transitions are a plain crossfade (no slides)
-    rc2 = b.new_context(viewport={'width':390,'height':844}, reduced_motion='reduce'); rc2.add_init_script(ctx_vt := """(()=>{const o=document.startViewTransition&&document.startViewTransition.bind(document); if(!o) return; window.__vt=[];
-      document.startViewTransition=cb=>{const t=o(cb); t.ready.then(()=>{window.__vt.push(document.getAnimations().map(a=>a.animationName||''))}).catch(()=>{}); return t}})()""")
+    rc2 = b.new_context(viewport={'width':390,'height':844}, reduced_motion='reduce'); 
     rp2 = rc2.new_page(); rp2.goto('http://localhost:4173/#now=14:00'); rp2.evaluate("localStorage.setItem('scrollbite-v6', JSON.stringify({v:6,onboarded:true}))"); rp2.reload(); rp2.wait_for_timeout(600)
     rp2.click('[aria-label=List]'); rp2.wait_for_timeout(500)
-    names = ' '.join(rp2.evaluate("(window.__vt||[]).flat()"))
+    names = ' '.join(rp2.evaluate("(window.__nav||[]).flatMap(e=>e.anims)"))
     ok('reduced motion: crossfade only', 'tab-out' not in names and 'page-in' not in names and 'fade' in names and rp2.locator('h1:has-text("List")').count()==1)
     rc2.close()
     # ---- reduced motion: no splash

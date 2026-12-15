@@ -25,12 +25,27 @@ export function Sheet({ title, onClose, children }) {
     anim.current?.cancel()
     anim.current = springTo(yRef.current, to, { v0, duration: 0.5, bounce }, (x, end) => { draw(x); if (end) done?.() })
   }
+  // Open / close with no finger on it: a WAAPI animation with the spring sampled into linear(), so it runs on the
+  // compositor and does not stutter while React mounts the sheet's content. Finger releases keep the JS spring (velocity).
+  const glide = (to, done) => {
+    anim.current?.cancel()
+    const el = box.current, d = dim.current; if (!el) return
+    if (reduced()) { draw(to); done?.(); return }
+    const from = yRef.current, h = H(), op = y => String(Math.max(0, Math.min(1, 1 - y / h)))
+    const o = { duration: 575, easing: document.documentElement.style.getPropertyValue('--spring-sheet') || 'cubic-bezier(.2,1,.3,1)' }
+    draw(to)
+    const a = el.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o)
+    const b = d?.animate([{ opacity: op(from) }, { opacity: op(to) }], o)
+    a.onfinish = () => done?.()
+    anim.current = { cancel() { if (a.playState !== 'running') return; let y = to; try { y = new DOMMatrix(getComputedStyle(el).transform).m42 } catch { /* detached */ } a.cancel(); b?.cancel(); draw(y) } }
+  }
   const close = (v0 = 0) => {
     if (closing.current) return; closing.current = true
     if (reduced()) { closeRef.current(); return }
-    go(H() + 8, v0, 0, () => closeRef.current())
+    if (v0) go(H() + 8, v0, 0, () => closeRef.current())
+    else glide(H() + 8, () => closeRef.current())
   }
-  useLayoutEffect(() => { draw(H()); go(0, 0, 0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { draw(H()); glide(0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const prev = document.activeElement
     box.current?.focus({ preventScroll: true })

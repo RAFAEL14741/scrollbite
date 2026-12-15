@@ -46,6 +46,11 @@
   --appw: min(100vw, 480px);
   color-scheme: light;
 }
+/* App feel: the page itself never scrolls or rubber-bands (only inner scrollers do), no text selection, callout,
+   tap flash or double-tap-zoom delay on UI chrome. Text fields stay selectable. */
+body { position: fixed; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+input, textarea, [contenteditable], .select-all, .select-text { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img { -webkit-user-drag: none; }
 html, body, #root { height: 100%; margin: 0; background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
 .display { font-family: var(--font-display); letter-spacing: -0.02em; font-weight: 700; }
 .hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
@@ -140,7 +145,7 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 @keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
 .skel { background: var(--color-surface); position: relative; overflow: hidden; }
-.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(43 29 20 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear infinite, appear .2s 150ms both; }
+.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(43 29 20 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear 4, appear .2s 150ms both; } /* finite: an offscreen lazy image would otherwise re-style the page every frame forever */
 .sheet-grab { touch-action: none; cursor: grab; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -152,65 +157,7 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 }
 @keyframes fade-only { from { opacity: 0 } to { opacity: 1 } }
 
-/* ================= VIEW TRANSITIONS (document.startViewTransition) =================
-   Named groups: tab (the tab screen), nav (bar), navdot (active dot glides), p-* (pushed pages), hero-* (shared media).
-   html[data-nav] = tab | push | pop. html[data-dir] = 1 | -1 for tabs. Reduced motion = plain crossfade. */
-::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition-group(*) { animation-duration: 220ms; animation-timing-function: var(--ease-app); }
-::view-transition-group(navdot) { animation-duration: 220ms; }
-::view-transition-old(nav), ::view-transition-new(nav) { animation: none; }
-::view-transition-group(*.hero) { animation-duration: 460ms; animation-timing-function: var(--spring-smooth); overflow: hidden; border-radius: var(--radius-md); }
-::view-transition-old(*.hero), ::view-transition-new(*.hero) { height: 100%; object-fit: cover; animation-duration: 460ms; }
-
-@media (prefers-reduced-motion: no-preference) {
-  /* ---- tab switch: 150ms crossfade (iOS tab bars never slide) ---- */
-  html[data-nav="tab"]::view-transition-group(tab) { animation: none; }
-  html[data-nav="tab"]::view-transition-old(tab) { animation: 150ms ease-out both vt-fade-out; }
-  html[data-nav="tab"]::view-transition-new(tab) { animation: 150ms ease-out both vt-fade-in; }
-
-  /* ---- push: new page slides in from the right, everything it covers shifts -30% and dims ----
-     Layers (tab, nav, navdot, pages) carry view-transition-class "layer". Rules for layers that stay come first;
-     the :only-child rules after them win for the page that enters or leaves. */
-  html[data-nav="push"]::view-transition-group(*) { animation-duration: 460ms; }
-  html[data-nav="push"]::view-transition-old(*.layer) { animation: 460ms var(--spring-smooth) both page-back; }
-  html[data-nav="push"]::view-transition-new(*.layer) { animation: none; opacity: 0; }
-  html[data-nav="push"]::view-transition-new(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-in; opacity: 1; }
-  html[data-nav="push"]::view-transition-old(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-back; }
-
-  /* ---- pop: reverse ---- */
-  html[data-nav="pop"]::view-transition-group(*) { animation-duration: 460ms; }
-  html[data-nav="pop"]::view-transition-old(*.layer) { animation: none; opacity: 0; }
-  html[data-nav="pop"]::view-transition-new(*.layer) { animation: 460ms var(--spring-smooth) both page-fwd; }
-  html[data-nav="pop"]::view-transition-old(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-out; opacity: 1; }
-  html[data-nav="pop"]::view-transition-new(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-fwd; }
-
-  /* ---- shared element (hero-*) morphs on its own clock, above the pages ---- */
-  html[data-nav]::view-transition-group(*.hero) { animation-duration: 460ms !important; animation-timing-function: var(--spring-smooth) !important; z-index: 5; }
-  /* push grows the photo: the sharp new image takes over early. pop shrinks it: the sharp old image stays until the end. */
-  html[data-nav]::view-transition-old(*.hero) { animation: 460ms var(--spring-smooth) both vt-fade-out !important; }
-  html[data-nav]::view-transition-new(*.hero) { animation: 460ms var(--spring-smooth) both vt-fade-in-early !important; }
-  html[data-nav="pop"]::view-transition-old(*.hero) { animation: 460ms linear both vt-fade-out-late !important; }
-  html[data-nav="pop"]::view-transition-new(*.hero) { animation: 460ms linear both vt-fade-in-late !important; }
-  /* the page that leaves on pop paints above the one it uncovers */
-  html[data-nav="pop"]::view-transition-group(*.leaving) { z-index: 2; }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*) { animation-duration: 150ms; }
-  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 150ms !important; animation-timing-function: ease-out !important; }
-}
-@keyframes tab-out-l { to { opacity: 0; transform: translateX(-24px) } }
-@keyframes tab-out-r { to { opacity: 0; transform: translateX(24px) } }
-@keyframes tab-in-r { from { opacity: 0; transform: translateX(24px) } }
-@keyframes tab-in-l { from { opacity: 0; transform: translateX(-24px) } }
-@keyframes vt-fade-out { to { opacity: 0 } }
-@keyframes vt-fade-in { from { opacity: 0 } }
-@keyframes vt-fade-in-early { from { opacity: 0 } 35% { opacity: 1 } }
-@keyframes vt-fade-out-late { 0%, 70% { opacity: 1 } to { opacity: 0 } }
-@keyframes vt-fade-in-late { 0%, 60% { opacity: 0 } to { opacity: 1 } }
-@keyframes page-in { from { transform: translateX(100%) } }
-@keyframes page-out { to { transform: translateX(100%) } }
-@keyframes page-back { to { transform: translateX(calc(var(--appw) * -0.3)); opacity: .85 } }
-@keyframes page-fwd { from { transform: translateX(calc(var(--appw) * -0.3)); opacity: .85 } }
+/* Page transitions (push/pop/tab/shared photo) run in fx.js vt(): WAAPI transform/opacity on the real layers. */
 
 /* ================= PLATE (swipe deck) — flat surfaces, one soft rim ================= */
 .dish-chip { box-shadow: 0 0 0 2px var(--color-surface); position: relative; }

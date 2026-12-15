@@ -1,5 +1,5 @@
 import { defaultSel, missingGroup, keyOf } from './options'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP, PEOPLE } from './api'
 import { nowMins } from './hours'
 import { buzz, vt } from './fx'
@@ -7,6 +7,10 @@ import * as router from './router'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
+// Stable handle that never changes, so it does not re-render its users: act.get() = the latest app value (read at render
+// time), act.anyAction(...) = calls the latest version of that action. Hot components (feed cards) use this + React.memo.
+const Act = createContext(null)
+export const useAct = () => useContext(Act)
 
 // v6 adds: reviews, helpful, recent searches, and orders that keep their lines (for Reorder) + a timestamp.
 const VERSION = 6
@@ -197,5 +201,8 @@ export function Provider({ children }) {
   const markPicked = id => setS(o => ({ ...o, orders: o.orders.map(x => x.id === id ? { ...x, status: 'picked', picked: Date.now() } : x) }))
   const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
 
-  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, plateWith, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
+  const value = { s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, plateWith, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }
+  const latest = useRef(value); latest.current = value
+  const act = useMemo(() => { const fns = {}; return new Proxy({}, { get: (_, k) => k === 'get' ? () => latest.current : (fns[k] ||= (...a) => latest.current[k](...a)) }) }, [])
+  return <Act.Provider value={act}><Ctx.Provider value={value}>{children}</Ctx.Provider></Act.Provider>
 }

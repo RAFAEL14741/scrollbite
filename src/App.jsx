@@ -1,5 +1,5 @@
 import { hasOpts, money } from './options'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Star, Bike, Heart, Bookmark, Share2, MessageCircle, VolumeX, Volume2, MapPin, ChevronDown, BadgeCheck, Utensils, Search, User, Clock, Tag, UtensilsCrossed, ShoppingCart, SlidersHorizontal, Clapperboard, Compass, Bell, Play, Plus, ShoppingBag, ChevronRight, Store } from 'lucide-react'
 import DishArt from './DishArt'
 import Discover from './Discover'
@@ -14,7 +14,7 @@ import Bag, { bagTotal, bagLines } from './Bag'
 import { friendsAt, Stack } from './Friends'
 import EdgeBack from './Edge'
 import Onboarding from './Onboarding'
-import { Provider, useApp } from './store'
+import { Provider, useApp, useAct } from './store'
 import { byId, MILES, ETA, dealFor, reviewsSync } from './api'
 import { Logo, Rating, Thumb } from './ui'
 import { CLIPS } from './videos'
@@ -34,8 +34,12 @@ function Action({ children, label, onClick, pop, aria }) {
 
 const reviewCount = id => reviewsSync(id).length
 
-function Card({ f, active, first }) {
-  const { s, set, toggle, say, setSheet, openRestaurant, dishesFor, addToCart, now, rating } = useApp()
+// Feed cards do not subscribe to the app context: they re-render only when their own props change
+// (ver = every piece of app state a card shows, built in Shell by cardVer). Scrolling re-renders 2 cards, not all.
+const Card = memo(CardBody, (a, b) => a.f === b.f && a.active === b.active && a.first === b.first && a.ver === b.ver)
+function CardBody({ f, active, first }) {
+  const A = useAct(), { s, dishesFor, now, rating } = A.get()
+  const { set, toggle, say, setSheet, openRestaurant, addToCart } = A
   const r = byId[f.placeId]
   const dishes = dishesFor(f)
   const [di, setDi] = useState(0)
@@ -172,7 +176,7 @@ function Nav({ tab, go }) {
   const { cartCount } = useApp()
   const dark = tab === 'feed'
   return (
-    <div style={{ viewTransitionName: 'nav', viewTransitionClass: 'layer', height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 pb-[env(safe-area-inset-bottom)] border-t ${dark ? 'bg-[#140D09] border-white/10' : 'bg-bg border-line'}`}>
+    <div data-navbar style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 pb-[env(safe-area-inset-bottom)] border-t ${dark ? 'bg-[#140D09] border-white/10' : 'bg-bg border-line'}`}>
       <nav className="w-full h-[60px] flex items-stretch">
         {TABS.map(([id, label, Ic]) => {
           const on = tab === id
@@ -189,7 +193,9 @@ function Nav({ tab, go }) {
 }
 
 function Shell() {
-  const { s, set, tab, go, rest, swipe, creating, feed, sheet: sheetOpen, setSheet, toast, say, cartCount, refresh } = useApp()
+  const { s, set, tab, go, rest, swipe, creating, feed, sheet: sheetOpen, setSheet, toast, say, cartCount, refresh, now } = useApp()
+  const fk = Object.keys(s.friends).filter(k => s.friends[k]).join()
+  const cardVer = f => [!!s.liked[f.id], !!s.saved[f.id], s.coachSeen, s.diet.join(), now, (s.reviews[f.placeId] || []).length, fk, s.gift, !!s.ordered[f.placeId]].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null), tabRef = useRef(null)
   const scrolls = useRef({}), lastKey = useRef('')
@@ -223,7 +229,7 @@ function Shell() {
   const filtersOn = s.diet.length > 0 || s.cat !== 'food'
   return (
     <div className="relative mx-auto max-w-[480px] h-full overflow-hidden bg-bg" style={{ '--bar': cartCount > 0 && !covered && !sheetOpen && tab === 'feed' ? '62px' : '0px', '--bar2': cartCount > 0 && tab !== 'bag' && tab !== 'activity' ? '70px' : '0px' }}>
-      <div ref={tabRef} data-page={'/' + tab} data-tab={tab} style={{ viewTransitionName: 'tab', viewTransitionClass: 'layer', height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" onScrollCapture={remember(tab)} inert={covered || undefined}>
+      <div ref={tabRef} data-page={'/' + tab} data-tab={tab} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" onScrollCapture={remember(tab)} inert={covered || undefined}>
         {tab === 'feed' && (<>
           <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(20px,calc(env(safe-area-inset-top)+12px))] flex items-center justify-between pointer-events-none">
             <button onClick={() => setSheet({ type: 'filters' })} aria-label="change area and filters" className="pointer-events-auto h-11 pl-3.5 pr-3 rounded-full bg-white/95 flex items-center gap-1.5 text-ui font-bold text-ink relative" style={{ background: 'rgb(255 255 255 / .92)' }}>
@@ -249,7 +255,7 @@ function Shell() {
             </div>
           ) : (<>
             <main ref={feedRef} className="feed" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
-              {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} first={i === 0} active={i === idx && !covered && tab === 'feed'} /></div>)}
+              {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} first={i === 0} ver={cardVer(f)} active={i === idx && !covered && tab === 'feed'} /></div>)}
             </main>
           </>)}
         </>)}
