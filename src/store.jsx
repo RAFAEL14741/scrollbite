@@ -1,6 +1,6 @@
 import { defaultSel, missingGroup, keyOf } from './options'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP } from './api'
+import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP, PEOPLE } from './api'
 import { nowMins } from './hours'
 import { buzz, vt } from './fx'
 import * as router from './router'
@@ -13,7 +13,7 @@ const VERSION = 6
 const KEY = 'scrollbite-v6'
 const PREV_KEY = 'scrollbite-v5' // migrated once, then removed
 const OLD_KEYS = ['scrollbite-v1', 'scrollbite-v2', 'scrollbite-v3', 'scrollbite-v4']
-const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [], friends: {}, reqs: {}, read: {} }
+const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [], friends: { maria: true, tony: true }, reqs: {}, read: {}, feedMode: 'foryou' }
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const arr = x => (Array.isArray(x) ? x : [])
@@ -53,7 +53,7 @@ function load() {
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       ratings: keepPlaces(s.ratings), savedPlaces: keepPlaces(s.savedPlaces), ordered: keepPlaces(s.ordered),
-      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read),
+      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: s.feedMode === 'friends' ? 'friends' : 'foryou',
       liked: obj(s.liked), saved: obj(s.saved), follows: obj(s.follows), added: obj(s.added), comments: obj(s.comments),
       saving: Number(s.saving) || 0, name: str(s.name, 30), notif: !!s.notif,
     }
@@ -101,7 +101,9 @@ export function Provider({ children }) {
   const feedAll = [...s.posts, ...FEED]
   const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
   const base = feedAll.filter(f => byId[f.placeId].category === s.cat && dishesFor(f).length > 0).sort((a, b) => (s.hood === 'All' ? 0 : (byId[b.placeId].hood === s.hood) - (byId[a.placeId].hood === s.hood)))
-  const feed = shuffled(base, seed)
+  const friendPlaces = new Set(PEOPLE.filter(p => s.friends[p.id]).flatMap(p => [p.most.placeId, p.goTo.placeId, ...p.recent.map(x => x[0])]))
+  const feedFriendsOnly = s.feedMode === 'friends'
+  const feed = shuffled(feedFriendsOnly ? base.filter(f => friendPlaces.has(f.placeId)) : base, seed)
   // Pull-to-refresh: new order, and never the same first card twice in a row when there is a choice.
   const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && base.length > 1 && shuffled(base, n)[0]?.id === first) n++; return n })
   const cartCount = s.cart.reduce((a, c) => a + c.qty, 0)
@@ -186,7 +188,8 @@ export function Provider({ children }) {
     run(parent, 'pop', 0, () => router.replace(parent))
   }
   const setRest = id => { if (id) openRestaurant(id); else back() }
-  const setSwipe = on => { if (on && rest) run(`/r/${rest}/swipe`, 'push', 0, () => router.push(`/r/${rest}/swipe`)); else if (!on) back() }
+  const [plateWith, setPlateWith] = useState(null)
+  const setSwipe = (on, who, placeId) => { setPlateWith(on && who ? who : null); const pid = placeId || rest; if (on && pid) run(`/r/${pid}/swipe`, 'push', 0, () => router.push(`/r/${pid}/swipe`)); else if (!on) back() }
   const heroFor = id => heroDish.current[id] || TOP[id]
   const reset = () => { s.posts.forEach(p => p.video && URL.revokeObjectURL(p.video)); setS(INIT); setSheet(null); setSeed(0); router.replace('/feed'); setRoute({ path: '/feed', tab: 'feed' }) }
   // ---- activity / friends / order status ----
@@ -194,5 +197,5 @@ export function Provider({ children }) {
   const markPicked = id => setS(o => ({ ...o, orders: o.orders.map(x => x.id === id ? { ...x, status: 'picked', picked: Date.now() } : x) }))
   const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
 
-  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, plateWith, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }}>{children}</Ctx.Provider>
 }

@@ -5,6 +5,7 @@ import { commentsSync, HOODS, CATEGORIES, RESTAURANTS, byId, item, DIETS, priceL
 import { reduced, buzz } from './fx'
 import { when, Thumb } from './ui'
 import OptionsSheet from './Options'
+import { FriendSheet, PickPlaceSheet, PickFriendSheet } from './Friends'
 import { hasOpts, summary, unitPrice, keyOf, money } from './options'
 
 export function Sheet({ title, onClose, children }) {
@@ -82,6 +83,9 @@ export default function Sheets() {
       <p className="text-cap text-muted mt-2 text-center">Send it to a friend so they can open ScrollBite</p>
     </Sheet>)
 
+  if (sheet.type === 'friend') return <FriendSheet id={sheet.id} onClose={close} Sheet={Sheet} />
+  if (sheet.type === 'pickplace') return <PickPlaceSheet id={sheet.id} onClose={close} Sheet={Sheet} />
+  if (sheet.type === 'pickfriend') return <PickFriendSheet placeId={sheet.placeId} onClose={close} Sheet={Sheet} />
   if (sheet.type === 'invite') return (
     <Sheet title="Invite friends" onClose={close}>
       <p className="text-ui text-muted">You see what friends order and where they keep going back.</p>

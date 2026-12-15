@@ -11,6 +11,7 @@ import Profile from './Profile'
 import Saved from './Saved'
 import Activity, { useActivityFeed } from './Activity'
 import Bag, { bagTotal, bagLines } from './Bag'
+import { friendsAt, Stack } from './Friends'
 import Onboarding from './Onboarding'
 import { Provider, useApp } from './store'
 import { byId, MILES, ETA, dealFor, reviewsSync } from './api'
@@ -43,6 +44,7 @@ function Card({ f, active, first }) {
   const [burst, setBurst] = useState(0)
   const [muted, setMuted] = useState(true)
   const liked = !!s.liked[f.id], saved = !!s.saved[f.id]
+  const frs = friendsAt(s, r.id)
   // A real clip for this dish (src/videos/<dishId>.mp4) wins; an uploaded post video plays on its first dish.
   const clip = CLIPS[it.id], upload = f.video && di === 0 ? f.video : null
   const vsrc = upload || clip?.url || null, hasAudio = !!upload || !!clip?.audio
@@ -98,6 +100,10 @@ function Card({ f, active, first }) {
       </div>
 
       <div className="absolute left-0 right-0 bottom-0 px-4 pointer-events-none [&_button]:pointer-events-auto bar-lift">
+        {frs.length > 0 && (
+          <button onClick={() => setSheet({ type: 'friend', id: frs[0].id })} aria-label={`${frs.map(x => x.name).join(' and ')} go here`} data-testid="friend-strip" className="mb-1 inline-flex items-center gap-2 h-8 pl-1 pr-3 rounded-full bg-black/45 text-cap font-semibold text-white">
+            <Stack people={frs} size="w-6 h-6 text-[11px]" /><span className="truncate">{frs.length === 1 ? `${frs[0].name} goes here` : `${frs[0].name} + ${frs.length - 1} go here`}</span>
+          </button>)}
         <button onClick={open} aria-label={`Open ${r.name}`} className="flex items-center gap-2 max-w-full text-ui text-white min-h-11 -my-1.5">
           <span className="w-7 h-7 rounded-full bg-white text-ink grid place-items-center display text-[14px] shrink-0">{r.name[0]}</span>
           <span className="font-semibold truncate">{r.name}</span>
@@ -227,11 +233,18 @@ function Shell() {
               <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="icon-btn relative"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
             </div>
           </div>
+          <div className="absolute inset-x-0 z-20 flex justify-center gap-6 pointer-events-none" style={{ top: 'calc(max(20px, calc(env(safe-area-inset-top) + 12px)) + 52px)' }} role="group" aria-label="feed">
+            {[['friends', 'Friends'], ['foryou', 'For you']].map(([k, l]) => { const on = (s.feedMode || 'foryou') === k; return (
+              <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className="pointer-events-auto min-h-9 px-1 text-[16px] font-bold text-white [text-shadow:0_1px_4px_rgb(0_0_0/.6)] relative" style={{ opacity: on ? 1 : .6 }}>
+                {l}<span className="absolute left-1/2 -translate-x-1/2 bottom-0 h-[3px] w-6 rounded-full bg-white transition-transform" style={{ transform: `translateX(-50%) scaleX(${on ? 1 : 0})` }} />
+              </button>) })}
+          </div>
           <PullIndicator pull={pull} busy={busy} drag={drag} top="calc(max(12px, env(safe-area-inset-top)) + 52px)" />
           {feed.length === 0 ? (
             <div className="h-full grid place-items-center text-center px-10">
-              <div><span className="mx-auto w-14 h-14 rounded-full bg-surface grid place-items-center"><Utensils size={24} className="text-muted" /></span><div className="display text-t3 mt-3">Nothing here yet</div><p className="text-cap text-muted mt-1">No {s.cat} videos match your area or diet filters.</p>
-                <button onClick={() => { set('hood', 'All'); set('diet', []) }} className="btn btn-primary mt-5">Clear filters</button></div>
+              <div><span className="mx-auto w-14 h-14 rounded-full bg-surface grid place-items-center"><Utensils size={24} className="text-muted" /></span><div className="display text-t3 mt-3">{s.feedMode === 'friends' ? 'No friend picks yet' : 'Nothing here yet'}</div><p className="text-cap text-muted mt-1">{s.feedMode === 'friends' ? 'Follow friends and the dishes they love show up here.' : `No ${s.cat} videos match your area or diet filters.`}</p>
+                {s.feedMode === 'friends' && <button onClick={() => go('activity')} className="btn btn-primary mt-5">Find friends</button>}
+                {s.feedMode !== 'friends' && <button onClick={() => { set('hood', 'All'); set('diet', []) }} className="btn btn-primary mt-5">Clear filters</button>}</div>
             </div>
           ) : (<>
             <main ref={feedRef} className="feed" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>

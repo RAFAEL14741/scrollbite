@@ -4,6 +4,9 @@ import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP } from './api'
 import { buzz, reduced } from './fx'
+import { person } from './api'
+import { Avatar } from './ui'
+import { friendPicks } from './Friends'
 
 const MAXCHIPS = 5
 
@@ -43,8 +46,51 @@ function BigPlate({ mine, total }) {
   )
 }
 
+// Group plate result: you both swiped, friend's side reveals, matches go to the bag together.
+function Together({ r, fr, mine, fpick, reveal, setReveal, addedSig, setAddedSig, addMany, setSheet, onAgain }) {
+  const fid = new Set(fpick.map(m => m.id)), mid = new Set(mine.map(m => m.id))
+  const both = mine.filter(m => fid.has(m.id)), onlyMe = mine.filter(m => !fid.has(m.id)), onlyFr = fpick.filter(m => !mid.has(m.id))
+  const sum = a => a.reduce((x, m) => x + m.price, 0)
+  const sig = both.map(m => m.id).join(',')
+  const added = both.length > 0 && addedSig === 'g' + sig
+  useEffect(() => { if (reveal && both.length) buzz([10, 40, 16]) }, [reveal]) // eslint-disable-line react-hooks/exhaustive-deps
+  const Row = ({ m, tag }) => (
+    <div className="flex items-center gap-3 rounded-md p-2 bg-raised border border-line">
+      <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 dish-chip"><DishArt thumb iid={m.id} /></div>
+      <div className="flex-1 min-w-0"><div className="text-ui font-semibold truncate">{m.name}</div><div className="text-cap text-muted">{tag || m.cat}</div></div>
+      <div className="font-bold tabular-nums">${m.price}</div>
+    </div>)
+  return (
+    <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-5 pb-8" data-testid="together">
+      {!reveal ? (
+        <div className="text-center pt-6">
+          <div className="flex justify-center -space-x-3"><Avatar name="You" color="#3A2418" cls="w-20 h-20 text-[30px] ring-4 ring-bg" /><Avatar name={fr.name} color={fr.color} cls="w-20 h-20 text-[30px] ring-4 ring-bg" /></div>
+          <h3 className="display text-t2 mt-5">{fr.name} swiped too</h3>
+          <p className="text-cap text-muted mt-1">You picked {mine.length}. See what you both want.</p>
+          <button onClick={() => setReveal(true)} className="btn btn-primary w-full mt-6" data-testid="reveal">Show matches</button>
+        </div>
+      ) : (<>
+        <div className="text-center">
+          <div className="eyebrow">You both want</div>
+          <div className="display text-[44px] leading-none mt-1 tabular-nums rise-in">{both.length}</div>
+          <p className="text-cap text-muted mt-1">{both.length ? `$${sum(both)} for the matches` : `No overlap yet. Try another category together.`}</p>
+        </div>
+        {both.length > 0 && <div className="mt-4 space-y-2">{both.map(m => <Row key={m.id} m={m} tag="You both picked this" />)}</div>}
+        {both.length > 0 && (added
+          ? <button onClick={() => setSheet({ type: 'cart' })} className="mt-4 w-full btn btn-secondary"><Check size={18} /> Matches in your bag · View bag</button>
+          : <button onClick={() => { addMany(r.id, both); setAddedSig('g' + sig) }} className="mt-4 w-full btn btn-primary" data-testid="add-matches"><ShoppingBasket size={20} /> Add {both.length} match{both.length > 1 ? 'es' : ''} · ${sum(both)}</button>)}
+        {onlyMe.length > 0 && <><div className="eyebrow mt-6">Only you</div><div className="mt-2 space-y-2">{onlyMe.map(m => <Row key={m.id} m={m} />)}</div></>}
+        {onlyFr.length > 0 && <><div className="eyebrow mt-5">Only {fr.name}</div><div className="mt-2 space-y-2">{onlyFr.map(m => <Row key={m.id} m={m} />)}</div></>}
+        <button onClick={onAgain} className="mt-4 w-full btn btn-tertiary !no-underline text-muted">Swipe again</button>
+      </>)}
+    </div>)
+}
+
 export default function Swipe({ r }) {
-  const { s, set, back, setSheet, addMany } = useApp()
+  const { s, set, back, setSheet, addMany, plateWith } = useApp()
+  const fr = plateWith ? person(plateWith) : null
+  const fpick = fr ? friendPicks(fr, r) : []
+  const [reveal, setReveal] = useState(false)
   const picks = s.picks, setPicks = v => set('picks', v), onClose = back
   const cats = ['All', ...new Set(r.menu.map(m => m.cat))]
   const [cat, setCat] = useState('All')
@@ -133,7 +179,7 @@ export default function Swipe({ r }) {
     <div ref={rootRef} data-page={`/r/${r.id}/swipe`} style={{ viewTransitionName: `p-r-${r.id}-swipe`, viewTransitionClass: 'layer' }} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="icon-btn-flat" aria-label="Back to menu"><ArrowLeft size={21} /></button>
-        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? 'Your plate' : `${Math.min(i + 1, items.length)} of ${items.length}`}</div></div>
+        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? (fr ? `You and ${fr.name}` : 'Your plate') : `${Math.min(i + 1, items.length)} of ${items.length}${fr ? ' · with ' + fr.name : ''}`}</div></div>
         <div className="w-11" />
       </div>
       <div className="flex gap-2 px-4 mt-3 py-1 overflow-x-auto hide-scroll">
@@ -180,6 +226,7 @@ export default function Swipe({ r }) {
           </div>
         </>
       ) : (
+        fr ? <Together r={r} fr={fr} mine={mine} fpick={fpick} reveal={reveal} setReveal={setReveal} addedSig={addedSig} setAddedSig={setAddedSig} addMany={addMany} setSheet={setSheet} onAgain={() => { setI(0); setCat('All'); setReveal(false) }} /> :
         <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-5 pb-8">
           <h3 className="display text-t2 text-center">Finish your plate</h3>
           <p className="text-cap text-muted text-center mt-1">{n ? 'Remove anything you are not feeling.' : 'Your plate is empty.'}</p>

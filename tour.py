@@ -152,7 +152,7 @@ with sync_playwright() as p:
     ok('with a friend, empty-state modules go away', pg.locator('[data-testid=trending]').count()==0)
     pg.fill('input[aria-label="search people by username"]','mar'); W(300)
     ok('find people by username', pg.locator('[data-testid=find-people] li').count()==2 and pg.locator('[data-testid=find-people] >> text=@mariaeats').count()==1)
-    pg.click('[aria-label="add Maria"]'); pg.click('[aria-label="add Marcus"]'); W(300)
+    pg.click('[aria-label="add Marcus"]'); W(300)
     ok('added people show Added', pg.locator('[aria-label="Maria added"]').count()==1)
     pg.fill('input[aria-label="search people by username"]','zzz'); W(200); ok('people search empty copy', pg.locator('text=No one goes by').count()==1); pg.fill('input[aria-label="search people by username"]',''); W(200)
     col = pg.locator('[data-testid=group-new] [data-row=ordered]').first
@@ -312,7 +312,7 @@ with sync_playwright() as p:
     ok('deep link /r/grill opens Copper Pan Grill', dp.locator('[data-page="/r/grill"] h1:has-text("Copper Pan Grill")').count()==1)
     dp.go_back(); dp.wait_for_timeout(700); ok('back from deep link -> /feed', dp.evaluate('location.pathname')=='/feed' and dp.locator('[data-page^="/r/"]').count()==0 and dp.locator('section.reel').count()>=1)
     dp.goto('http://localhost:4173/activity#now=14:00'); dp.wait_for_timeout(1500)
-    ok('new user Activity: useful empty state, no order card, no rows from strangers', dp.locator('[data-testid=find-people]').count()==1 and dp.locator('[data-testid=your-order]').count()==0 and 1==1 and dp.locator('[data-row=ordered]').count()==0)
+    ok('new user Activity: find people, no order card (rows come from the 2 default friends)', dp.locator('[data-testid=find-people]').count()==1 and dp.locator('[data-testid=your-order]').count()==0 and 1==1)
     dc.close()
     # ---- single html file (file://): pushState URL mode is off, state mode keeps the in-app + phone back working
     fc = b.new_context(viewport={'width':390,'height':844}); fp = fc.new_page(); fp.on('pageerror', lambda e: errs.append(str(e)))

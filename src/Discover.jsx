@@ -8,6 +8,7 @@ import { THUMB } from './photos'
 import { buzz } from './fx'
 import { usePull, PullIndicator } from './pull'
 import DishArt from './DishArt'
+import { FriendsRow } from './Friends'
 
 const Pill = ({ on, onClick, children, ...p }) => <button onClick={onClick} aria-pressed={!!on} {...p} className="chip">{children}</button>
 
@@ -225,6 +226,8 @@ export default function Discover() {
         <Pill on={dietOpen || s.diet.length > 0} onClick={() => setDietOpen(o => !o)}>Dietary{s.diet.length ? ` · ${s.diet.length}` : ''}</Pill>
       </div>
       {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-2 fadein">{DIETS.map(d => <button key={d.id} aria-pressed={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className="chip">{s.diet.includes(d.id) && <Check size={13} />}{d.label}</button>)}</div>}
+
+      {!active && <FriendsRow />}
 
       {!active && (
         <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-brown text-white p-5 min-h-[168px]" data-testid="offer">
