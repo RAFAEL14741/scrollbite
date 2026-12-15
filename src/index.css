@@ -114,6 +114,7 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 @keyframes heart { 0% { opacity: 0; transform: scale(.4) } 30% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.25) translateY(-24px) } }
 .bigheart { animation: heart .7s ease-out forwards; }
 @keyframes kb { from { transform: scale(1) } to { transform: scale(1.06) translateY(-1%) } }
+html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, html[data-sheet] .pulse::after { animation-play-state: paused !important; } /* nothing idle animates under a moving sheet or page */
 .kenburns { animation: kb 9s ease-in-out infinite alternate; will-change: transform; backface-visibility: hidden; }  /* only the active feed card */
 @keyframes dishin { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
 .dishin { animation: dishin .22s var(--ease-app); }

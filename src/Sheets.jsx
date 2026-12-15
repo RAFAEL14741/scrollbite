@@ -45,7 +45,7 @@ export function Sheet({ title, onClose, children }) {
     if (v0) go(H() + 8, v0, 0, () => closeRef.current())
     else glide(H() + 8, () => closeRef.current())
   }
-  useLayoutEffect(() => { draw(H()); glide(0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { draw(H()); glide(0); document.documentElement.dataset.sheet = '1'; return () => { delete document.documentElement.dataset.sheet } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const prev = document.activeElement
     box.current?.focus({ preventScroll: true })
