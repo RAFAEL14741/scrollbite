@@ -25,7 +25,7 @@ import { QuickAddView, usePeek, useLongPress, Peek } from './interact'
 import { REACTIONS } from './store'
 import { friendReactions } from './Friends'
 import { usePull, PullIndicator } from './pull'
-import { Roll, Badge, pop, popIn, burst, drop, hop, run, EASE, useOnChange } from './motion'
+import { Roll, Badge, pop, burst, drop, hop, run, EASE, useOnChange } from './motion'
 
 function Action({ children, label, onClick, aria, fx }) {
   return (
@@ -69,13 +69,17 @@ function CardBody({ f, active, first }) {
   // Heart: pop + particle burst when it fills, a small shrink when it empties. Bookmark: drops in with a bounce.
   useOnChange(liked, (p, v) => { if (v) { pop(heartIc.current, 1.32); burst(heartIc.current, { color: '#FF3B24', dot: '#fff', r: 28 }) } else pop(heartIc.current, 0.82) })
   useOnChange(saved, (p, v) => { if (v) root.current?.querySelectorAll('[data-save-ic]').forEach(drop) })
-  // Entrance once per activation: info panel lines slide up in sequence, rail icons pop in one after another.
+  // Entrance once per activation: info panel lines slide up in sequence (transform, not the translate property:
+  // measured cheaper on the 4x-throttled feed scroll), the action rail slides in beside them.
   useLayoutEffect(() => {
-    if (!active || lastActive.id === f.id) return
+    if (!active || lastActive.id === f.id || window.__noIn) return
     lastActive.id = f.id
-    const wait = document.querySelector('[data-testid=splash]') ? 600 : 0
-    ;[...(panel.current?.children || [])].slice(0, 6).forEach((el, i) => run(el, [{ translate: '0 14px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 460, delay: wait + 40 + i * 60, easing: EASE.snap(), fill: 'backwards', id: 'feed-in' }))
-    rail.current?.querySelectorAll(':scope > div > button > span:first-child, :scope > button > span:first-child').forEach((el, i) => popIn(el, { from: 0.4, delay: wait + 90 + i * 50 }))
+    // Starts once the snap has (nearly) settled: activation fires at 60% visible, mid-scroll, and animating then
+    // competes with the scroll for frames. Splash still up on launch: wait for it.
+    const wait = document.querySelector('[data-testid=splash]') ? 600 : 160
+    ;[...(panel.current?.children || [])].slice(0, 6).forEach((el, i) => run(el, [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: wait + 40 + i * 60, easing: EASE.snap(), fill: 'backwards', id: 'feed-in' }))
+    // The rail slides in as ONE layer (per-icon pops cost ~3 extra long frames per 5 swipes at 4x throttle).
+    run(rail.current, [{ transform: 'translateX(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: wait + 60, easing: EASE.snap(), fill: 'backwards', id: 'rail-in' })
   }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
   const like = () => { if (!liked) buzz(8); toggle('liked', f.id) }
   // Long-press the heart (350ms) = reaction bar. A plain tap still just likes.

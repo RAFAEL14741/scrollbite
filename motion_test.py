@@ -93,9 +93,9 @@ with sync_playwright() as p:
         pg.click('button:text-is("For you")'); W(900)
         # ---- feed card activation entrance on scroll
         pg.evaluate("document.querySelector('.feed').scrollBy({top: document.querySelector('.feed').clientHeight})")
-        n_in, n_rail = pg.evaluate("()=>new Promise(r=>{let m=0,k=0;const t0=performance.now();const f=()=>{const a=document.getAnimations().filter(a=>a.playState==='running');m=Math.max(m,a.filter(a=>a.id==='feed-in').length);k=Math.max(k,a.filter(a=>a.id==='fx-pop-in').length);performance.now()-t0<1200?requestAnimationFrame(f):r([m,k])};f()})")
+        n_in, n_rail = pg.evaluate("()=>new Promise(r=>{let m=0,k=0;const t0=performance.now();const f=()=>{const a=document.getAnimations().filter(a=>a.playState==='running');m=Math.max(m,a.filter(a=>a.id==='feed-in').length);k=Math.max(k,a.filter(a=>a.id==='rail-in').length);performance.now()-t0<1200?requestAnimationFrame(f):r([m,k])};f()})")
         ok('new active card: info panel lines slide in (5+)', n_in >= 5, n_in)
-        ok('new active card: rail icons pop in (4)', n_rail >= 4, n_rail); W(800)
+        ok('new active card: action rail slides in (one layer)', n_rail == 1, n_rail); W(800)
         pg.evaluate("document.querySelector('.feed').scrollBy({top: -document.querySelector('.feed').clientHeight})"); W(1200)
         # ---- tab bar: indicator + icon hop + label fade
         t0 = pg.evaluate("getComputedStyle(document.querySelector('[data-testid=tab-ind]')).translate")
