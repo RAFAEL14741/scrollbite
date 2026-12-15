@@ -45,7 +45,7 @@ export default function Restaurant({ r }) {
         </div>
       </div>
 
-      <div className="px-4 relative stagger">
+      <div className="px-4 relative">
         <span className="-mt-10 relative z-[1] w-20 h-20 rounded-full grid place-items-center display text-[36px] text-white border-4 border-bg card-shadow" style={{ background: logoBg }} aria-hidden>{r.name[0]}</span>
         <h1 className="display text-t1 mt-2">{r.name}</h1>
         <div className="mt-3 flex items-center gap-2 overflow-x-auto hide-scroll -mx-4 px-4" data-testid="rest-chips">

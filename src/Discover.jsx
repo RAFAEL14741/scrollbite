@@ -192,7 +192,7 @@ export default function Discover() {
   return (
     <div ref={rootRef} className="screen pb-10 relative">
       <PullIndicator pull={pull} busy={busy} drag={drag} top={8} />
-      <div className="stagger" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
+      <div style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
       {!showPanel && <div className="px-4 pt-[max(20px,env(safe-area-inset-top))] flex items-start justify-between">
         <div>
           <h1 className="display text-t1">Discover</h1>
