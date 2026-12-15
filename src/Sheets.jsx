@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCcw, Store, Bell, ChevronRight } from 'lucide-react'
 import { useApp } from './store'
 import { commentsSync, HOODS, CATEGORIES, RESTAURANTS, byId, item, DIETS, priceLines } from './api'
-import { reduced, buzz, springTo, rubber, velocity, impact, tick } from './fx'
+import { reduced, buzz, springTo, rubber, velocity, impact, tick, success } from './fx'
+import { run, turn, EASE, Roll, Swap, useDone } from './motion'
 import { when, Thumb, Avatar } from './ui'
 import OptionsSheet from './Options'
 import { FriendSheet, PickPlaceSheet, PickFriendSheet, myFriends } from './Friends'
@@ -14,7 +15,7 @@ import { hasOpts, summary, unitPrice, keyOf, money } from './options'
 // iOS-style sheet: opens on a spring, follows the finger, snaps to a "medium" stop or closes by where a flick would
 // land (velocity projection), rubber-bands past the top, and can be interrupted by the next touch.
 export function Sheet({ title, onClose, children }) {
-  const id = useId(), box = useRef(null), dim = useRef(null), grab = useRef(null)
+  const id = useId(), box = useRef(null), dim = useRef(null), grab = useRef(null), xb = useRef(null)
   const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
   closeRef.current = onClose
   const H = () => box.current?.offsetHeight || 600
@@ -44,11 +45,17 @@ export function Sheet({ title, onClose, children }) {
   }
   const close = (v0 = 0) => {
     if (closing.current) return; closing.current = true
+    turn(xb.current?.firstElementChild, 90, 280)
     if (reduced()) { closeRef.current(); return }
     if (v0) go(H() + 8, v0, 0, () => closeRef.current())
     else glide(H() + 8, () => closeRef.current())
   }
-  useLayoutEffect(() => { draw(H()); glide(0); document.documentElement.dataset.sheet = '1'; return () => { delete document.documentElement.dataset.sheet } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    draw(H()); glide(0); document.documentElement.dataset.sheet = '1'
+    // The first 4 rows of content settle in one after another as the sheet lands.
+    ;[...(box.current?.children || [])].slice(1, 5).forEach((el, i) => run(el, [{ translate: '0 16px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 460, delay: 130 + i * 45, easing: EASE.snap(), fill: 'backwards', id: 'sheet-row' }))
+    return () => { delete document.documentElement.dataset.sheet }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const prev = document.activeElement
     box.current?.focus({ preventScroll: true })
@@ -87,7 +94,7 @@ export function Sheet({ title, onClose, children }) {
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-bg px-5 pb-[max(28px,env(safe-area-inset-bottom))] outline-none shadow-[0_-1px_14px_rgb(0_0_0/.1)]" style={{ transform: 'translate3d(0,100%,0)', willChange: 'transform' }}>
         <div ref={grab} data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-bg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/20" aria-hidden />
-          <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button onClick={() => close()} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
+          <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button ref={xb} onClick={() => close()} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
         </div>
         {children}
       </div>
@@ -100,7 +107,7 @@ const LINK = () => location.href
 
 function useCopy() {
   const { say } = useApp()
-  return async (text, ok) => { try { await navigator.clipboard.writeText(text); say(ok) } catch { say('Press and hold the text to copy it') } }
+  return async (text, ok) => { try { await navigator.clipboard.writeText(text); say(ok); success(); return true } catch { say('Press and hold the text to copy it'); return false } }
 }
 
 export default function Sheets() {
@@ -133,7 +140,7 @@ export default function Sheets() {
     <Sheet title="Invite friends" onClose={close}>
       <p className="text-ui text-muted">You see what friends order and where they keep going back.</p>
       <div className="rounded-sm bg-bg p-3 text-cap break-all select-all text-muted mt-3">{LINK()}</div>
-      <button onClick={() => { copy(LINK(), 'Invite link copied'); close() }} className={`mt-3 ${BTN}`}>Copy invite link</button>
+      <CopyBtn copy={copy} msg="Invite link copied" label="Copy invite link" onDone={close} />
     </Sheet>)
 
   if (sheet.type === 'order') {
@@ -158,8 +165,8 @@ export default function Sheets() {
     return (
       <Sheet title="Your order" onClose={close}>
         {groups.length === 0 && (
-          <div className="py-8 text-center" data-testid="cart-empty">
-            <svg viewBox="0 0 120 120" className="w-24 h-24 mx-auto" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><circle cx="60" cy="60" r="44" className="text-ink/20" /><circle cx="60" cy="60" r="28" className="text-ink/15" /><path d="M28 18v22M22 18v14a6 6 0 0 0 12 0V18M96 18c-8 4-10 14-10 24h10v-24zM96 42v22" className="text-ink/30" /></svg>
+          <div className="py-8 text-center empty-in" data-testid="cart-empty">
+            <svg viewBox="0 0 120 120" className="float-once w-24 h-24 mx-auto" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><circle cx="60" cy="60" r="44" className="text-ink/20" /><circle cx="60" cy="60" r="28" className="text-ink/15" /><path d="M28 18v22M22 18v14a6 6 0 0 0 12 0V18M96 18c-8 4-10 14-10 24h10v-24zM96 42v22" className="text-ink/30" /></svg>
             <div className="display text-t3 mt-3">Your bag is empty</div>
             <p className="text-cap text-muted mt-1">Tap + on a dish and it lands here.</p>
             <button onClick={() => { close(); go('feed') }} className={`mt-4 ${BTN}`}>Back to the feed</button>
@@ -187,9 +194,9 @@ export default function Sheets() {
                       <span className="block text-cap font-bold tabular-nums mt-0.5">{money(unit * c.qty)}{hasOpts(c.itemId) && <span className="text-accent font-semibold"> · Edit</span>}</span>
                     </button>
                     <div className="flex items-center rounded-full bg-surface p-0.5 shrink-0">
-                      <button aria-label={c.qty === 1 ? `remove ${it.name}` : 'less'} onClick={() => bump(c, -1)} className="w-10 h-10 rounded-full grid place-items-center">{c.qty === 1 ? <Trash2 size={15} /> : <Minus size={16} />}</button>
-                      <b className="w-5 text-center tabular-nums">{c.qty}</b>
-                      <button aria-label="more" onClick={() => bump(c, 1)} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={16} /></button>
+                      <button aria-label={c.qty === 1 ? `remove ${it.name}` : 'less'} data-fx={c.qty === 1 ? 'trash' : 'minus'} onClick={() => bump(c, -1)} className="w-10 h-10 rounded-full grid place-items-center">{c.qty === 1 ? <Trash2 size={15} /> : <Minus size={16} />}</button>
+                      <b className="w-5 text-center tabular-nums"><Roll v={c.qty} /></b>
+                      <button aria-label="more" data-fx="plus" onClick={() => bump(c, 1)} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={16} /></button>
                     </div>
                   </div></SwipeRow>) })}
               </div>
@@ -197,15 +204,15 @@ export default function Sheets() {
             {deal && (
               <section className="rounded-md bg-raised card-shadow p-4" data-testid="deal-card">
                 <div className={`flex justify-between text-ui font-bold ${off ? 'text-leaf' : ''}`}><span><Tag size={14} className="inline -mt-0.5" /> {deal.label}</span><span>{off ? `−$${off} applied` : `Add $${Math.max(0, deal.min - sub)} more`}</span></div>
-                <div className="mt-2 h-2 rounded-full bg-surface overflow-hidden"><div className={`h-full rounded-full ${off ? 'bg-leaf' : 'bg-accent'}`} style={{ width: `${Math.min(100, (sub / deal.min) * 100)}%`, transition: 'width .5s var(--spring-snap)' }} /></div>
+                <div className="mt-2 h-2 rounded-full bg-surface overflow-hidden"><div className={`grow-x h-full rounded-full ${off ? 'bg-leaf' : 'bg-accent'}`} style={{ transform: `scaleX(${Math.min(1, sub / deal.min)})` }} /></div>
               </section>)}
             <section className="rounded-md bg-raised card-shadow p-4 text-ui space-y-1.5">
-              <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums">{money(sub)}</span></div>
+              <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums"><Roll v={money(sub)} /></span></div>
               {off > 0 && <div className="flex justify-between text-leaf font-semibold"><span>Deal</span><span className="tabular-nums">−{money(off)}</span></div>}
-              <div className="flex justify-between display text-[20px] items-center rounded-md bg-brown text-cream px-3 py-2.5 mt-2"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
+              <div className="flex justify-between display text-[20px] items-center rounded-md bg-brown text-cream px-3 py-2.5 mt-2"><span>Total</span><span className="tabular-nums"><Roll v={money(total)} /></span></div>
               <p className="text-mini text-muted">Same price as ordering direct. You finish on {r.name}'s own page.</p>
             </section>
-            <button onClick={() => setSheet({ type: 'order', placeId: pid, items: lines, source: 'cart' })} className="btn btn-primary w-full !justify-between"><span>Checkout</span><span className="tabular-nums">{money(total)}</span></button>
+            <button onClick={() => setSheet({ type: 'order', placeId: pid, items: lines, source: 'cart' })} className="btn btn-primary w-full !justify-between"><span>Checkout</span><span className="tabular-nums"><Roll v={money(total)} /></span></button>
           </div>) })}
       </Sheet>)
   }
@@ -239,7 +246,7 @@ export default function Sheets() {
     const post = () => { if (!txt.trim()) return; set('comments', c => ({ ...c, [f.id]: [{ who: 'You', text: txt.trim(), verified: !!s.ordered[r.id] }, ...(c[f.id] || [])] })); setTxt('') }
     return (
       <Sheet title={`Reviews (${all.length})`} onClose={close}>
-        {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-raised p-3"><span className="text-ui"><span className="text-muted">Video by </span><b>{f.by}</b></span><button onClick={() => { toggle('follows', f.by); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }} className="btn btn-sm bg-accent text-white">{s.follows[f.by] ? 'Following' : 'Follow'}</button></div>}
+        {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-raised p-3"><span className="text-ui"><span className="text-muted">Video by </span><b>{f.by}</b></span><button onClick={() => { toggle('follows', f.by); if (!s.follows[f.by]) success(); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }} className="btn btn-sm bg-accent text-white">{s.follows[f.by] ? <Swap k="on"><Check size={14} strokeWidth={3} className="check-pop" />Following</Swap> : <Swap k="off">Follow</Swap>}</button></div>}
         <div className="space-y-3">
           {all.map((c, i) => <div key={i} className="flex gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-raised grid place-items-center text-ui font-bold">{c.who[0]}</span><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="text-mini text-accent font-bold ml-1"><BadgeCheck size={12} className="inline -mt-0.5" /> Ordered here</span>}</div><div className="text-ui text-ink/90">{c.text}</div></div></div>)}
         </div>
@@ -275,9 +282,11 @@ export default function Sheets() {
 const NOTES = [['😋', 'yum'], ['🔥', 'fire'], ['👀', 'eyes'], ['get this!', 'get']]
 function ShareSheet({ sheet, onClose, copy }) {
   const { s, sendTo } = useApp()
-  const [note, setNote] = useState(''), [sent, setSent] = useState({})
+  const [note, setNote] = useState(''), [sent, setSent] = useState({}), tm = useRef([])
+  useEffect(() => () => tm.current.forEach(clearTimeout), [])
   const fr = myFriends(s), dish = !!sheet.placeId
-  const send = p => { sendTo(p.id, { placeId: sheet.placeId, itemId: sheet.itemId, note }); setSent(o => ({ ...o, [p.id]: true })) }
+  // Sent at once (toast + outbox); the avatar shows a short spinner, then the check pops.
+  const send = p => { if (sent[p.id]) return; sendTo(p.id, { placeId: sheet.placeId, itemId: sheet.itemId, note }); setSent(o => ({ ...o, [p.id]: 'sending' })); tm.current.push(setTimeout(() => { setSent(o => ({ ...o, [p.id]: 'sent' })); success() }, 420)) }
   return (
     <Sheet title="Share" onClose={onClose}>
       <div className="text-ui text-muted mb-3">{sheet.text}</div>
@@ -285,8 +294,9 @@ function ShareSheet({ sheet, onClose, copy }) {
         <div className="eyebrow">Send to</div>
         <div className="mt-2 -mx-5 px-5 flex gap-3 overflow-x-auto hide-scroll" role="group" aria-label="Friends">
           {fr.map(p => <button key={p.id} onClick={() => send(p)} aria-label={`Send to ${p.name}`} data-testid="send-friend" className="shrink-0 w-[64px] flex flex-col items-center gap-1.5">
-            <span className="relative"><Avatar name={p.name} color={p.color} cls="w-14 h-14 text-[22px]" />{sent[p.id] && <span className="react-in absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-leaf text-white grid place-items-center ring-2 ring-bg" data-testid="sent-check"><Check size={13} strokeWidth={3} /></span>}</span>
-            <span className="text-cap font-semibold truncate w-full text-center">{sent[p.id] ? 'Sent' : p.name}</span>
+            <span className="relative"><Avatar name={p.name} color={p.color} cls="w-14 h-14 text-[22px]" />{sent[p.id] === 'sending' && <span className="react-in absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-ink grid place-items-center ring-2 ring-bg" data-testid="sending"><span className="spin w-3 h-3 rounded-full border-2 border-white/30 border-t-white" /></span>}
+              {sent[p.id] === 'sent' && <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-leaf text-white grid place-items-center ring-2 ring-bg" data-testid="sent-check"><Check size={13} strokeWidth={3} className="check-pop" /></span>}</span>
+            <span className="text-cap font-semibold truncate w-full text-center">{sent[p.id] === 'sent' ? 'Sent' : sent[p.id] ? 'Sending' : p.name}</span>
           </button>)}
         </div>
         <div className="mt-3 flex gap-2 flex-wrap" role="group" aria-label="Add a note">
@@ -295,9 +305,17 @@ function ShareSheet({ sheet, onClose, copy }) {
         <div className="mt-4 border-t border-line" />
       </>}
       <div className="mt-3 rounded-sm bg-surface p-3 text-cap break-all select-all text-muted">{LINK()}</div>
-      <button onClick={() => { copy(LINK(), 'Link copied'); onClose() }} className={`mt-3 ${BTN}`}>Copy link</button>
+      <CopyBtn copy={copy} msg="Link copied" label="Copy link" onDone={onClose} />
       <p className="text-cap text-muted mt-2 text-center">Anyone with the link can open ScrollBite</p>
     </Sheet>)
+}
+
+// Copy button: label morphs to a popping check + "Copied", then the sheet closes.
+function CopyBtn({ copy, msg, label, onDone }) {
+  const [done, fire] = useDone(1200), t = useRef()
+  useEffect(() => () => clearTimeout(t.current), [])
+  const go = async () => { if (done) return; const ok = await copy(LINK(), msg); if (ok) fire(); t.current = setTimeout(onDone, ok ? 560 : 0) }
+  return <button onClick={go} className={`mt-3 ${BTN}`} data-testid="copy-btn"><Swap k={done ? 'd' : 'i'}>{done ? <><Check size={19} strokeWidth={3} className="check-pop" />Copied</> : label}</Swap></button>
 }
 
 const STAR_WORDS = ['', 'Bad', 'Not great', 'Good', 'Great', 'Loved it']
@@ -356,7 +374,7 @@ function Settings() {
     <div className={L}>Notifications</div>
     <button role="switch" aria-checked={s.notif} aria-label="notifications" onClick={() => set('notif', v => !v)} className="w-full flex items-center gap-3 rounded-md bg-raised px-4 py-3 text-left">
       <Bell size={20} /><span className="flex-1"><span className="block font-semibold">Order updates and deals</span><span className="block text-cap text-muted">Nothing is sent yet</span></span>
-      <span className={`relative w-12 h-7 rounded-full transition-colors ${s.notif ? 'bg-accent' : 'bg-ink/20'}`}><span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-[left] duration-200 ${s.notif ? 'left-[22px]' : 'left-0.5'}`} /></span>
+      <span className={`relative w-12 h-7 rounded-full transition-colors ${s.notif ? 'bg-accent' : 'bg-ink/20'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow" style={{ translate: s.notif ? '20px 0' : '0 0' }} /></span>
     </button>
     <div className={L}>Your data</div>
     <button onClick={clear} className={`w-full rounded-md py-3.5 font-bold ${sure ? 'bg-accent text-bg' : 'bg-raised'}`}>{sure ? 'Tap again to clear saved items' : 'Clear saved data'}</button>

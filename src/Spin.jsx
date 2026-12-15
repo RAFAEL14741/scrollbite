@@ -6,6 +6,8 @@ import { THUMB } from './photos'
 import { ALL_DISHES, byId, dietOk } from './api'
 import { money, missingGroup, defaultSel } from './options'
 import { flyToBag, tick, success, reduced } from './fx'
+import { Swap, useDone, EASE } from './motion'
+import { Check } from 'lucide-react'
 
 // "Can't decide? Spin": a wheel of 6-8 nearby dishes. The wheel is ONE element rotated by ONE WAAPI animation
 // (compositor only, no React state per frame). Ticks are timers worked out from the same easing curve.
@@ -48,7 +50,7 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
   const dishes = useMemo(() => wheelDishes(pool || (sheet?.pool || []).map(([p, i]) => ALL_DISHES.find(d => d.placeId === p && d.id === i)).filter(Boolean), s), []) // eslint-disable-line react-hooks/exhaustive-deps
   const N = dishes.length, seg = 360 / N
   const wheel = useRef(null), ptr = useRef(null), card = useRef(null), angle = useRef(0), timers = useRef([]), anim = useRef(null), last = useRef(-1)
-  const [phase, setPhase] = useState('idle'), [k, setK] = useState(-1)
+  const [phase, setPhase] = useState('idle'), [k, setK] = useState(-1), [added, fire] = useDone(1200)
   useEffect(() => () => { timers.current.forEach(clearTimeout); anim.current?.cancel() }, [])
   useEffect(() => { if (phase === 'done' && card.current && !reduced()) card.current.animate([{ opacity: 0, transform: 'translateY(16px) scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: document.documentElement.style.getPropertyValue('--spring-pop') || 'ease-out' }) }, [phase, k])
   const spin = () => {
@@ -73,7 +75,7 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
       const t = inv(a / D) * DUR
       if (t - prev < 70) continue
       prev = t
-      timers.current.push(setTimeout(() => { tick(); ptr.current?.animate([{ transform: 'rotate(-18deg)' }, { transform: 'none' }], { duration: 140, easing: 'ease-out' }) }, t))
+      timers.current.push(setTimeout(() => { tick(); ptr.current?.animate([{ rotate: '-20deg' }, { rotate: '0deg' }], { duration: 220, easing: EASE.snap(), id: 'flapper' }) }, t))
     }
   }
   const d = k >= 0 ? dishes[k] : null, r = d && byId[d.placeId]
@@ -86,7 +88,7 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
           <svg viewBox="0 0 26 32" width="26" height="32"><path d="M13 31 L2 9 A12 12 0 1 1 24 9 Z" fill="#D92B17" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" /></svg>
         </span>
         <button onClick={spin} disabled={phase === 'spinning'} data-testid="spin-go" aria-label={phase === 'done' ? 'Spin again' : 'Spin the wheel'}
-          className="absolute left-1/2 top-1/2 -ml-[42px] -mt-[42px] w-[84px] h-[84px] rounded-full bg-accent text-white display text-[19px] tracking-wide grid place-items-center ring-[5px] ring-white disabled:opacity-100">
+          className={`absolute left-1/2 top-1/2 -ml-[42px] -mt-[42px] w-[84px] h-[84px] rounded-full bg-accent text-white display text-[19px] tracking-wide grid place-items-center ring-[5px] ring-white disabled:opacity-100 ${phase === 'idle' ? 'breathe' : ''}`}>
           {phase === 'spinning' ? <RotateCw size={24} className="opacity-90" /> : 'SPIN'}
         </button>
       </div>
@@ -99,8 +101,8 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
                 <span className="flex items-center gap-1.5 text-cap text-muted"><span className="truncate">{r.name}</span><Star size={11} className="text-gold shrink-0" fill="currentColor" aria-hidden />{rating(r.id).toFixed(1)}<span className="ml-auto font-bold text-ink tabular-nums">{money(d.price)}</span></span></span>
             </div>
             <div className="mt-3 flex gap-2">
-              <button onClick={e => { if (missingGroup(d.id, defaultSel(d.id))) { setSheet({ type: 'options', placeId: d.placeId, itemId: d.id }); return } flyToBag(e.currentTarget); addToCart(d.placeId, d); onClose() }} data-testid="spin-order" className="btn btn-primary flex-1 !h-12">Order it</button>
-              <button onClick={spin} data-testid="spin-again" className="btn btn-secondary !h-12 !px-4"><RotateCw size={17} /> Spin again</button>
+              <button onClick={e => { if (added) return; if (missingGroup(d.id, defaultSel(d.id))) { setSheet({ type: 'options', placeId: d.placeId, itemId: d.id }); return } flyToBag(e.currentTarget); addToCart(d.placeId, d); fire(); timers.current.push(setTimeout(onClose, 520)) }} data-testid="spin-order" className={`btn btn-primary flex-1 !h-12 ${added ? '!bg-leaf' : ''}`}><Swap k={added ? 'd' : 'i'}>{added ? <><Check size={19} strokeWidth={3} className="check-pop" />In your bag</> : 'Order it'}</Swap></button>
+              <button onClick={spin} data-testid="spin-again" data-fx="wheel" className="btn btn-secondary !h-12 !px-4"><RotateCw size={17} /> Spin again</button>
             </div>
             <button onClick={() => { setSheet(null); openRestaurant(d.placeId, { dish: d.id }) }} className="mt-1 w-full min-h-10 text-cap font-semibold text-muted">See {r.name}'s menu</button>
           </div>

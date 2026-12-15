@@ -5,6 +5,7 @@ import { item, byId } from './api'
 import { Sheet } from './Sheets'
 import { Thumb } from './ui'
 import { buzz } from './fx'
+import { Roll } from './motion'
 import { optsFor, defaultSel, missingGroup, unitPrice, keyOf, money } from './options'
 
 // Bottom sheet for a dish's choices. Live price on the button; a required group with nothing picked blocks it.
@@ -80,12 +81,12 @@ export default function OptionsSheet({ sheet, onClose }) {
 
       <div className="sticky bottom-0 -mx-5 mt-4 px-5 pt-3 pb-1 bg-bg flex items-center gap-3 border-t border-line">
         <div className="flex items-center gap-1 rounded-full bg-raised card-shadow p-1">
-          <button aria-label="less" onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-10 rounded-full grid place-items-center"><Minus size={17} /></button>
-          <b className="w-6 text-center tabular-nums" aria-live="polite">{qty}</b>
-          <button aria-label="more" onClick={() => setQty(q => Math.min(20, q + 1))} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={17} /></button>
+          <button aria-label="less" data-fx="minus" onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-10 rounded-full grid place-items-center"><Minus size={17} /></button>
+          <b className="w-6 text-center tabular-nums" aria-live="polite"><Roll v={qty} /></b>
+          <button aria-label="more" data-fx="plus" onClick={() => setQty(q => Math.min(20, q + 1))} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={17} /></button>
         </div>
         <button onClick={add} data-testid="options-add" className={`btn flex-1 !justify-between ${miss ? 'btn-secondary' : 'btn-primary'}`}>
-          <span>{miss ? `Choose ${miss.title.toLowerCase()}` : edit ? 'Update' : 'Add'}</span><span className="tabular-nums">{money(total)}</span>
+          <span>{miss ? `Choose ${miss.title.toLowerCase()}` : edit ? 'Update' : 'Add'}</span><span className="tabular-nums"><Roll v={money(total)} /></span>
         </button>
       </div>
     </Sheet>)

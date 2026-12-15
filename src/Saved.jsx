@@ -6,6 +6,8 @@ import { Thumb, Seg, Title, Empty, Section, Rating } from './ui'
 import { byId, item, ALL_DISHES } from './api'
 import { SwipeRow } from './interact'
 import { flyToBag } from './fx'
+import { Swap, useDone } from './motion'
+import { Check } from 'lucide-react'
 
 // Swipe right = add to bag, swipe left = remove (with Undo). The buttons on the right stay for taps.
 function Row({ placeId, itemId, title, sub, right, onOpen, tall, onAdd, onRemove }) {
@@ -18,6 +20,12 @@ function Row({ placeId, itemId, title, sub, right, onOpen, tall, onAdd, onRemove
       </button>
       {right}
     </div></SwipeRow></li>)
+}
+
+// "+ Cart" morphs to a popping check for a beat after it adds.
+function CartBtn({ onAdd }) {
+  const [on, fire] = useDone(1200)
+  return <button aria-label="add pick to cart" onClick={e => { onAdd(e); fire() }} className={`btn btn-sm text-white ${on ? 'bg-leaf' : 'bg-accent'}`}><Swap k={on ? 'd' : 'i'} cls="inline-flex items-center gap-1.5">{on ? <><Check size={14} strokeWidth={3} className="check-pop" /> Added</> : <><Plus size={14} strokeWidth={2.6} /> Cart</>}</Swap></button>
 }
 
 export default function Saved() {
@@ -36,11 +44,11 @@ export default function Saved() {
       <Seg tabs={[['videos', `Videos ${vids.length}`], ['dishes', `Dishes ${picks.length}`], ['places', `Places ${places.length}`]]} value={t} onChange={setT} />
       <ul className="mt-3 stagger" key={t}>
         {t === 'videos' && (vids.length === 0 ? <li><Empty icon={Bookmark} title="No saved videos" text="Tap Save on any video in the feed." action={<button onClick={() => go('feed')} className="btn btn-primary mt-5">Open the feed</button>} /></li> :
-          vids.map(f => { const r = byId[f.placeId], it = item(f.placeId, f.itemId); return <Row key={f.id} tall placeId={f.placeId} itemId={f.itemId} title={it.name} sub={`${r.name} · $${it.price}`} onOpen={el => openRestaurant(f.placeId, { dish: it.id, from: el })} onAdd={() => addToCart(f.placeId, it)} onRemove={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), `${it.name} removed from saved`)} right={<button aria-label="remove saved video" onClick={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), `${it.name} removed from saved`)} className={x}><X size={18} /></button>} /> }))}
+          vids.map(f => { const r = byId[f.placeId], it = item(f.placeId, f.itemId); return <Row key={f.id} tall placeId={f.placeId} itemId={f.itemId} title={it.name} sub={`${r.name} · $${it.price}`} onOpen={el => openRestaurant(f.placeId, { dish: it.id, from: el })} onAdd={() => addToCart(f.placeId, it)} onRemove={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), `${it.name} removed from saved`)} right={<button aria-label="remove saved video" data-fx="x" onClick={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), `${it.name} removed from saved`)} className={x}><X size={18} /></button>} /> }))}
         {t === 'dishes' && (picks.length === 0 ? <li><Empty icon={Bookmark} title="No dishes yet" text="Swipe a place's menu and the dishes you like land here." /></li> :
-          picks.map(({ placeId, it }) => <Row key={it.id} placeId={placeId} itemId={it.id} title={it.name} sub={`${byId[placeId].name} · $${it.price}`} onOpen={el => openRestaurant(placeId, { dish: it.id, from: el })} onAdd={() => addToCart(placeId, it)} onRemove={() => removeWithUndo('picks', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} right={<span className="flex items-center gap-1 shrink-0"><button aria-label="add pick to cart" onClick={e => { flyToBag(e.currentTarget); addToCart(placeId, it) }} className="btn btn-sm bg-accent text-white"><Plus size={14} strokeWidth={2.6} /> Cart</button><button aria-label="remove pick" onClick={() => removeWithUndo('picks', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} className={x}><X size={18} /></button></span>} />))}
+          picks.map(({ placeId, it }) => <Row key={it.id} placeId={placeId} itemId={it.id} title={it.name} sub={`${byId[placeId].name} · $${it.price}`} onOpen={el => openRestaurant(placeId, { dish: it.id, from: el })} onAdd={() => addToCart(placeId, it)} onRemove={() => removeWithUndo('picks', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} right={<span className="flex items-center gap-1 shrink-0"><CartBtn onAdd={e => { flyToBag(e.currentTarget); addToCart(placeId, it) }} /><button aria-label="remove pick" data-fx="x" onClick={() => removeWithUndo('picks', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} className={x}><X size={18} /></button></span>} />))}
         {t === 'places' && (places.length === 0 ? <li><Empty icon={Bookmark} title="No saved places" text="Open a place and tap its bookmark." /></li> :
-          places.map(id => { const r = byId[id]; return <Row key={id} placeId={id} title={r.name} sub={<>{r.cuisine} · {r.hood} · <Rating v={rating(id)} cls="text-ink" /></>} onOpen={el => openRestaurant(id, { from: el })} onRemove={() => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${r.name} removed`)} right={<button aria-label="remove place" onClick={() => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${r.name} removed`)} className={x}><X size={18} /></button>} /> }))}
+          places.map(id => { const r = byId[id]; return <Row key={id} placeId={id} title={r.name} sub={<>{r.cuisine} · {r.hood} · <Rating v={rating(id)} cls="text-ink" /></>} onOpen={el => openRestaurant(id, { from: el })} onRemove={() => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${r.name} removed`)} right={<button aria-label="remove place" data-fx="x" onClick={() => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${r.name} removed`)} className={x}><X size={18} /></button>} /> }))}
       </ul>
 
     </div>

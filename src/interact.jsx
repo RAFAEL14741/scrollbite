@@ -5,6 +5,7 @@ import DishArt from './DishArt'
 import { byId, item } from './api'
 import { money } from './options'
 import { flyToBag, tick, impact, success, springTo, rubber, velocity, reduced } from './fx'
+import { popIn } from './motion'
 
 const SPRING = () => document.documentElement.style.getPropertyValue('--spring-pop') || 'cubic-bezier(.3,1.6,.5,1)'
 
@@ -18,11 +19,12 @@ export function QuickAdd(props) {
 // Context-free version for memoized feed cards: the count comes in as a prop (part of the card's memo key).
 export function QuickAddView({ placeId, it, n, tone = 'light', label, cls = '' }) {
   const { addToCart, less } = useAct()
-  const pill = useRef(null), last = useRef(n), dir = useRef(1)
+  const pill = useRef(null), plusBtn = useRef(null), last = useRef(n), dir = useRef(1)
   if (n !== last.current) { dir.current = n > last.current ? 1 : -1 }
   // Opening: the pill grows out of the + (scaleX from the right edge) on a spring, then the controls fade in.
   useLayoutEffect(() => {
     const was = last.current; last.current = n
+    if (was > 0 && n === 0) { popIn(plusBtn.current, { from: 0.4 }); return } // stepper folds back into the round +
     if (!(was === 0 && n > 0) || reduced() || !pill.current) return
     const w = pill.current.offsetWidth || 104
     pill.current.querySelector('[data-bg]')?.animate([{ transform: `scaleX(${44 / w})` }, { transform: 'none' }], { duration: 460, easing: SPRING() })
@@ -31,16 +33,16 @@ export function QuickAddView({ placeId, it, n, tone = 'light', label, cls = '' }
   const add = (e, quiet) => { flyToBag(e.currentTarget); addToCart(placeId, it, undefined, quiet) }
   const red = tone === 'accent'
   if (n === 0) return (
-    <button onClick={e => add(e)} data-testid="qa-add" aria-label={label || `Add ${it.name} to bag, $${it.price}`}
+    <button ref={plusBtn} onClick={e => add(e)} data-testid="qa-add" aria-label={label || `Add ${it.name} to bag, $${it.price}`}
       className={`w-11 h-11 rounded-full grid place-items-center shrink-0 bg-accent text-white ${cls}`}><Plus size={21} strokeWidth={2.8} /></button>)
   return (
     <div ref={pill} data-testid="qa-stepper" className={`relative h-11 w-[108px] shrink-0 flex items-center justify-between px-0.5 ${cls}`} role="group" aria-label={`${it.name} in bag`}>
       <span data-bg className={`absolute inset-0 rounded-full origin-right ${red ? 'bg-accent' : 'bg-white ring-1 ring-ink/10'}`} />
-      <button data-in onClick={() => { less(placeId, it); tick() }} data-testid="qa-minus" aria-label={`One less ${it.name}`} className={`relative w-10 h-10 rounded-full grid place-items-center ${red ? 'text-white' : 'text-ink'}`}>{n === 1 ? <Trash2 size={16} /> : <Minus size={17} strokeWidth={2.6} />}</button>
+      <button data-in data-fx={n === 1 ? 'trash' : 'minus'} onClick={() => { less(placeId, it); tick() }} data-testid="qa-minus" aria-label={`One less ${it.name}`} className={`relative w-10 h-10 rounded-full grid place-items-center ${red ? 'text-white' : 'text-ink'}`}>{n === 1 ? <Trash2 size={16} /> : <Minus size={17} strokeWidth={2.6} />}</button>
       <span data-in className="relative w-6 h-6 overflow-hidden grid place-items-center" aria-live="polite">
         <b key={n} data-testid="qa-count" className={`qa-n ${dir.current > 0 ? 'qa-up' : 'qa-down'} display text-[17px] tabular-nums leading-none ${red ? 'text-white' : 'text-ink'}`}>{n}</b>
       </span>
-      <button data-in onClick={e => add(e, true)} data-testid="qa-plus" aria-label={label ? `${label.split(',')[0]}, one more` : `One more ${it.name}`} className={`relative w-10 h-10 rounded-full grid place-items-center ${red ? 'text-white' : 'text-ink'}`}><Plus size={18} strokeWidth={2.6} /></button>
+      <button data-in data-fx="plus" onClick={e => add(e, true)} data-testid="qa-plus" aria-label={label ? `${label.split(',')[0]}, one more` : `One more ${it.name}`} className={`relative w-10 h-10 rounded-full grid place-items-center ${red ? 'text-white' : 'text-ink'}`}><Plus size={18} strokeWidth={2.6} /></button>
     </div>)
 }
 

@@ -123,15 +123,17 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, htm
 @keyframes fadein { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 .fadein { animation: fadein .22s var(--ease-app) both; }
 @keyframes toastin { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
-.toast { animation: toastin .2s ease-out; }
+.toast { animation: toastin .2s ease-out; } /* the app toast springs in from JS (App.jsx Toast) */
 @keyframes dropin { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 .dropin { animation: dropin .16s ease-out both; }
-/* list stagger: 30ms per item, max 6 */
-@keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
-.stagger > * { animation: rise .26s var(--ease-app) both; }
-.stagger > *:nth-child(2) { animation-delay: 30ms } .stagger > *:nth-child(3) { animation-delay: 60ms }
-.stagger > *:nth-child(4) { animation-delay: 90ms } .stagger > *:nth-child(5) { animation-delay: 120ms }
-.stagger > *:nth-child(n+6) { animation-delay: 150ms }
+/* list stagger: 40ms per item, first 8 only, once per mount (CSS animation runs when the element mounts, not on
+   re-render). fill backwards = nothing lingers after it lands (no leftover stacking contexts). */
+@keyframes rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.stagger > * { animation: rise var(--dur-snap, .4s) var(--spring-snap) backwards; }
+.stagger > *:nth-child(2) { animation-delay: 40ms } .stagger > *:nth-child(3) { animation-delay: 80ms }
+.stagger > *:nth-child(4) { animation-delay: 120ms } .stagger > *:nth-child(5) { animation-delay: 160ms }
+.stagger > *:nth-child(6) { animation-delay: 200ms } .stagger > *:nth-child(7) { animation-delay: 240ms }
+.stagger > *:nth-child(8) { animation-delay: 280ms } .stagger > *:nth-child(n+9) { animation: none }
 @keyframes pulsering { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(1.5); opacity: 0 } }
 .pulse { position: relative; }
 .pulse::after { content: ''; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--color-accent); animation: pulsering 1.6s ease-out 3; pointer-events: none; } /* yum hint, first card only */
@@ -146,13 +148,14 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, htm
 @keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
 .skel { background: var(--color-surface); position: relative; overflow: hidden; }
-.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(43 29 20 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear 4, appear .2s 150ms both; } /* finite: an offscreen lazy image would otherwise re-style the page every frame forever */
+.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(43 29 20 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear 3, appear .2s 150ms both; } /* finite: an offscreen lazy image would otherwise re-style the page every frame forever */
 .sheet-grab { touch-action: none; cursor: grab; }
 
 @media (prefers-reduced-motion: reduce) {
   /* Apple swaps slides and zooms for a short crossfade and keeps direct feedback; it does not remove everything. */
   *, *::before, *::after { animation-iteration-count: 1 !important; animation-delay: 0ms !important; scale: none !important; }
-  .kenburns, .pulse::after, .swipehand, .stagger > * { animation: none !important; }
+  .kenburns, .pulse::after, .swipehand, .stagger > *, .breathe, .float-once { animation: none !important; }
+  .swap-in, .check-pop, .empty-in { animation: fade-only .15s ease-out both !important; }
   .dishin, .fadein, .toast, .dropin, .tagin { animation: fade-only .15s ease-out both !important; }
   * { transition-duration: .15s !important; }
 }
@@ -216,3 +219,41 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, htm
 /* Poll result bars grow with a transform (scaleX), never width. */
 .poll-bar { transform-origin: left; transition: transform var(--dur-pop) var(--spring-pop); }
 @media (prefers-reduced-motion: reduce) { .qa-up, .qa-down, .react-in { animation: fade-only .15s ease-out both !important } }
+
+/* ================= MOTION v2 (ui-motion2): one language = snappy spring + a touch of overshoot ================= */
+/* Rolling numbers: old and new value share one grid cell; the cell clips the slide. */
+.roll { display: inline-grid; overflow: hidden; vertical-align: bottom; justify-items: center; line-height: inherit; }
+.roll > * { grid-area: 1 / 1; }
+/* Button success morph: the new label springs in, its check pops a beat later. */
+@keyframes swapin { from { opacity: 0; transform: translateY(6px) scale(.85) } to { opacity: 1; transform: none } }
+.swap-in { animation: swapin var(--dur-pop, .575s) var(--spring-pop) both; }
+@keyframes checkpop { 0% { transform: scale(0) rotate(-35deg) } 100% { transform: none } }
+.check-pop { animation: checkpop var(--dur-pop, .575s) var(--spring-pop) 60ms both; }
+/* Empty states: fade up, then the icon floats once. */
+@keyframes emptyin { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.empty-in { animation: emptyin .5s var(--spring-snap) both; }
+@keyframes floatonce { 0%, 100% { transform: none } 35% { transform: translateY(-7px) rotate(-4deg) } 70% { transform: translateY(-2px) rotate(2deg) } }
+.float-once { animation: floatonce 1.4s ease-in-out .25s 1; }
+/* SPIN button breathes while it waits (the only idle loop inside a sheet). Pauses when the tab is hidden,
+   while a page moves, and stops while pressed so the press scale reads. */
+@keyframes breathe { from { transform: none } to { transform: scale(1.04) } }
+.breathe { animation: breathe 1.3s ease-in-out infinite alternate; }
+.breathe:active, html[data-hidden] .breathe, html[data-vt] .breathe { animation-play-state: paused; }
+html[data-hidden] .kenburns, html[data-hidden] .spin { animation-play-state: paused !important; }
+/* Tab bar: the whole tab does not shrink, its icon does (press), and springs back. */
+[data-navbar] button:active { scale: none; }
+[data-navbar] [data-ic] { display: inline-block; transition: scale var(--dur-snap) var(--spring-snap); }
+[data-navbar] button:active [data-ic] { scale: .84; transition-duration: 80ms; transition-timing-function: ease-out; }
+/* Feed rail: icon presses deeper than a normal button. */
+.rail-btn:active { scale: none; }
+.rail-btn > span:first-child { transition: scale var(--dur-snap) var(--spring-snap); }
+.rail-btn:active > span:first-child { scale: .8; transition-duration: 80ms; transition-timing-function: ease-out; }
+/* Pager dots: the active dot stretches into a pill (scaleX), never a width change. */
+.dot { width: 6px; height: 4px; border-radius: 999px; background: #fff; opacity: .45; transition: scale var(--dur-snap) var(--spring-snap), opacity .2s; }
+.dot.on { scale: 2.4 1; opacity: 1; }
+/* Anything else that is tappable but not a <button>. */
+:where(a.btn, label[data-press], [role=switch]) { transition: scale var(--dur-snap, .4s) var(--spring-snap); }
+:where(a.btn, label[data-press], [role=switch]):active { scale: .97; transition-duration: 80ms; transition-timing-function: ease-out; }
+/* Switch knob + progress bars move with transforms (were left/width). */
+.knob { transition: translate var(--dur-snap) var(--spring-snap); }
+.grow-x { transform-origin: left; transition: transform var(--dur-pop) var(--spring-pop); }

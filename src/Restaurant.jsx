@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { ArrowLeft, Bookmark, Share2, Hand, Check, Plus, Clock, ThumbsUp, BadgeCheck, PenLine, Bike, MapPin, Leaf, Flame, UtensilsCrossed, Users, ShoppingBag, Vote } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
@@ -8,6 +8,7 @@ import { ago, Stars, Avatar, Rating, Seg } from './ui'
 import { buzz } from './fx'
 import { QuickAdd, usePeek } from './interact'
 import { PollCard } from './Polls'
+import { Badge, Roll, useOnChange, drop } from './motion'
 
 export default function Restaurant({ r }) {
   const { s, set, back, setSwipe, setSheet, toggle: flip, say, now, heroFor, rating, cartCount } = useApp()
@@ -21,6 +22,8 @@ export default function Restaurant({ r }) {
   const lead = r.menu.find(m => m.id === heroFor(r.id)) || r.menu[0]
   const savedPlace = !!s.savedPlaces[r.id]
   const [tab, setTab] = useState('menu')
+  const bm = useRef(null)
+  useOnChange(savedPlace, (p, v) => { if (v) drop(bm.current) })
   const cover = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, r.menu.length >= 4 ? 4 : r.menu.length >= 3 ? 3 : 1)
   const popular = [...r.menu].sort((a, b) => b.orders - a.orders).slice(0, 3)
   const logoBg = ['#D63E1E', '#B5532A', '#15803D', '#7A3E1D', '#C77B00'][[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5]
@@ -33,16 +36,16 @@ export default function Restaurant({ r }) {
           <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none" style={{ background: 'linear-gradient(to top, rgb(43 29 20 / .45), transparent)' }} />
         </div>
         <div className="absolute top-[max(12px,env(safe-area-inset-top))] inset-x-3 flex justify-between">
-          <button onClick={back} aria-label="Back" className="icon-btn"><ArrowLeft size={21} /></button>
+          <button onClick={back} aria-label="Back" data-fx="back" className="icon-btn"><ArrowLeft size={21} /></button>
           <div className="flex gap-2">
-            <button onClick={() => setSheet({ type: 'cart' })} data-fly data-testid="rest-bag" aria-label={`open bag, ${cartCount} items`} className="icon-btn relative"><ShoppingBag size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center tabular-nums">{cartCount}</span>}</button>
-            <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark size={20} fill={savedPlace ? '#2B1D14' : 'none'} /></button>
-            <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend`, placeId: r.id, itemId: lead.id })} className="icon-btn" aria-label="share place"><Share2 size={19} /></button>
+            <button onClick={() => setSheet({ type: 'cart' })} data-fly data-testid="rest-bag" aria-label={`open bag, ${cartCount} items`} className="icon-btn relative"><ShoppingBag size={19} />{cartCount > 0 && <Badge n={cartCount} cls="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center tabular-nums" />}</button>
+            <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark ref={bm} size={20} fill={savedPlace ? '#2B1D14' : 'none'} /></button>
+            <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend`, placeId: r.id, itemId: lead.id })} className="icon-btn" data-fx="share" aria-label="share place"><Share2 size={19} /></button>
           </div>
         </div>
       </div>
 
-      <div className="px-4 relative">
+      <div className="px-4 relative stagger">
         <span className="-mt-10 relative z-[1] w-20 h-20 rounded-full grid place-items-center display text-[36px] text-white border-4 border-bg card-shadow" style={{ background: logoBg }} aria-hidden>{r.name[0]}</span>
         <h1 className="display text-t1 mt-2">{r.name}</h1>
         <div className="mt-3 flex items-center gap-2 overflow-x-auto hide-scroll -mx-4 px-4" data-testid="rest-chips">
@@ -78,13 +81,13 @@ export default function Restaurant({ r }) {
                 <button key={m.id} onClick={() => { toggle(m.id); buzz(5) }} aria-pressed={on} aria-label={`${m.name}, $${m.price}`} className="relative snap-start shrink-0 w-[140px] h-[176px] rounded-md overflow-hidden text-left">
                   <DishArt mini iid={m.id} /><span className="absolute inset-0 scrim-soft" />
                   <span className="absolute left-2.5 bottom-2.5 right-2.5 text-white"><span className="block text-cap font-bold leading-tight line-clamp-2">{m.name}</span><span className="block display text-[20px]">${m.price}</span></span>
-                  {on && <span className="absolute top-2 right-2 w-7 h-7 rounded-full bg-accent text-white grid place-items-center"><Check size={15} strokeWidth={3} /></span>}
+                  {on && <span className="react-in absolute top-2 right-2 w-7 h-7 rounded-full bg-accent text-white grid place-items-center"><Check size={15} strokeWidth={3} className="check-pop" /></span>}
                 </button>) })}</div>
             </section>)}
           {cats.map(c => (
             <section key={c} className="mb-6">
               <h3 className="display text-t3 mb-1">{c}</h3>
-              <ul className="space-y-3">
+              <ul className="space-y-3 stagger">
                 {r.menu.filter(m => m.cat === c).map(m => <MenuRow key={m.id} r={r} m={m} />)}
               </ul>
             </section>
@@ -97,7 +100,7 @@ export default function Restaurant({ r }) {
         <div className="sticky bottom-0 inset-x-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-line fadein">
           {st.open
             ? <button onClick={() => setSheet({ type: 'order', placeId: r.id, items: chosen, source: 'picks' })} className="btn btn-primary w-full !justify-between">
-                <span>{r.cta} {chosen.length} item{chosen.length > 1 ? 's' : ''}</span><span className="tabular-nums">${chosen.reduce((a, m) => a + m.price, 0)}</span></button>
+                <span>{r.cta} <Roll v={chosen.length} /> item{chosen.length > 1 ? 's' : ''}</span><span className="tabular-nums"><Roll v={'$' + chosen.reduce((a, m) => a + m.price, 0)} /></span></button>
             : <button onClick={() => say(`Your picks are saved. ${r.cta} after ${st.opens}`)} className="btn btn-secondary w-full !justify-between">
                 <span className="inline-flex items-center gap-2"><Clock size={17} /> Opens {st.opens}</span><span className="text-cap text-muted">{chosen.length} saved · ${chosen.reduce((a, m) => a + m.price, 0)}</span></button>}
         </div>
@@ -146,7 +149,7 @@ function Reviews({ r }) {
             <div className="flex-1 min-w-0"><div className="text-ui font-semibold flex items-center gap-1.5">{x.who}{x.ordered && <span className="text-mini text-muted font-semibold inline-flex items-center gap-0.5"><BadgeCheck size={12} /> Ordered</span>}</div><div className="flex items-center gap-2 text-mini text-muted"><Stars n={x.stars} size={11} /> {ago(x.days)}</div></div></div>
           <p className="text-ui text-ink/90 mt-2 leading-snug">{x.text}</p>
           {x.photo && <img src={x.photo} alt={`Photo from ${x.who}`} className="mt-2 w-32 h-32 rounded-sm object-cover" />}
-          {!x.you && <button onClick={() => vote(x.id)} aria-pressed={on} aria-label={`helpful, ${x.helpful + (on ? 1 : 0)} votes`} className={`mt-1 -ml-2 inline-flex items-center gap-1.5 px-2 min-h-10 rounded-full text-cap font-semibold ${on ? 'text-ink' : 'text-muted'}`}><ThumbsUp size={14} fill={on ? 'currentColor' : 'none'} /> Helpful · {x.helpful + (on ? 1 : 0)}</button>}
+          {!x.you && <button onClick={() => vote(x.id)} aria-pressed={on} aria-label={`helpful, ${x.helpful + (on ? 1 : 0)} votes`} data-fx={on ? undefined : 'pop'} className={`mt-1 -ml-2 inline-flex items-center gap-1.5 px-2 min-h-10 rounded-full text-cap font-semibold ${on ? 'text-ink' : 'text-muted'}`}><ThumbsUp size={14} fill={on ? 'currentColor' : 'none'} /> Helpful · <Roll v={x.helpful + (on ? 1 : 0)} /></button>}
         </article>) })}</div>
       <p className="text-mini text-muted mt-2">Your reviews stay on this device.</p>
     </section>

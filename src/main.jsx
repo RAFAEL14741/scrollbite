@@ -4,7 +4,8 @@ import App from './App.jsx'
 import { boot, place } from './api'
 import { start } from './router'
 import { installSprings } from './fx'
-installSprings()
+import { installMotion } from './motion'
+installSprings(); installMotion()
 document.addEventListener('touchstart', () => {}, { passive: true }) // iOS Safari only applies :active when a touch listener exists
 
 // Load the catalog (seed today, Supabase later), read the starting route, then render.

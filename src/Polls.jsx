@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useOnChange, burst, Swap, Roll } from './motion'
 import { X, Check, Trophy } from 'lucide-react'
 import { useApp } from './store'
 import { Avatar } from './ui'
@@ -17,7 +18,10 @@ export function PollSheet({ placeId, onClose, Sheet }) {
   const r = byId[placeId], [pick, setPick] = useState([])
   const fr = voters(s)
   const toggle = id => { tick(); setPick(p => p.includes(id) ? p.filter(x => x !== id) : p.length >= 2 ? [p[1], id] : [...p, id]) }
-  const post = () => { if (pick.length < 2) return; newPoll(placeId, pick[0], pick[1]); onClose() }
+  // Posting: a short spinner, then a check pops, then the poll goes out and the sheet closes.
+  const [st, setSt] = useState(''), tm = useRef([])
+  useEffect(() => () => tm.current.forEach(clearTimeout), [])
+  const post = () => { if (pick.length < 2 || st) return; setSt('posting'); tm.current.push(setTimeout(() => setSt('done'), 300), setTimeout(() => { newPoll(placeId, pick[0], pick[1]); onClose() }, 620)) }
   return (
     <Sheet title="Which should I order?" onClose={onClose}>
       <p className="text-ui text-muted">Pick 2 dishes from {r.name}. {fr.length ? `${fr.map(p => p.name).join(' and ')} vote${fr.length > 1 ? '' : 's'}.` : 'Follow friends so they can vote.'}</p>
@@ -30,7 +34,7 @@ export function PollSheet({ placeId, onClose, Sheet }) {
           </button>) })}
       </div>
       <div className="sticky bottom-0 -mx-5 px-5 pt-3 bg-bg">
-        <button onClick={post} disabled={pick.length < 2} data-testid="poll-post" aria-label="Post poll" className="btn btn-primary w-full">{pick.length < 2 ? `Pick ${2 - pick.length} more` : 'Post poll'}</button>
+        <button onClick={post} disabled={pick.length < 2} data-testid="poll-post" data-state={st || undefined} aria-label="Post poll" className={`btn btn-primary w-full ${st === 'done' ? '!bg-leaf' : ''}`}><Swap k={st || 'i'}>{st === 'posting' ? <><span className="spin w-4 h-4 rounded-full border-2 border-white/35 border-t-white" />Posting</> : st === 'done' ? <><Check size={19} strokeWidth={3} className="check-pop" />Sent to friends</> : pick.length < 2 ? `Pick ${2 - pick.length} more` : 'Post poll'}</Swap></button>
       </div>
     </Sheet>)
 }
@@ -48,8 +52,11 @@ export function PollCard({ poll, cls = '' }) {
   const vote = k => { if (v.you === k) return; votePoll(poll.id, 'you', k); tick() }
   const order = e => { if (missingGroup(winner.id, defaultSel(winner.id))) { setSheet({ type: 'options', placeId: poll.placeId, itemId: winner.id }); return } flyToBag(e.currentTarget); addToCart(poll.placeId, winner); patchPoll(poll.id, { ordered: true }); success() }
   const waiting = fr.filter(p => !v[p.id]).map(p => p.name)
+  // The winner badge sparkles once when the result comes in (gold, small: no confetti).
+  const box = useRef(null)
+  useOnChange(win, (p, w) => { if (w && !p) requestAnimationFrame(() => burst(box.current?.querySelector('[data-testid=poll-winner]'), { color: '#F5B400', r: 22 })) })
   return (
-    <section className={`tile !p-3.5 ${cls}`} data-testid="poll-card" aria-label="Friend poll">
+    <section ref={box} className={`tile !p-3.5 ${cls}`} data-testid="poll-card" aria-label="Friend poll">
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0"><div className="eyebrow">Poll · {r.name}</div><div className="display text-t3 mt-0.5">Which should I order?</div></div>
         <button onClick={() => patchPoll(poll.id, { hidden: true })} aria-label="Hide poll" data-testid="poll-hide" className="w-10 h-10 -mr-1.5 -mt-1.5 rounded-full grid place-items-center text-muted shrink-0"><X size={18} /></button>
@@ -66,7 +73,7 @@ export function PollCard({ poll, cls = '' }) {
             <span className="block px-2.5 pt-2 pb-2.5">
               <span className="text-cap font-bold leading-tight line-clamp-1">{it.name}</span>
               <span className="mt-2 block h-1.5 rounded-full bg-bg overflow-hidden"><span data-testid="poll-bar" className={`poll-bar block h-full rounded-full ${won ? 'bg-accent' : 'bg-ink'}`} style={{ transform: `scaleX(${pct})` }} /></span>
-              <span className="mt-1.5 flex items-center justify-between gap-1 text-mini text-muted"><span className="tabular-nums font-semibold">{Math.round(pct * 100)}%</span>
+              <span className="mt-1.5 flex items-center justify-between gap-1 text-mini text-muted"><span className="tabular-nums font-semibold"><Roll v={Math.round(pct * 100) + '%'} /></span>
                 <span className="flex">{who.map((p, i) => <span key={p.id} className="rise-in" style={{ marginLeft: i ? -5 : 0 }}><Avatar name={p.name} color={p.color} cls="w-5 h-5 text-[10px] ring-2 ring-surface" /></span>)}</span>
               </span>
             </span>

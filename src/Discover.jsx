@@ -11,6 +11,9 @@ import DishArt from './DishArt'
 import { FriendsRow } from './Friends'
 import { usePeek } from './interact'
 import { PollCard, livePolls } from './Polls'
+import { Badge, Swap, useDone, useOnChange, pop, burst } from './motion'
+import { missingGroup, defaultSel } from './options'
+import { success } from './fx'
 
 const Pill = ({ on, onClick, children, ...p }) => <button onClick={onClick} aria-pressed={!!on} {...p} className="chip">{children}</button>
 
@@ -87,6 +90,8 @@ function ProductCard({ d }) {
   const r = byId[d.placeId]
   const on = (s.picks[d.placeId] || []).includes(d.id)
   const peek = usePeek(d.placeId, d.id)
+  const hi = useRef(null), [added, fire] = useDone(1200)
+  useOnChange(on, (p, v) => { if (v) { pop(hi.current, 1.3); burst(hi.current, { r: 20 }) } else pop(hi.current, 0.82) })
   const heart = () => { set('picks', p => { const cur = p[d.placeId] || []; return { ...p, [d.placeId]: cur.includes(d.id) ? cur.filter(x => x !== d.id) : [...cur, d.id] } }); buzz(6); say(on ? 'Removed from your dishes' : `${d.name} saved to your dishes`) }
   return (
     <article className="relative bg-raised rounded-md card-shadow p-2.5 text-left" data-testid="product-card">
@@ -98,9 +103,9 @@ function ProductCard({ d }) {
         <span className="block text-cap text-muted line-clamp-1 mt-0.5">{r.name}</span>
         <span className="mt-1 flex items-center gap-1 text-cap"><Star size={12} className="text-gold" fill="currentColor" aria-hidden /><b className="font-bold">{rating(r.id).toFixed(1)}</b>{ETA[r.id] && <span className="text-muted">· {ETA[r.id]} min</span>}</span>
       </button>
-      <button onClick={heart} aria-pressed={on} aria-label={on ? `remove ${d.name} from your dishes` : `save ${d.name}`} className="absolute right-4 top-4 w-9 h-9 rounded-full grid place-items-center card-shadow" style={{ background: 'rgb(255 255 255 / .95)' }}><Heart size={18} fill={on ? '#D63E1E' : 'none'} color={on ? '#D63E1E' : '#2B1D14'} /></button>
+      <button onClick={heart} aria-pressed={on} aria-label={on ? `remove ${d.name} from your dishes` : `save ${d.name}`} className="absolute right-4 top-4 w-9 h-9 rounded-full grid place-items-center card-shadow" style={{ background: 'rgb(255 255 255 / .95)' }}><Heart ref={hi} size={18} fill={on ? '#D63E1E' : 'none'} color={on ? '#D63E1E' : '#2B1D14'} /></button>
       <div className="mt-1.5 flex items-center justify-between"><span className="display text-[20px] tabular-nums">${d.price}</span>
-        <button onClick={e => { flyToBag(e.currentTarget); addToCart(d.placeId, d) }} aria-label={`add ${d.name} to cart`} className="w-10 h-10 rounded-full bg-accent text-white grid place-items-center"><Plus size={20} strokeWidth={2.8} /></button></div>
+        <button onClick={e => { const ok = !missingGroup(d.id, defaultSel(d.id)); if (ok) flyToBag(e.currentTarget); addToCart(d.placeId, d); if (ok) fire() }} aria-label={`add ${d.name} to cart`} data-added={added || undefined} className={`w-10 h-10 rounded-full text-white grid place-items-center ${added ? 'bg-leaf' : 'bg-accent'}`}><Swap k={added ? 'd' : 'p'} cls="grid place-items-center">{added ? <Check size={19} strokeWidth={3} className="check-pop" /> : <Plus size={20} strokeWidth={2.8} />}</Swap></button></div>
     </article>)
 }
 
@@ -187,13 +192,13 @@ export default function Discover() {
   return (
     <div ref={rootRef} className="screen pb-10 relative">
       <PullIndicator pull={pull} busy={busy} drag={drag} top={8} />
-      <div style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
+      <div className="stagger" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .36s var(--ease-app)' }}>
       {!showPanel && <div className="px-4 pt-[max(20px,env(safe-area-inset-top))] flex items-start justify-between">
         <div>
           <h1 className="display text-t1">Discover</h1>
           <button onClick={() => setSheet({ type: 'hood' })} aria-label="change area" className="mt-1 -ml-1 px-1 min-h-8 inline-flex items-center gap-1 text-cap text-muted">Near {s.hood === 'All' ? 'all of Philly' : s.hood}<ChevronDown size={14} /></button>
         </div>
-        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" data-fly className="icon-btn-flat relative mb-1"><ShoppingCart size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-bg text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
+        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" data-fly className="icon-btn-flat relative mb-1"><ShoppingCart size={19} />{cartCount > 0 && <Badge n={cartCount} cls="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-bg text-mini font-extrabold grid place-items-center" />}</button>
       </div>}
       <div ref={boxRef} className={`px-4 relative z-30 ${showPanel ? 'pt-[max(12px,env(safe-area-inset-top))]' : 'mt-3'}`}>
         <div className="relative z-10 flex items-center gap-2"><div className="field flex-1 min-w-0 flex items-center gap-2 bg-surface rounded-full pl-4 pr-1 h-12">
@@ -201,7 +206,7 @@ export default function Discover() {
           <input ref={inputRef} value={q} onChange={e => { setQ(e.target.value); setOpen(true); setHi(-1) }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey} enterKeyHint="search"
             role="combobox" aria-expanded={showPanel} aria-controls="search-panel" aria-autocomplete="list" aria-activedescendant={hi >= 0 && sug[hi] ? `sug-${sug[hi].key}` : undefined}
             placeholder="Dishes, places, cravings" aria-label="search dishes" className="flex-1 min-w-0 bg-transparent outline-none text-ui" />
-          {q && <button aria-label="clear search" onClick={() => { setQ(''); close() }} className="w-10 h-10 grid place-items-center"><X size={17} className="text-muted" /></button>}
+          {q && <button aria-label="clear search" data-fx="x" onClick={() => { setQ(''); close() }} className="w-10 h-10 grid place-items-center"><X size={17} className="text-muted" /></button>}
         </div>{showPanel && <button onClick={() => { setQ(''); close(); inputRef.current?.blur() }} className="btn-tertiary shrink-0 !no-underline font-bold">Cancel</button>}</div>
         {showPanel && (
           <div id="search-panel" data-testid="search-overlay" className="fadein absolute left-0 right-0 top-0 h-[calc(100dvh-var(--navfull))] bg-bg overflow-y-auto pt-[calc(max(12px,env(safe-area-inset-top))+64px)] pb-10" onMouseDown={e => e.preventDefault()}>
@@ -246,7 +251,7 @@ export default function Discover() {
       {!active && <FriendsRow />}
       {!active && poll && <PollCard poll={poll} cls="mx-4 mt-4" />}
       {!active && (
-        <button onClick={openSpin} data-testid="spin-open" aria-label="Can't decide? Spin the wheel" className="tile mx-4 mt-4 w-[calc(100%-2rem)] !p-3 flex items-center gap-3 text-left">
+        <button onClick={openSpin} data-testid="spin-open" data-fx="wheel" aria-label="Can't decide? Spin the wheel" className="tile mx-4 mt-4 w-[calc(100%-2rem)] !p-3 flex items-center gap-3 text-left">
           <MiniWheel />
           <span className="flex-1 min-w-0"><span className="block display text-t3">Can't decide?</span><span className="block text-cap text-muted truncate">Spin for a dish near you</span></span>
           <span className="shrink-0 h-10 pl-3 pr-3.5 rounded-full bg-ink text-white text-cap font-bold inline-flex items-center gap-1.5"><RotateCw size={15} strokeWidth={2.6} />Spin</span>
@@ -258,7 +263,7 @@ export default function Discover() {
             <div className="text-mini font-bold tracking-[.1em] opacity-80">FIRST ORDER</div>
             <div className="display text-[24px] leading-[1.06] mt-1.5">$5 off at {byId[GIFT.placeId].name}</div>
             <div className="text-cap opacity-85 mt-1.5">{s.ordered[GIFT.placeId] ? 'Used on your first order.' : s.gift ? 'Claimed. Comes off at checkout.' : 'Ends Sunday.'}</div>
-            <button disabled={s.gift} onClick={() => { set('gift', true); buzz(8); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className="mt-3.5 h-11 pl-5 pr-1.5 rounded-full bg-white text-ink text-cap font-bold inline-flex items-center gap-3 disabled:opacity-100">{s.gift ? 'Claimed' : 'Claim offer'}<span className="w-8 h-8 rounded-full bg-accent text-white grid place-items-center"><ArrowRight size={16} /></span></button>
+            <button disabled={s.gift} onClick={() => { set('gift', true); success(); say(`Offer claimed. $5 comes off at ${byId[GIFT.placeId].name}`) }} className="mt-3.5 h-11 pl-5 pr-1.5 rounded-full bg-white text-ink text-cap font-bold inline-flex items-center gap-3 disabled:opacity-100"><Swap k={s.gift ? 'c' : 'o'} cls="inline-flex items-center gap-3">{s.gift ? <>Claimed<span className="w-8 h-8 rounded-full bg-leaf text-white grid place-items-center"><Check size={16} strokeWidth={3} className="check-pop" /></span></> : <>Claim offer<span className="w-8 h-8 rounded-full bg-accent text-white grid place-items-center"><ArrowRight size={16} /></span></>}</Swap></button>
           </div>
           <div className="absolute -right-6 top-1/2 -translate-y-1/2 w-[140px] h-[140px] rounded-full overflow-hidden ring-[6px] ring-white/25"><DishArt mini iid="t1" /></div>
         </section>)}
@@ -278,7 +283,7 @@ export default function Discover() {
       {active ? (
         <div className="mt-6" data-testid="results">
           <div className="px-4 mb-1 flex items-baseline justify-between gap-3" data-testid="result-count"><span className="text-cap text-muted">{C ? <b className="text-ink font-semibold">{C.title} · </b> : null}{results.length} {results.length === 1 ? 'dish' : 'dishes'}</span>{active && <button onClick={clearAll} className="btn-tertiary">Clear all</button>}</div>
-          {results.length === 0 ? <div className="text-center py-12 px-8"><div className="display text-t3">Nothing matches</div><p className="text-cap text-muted mt-1">Try fewer filters, or let the wheel pick.</p><div className="mt-5 flex justify-center gap-2"><button onClick={clearAll} className="btn btn-primary">Clear filters</button><button onClick={openSpin} data-testid="spin-open-empty" className="btn btn-secondary"><RotateCw size={17} /> Spin</button></div></div> : (
+          {results.length === 0 ? <div className="text-center py-12 px-8 empty-in"><div className="display text-t3">Nothing matches</div><p className="text-cap text-muted mt-1">Try fewer filters, or let the wheel pick.</p><div className="mt-5 flex justify-center gap-2"><button onClick={clearAll} className="btn btn-primary">Clear filters</button><button onClick={openSpin} data-testid="spin-open-empty" className="btn btn-secondary"><RotateCw size={17} /> Spin</button></div></div> : (
             <div className="stagger">{results.map(d => <DishRow key={d.id} d={d} />)}</div>)}
         </div>
       ) : (<>

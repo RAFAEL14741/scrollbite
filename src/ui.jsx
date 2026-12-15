@@ -16,13 +16,17 @@ export const Title = ({ children, sub, right }) => (
     <div className="min-w-0"><h1 className="display text-t1">{children}</h1>{sub && <p className="text-cap text-muted mt-1">{sub}</p>}</div>{right}
   </div>)
 // Segmented control: surface track, selected = ink fill with dark text.
-export const Seg = ({ tabs, value, onChange }) => (
-  <div className="flex border-b border-line mx-4" role="tablist">
-    {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 h-11 text-ui font-semibold -mb-px border-b-2 ${value === id ? 'border-ink text-ink' : 'border-transparent text-muted'}`}>{label}</button>)}
-  </div>
-)
+// The underline is one bar that springs between the tabs (translate, tabs are equal width so no measuring).
+export const Seg = ({ tabs, value, onChange }) => {
+  const i = Math.max(0, tabs.findIndex(t => t[0] === value))
+  return (
+  <div className="relative flex border-b border-line mx-4" role="tablist">
+    {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 h-11 text-ui font-semibold -mb-px transition-colors ${value === id ? 'text-ink' : 'text-muted'}`}>{label}</button>)}
+    <span aria-hidden data-testid="seg-ind" className="absolute left-0 -bottom-px h-0.5 bg-ink pointer-events-none" style={{ width: `${100 / tabs.length}%`, translate: `${i * 100}% 0`, transition: 'translate var(--dur-snap) var(--spring-snap)' }} />
+  </div>)
+}
 export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="text-center px-8 py-12"><Ic size={32} className="mx-auto text-muted" strokeWidth={1.6} /><div className="display text-t3 mt-3">{title}</div><p className="text-cap text-muted mt-1">{text}</p>{action}</div>
+  <div className="text-center px-8 py-12 empty-in" data-testid="empty"><span className="float-once block w-fit mx-auto"><Ic size={32} className="text-muted" strokeWidth={1.6} /></span><div className="display text-t3 mt-3">{title}</div><p className="text-cap text-muted mt-1">{text}</p>{action}</div>
 )
 // Section header used on every screen: Bricolage 20 + optional action.
 export const Section = ({ title, action, sub, cls = '' }) => (
