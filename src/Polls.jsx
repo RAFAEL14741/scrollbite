@@ -6,6 +6,7 @@ import DishArt from './DishArt'
 import { byId, item } from './api'
 import { myFriends } from './Friends'
 import { flyToBag, tick, success } from './fx'
+import { missingGroup, defaultSel } from './options'
 
 // Friend polls: "Which should I order?" with 2 dishes from one place.
 // Friends' votes are SIMULATED (store.jsx gives each followed friend a timer, 1-3s) until polls live in Supabase.
@@ -35,7 +36,7 @@ export function PollSheet({ placeId, onClose, Sheet }) {
 }
 
 export function PollCard({ poll, cls = '' }) {
-  const { s, votePoll, patchPoll, addToCart, openRestaurant } = useApp()
+  const { s, votePoll, patchPoll, addToCart, openRestaurant, setSheet } = useApp()
   const r = byId[poll.placeId], fr = voters(s)
   const opts = ['a', 'b'].map(k => ({ k, it: item(poll.placeId, poll[k]) }))
   const v = poll.votes || {}, all = Object.entries(v).filter(([who]) => who === 'you' || fr.some(p => p.id === who))
@@ -45,7 +46,7 @@ export function PollCard({ poll, cls = '' }) {
   const win = !friendsIn || total === 0 ? null : ca === cb ? (v.you || 'a') : ca > cb ? 'a' : 'b'
   const winner = win && opts.find(o => o.k === win).it
   const vote = k => { if (v.you === k) return; votePoll(poll.id, 'you', k); tick() }
-  const order = e => { flyToBag(e.currentTarget); addToCart(poll.placeId, winner); patchPoll(poll.id, { ordered: true }); success() }
+  const order = e => { if (missingGroup(winner.id, defaultSel(winner.id))) { setSheet({ type: 'options', placeId: poll.placeId, itemId: winner.id }); return } flyToBag(e.currentTarget); addToCart(poll.placeId, winner); patchPoll(poll.id, { ordered: true }); success() }
   const waiting = fr.filter(p => !v[p.id]).map(p => p.name)
   return (
     <section className={`tile !p-3.5 ${cls}`} data-testid="poll-card" aria-label="Friend poll">

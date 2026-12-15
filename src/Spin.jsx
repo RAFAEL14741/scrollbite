@@ -4,7 +4,7 @@ import { useApp } from './store'
 import DishArt from './DishArt'
 import { THUMB } from './photos'
 import { ALL_DISHES, byId, dietOk } from './api'
-import { money } from './options'
+import { money, missingGroup, defaultSel } from './options'
 import { flyToBag, tick, success, reduced } from './fx'
 
 // "Can't decide? Spin": a wheel of 6-8 nearby dishes. The wheel is ONE element rotated by ONE WAAPI animation
@@ -99,7 +99,7 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
                 <span className="flex items-center gap-1.5 text-cap text-muted"><span className="truncate">{r.name}</span><Star size={11} className="text-gold shrink-0" fill="currentColor" aria-hidden />{rating(r.id).toFixed(1)}<span className="ml-auto font-bold text-ink tabular-nums">{money(d.price)}</span></span></span>
             </div>
             <div className="mt-3 flex gap-2">
-              <button onClick={e => { flyToBag(e.currentTarget); addToCart(d.placeId, d); onClose() }} data-testid="spin-order" className="btn btn-primary flex-1 !h-12">Order it</button>
+              <button onClick={e => { if (missingGroup(d.id, defaultSel(d.id))) { setSheet({ type: 'options', placeId: d.placeId, itemId: d.id }); return } flyToBag(e.currentTarget); addToCart(d.placeId, d); onClose() }} data-testid="spin-order" className="btn btn-primary flex-1 !h-12">Order it</button>
               <button onClick={spin} data-testid="spin-again" className="btn btn-secondary !h-12 !px-4"><RotateCw size={17} /> Spin again</button>
             </div>
             <button onClick={() => { setSheet(null); openRestaurant(d.placeId, { dish: d.id }) }} className="mt-1 w-full min-h-10 text-cap font-semibold text-muted">See {r.name}'s menu</button>

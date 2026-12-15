@@ -166,7 +166,9 @@ with sync_playwright() as p:
     pg.click('[data-testid=spin-again]'); W(4300)
     ok('5 spin again lands', pg.locator('[data-testid=spin-result]').count() == 1)
     c0 = cart(); pg.click('[data-testid=spin-order]'); W(900)
-    ok('5 Order it adds to bag + closes', cart() == c0 + 1 and pg.locator('[data-testid=spin-wheel]').count() == 0)
+    opts = pg.locator('[role=dialog]').count() == 1  # a dish with a required choice (steak temp) opens its options sheet instead
+    ok('5 Order it adds to bag (or opens required options) + closes wheel', (cart() == c0 + 1 or opts) and pg.locator('[data-testid=spin-wheel]').count() == 0, 'options' if opts else 'added')
+    if opts: close_sheet()
     # ---- 4. friend polls
     pg.click('button[aria-label=Watch]'); W(600)
     pg.locator('section.reel[data-active] button[aria-label="Menu"]').click(); W(900)
@@ -207,6 +209,16 @@ with sync_playwright() as p:
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []}); W(300)
     ok('6 browser took the touch (cancel): peek stays open for taps', pg.locator('[data-testid=peek]').count() == 1)
     pg.touchscreen.tap(20, 60); W(400); ok('6 tap outside closes peek', pg.locator('[data-testid=peek]').count() == 0)
+    # ---- 5. reduced motion: the wheel just picks (no 3.5s spin)
+    rc = b.new_context(viewport={'width': W_, 'height': 844}, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    rc.add_init_script("localStorage.setItem('scrollbite-v6', %r)" % json.dumps(STATE))
+    rp = rc.new_page(); rp.on('pageerror', lambda e: errs.append(str(e)))
+    rp.goto('http://localhost:4173/discover#now=14:00'); rp.wait_for_timeout(1200)
+    rp.locator('[data-testid=spin-open]').scroll_into_view_if_needed(); rp.wait_for_timeout(200)
+    rp.screenshot(path=f'/tmp/qa/btn_spin_entry_{W_}.png')
+    rp.click('[data-testid=spin-open]'); rp.wait_for_timeout(400); rp.click('[data-testid=spin-go]'); rp.wait_for_timeout(250)
+    ok('5 reduced motion: lands at once', rp.locator('[data-testid=spin-result]').count() == 1)
+    rc.close()
   except Exception as e:
     ok('exception: ' + str(e)[:300], False)
   for s_, n in log: print(s_, n)
