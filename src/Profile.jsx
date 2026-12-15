@@ -5,7 +5,7 @@ import { useActivityFeed } from './Activity'
 import { Thumb, Seg, Avatar, when, Empty } from './ui'
 import { byId, item, GIFT } from './api'
 import { useLayoutEffect, useRef } from 'react'
-import { Badge, Roll, wiggle } from './motion'
+import { Badge, wiggle } from './motion'
 
 export default function Profile() {
   const { s, set, go, say, setSheet, reset, openRestaurant, removePost, reorder } = useApp()
@@ -21,7 +21,7 @@ export default function Profile() {
   // The bell rings once when you land here with something unread.
   const bell = useRef(null)
   useLayoutEffect(() => { if (unread > 0) wiggle(bell.current) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const stat = (n, l) => <div><div className="display text-[22px] leading-none tabular-nums"><Roll v={n} /></div><div className="text-cap text-muted mt-1">{l}</div></div>
+  const stat = (n, l) => <div><div className="display text-[22px] leading-none tabular-nums">{n}</div><div className="text-cap text-muted mt-1">{l}</div></div>
   return (
     <div className="screen pb-10">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center"><span className="display text-t3">You</span><span className="flex gap-2"><button onClick={() => go('activity')} aria-label="notifications" className="icon-btn relative"><Bell ref={bell} size={20} style={{ transformOrigin: '50% 8%' }} />{unread > 0 && <Badge n={unread} cls="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[10px] font-bold grid place-items-center" />}</button><button onClick={() => setSheet({ type: 'settings' })} aria-label="settings" className="icon-btn-flat"><Gear size={19} /></button></span></div>
