@@ -29,7 +29,7 @@ const squash = el => run(el, [{ scale: '1', easing: EASE.out }, { scale: '1.35 .
 const plus = el => run(el, [{ rotate: '0deg', scale: '1', easing: EASE.out }, { rotate: '90deg', scale: '1.2', offset: 0.4, easing: EASE.pop() }, { rotate: '90deg', scale: '1' }], { duration: 520, id: 'fx-plus' })
 
 // Particle burst around el: 6 short lines + 6 dots fly out and fade (Twitter-heart style). Throwaway fixed nodes.
-export function burst(el, { color = '#D92B17', r = 26, n = 6 } = {}) {
+export function burst(el, { color = '#D92B17', dot = color, r = 26, n = 6 } = {}) {
   try {
     if (!el || reduced()) return
     const b = el.getBoundingClientRect(); if (!b.width) return
@@ -38,7 +38,7 @@ export function burst(el, { color = '#D92B17', r = 26, n = 6 } = {}) {
     const parts = []
     for (let i = 0; i < n * 2; i++) {
       const line = i < n, a = (360 / n) * (i % n) + (line ? 0 : 180 / n), d = document.createElement('span')
-      d.style.cssText = line ? `position:absolute;left:-1.5px;top:-4px;width:3px;height:8px;border-radius:2px;background:${color}` : `position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:${color}`
+      d.style.cssText = line ? `position:absolute;left:-1.5px;top:-4px;width:3px;height:8px;border-radius:2px;background:${color}` : `position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:${dot}`
       box.appendChild(d); parts.push([d, a, line])
     }
     document.body.appendChild(box)

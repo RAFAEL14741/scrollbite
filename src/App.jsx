@@ -67,7 +67,7 @@ function CardBody({ f, active, first }) {
   useEffect(() => { if (vref.current) vref.current.muted = muted }, [muted])
   useEffect(() => { if (!(active && first && !s.coachSeen)) return; const t = setTimeout(() => set('coachSeen', true), 4200); return () => clearTimeout(t) }, [active, first, s.coachSeen]) // eslint-disable-line react-hooks/exhaustive-deps
   // Heart: pop + particle burst when it fills, a small shrink when it empties. Bookmark: drops in with a bounce.
-  useOnChange(liked, (p, v) => { if (v) { pop(heartIc.current, 1.32); burst(heartIc.current) } else pop(heartIc.current, 0.82) })
+  useOnChange(liked, (p, v) => { if (v) { pop(heartIc.current, 1.32); burst(heartIc.current, { color: '#FF3B24', dot: '#fff', r: 28 }) } else pop(heartIc.current, 0.82) })
   useOnChange(saved, (p, v) => { if (v) root.current?.querySelectorAll('[data-save-ic]').forEach(drop) })
   // Entrance once per activation: info panel lines slide up in sequence, rail icons pop in one after another.
   useLayoutEffect(() => {

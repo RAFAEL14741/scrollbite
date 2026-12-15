@@ -3,7 +3,6 @@ import { useApp } from './store'
 import { Avatar, Thumb } from './ui'
 import { PEOPLE, person, byId, item } from './api'
 import { buzz, success } from './fx'
-import { Swap } from './motion'
 import { Check } from 'lucide-react'
 
 // ---- shared helpers ----
@@ -81,7 +80,7 @@ export function FriendSheet({ id, onClose, Sheet }) {
       <div className="flex items-center gap-3">
         <Avatar name={p.name} color={p.color} cls="w-14 h-14 text-[24px]" />
         <div className="flex-1 min-w-0"><div className="text-ui font-bold">{p.name}</div><div className="text-cap text-muted">@{p.handle} · {p.most.times} orders at {byId[p.most.placeId].name}</div></div>
-        <button onClick={() => { if (!on) { addFriend(id); say(`You follow ${p.name} now`); success() } }} className={`btn ${on ? 'btn-secondary' : 'btn-primary'} !h-10 !px-4`}>{on ? <Swap k="on"><Check size={15} strokeWidth={3} className="check-pop text-leaf" />Following</Swap> : <Swap k="off">Follow</Swap>}</button>
+        <button onClick={() => { if (!on) { addFriend(id); say(`You follow ${p.name} now`); success() } }} className={`btn ${on ? 'btn-secondary' : 'btn-primary'} !h-10 !px-4`}>{on ? <><Check size={15} strokeWidth={3} className="check-pop text-leaf" />Following</> : 'Follow'}</button>
       </div>
       {go && <button onClick={() => { onClose(); openRestaurant(p.goTo.placeId, { dish: p.goTo.itemId }) }} className="mt-4 w-full rounded-md bg-surface p-3 flex items-center gap-3 text-left">
         <Thumb placeId={p.goTo.placeId} itemId={p.goTo.itemId} cls="w-14 h-14" />
