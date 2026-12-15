@@ -3,7 +3,7 @@ import { X, Heart, ArrowLeft, Check, ShoppingBasket } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP } from './api'
-import { buzz, reduced } from './fx'
+import { buzz, reduced, springTo, velocity, impact } from './fx'
 import { person } from './api'
 import { Avatar } from './ui'
 import { friendPicks } from './Friends'
@@ -167,13 +167,39 @@ export default function Swipe({ r }) {
     glowRef.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 480, easing: 'ease-out' })
   }, [i])
 
-  const down = e => { if (busy.current) return; start.current = e.clientX; e.currentTarget.setPointerCapture?.(e.pointerId) }
-  const move = e => { if (start.current != null) setDx(e.clientX - start.current) }
-  const up = () => { if (start.current == null) return; const d = dx; if (Math.abs(d) > 90) decide(d > 0 ? 1 : -1); else setDx(0); start.current = null }
+  // The deck obeys the hand: commit at 35% of the card width OR a quick flick, fly out at the release speed,
+  // spring back (a little bounce) when you let go early, and tick once when you cross the commit line.
+  const vs = useRef([]), crossed = useRef(false), snapAnim = useRef(null)
+  const [snapping, setSnapping] = useState(false)
+  useEffect(() => () => snapAnim.current?.cancel(), [])
+  const thr = () => (cardRef.current?.offsetWidth || 300) * 0.35
+  const down = e => {
+    if (busy.current) return
+    snapAnim.current?.cancel(); setSnapping(false)
+    start.current = e.clientX - dx; vs.current = [[performance.now(), e.clientX]]; crossed.current = false
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const move = e => {
+    if (start.current == null) return
+    const d = e.clientX - start.current
+    vs.current.push([performance.now(), e.clientX]); if (vs.current.length > 12) vs.current.shift()
+    const over = Math.abs(d) > thr()
+    if (over !== crossed.current) { crossed.current = over; impact() }
+    setDx(d)
+  }
+  const up = () => {
+    if (start.current == null) return
+    const d = dx, v = velocity(vs.current); start.current = null
+    const flick = Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(d) && Math.abs(d) > 20
+    if (Math.abs(d) > thr() || flick) { decide(d > 0 ? 1 : -1); return }
+    setSnapping(true)
+    snapAnim.current = springTo(d, 0, { v0: v, duration: 0.4, bounce: 0.2 }, (x, end) => { setDx(x); if (end) setSnapping(false) })
+  }
 
   const sig = mine.map(m => m.id).join(',')
   const added = n > 0 && addedSig === sig
-  const off = fly ? fly * 520 : dx
+  const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : dx
+  const prog = Math.min(1, Math.abs(off) / (thr() || 100))
 
   return (
     <div ref={rootRef} data-page={`/r/${r.id}/swipe`} style={{ viewTransitionName: `p-r-${r.id}-swipe`, viewTransitionClass: 'layer' }} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
@@ -189,9 +215,9 @@ export default function Swipe({ r }) {
       {!done ? (
         <>
           <div className="relative flex-1 mx-5 mt-4 mb-3">
-            {items[i + 1] && <div className="absolute inset-0 rounded-lg overflow-hidden scale-[.94] translate-y-2 opacity-50"><DishArt mini iid={items[i + 1].id} /></div>}
+            {items[i + 1] && <div className="absolute inset-0 rounded-lg overflow-hidden" style={{ transform: `translateY(${8 - 8 * prog}px) scale(${0.94 + 0.06 * prog})`, opacity: 0.5 + 0.5 * prog }}><DishArt mini iid={items[i + 1].id} /></div>}
             <div ref={cardRef} key={items[i].id} className="absolute inset-0 rounded-lg overflow-hidden bg-raised select-none"
-              style={{ touchAction: 'none', cursor: 'grab', opacity: ghosting ? 0 : 1, transform: ghosting ? 'none' : `translateX(${off}px) rotate(${off / 18}deg)`, transition: start.current != null || ghosting ? 'none' : 'transform .23s var(--ease-app)' }}
+              style={{ touchAction: 'none', cursor: 'grab', opacity: ghosting ? 0 : 1, transform: ghosting ? 'none' : `translateX(${off}px) rotate(${off / 18}deg)`, transition: start.current != null || ghosting || snapping ? 'none' : 'transform .25s var(--ease-app)' }}
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 scrim" />

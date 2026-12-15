@@ -1,46 +1,75 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCcw, Store, Bell, ChevronRight } from 'lucide-react'
 import { useApp } from './store'
 import { commentsSync, HOODS, CATEGORIES, RESTAURANTS, byId, item, DIETS, priceLines } from './api'
-import { reduced, buzz } from './fx'
+import { reduced, buzz, springTo, rubber, velocity, impact } from './fx'
 import { when, Thumb } from './ui'
 import OptionsSheet from './Options'
 import { FriendSheet, PickPlaceSheet, PickFriendSheet } from './Friends'
 import { hasOpts, summary, unitPrice, keyOf, money } from './options'
 
+// iOS-style sheet: opens on a spring, follows the finger, snaps to a "medium" stop or closes by where a flick would
+// land (velocity projection), rubber-bands past the top, and can be interrupted by the next touch.
 export function Sheet({ title, onClose, children }) {
-  const id = useId(), box = useRef(null)
-  const [y, setY] = useState(0), [drag, setDrag] = useState(false), [closing, setClosing] = useState(false)
-  const st = useRef(null), closeRef = useRef(onClose)
+  const id = useId(), box = useRef(null), dim = useRef(null), grab = useRef(null)
+  const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
   closeRef.current = onClose
-  // Animated close (slides down 200ms), used by X, backdrop, Escape and drag-release.
-  const close = () => { if (reduced()) { closeRef.current(); return } setClosing(true); setTimeout(() => closeRef.current(), 200) }
+  const H = () => box.current?.offsetHeight || 600
+  const draw = y => {
+    yRef.current = y
+    const h = H(), el = box.current; if (!el) return
+    el.style.transform = `translate3d(0,${y}px,0)`
+    if (dim.current) dim.current.style.opacity = String(Math.max(0, Math.min(1, 1 - y / h)))
+  }
+  const go = (to, v0, bounce, done) => {
+    anim.current?.cancel()
+    anim.current = springTo(yRef.current, to, { v0, duration: 0.5, bounce }, (x, end) => { draw(x); if (end) done?.() })
+  }
+  const close = (v0 = 0) => {
+    if (closing.current) return; closing.current = true
+    if (reduced()) { closeRef.current(); return }
+    go(H() + 8, v0, 0, () => closeRef.current())
+  }
+  useLayoutEffect(() => { draw(H()); go(0, 0, 0) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const prev = document.activeElement
-    box.current?.focus()
+    box.current?.focus({ preventScroll: true })
     const h = e => { if (e.key === 'Escape') close() }
     window.addEventListener('keydown', h)
-    return () => { window.removeEventListener('keydown', h); prev?.focus?.() }
+    return () => { window.removeEventListener('keydown', h); anim.current?.cancel(); prev?.focus?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // Drag the grabber/header: the sheet follows the finger 1:1 (resists upward). Past 110px or a quick flick it
-  // closes, otherwise it springs back (360ms, no overshoot).
-  const down = e => { if (e.target.closest('button,a,input,textarea')) return; st.current = { y: e.clientY, t: performance.now(), last: e.clientY, lt: performance.now() }; setDrag(true); e.currentTarget.setPointerCapture?.(e.pointerId) }
-  const move = e => { if (!st.current) return; const dy = e.clientY - st.current.y; st.current.v = (e.clientY - st.current.last) / Math.max(1, performance.now() - st.current.lt); st.current.last = e.clientY; st.current.lt = performance.now(); setY(dy > 0 ? dy : dy / 6) }
-  const up = e => {
-    if (!st.current) return
-    const dy = e.clientY - st.current.y, v = st.current.v || 0
-    st.current = null; setDrag(false)
-    if (dy > 110 || (v > 0.6 && dy > 30)) close(); else setY(0)
+  const down = e => {
+    if (e.target.closest('button,a,input,textarea')) return
+    anim.current?.cancel()
+    st.current = { y0: e.clientY, base: yRef.current, s: [[performance.now(), e.clientY]], over: false }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
   }
-  const ty = closing ? '100%' : `${Math.max(-12, y)}px`
+  const move = e => {
+    const g = st.current; if (!g) return
+    g.s.push([performance.now(), e.clientY]); if (g.s.length > 12) g.s.shift()
+    let y = g.base + (e.clientY - g.y0)
+    if (y < 0) y = -rubber(-y, H()) // past the top stop: resists like a rubber band
+    draw(y)
+  }
+  const up = () => {
+    const g = st.current; if (!g) return; st.current = null
+    const v = velocity(g.s), y = yRef.current, h = H()
+    const med = h > innerHeight * 0.62 ? h - innerHeight * 0.5 : null // a medium stop only for tall sheets
+    const stops = med ? [0, med, h] : [0, h]
+    const proj = y + v * 499 // where a flick at this speed would come to rest
+    let to = stops.reduce((a, b) => (Math.abs(b - proj) < Math.abs(a - proj) ? b : a))
+    if (v > 1.0 && y > 20) to = h
+    if (to === h) { impact(); close(v); return }
+    if (to !== 0) impact()
+    go(to, v, 0.12)
+  }
   return (
-    <div className="absolute inset-0 z-50 flex items-end" onClick={close}>
-      <div className="absolute inset-0 bg-black/60 fadein" style={{ opacity: closing ? 0 : Math.max(0.3, 1 - y / 400), transition: drag ? 'none' : 'opacity .2s' }} />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} data-dragging={drag || undefined} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-bg px-5 pb-[max(28px,env(safe-area-inset-bottom))] sheet-in outline-none shadow-[0_-12px_40px_rgb(0_0_0/.5)]"
-        style={{ transform: `translateY(${ty})`, transition: drag ? 'none' : closing ? 'transform .2s ease-in' : 'transform .5s var(--spring-sheet)' }}>
-        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-bg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="absolute inset-0 z-50 flex items-end" onClick={() => close()}>
+      <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(0 0 0 / .32)', opacity: 0 }} />
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()} className="sheet relative w-full max-h-[86%] overflow-y-auto hide-scroll rounded-t-lg bg-bg px-5 pb-[max(28px,env(safe-area-inset-bottom))] outline-none shadow-[0_-1px_14px_rgb(0_0_0/.1)]" style={{ transform: 'translate3d(0,100%,0)', willChange: 'transform' }}>
+        <div ref={grab} data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-bg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-ink/20" aria-hidden />
-          <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button onClick={close} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
+          <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t3">{title}</h3><button onClick={() => close()} aria-label="Close" className="w-10 h-10 rounded-full bg-raised grid place-items-center shrink-0"><X size={18} /></button></div>
         </div>
         {children}
       </div>

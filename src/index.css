@@ -72,7 +72,7 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
   /* Chip 32px, surface; selected = ink fill, dark text */
   .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--color-raised); border: 1px solid var(--color-line); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; position: relative; }
   .chip::after { content: ''; position: absolute; inset: -4px 0; } /* 44px tap target */
-  .chip-m { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; background: rgb(0 0 0 / .5); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }  /* chip over media */
+  .chip-m { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; background: rgb(0 0 0 / .42); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }  /* chip over media */
   .chip[aria-pressed="true"], .chip.on { background: var(--color-accent); color: #fff; box-shadow: none; }
   /* Buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
@@ -84,7 +84,7 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
   .btn:disabled { opacity: .4; }
   .btn-primary:disabled { background: var(--color-raised); color: var(--color-muted); opacity: 1; }
   /* Round icon button over media: solid black/45, no blur */
-  .icon-btn { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: rgb(255 255 255 / .92); color: var(--color-ink); }
+  .icon-btn { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: rgb(255 255 255 / .8); -webkit-backdrop-filter: blur(16px) saturate(1.8); backdrop-filter: blur(16px) saturate(1.8); color: var(--color-ink); }
   .icon-btn:focus:not(:focus-visible) { outline: none; }
   .icon-btn-flat { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: var(--color-raised); color: var(--color-ink); border: 1px solid var(--color-line); }
   .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
@@ -98,8 +98,10 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
 /* ================= MOTION =================
    Only transform/opacity animate. Tap 100ms, toast 200ms, tab 220ms, push 320ms, morph 380ms, sheet 360ms. */
 button, a, label { -webkit-tap-highlight-color: transparent; }
-button { transition: scale 100ms ease-out, opacity .2s, background-color .2s, color .2s; }
-button:not(:disabled):active { scale: .97; }
+/* ONE press system: instant in (80ms), soft spring out. Everything uses the `scale` property so layers never stack. */
+:root { --press: .96; }
+:where(button) { transition: scale var(--dur-snap, .4s) var(--spring-snap), opacity .2s, background-color .2s, color .2s; }
+:where(button:not(:disabled):active) { scale: .97; transition-duration: 80ms, .2s, .2s, .2s; transition-timing-function: ease-out; }
 @media (hover: hover) { button:not(:disabled):hover { opacity: .92; } }
 
 @keyframes pop { 0% { transform: scale(1) } 45% { transform: scale(1.18) } 100% { transform: scale(1) } }
@@ -142,8 +144,13 @@ button:not(:disabled):active { scale: .97; }
 .sheet-grab { touch-action: none; cursor: grab; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; animation-delay: 0ms !important; }
+  /* Apple swaps slides and zooms for a short crossfade and keeps direct feedback; it does not remove everything. */
+  *, *::before, *::after { animation-iteration-count: 1 !important; animation-delay: 0ms !important; scale: none !important; }
+  .kenburns, .pulse::after, .swipehand, .stagger > * { animation: none !important; }
+  .dishin, .fadein, .toast, .dropin, .tagin { animation: fade-only .15s ease-out both !important; }
+  * { transition-duration: .15s !important; }
 }
+@keyframes fade-only { from { opacity: 0 } to { opacity: 1 } }
 
 /* ================= VIEW TRANSITIONS (document.startViewTransition) =================
    Named groups: tab (the tab screen), nav (bar), navdot (active dot glides), p-* (pushed pages), hero-* (shared media).
@@ -152,45 +159,44 @@ button:not(:disabled):active { scale: .97; }
 ::view-transition-group(*) { animation-duration: 220ms; animation-timing-function: var(--ease-app); }
 ::view-transition-group(navdot) { animation-duration: 220ms; }
 ::view-transition-old(nav), ::view-transition-new(nav) { animation: none; }
-::view-transition-group(*.hero) { animation-duration: 380ms; animation-timing-function: var(--ease-morph); overflow: hidden; border-radius: var(--radius-md); }
-::view-transition-old(*.hero), ::view-transition-new(*.hero) { height: 100%; object-fit: cover; animation-duration: 380ms; }
+::view-transition-group(*.hero) { animation-duration: 460ms; animation-timing-function: var(--spring-smooth); overflow: hidden; border-radius: var(--radius-md); }
+::view-transition-old(*.hero), ::view-transition-new(*.hero) { height: 100%; object-fit: cover; animation-duration: 460ms; }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* ---- tab switch: 24px slide + fade toward data-dir ---- */
+  /* ---- tab switch: 150ms crossfade (iOS tab bars never slide) ---- */
   html[data-nav="tab"]::view-transition-group(tab) { animation: none; }
-  html[data-nav="tab"][data-dir="1"]::view-transition-old(tab) { animation: 220ms var(--ease-app) both tab-out-l; }
-  html[data-nav="tab"][data-dir="1"]::view-transition-new(tab) { animation: 220ms var(--ease-app) both tab-in-r; }
-  html[data-nav="tab"][data-dir="-1"]::view-transition-old(tab) { animation: 220ms var(--ease-app) both tab-out-r; }
-  html[data-nav="tab"][data-dir="-1"]::view-transition-new(tab) { animation: 220ms var(--ease-app) both tab-in-l; }
+  html[data-nav="tab"]::view-transition-old(tab) { animation: 150ms ease-out both vt-fade-out; }
+  html[data-nav="tab"]::view-transition-new(tab) { animation: 150ms ease-out both vt-fade-in; }
 
   /* ---- push: new page slides in from the right, everything it covers shifts -30% and dims ----
      Layers (tab, nav, navdot, pages) carry view-transition-class "layer". Rules for layers that stay come first;
      the :only-child rules after them win for the page that enters or leaves. */
-  html[data-nav="push"]::view-transition-group(*) { animation-duration: 320ms; }
-  html[data-nav="push"]::view-transition-old(*.layer) { animation: 320ms var(--ease-app) both page-back; }
+  html[data-nav="push"]::view-transition-group(*) { animation-duration: 460ms; }
+  html[data-nav="push"]::view-transition-old(*.layer) { animation: 460ms var(--spring-smooth) both page-back; }
   html[data-nav="push"]::view-transition-new(*.layer) { animation: none; opacity: 0; }
-  html[data-nav="push"]::view-transition-new(*.layer):only-child { animation: 320ms var(--ease-app) both page-in; opacity: 1; }
-  html[data-nav="push"]::view-transition-old(*.layer):only-child { animation: 320ms var(--ease-app) both page-back; }
+  html[data-nav="push"]::view-transition-new(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-in; opacity: 1; }
+  html[data-nav="push"]::view-transition-old(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-back; }
 
   /* ---- pop: reverse ---- */
-  html[data-nav="pop"]::view-transition-group(*) { animation-duration: 320ms; }
+  html[data-nav="pop"]::view-transition-group(*) { animation-duration: 460ms; }
   html[data-nav="pop"]::view-transition-old(*.layer) { animation: none; opacity: 0; }
-  html[data-nav="pop"]::view-transition-new(*.layer) { animation: 320ms var(--ease-app) both page-fwd; }
-  html[data-nav="pop"]::view-transition-old(*.layer):only-child { animation: 320ms var(--ease-app) both page-out; opacity: 1; }
-  html[data-nav="pop"]::view-transition-new(*.layer):only-child { animation: 320ms var(--ease-app) both page-fwd; }
+  html[data-nav="pop"]::view-transition-new(*.layer) { animation: 460ms var(--spring-smooth) both page-fwd; }
+  html[data-nav="pop"]::view-transition-old(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-out; opacity: 1; }
+  html[data-nav="pop"]::view-transition-new(*.layer):only-child { animation: 460ms var(--spring-smooth) both page-fwd; }
 
   /* ---- shared element (hero-*) morphs on its own clock, above the pages ---- */
-  html[data-nav]::view-transition-group(*.hero) { animation-duration: 380ms !important; animation-timing-function: var(--ease-morph) !important; z-index: 5; }
+  html[data-nav]::view-transition-group(*.hero) { animation-duration: 460ms !important; animation-timing-function: var(--spring-smooth) !important; z-index: 5; }
   /* push grows the photo: the sharp new image takes over early. pop shrinks it: the sharp old image stays until the end. */
-  html[data-nav]::view-transition-old(*.hero) { animation: 380ms var(--ease-morph) both vt-fade-out !important; }
-  html[data-nav]::view-transition-new(*.hero) { animation: 380ms var(--ease-morph) both vt-fade-in-early !important; }
-  html[data-nav="pop"]::view-transition-old(*.hero) { animation: 380ms linear both vt-fade-out-late !important; }
-  html[data-nav="pop"]::view-transition-new(*.hero) { animation: 380ms linear both vt-fade-in-late !important; }
+  html[data-nav]::view-transition-old(*.hero) { animation: 460ms var(--spring-smooth) both vt-fade-out !important; }
+  html[data-nav]::view-transition-new(*.hero) { animation: 460ms var(--spring-smooth) both vt-fade-in-early !important; }
+  html[data-nav="pop"]::view-transition-old(*.hero) { animation: 460ms linear both vt-fade-out-late !important; }
+  html[data-nav="pop"]::view-transition-new(*.hero) { animation: 460ms linear both vt-fade-in-late !important; }
   /* the page that leaves on pop paints above the one it uncovers */
   html[data-nav="pop"]::view-transition-group(*.leaving) { z-index: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*) { animation-name: none; animation-duration: 180ms; }
+  ::view-transition-group(*) { animation-duration: 150ms; }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 150ms !important; animation-timing-function: ease-out !important; }
 }
 @keyframes tab-out-l { to { opacity: 0; transform: translateX(-24px) } }
 @keyframes tab-out-r { to { opacity: 0; transform: translateX(24px) } }
@@ -203,8 +209,8 @@ button:not(:disabled):active { scale: .97; }
 @keyframes vt-fade-in-late { 0%, 60% { opacity: 0 } to { opacity: 1 } }
 @keyframes page-in { from { transform: translateX(100%) } }
 @keyframes page-out { to { transform: translateX(100%) } }
-@keyframes page-back { to { transform: translateX(calc(var(--appw) * -0.3)); opacity: .45 } }
-@keyframes page-fwd { from { transform: translateX(calc(var(--appw) * -0.3)); opacity: .45 } }
+@keyframes page-back { to { transform: translateX(calc(var(--appw) * -0.3)); opacity: .85 } }
+@keyframes page-fwd { from { transform: translateX(calc(var(--appw) * -0.3)); opacity: .85 } }
 
 /* ================= PLATE (swipe deck) — flat surfaces, one soft rim ================= */
 .dish-chip { box-shadow: 0 0 0 2px var(--color-surface); position: relative; }
@@ -220,10 +226,12 @@ button:not(:disabled):active { scale: .97; }
 @keyframes swipehand { 0% { transform: translateX(6px) } 60% { transform: translateX(-6px) } 100% { transform: translateX(6px) } }
 .swipehand { display: inline-block; animation: swipehand 1.1s ease-in-out 3; }
 
-/* ---- motion v2 (springs are installed by fx.js installSprings(); these are the fallbacks) ---- */
-:root { --spring-snap: cubic-bezier(.2, 1.1, .3, 1); --spring-sheet: cubic-bezier(.2, 1, .3, 1); --spring-pop: cubic-bezier(.3, 1.6, .5, 1); }
-.btn, .icon-btn, .icon-btn-flat, .chip, .tile { transition: transform .35s var(--spring-pop), background-color .2s, box-shadow .2s; }
-.btn:active, .icon-btn:active, .icon-btn-flat:active, .chip:active, .tile:active { transform: scale(.96); transition-duration: .09s; }
+/* ---- motion v3 (springs are installed by fx.js installSprings(); these are the fallbacks) ---- */
+:root { --spring-snap: cubic-bezier(.2, 1.1, .3, 1); --spring-sheet: cubic-bezier(.2, 1, .3, 1); --spring-pop: cubic-bezier(.3, 1.6, .5, 1); --spring-smooth: cubic-bezier(.2, 1, .3, 1); --dur-snap: .4s; --dur-sheet: .575s; --dur-pop: .575s; --dur-smooth: .46s; }
+.btn, .icon-btn, .icon-btn-flat, .chip, .tile, [data-press] { transition: scale var(--dur-snap) var(--spring-snap), background-color .2s, box-shadow .2s; }
+.btn:not(:disabled):active, .chip:not(:disabled):active, [data-press]:active { scale: var(--press); transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
+.icon-btn:not(:disabled):active, .icon-btn-flat:not(:disabled):active { scale: .9; transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
+.tile:not(:disabled):active { scale: .98; transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
 @keyframes shake { 0%,100% { transform: none } 20% { transform: translateX(-6px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(4px) } }
 .shake { animation: shake .45s ease-in-out; }
 @keyframes gulp { 0% { transform: scale(1) } 30% { transform: scale(1.18, .82) } 65% { transform: scale(.94, 1.08) } 100% { transform: scale(1) } }

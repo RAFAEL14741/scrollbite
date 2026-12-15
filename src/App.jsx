@@ -12,6 +12,7 @@ import Saved from './Saved'
 import Activity, { useActivityFeed } from './Activity'
 import Bag, { bagTotal, bagLines } from './Bag'
 import { friendsAt, Stack } from './Friends'
+import EdgeBack from './Edge'
 import Onboarding from './Onboarding'
 import { Provider, useApp } from './store'
 import { byId, MILES, ETA, dealFor, reviewsSync } from './api'
@@ -155,7 +156,7 @@ function Splash() {
   const [phase, setPhase] = useState(() => (reduced() ? 'gone' : 'in'))
   useEffect(() => {
     if (phase === 'gone') return
-    const a = setTimeout(() => setPhase('out'), 900), b = setTimeout(() => setPhase('gone'), 1150)
+    const a = setTimeout(() => setPhase('out'), 550), b = setTimeout(() => setPhase('gone'), 760)
     return () => { clearTimeout(a); clearTimeout(b) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (phase === 'gone') return null
@@ -225,7 +226,7 @@ function Shell() {
       <div ref={tabRef} data-page={'/' + tab} data-tab={tab} style={{ viewTransitionName: 'tab', viewTransitionClass: 'layer', height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" onScrollCapture={remember(tab)} inert={covered || undefined}>
         {tab === 'feed' && (<>
           <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(20px,calc(env(safe-area-inset-top)+12px))] flex items-center justify-between pointer-events-none">
-            <button onClick={() => setSheet({ type: 'filters' })} aria-label="change area and filters" className="pointer-events-auto h-11 pl-3.5 pr-3 rounded-full bg-white/92 flex items-center gap-1.5 text-ui font-bold text-ink relative" style={{ background: 'rgb(255 255 255 / .92)' }}>
+            <button onClick={() => setSheet({ type: 'filters' })} aria-label="change area and filters" className="pointer-events-auto h-11 pl-3.5 pr-3 rounded-full bg-white/75 backdrop-blur-xl backdrop-saturate-150 flex items-center gap-1.5 text-ui font-bold text-ink relative" style={{ background: 'rgb(255 255 255 / .92)' }}>
               <MapPin size={16} />{s.hood === 'All' ? 'All Philly' : s.hood}<ChevronDown size={15} className="text-muted" />{filtersOn && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-accent border-2 border-white" />}
             </button>
             <div className="flex items-center gap-2 pointer-events-auto">
@@ -271,6 +272,7 @@ function Shell() {
 
       {rest && <Restaurant r={byId[rest]} />}
       {rest && swipe && <Swipe r={byId[rest]} />}
+      {rest && <EdgeBack />}
       {creating && <Create />}
       <Sheets />
       <Toast toast={toast} lift={tab === "feed" && !covered} top={!!sheetOpen} />
@@ -287,7 +289,7 @@ function fly(btn) {
     d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:#D63E1E;pointer-events:none`
     document.body.appendChild(d)
     const dx = t.left + t.width / 2 - (b.left + b.width / 2), dy = t.top + t.height / 2 - (b.top + b.height / 2)
-    const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 50}px) scale(1.1)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .3 }], { duration: 560, easing: 'cubic-bezier(.5,0,.3,1)' })
+    const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 50}px) scale(1.1)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .3 }], { duration: 450, easing: 'cubic-bezier(.4,0,.2,1)' })
     an.onfinish = () => d.remove()
   } catch { /* no-op */ }
 }
