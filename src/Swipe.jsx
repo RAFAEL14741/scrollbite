@@ -96,14 +96,14 @@ export default function Swipe({ r }) {
   const [cat, setCat] = useState('All')
   const items = r.menu.filter(m => cat === 'All' || m.cat === cat)
   const [i, setI] = useState(0)
-  const [dx, setDx] = useState(0)
+  const dxRef = useRef(0), yumRef = useRef(null), nopeRef = useRef(null), nextRef = useRef(null)
   const [fly, setFly] = useState(0)
   const [ghosting, setGhosting] = useState(false)
   const [addedSig, setAddedSig] = useState(null)
   const start = useRef(null)
   const rootRef = useRef(null), cardRef = useRef(null), slotRef = useRef(null), glowRef = useRef(null), chipRefs = useRef({})
   const busy = useRef(false), timer = useRef(), ghost = useRef(null), land = useRef(null), lastDir = useRef(0)
-  useEffect(() => { setI(0); setDx(0) }, [cat])
+  useEffect(() => { setI(0); dxRef.current = 0 }, [cat])
   useEffect(() => () => { clearTimeout(timer.current); ghost.current?.anim.cancel(); ghost.current?.el.remove(); ghost.current = null }, [])
 
   const mine = (picks[r.id] || []).map(id => r.menu.find(m => m.id === id)).filter(Boolean)
@@ -143,16 +143,17 @@ export default function Swipe({ r }) {
     if (dir > 0) buzz(8)
     const it = items[i], already = mine.some(m => m.id === it.id)
     lastDir.current = dir
-    setGhosting(dir > 0 && !reduced() && launch(it, start.current != null || dx ? dx / 18 : 0))
+    setGhosting(dir > 0 && !reduced() && launch(it, dxRef.current / 18))
     setFly(dir)
     timer.current = setTimeout(() => {
       if (dir > 0) { land.current = { id: it.id, already }; if (!already) setPicks(p => ({ ...p, [r.id]: [...new Set([...(p[r.id] || []), it.id])] })) }
-      setI(k => k + 1); setFly(0); setDx(0); setGhosting(false); busy.current = false
+      setI(k => k + 1); setFly(0); dxRef.current = 0; setGhosting(false); busy.current = false
     }, 230)
   }
 
   // 230ms+: chip lands (squash) or pulses on a re-yum, rim glows; skip -> next card enters dimmed.
   useLayoutEffect(() => {
+    const nx = nextRef.current; if (nx) { nx.style.transform = 'translateY(8px) scale(.94)'; nx.style.opacity = '0.5' }
     const L = land.current, d = lastDir.current
     land.current = null; lastDir.current = 0
     if (ghost.current) { ghost.current.anim.cancel(); ghost.current.el.remove(); ghost.current = null }
@@ -170,13 +171,21 @@ export default function Swipe({ r }) {
   // The deck obeys the hand: commit at 35% of the card width OR a quick flick, fly out at the release speed,
   // spring back (a little bounce) when you let go early, and tick once when you cross the commit line.
   const vs = useRef([]), crossed = useRef(false), snapAnim = useRef(null)
+  const applyDx = d => {
+    dxRef.current = d
+    const c = cardRef.current; if (c) c.style.transform = `translate3d(${d}px,0,0) rotate(${d / 18}deg)`
+    if (yumRef.current) yumRef.current.style.opacity = String(Math.max(0, Math.min(1, d / 90)))
+    if (nopeRef.current) nopeRef.current.style.opacity = String(Math.max(0, Math.min(1, -d / 90)))
+    const p = Math.min(1, Math.abs(d) / thr()), n = nextRef.current
+    if (n) { n.style.transform = `translateY(${8 - 8 * p}px) scale(${0.94 + 0.06 * p})`; n.style.opacity = String(0.5 + 0.5 * p) }
+  }
   const [snapping, setSnapping] = useState(false)
   useEffect(() => () => snapAnim.current?.cancel(), [])
   const thr = () => (cardRef.current?.offsetWidth || 300) * 0.35
   const down = e => {
     if (busy.current) return
     snapAnim.current?.cancel(); setSnapping(false)
-    start.current = e.clientX - dx; vs.current = [[performance.now(), e.clientX]]; crossed.current = false
+    start.current = e.clientX - dxRef.current; vs.current = [[performance.now(), e.clientX]]; crossed.current = false
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const move = e => {
@@ -185,21 +194,20 @@ export default function Swipe({ r }) {
     vs.current.push([performance.now(), e.clientX]); if (vs.current.length > 12) vs.current.shift()
     const over = Math.abs(d) > thr()
     if (over !== crossed.current) { crossed.current = over; impact() }
-    setDx(d)
+    applyDx(d)
   }
   const up = () => {
     if (start.current == null) return
-    const d = dx, v = velocity(vs.current); start.current = null
+    const d = dxRef.current, v = velocity(vs.current); start.current = null
     const flick = Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(d) && Math.abs(d) > 20
     if (Math.abs(d) > thr() || flick) { decide(d > 0 ? 1 : -1); return }
     setSnapping(true)
-    snapAnim.current = springTo(d, 0, { v0: v, duration: 0.4, bounce: 0.2 }, (x, end) => { setDx(x); if (end) setSnapping(false) })
+    snapAnim.current = springTo(d, 0, { v0: v, duration: 0.4, bounce: 0.2 }, (x, end) => { applyDx(x); if (end) setSnapping(false) })
   }
 
   const sig = mine.map(m => m.id).join(',')
   const added = n > 0 && addedSig === sig
-  const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : dx
-  const prog = Math.min(1, Math.abs(off) / (thr() || 100))
+  const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : 0
 
   return (
     <div ref={rootRef} data-page={`/r/${r.id}/swipe`} style={{ viewTransitionName: `p-r-${r.id}-swipe`, viewTransitionClass: 'layer' }} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
@@ -215,14 +223,14 @@ export default function Swipe({ r }) {
       {!done ? (
         <>
           <div className="relative flex-1 mx-5 mt-4 mb-3">
-            {items[i + 1] && <div className="absolute inset-0 rounded-lg overflow-hidden" style={{ transform: `translateY(${8 - 8 * prog}px) scale(${0.94 + 0.06 * prog})`, opacity: 0.5 + 0.5 * prog }}><DishArt mini iid={items[i + 1].id} /></div>}
+            {items[i + 1] && <div ref={nextRef} className="absolute inset-0 rounded-lg overflow-hidden" style={{ transform: 'translateY(8px) scale(.94)', opacity: 0.5 }}><DishArt mini iid={items[i + 1].id} /></div>}
             <div ref={cardRef} key={items[i].id} className="absolute inset-0 rounded-lg overflow-hidden bg-raised select-none"
               style={{ touchAction: 'none', cursor: 'grab', opacity: ghosting ? 0 : 1, transform: ghosting ? 'none' : `translateX(${off}px) rotate(${off / 18}deg)`, transition: start.current != null || ghosting || snapping ? 'none' : 'transform .25s var(--ease-app)' }}
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 scrim" />
-              <div className="absolute top-5 left-5 text-[28px] display text-white bg-accent rounded-sm px-3 -rotate-12" style={{ opacity: Math.max(0, Math.min(1, dx / 90)) }}>YUM</div>
-              <div className="absolute top-5 right-5 text-[28px] display text-bg bg-ink rounded-sm px-3 rotate-12" style={{ opacity: Math.max(0, Math.min(1, -dx / 90)) }}>NOPE</div>
+              <div className="absolute top-5 left-5 text-[28px] display text-white bg-accent rounded-sm px-3 -rotate-12" ref={yumRef} style={{ opacity: 0 }}>YUM</div>
+              <div className="absolute top-5 right-5 text-[28px] display text-bg bg-ink rounded-sm px-3 rotate-12" ref={nopeRef} style={{ opacity: 0 }}>NOPE</div>
               <div className="absolute bottom-0 inset-x-0 p-5">
                 <div className="flex items-end justify-between gap-3">
                   <h3 className="display text-t1 text-white">{items[i].name}</h3>

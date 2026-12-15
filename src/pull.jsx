@@ -20,16 +20,16 @@ export function usePull(ref, onRefresh, on = true) {
       busyRef.current = true; setBusy(true); setDrag(false); setPull(FIRE); buzz(8)
       setTimeout(() => { cb.current(); busyRef.current = false; setBusy(false); setPull(0) }, reduced() ? 250 : 800)
     }
-    const ts = e => { if (busyRef.current) return; y0 = atTop() ? e.touches[0].clientY : null; d = 0; armed = false }
+    const ts = e => { if (busyRef.current) return; y0 = atTop() ? e.touches[0].clientY : null; d = 0; armed = false; if (y0 != null) el.addEventListener('touchmove', tm, { passive: false }) }
     const tm = e => {
       if (y0 == null) return
       const dy = e.touches[0].clientY - y0
-      if (dy <= 0 || !atTop()) { if (d) { d = 0; setPull(0); setDrag(false) } if (dy < 0) y0 = null; return }
+      if (dy <= 0 || !atTop()) { if (d) { d = 0; setPull(0); setDrag(false) } if (dy < 0) { y0 = null; el.removeEventListener('touchmove', tm) } return }
       e.preventDefault() // stop the page from scrolling/bouncing while we pull
       d = Math.min(110, dy * 0.5); setDrag(true); setPull(d)
       if (d >= FIRE && !armed) { armed = true; buzz(4) } else if (d < FIRE) armed = false
     }
-    const te = () => { if (y0 == null) return; y0 = null; setDrag(false); if (d >= FIRE) fire(); else setPull(0); d = 0 }
+    const te = () => { el.removeEventListener('touchmove', tm); if (y0 == null) return; y0 = null; setDrag(false); if (d >= FIRE) fire(); else setPull(0); d = 0 }
     const wh = e => {
       if (busyRef.current || !atTop() || e.deltaY >= 0) { acc = 0; return }
       acc += -e.deltaY; clearTimeout(wt)
@@ -38,7 +38,6 @@ export function usePull(ref, onRefresh, on = true) {
       wt = setTimeout(() => { acc = 0; setDrag(false); if (!busyRef.current) setPull(0) }, 260)
     }
     el.addEventListener('touchstart', ts, { passive: true })
-    el.addEventListener('touchmove', tm, { passive: false })
     el.addEventListener('touchend', te); el.addEventListener('touchcancel', te)
     el.addEventListener('wheel', wh, { passive: true })
     return () => {

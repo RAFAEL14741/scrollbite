@@ -226,7 +226,7 @@ function Shell() {
       <div ref={tabRef} data-page={'/' + tab} data-tab={tab} style={{ viewTransitionName: 'tab', viewTransitionClass: 'layer', height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" onScrollCapture={remember(tab)} inert={covered || undefined}>
         {tab === 'feed' && (<>
           <div className="absolute top-0 inset-x-0 z-20 px-3 pt-[max(20px,calc(env(safe-area-inset-top)+12px))] flex items-center justify-between pointer-events-none">
-            <button onClick={() => setSheet({ type: 'filters' })} aria-label="change area and filters" className="pointer-events-auto h-11 pl-3.5 pr-3 rounded-full bg-white/75 backdrop-blur-xl backdrop-saturate-150 flex items-center gap-1.5 text-ui font-bold text-ink relative" style={{ background: 'rgb(255 255 255 / .92)' }}>
+            <button onClick={() => setSheet({ type: 'filters' })} aria-label="change area and filters" className="pointer-events-auto h-11 pl-3.5 pr-3 rounded-full bg-white/95 flex items-center gap-1.5 text-ui font-bold text-ink relative" style={{ background: 'rgb(255 255 255 / .92)' }}>
               <MapPin size={16} />{s.hood === 'All' ? 'All Philly' : s.hood}<ChevronDown size={15} className="text-muted" />{filtersOn && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-accent border-2 border-white" />}
             </button>
             <div className="flex items-center gap-2 pointer-events-auto">
