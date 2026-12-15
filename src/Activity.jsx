@@ -13,11 +13,13 @@ export function useActivityFeed() {
   const { s, now } = useApp()
   const key = ['activity', on(s.friends), on(s.savedPlaces), s.posts[0]?.id || 0, Math.floor(now / 15)]
   const { data, slow } = useQuery(key, () => getActivity({ friends: s.friends, savedPlaces: s.savedPlaces, posts: s.posts, now }))
-  const items = data || []
-  return { items, unread: items.filter(a => !s.read[a.id]).length, loaded: !!data, slow }
+  // Dishes you sent to friends (simulated outbox) show as your own "sent" rows. They never count as unread.
+  const sent = s.outbox.map(o => ({ id: o.id, kind: 'sent', who: o.to, placeId: o.placeId, itemId: o.itemId, note: o.note, mins: Math.max(0, Math.round((Date.now() - o.ts) / 60000)) }))
+  const items = data ? [...sent, ...data].sort((a, b) => a.mins - b.mins) : []
+  return { items, unread: items.filter(a => a.kind !== 'sent' && !s.read[a.id]).length, loaded: !!data, slow }
 }
 
-const ago = m => (m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`)
+const ago = m => (m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`)
 // Same kind about the same place collapses into one row: "Maria +2 ordered from Slice Brothers".
 function collapse(items) {
   const out = [], by = {}
@@ -38,6 +40,7 @@ function sentence(g) {
     case 'posted': return more ? <>{who} posted videos from {place}</> : <>{who} posted a video of {it.name}</>
     case 'rated': return <>{who} rated {place}</>
     case 'likes': { const n = g.others.length; return <><b className="font-semibold">{p?.name}{n ? ` +${n}` : ''}</b> liked your video of {it.name}</> }
+    case 'sent': return <>You sent <b className="font-semibold">{p?.name}</b> {it.name}{g.note ? ` ${g.note}` : ''}</>
     case 'deal': return <>{place}, a place you saved, has {g.deal} this week</>
     case 'opened': return <>{place}, a place you saved, just opened</>
     default: return null
@@ -47,7 +50,7 @@ function sentence(g) {
 function Row({ g }) {
   const { s, markRead, openRestaurant } = useApp()
   const thumb = useRef(null)
-  const ids = g.items.map(a => a.id), unread = ids.some(i => !s.read[i])
+  const ids = g.items.map(a => a.id), unread = g.kind !== 'sent' && ids.some(i => !s.read[i])
   const people = g.kind === 'likes' ? [g.who, ...g.others] : g.items.map(a => a.who)
   const open = () => {
     markRead(ids)

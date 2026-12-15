@@ -1,10 +1,11 @@
 import { defaultSel, missingGroup, keyOf } from './options'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP, PEOPLE } from './api'
+import { feedSeed as FEED, byId, item, dietOk, priceLines, ratingStats, TOP, PEOPLE, person } from './api'
 import { nowMins } from './hours'
-import { buzz, vt } from './fx'
+import { buzz, vt, tick, success } from './fx'
 import * as router from './router'
 
+export const REACTIONS = ['🔥', '😋', '🤤', '💯']
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 // Stable handle that never changes, so it does not re-render its users: act.get() = the latest app value (read at render
@@ -17,7 +18,7 @@ const VERSION = 6
 const KEY = 'scrollbite-v6'
 const PREV_KEY = 'scrollbite-v5' // migrated once, then removed
 const OLD_KEYS = ['scrollbite-v1', 'scrollbite-v2', 'scrollbite-v3', 'scrollbite-v4']
-const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [], friends: { maria: true, tony: true }, reqs: {}, read: {}, feedMode: 'foryou' }
+const INIT = { v: VERSION, liked: {}, saved: {}, picks: {}, savedPlaces: {}, follows: {}, added: {}, comments: {}, ordered: {}, posts: [], hood: 'All', cat: 'food', onboarded: false, diet: [], cart: [], ratings: {}, orders: [], gift: false, saving: 0, coachSeen: false, notif: false, name: '', reviews: {}, helpful: {}, recent: [], friends: { maria: true, tony: true }, reqs: {}, read: {}, feedMode: 'foryou', reactions: {}, outbox: [], polls: [] }
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const arr = x => (Array.isArray(x) ? x : [])
@@ -60,6 +61,9 @@ function load() {
       friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: s.feedMode === 'friends' ? 'friends' : 'foryou',
       liked: obj(s.liked), saved: obj(s.saved), follows: obj(s.follows), added: obj(s.added), comments: obj(s.comments),
       saving: Number(s.saving) || 0, name: str(s.name, 30), notif: !!s.notif,
+      reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
+      outbox: arr(s.outbox).filter(o => o && person(o.to) && byId[o.placeId]).slice(0, 30).map(o => ({ id: str(o.id, 40), to: o.to, note: str(o.note, 20), placeId: o.placeId, itemId: item(o.placeId, o.itemId) ? o.itemId : null, ts: Number(o.ts) || Date.now() })),
+      polls: arr(s.polls).filter(x => x && byId[x.placeId] && item(x.placeId, x.a) && item(x.placeId, x.b)).slice(0, 10).map(x => ({ id: str(x.id, 40), placeId: x.placeId, a: x.a, b: x.b, ts: Number(x.ts) || Date.now(), votes: obj(x.votes), ordered: !!x.ordered, hidden: !!x.hidden })),
     }
   } catch { return INIT }
 }
@@ -111,7 +115,7 @@ export function Provider({ children }) {
   // Pull-to-refresh: new order, and never the same first card twice in a row when there is a choice.
   const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && base.length > 1 && shuffled(base, n)[0]?.id === first) n++; return n })
   const cartCount = s.cart.reduce((a, c) => a + c.qty, 0)
-  const addToCart = (placeId, it, extra) => {
+  const addToCart = (placeId, it, extra, quiet) => {
     const sel = extra?.sel ?? defaultSel(it.id)
     // Quick "+" on a dish whose required choice has no default (steak temperature) opens the options sheet instead.
     if (!extra && missingGroup(it.id, sel)) { setSheet({ type: 'options', placeId, itemId: it.id }); return }
@@ -122,7 +126,7 @@ export function Provider({ children }) {
       cart = i >= 0 ? cart.map((c, k) => k === i ? { ...c, qty: c.qty + qty } : c) : [...cart, line]
       return { ...o, cart }
     })
-    buzz(10); say(`${it.name} added to cart`)
+    buzz(10); if (!quiet) say(`${it.name} added to cart`)
   }
   // Batched plate -> cart: ensures every dish is in the cart (qty >= 1). Idempotent, so a second press never doubles qty.
   const addMany = (placeId, items) => {
@@ -201,7 +205,43 @@ export function Provider({ children }) {
   const markPicked = id => setS(o => ({ ...o, orders: o.orders.map(x => x.id === id ? { ...x, status: 'picked', picked: Date.now() } : x) }))
   const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
 
-  const value = { s, set, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, plateWith, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }
+  // ---- quick-add stepper: how many of a dish are in the bag (all option combos), and take one away ----
+  const qtyOf = (placeId, itemId) => s.cart.reduce((a, c) => a + (c.placeId === placeId && c.itemId === itemId ? c.qty : 0), 0)
+  const less = (placeId, it) => setS(o => {
+    const lines = o.cart.filter(c => c.placeId === placeId && c.itemId === it.id); if (!lines.length) return o
+    const dk = keyOf(it.id, defaultSel(it.id), ''), t = lines.find(c => (c.key || c.itemId) === dk) || lines[lines.length - 1]
+    return { ...o, cart: o.cart.map(c => c === t ? { ...c, qty: c.qty - 1 } : c).filter(c => c.qty > 0) }
+  })
+  // ---- reactions on feed videos (yours is stored; friends' are simulated in Friends.jsx) ----
+  const react = (fid, e) => set('reactions', o => ({ ...o, [fid]: o[fid] === e ? undefined : e }))
+  // ---- send a dish to a friend. SIMULATED: goes to a local outbox and shows in Activity; real version = a message via Supabase ----
+  const sendTo = (to, { placeId, itemId, note }) => {
+    const p = person(to); if (!p || !byId[placeId]) return
+    set('outbox', o => [{ id: 'o' + Date.now(), to, note: note || '', placeId, itemId: itemId || TOP[placeId], ts: Date.now() }, ...o].slice(0, 30))
+    success(); say(`Sent to ${p.name}${note ? ' ' + note : ''}`)
+  }
+  // ---- friend polls. Friends' votes are SIMULATED (a timer per friend) until polls live in Supabase ----
+  const newPoll = (placeId, a, b) => { const id = 'p' + Date.now(); setS(o => ({ ...o, polls: [{ id, placeId, a, b, ts: Date.now(), votes: {}, ordered: false, hidden: false }, ...o.polls].slice(0, 10) })); success(); say('Poll sent to your friends'); return id }
+  const votePoll = (id, who, pick) => setS(o => ({ ...o, polls: o.polls.map(x => x.id === id ? { ...x, votes: { ...x.votes, [who]: pick } } : x) }))
+  const patchPoll = (id, patch) => setS(o => ({ ...o, polls: o.polls.map(x => x.id === id ? { ...x, ...patch } : x) }))
+  const pollTimers = useRef({})
+  useEffect(() => {
+    s.polls.forEach(x => {
+      if (x.ordered || x.hidden) return
+      PEOPLE.filter(p => s.friends[p.id]).slice(0, 3).forEach((p, k) => {
+        const tk = x.id + p.id
+        if (x.votes[p.id] || pollTimers.current[tk]) return
+        // Deterministic pick per friend + poll, so a reload does not change their mind.
+        let h = 0; for (const c of p.id + x.a + x.b) h = (h * 31 + c.charCodeAt(0)) >>> 0
+        pollTimers.current[tk] = setTimeout(() => { votePoll(x.id, p.id, (h + k) % 3 === 0 ? 'b' : 'a'); tick() }, 1000 + ((h >> 3) % 9) * 220 + k * 350)
+      })
+    })
+  }, [s.polls, s.friends]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => Object.values(pollTimers.current).forEach(clearTimeout), [])
+  // ---- long-press peek (one at a time, app-wide) ----
+  const [peek, setPeek] = useState(null)
+
+  const value = { s, set, qtyOf, less, react, sendTo, newPoll, votePoll, patchPoll, peek, setPeek, dishesFor, cartCount, addToCart, addMany, reorder, completeOrder, removePost, removeWithUndo, toggle, say, toast, setToast, sheet, setSheet, tab, go, back, rest, setRest, swipe, setSwipe, plateWith, creating, heroFor, path: route.path, markRead, markPicked, addFriend, feed, feedAll, refresh, seed, now, rating, openRestaurant, reset }
   const latest = useRef(value); latest.current = value
   const act = useMemo(() => { const fns = {}; return new Proxy({}, { get: (_, k) => k === 'get' ? () => latest.current : (fns[k] ||= (...a) => latest.current[k](...a)) }) }, [])
   return <Act.Provider value={act}><Ctx.Provider value={value}>{children}</Ctx.Provider></Act.Provider>

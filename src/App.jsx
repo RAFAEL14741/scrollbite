@@ -20,7 +20,10 @@ import { Logo, Rating, Thumb } from './ui'
 import { CLIPS } from './videos'
 import { PHOTO } from './photos'
 import { openState, priceTag } from './hours'
-import { buzz, reduced } from './fx'
+import { buzz, reduced, flyToBag, heartAt, floatUp, success, impact } from './fx'
+import { QuickAdd, usePeek, useLongPress, Peek } from './interact'
+import { REACTIONS } from './store'
+import { friendReactions } from './Friends'
 import { usePull, PullIndicator } from './pull'
 
 function Action({ children, label, onClick, pop, aria }) {
@@ -33,6 +36,7 @@ function Action({ children, label, onClick, pop, aria }) {
 }
 
 const reviewCount = id => reviewsSync(id).length
+const RNAME = { '🔥': 'fire', '😋': 'yum', '🤤': 'drool', '💯': '100' }
 
 // Feed cards do not subscribe to the app context: they re-render only when their own props change
 // (ver = every piece of app state a card shows, built in Shell by cardVer). Scrolling re-renders 2 cards, not all.
@@ -45,11 +49,12 @@ function CardBody({ f, active, first }) {
   const [di, setDi] = useState(0)
   const it = dishes[Math.min(di, dishes.length - 1)]
   const vref = useRef(null), media = useRef(null)
-  const down = useRef(null), lastTap = useRef(null)
-  const [burst, setBurst] = useState(0)
+  const down = useRef(null), lastTap = useRef(null), heartBtn = useRef(null)
+  const [bar, setBar] = useState(false)
   const [muted, setMuted] = useState(true)
   const liked = !!s.liked[f.id], saved = !!s.saved[f.id]
   const frs = friendsAt(s, r.id)
+  const mine = s.reactions[f.id], theirs = friendReactions(frs, f.id)
   // A real clip for this dish (src/videos/<dishId>.mp4) wins; an uploaded post video plays on its first dish.
   const clip = CLIPS[it.id], upload = f.video && di === 0 ? f.video : null
   const vsrc = upload || clip?.url || null, hasAudio = !!upload || !!clip?.audio
@@ -57,7 +62,11 @@ function CardBody({ f, active, first }) {
   useEffect(() => { const v = vref.current; if (!v) return; if (active) { v.muted = muted; v.play().catch(() => {}) } else v.pause() }, [active, vsrc]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (vref.current) vref.current.muted = muted }, [muted])
   useEffect(() => { if (!(active && first && !s.coachSeen)) return; const t = setTimeout(() => set('coachSeen', true), 4200); return () => clearTimeout(t) }, [active, first, s.coachSeen]) // eslint-disable-line react-hooks/exhaustive-deps
-  const like = () => { if (!liked) { setBurst(b => b + 1); buzz(8) } toggle('liked', f.id) }
+  const like = () => { if (!liked) buzz(8); toggle('liked', f.id) }
+  // Long-press the heart (350ms) = reaction bar. A plain tap still just likes.
+  const lp = useLongPress(() => { setBar(true); impact() }, 350)
+  const pickReaction = e => { const on = mine !== e; A.react(f.id, e); if (on) { floatUp(e, heartBtn.current, 4); success(); if (!liked) toggle('liked', f.id) } setBar(false) }
+  const peekDish = usePeek(f.placeId, it.id)
   const go = d => { const n = di + d; if (n < 0) return; if (n >= dishes.length) { say('That is the whole menu. Tap Menu to see it all'); return } setDi(n); set('coachSeen', true) }
   const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
   const onUp = e => {
@@ -67,7 +76,7 @@ function CardBody({ f, active, first }) {
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return
     // Double tap = like (timed by hand: dblclick is unreliable on iOS Safari).
     const t = performance.now(), prev = lastTap.current
-    if (prev && t - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40) { lastTap.current = null; if (liked) { setBurst(b => b + 1); buzz(6) } else like() }
+    if (prev && t - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40) { lastTap.current = null; heartAt(e.currentTarget, e.clientX, e.clientY); success(); if (!liked) toggle('liked', f.id) }
     else lastTap.current = { t, x: e.clientX, y: e.clientY }
   }
   const book = r.cta === 'Book'
@@ -89,7 +98,6 @@ function CardBody({ f, active, first }) {
       <div className="absolute inset-0 scrim" />
       {clip && <span className="absolute right-3 top-[72px] z-10 inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 h-6 text-mini font-bold tracking-wide pointer-events-none"><Play size={10} fill="currentColor" /> VIDEO</span>}
       {f.lost && di === 0 && <div className="absolute left-4 right-4 top-[72px] z-10 rounded-md bg-black/70 px-4 py-3 text-cap leading-snug pointer-events-none"><b className="block">Video not saved</b><span className="text-white/75">Uploads only last until the page reloads. Showing the dish photo instead.</span></div>}
-      {burst > 0 && <div key={burst} className="bigheart absolute left-1/2 top-1/2 -ml-14 -mt-14 pointer-events-none"><svg viewBox="0 0 24 24" className="w-28 h-28" fill="#D63E1E"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg></div>}
 
 
 
@@ -97,10 +105,22 @@ function CardBody({ f, active, first }) {
         <div style={{ bottom: 'calc(244px + var(--bar, 0px))' }} className="absolute left-4 z-10 chip-m pointer-events-none fadein"><span className="swipehand mr-1" aria-hidden>👈</span>Swipe for more dishes</div>)}
 
       <div style={{ bottom: 'calc(232px + var(--bar, 0px))' }} className="absolute right-3 z-10 flex flex-col items-center gap-3 [@media(max-height:700px)]:gap-0">
-        <Action label={(f.likes || 0) + (liked ? 1 : 0)} aria="like" onClick={like} pop={liked}><Heart size={27} strokeWidth={2} fill={liked ? '#FF5A2C' : 'none'} color={liked ? '#FF5A2C' : '#fff'} /></Action>
+        <div className="relative">
+          <button ref={heartBtn} {...lp} onClick={like} aria-label="like" aria-pressed={liked} aria-haspopup="true" data-testid="like" className="relative flex flex-col items-center gap-0.5 w-12 min-h-[48px] justify-center" style={{ WebkitTouchCallout: 'none' }}>
+            <span key={mine || 'h'} className={`grid place-items-center w-9 h-9 [&_svg]:drop-shadow-[0_1px_3px_rgb(0_0_0/.55)] ${liked ? 'pop' : ''}`}>{mine ? <span className="text-[27px] leading-none">{mine}</span> : <Heart size={27} strokeWidth={2} fill={liked ? '#D92B17' : 'none'} color={liked ? '#D92B17' : '#fff'} />}</span>
+            <span className="text-mini font-bold text-white tabular-nums drop-shadow-[0_1px_3px_rgb(0_0_0/.85)]">{(f.likes || 0) + (liked ? 1 : 0)}</span>
+            {theirs.length > 0 && <span data-testid="react-stack" aria-label={theirs.map(x => `${x.p.name} reacted ${x.e}`).join(', ')} className="absolute -left-1.5 top-0 flex">{theirs.slice(0, 2).map((x, k) => <span key={x.p.id} className="w-[18px] h-[18px] rounded-full bg-white grid place-items-center text-[11px] leading-none" style={{ marginLeft: k ? -6 : 0 }}>{x.e}</span>)}</span>}
+          </button>
+          {bar && <>
+            <div className="fixed inset-0 z-30" onPointerDown={e => { e.stopPropagation(); setBar(false) }} aria-hidden />
+            <div role="group" aria-label="Reactions" data-testid="react-bar" className="absolute z-40 right-0 bottom-full mb-1 flex items-center gap-0.5 p-1 rounded-full bg-[#140D09]" onPointerDown={e => e.stopPropagation()}>
+              {REACTIONS.map((e, i) => <button key={e} onClick={() => pickReaction(e)} aria-label={`React ${RNAME[e]}`} aria-pressed={mine === e} data-testid={`react-${RNAME[e]}`} className={`react-in w-11 h-11 rounded-full grid place-items-center text-[26px] leading-none ${mine === e ? 'bg-white/20' : ''}`} style={{ animationDelay: `${i * 35}ms` }}>{e}</button>)}
+            </div>
+          </>}
+        </div>
         <Action label={reviewCount(r.id)} aria="reviews" onClick={() => setSheet({ type: 'comments', f })}><MessageCircle size={26} strokeWidth={2} color="#fff" /></Action>
         <Action label={saved ? 'Saved' : ''} aria="save video" onClick={() => { toggle('saved', f.id); buzz(6); say(saved ? 'Removed from saved' : 'Saved to your Saved tab') }} pop={saved}><Bookmark size={26} strokeWidth={2} fill={saved ? '#fff' : 'none'} color="#fff" /></Action>
-        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend` })}><Share2 size={25} strokeWidth={2} color="#fff" /></Action>
+        <Action label="" aria="share" onClick={() => setSheet({ type: 'share', text: `Send ${it.name} from ${r.name} to a friend`, placeId: f.placeId, itemId: it.id })}><Share2 size={25} strokeWidth={2} color="#fff" /></Action>
         {vsrc && hasAudio && <Action label="" aria={muted ? 'unmute' : 'mute'} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={24} color="#fff" /> : <Volume2 size={24} color="#fff" />}</Action>}
       </div>
 
@@ -124,11 +144,11 @@ function CardBody({ f, active, first }) {
         <div className="mt-3 flex gap-2 items-center">
           {st.open
             ? <div className="tagin flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white p-1.5 pr-1.5 card-shadow" data-testid="bite-tag">
-                <button onClick={() => hasOpts(it.id) ? setSheet({ type: 'options', placeId: f.placeId, itemId: it.id }) : open()} aria-label={hasOpts(it.id) ? `Customize ${it.name}` : `Open ${it.name}`} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
+                <button {...peekDish} onClick={() => hasOpts(it.id) ? setSheet({ type: 'options', placeId: f.placeId, itemId: it.id }) : open()} aria-label={hasOpts(it.id) ? `Customize ${it.name}` : `Open ${it.name}`} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
                   <Thumb placeId={f.placeId} itemId={it.id} cls="w-11 h-11" round="rounded-full" />
                   <span className="min-w-0"><span className="block text-ui font-bold text-ink truncate leading-tight">{it.name}</span><span className="block text-cap text-muted leading-tight"><b className="text-ink tabular-nums">${it.price}</b>{hasOpts(it.id) ? ' · Customize' : ''}</span></span>
                 </button>
-                <button onClick={e => { fly(e.currentTarget); addToCart(f.placeId, it) }} className="btn btn-primary !w-11 !h-11 !p-0 shrink-0 !justify-center" aria-label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`}><Plus size={22} strokeWidth={2.8} /></button>
+                <QuickAdd placeId={f.placeId} it={it} tone="accent" label={`${book ? 'Add booking' : 'Add to cart'}, $${it.price}`} />
               </div>
             : <button onClick={saveForLater} aria-label={`Closed, opens ${st.opens}. Save for later`} className="btn btn-media flex-1 min-w-0 !justify-between">
                 <span className="inline-flex items-center gap-2"><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved for later' : 'Save for later'}</span><span className="text-cap text-muted">Opens {st.opens}</span>
@@ -181,7 +201,7 @@ function Nav({ tab, go }) {
         {TABS.map(([id, label, Ic]) => {
           const on = tab === id
           return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 ${on ? (dark ? 'text-white' : 'text-ink') : (dark ? 'text-white/55' : 'text-muted')}`}>
-            <span className="relative"><Ic size={24} strokeWidth={on ? 2.4 : 1.6} />
+            <span className="relative" data-fly={id === 'bag' ? '' : undefined}><Ic size={24} strokeWidth={on ? 2.4 : 1.6} />
               {id === 'bag' && cartCount > 0 && <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[11px] font-bold grid place-items-center tabular-nums" aria-label={`${cartCount} in bag`}>{cartCount}</span>}
               {id === 'profile' && unread > 0 && !on && tab !== 'activity' && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-accent border-2 border-white" aria-label={`${unread} new`} />}
             </span>
@@ -195,7 +215,7 @@ function Nav({ tab, go }) {
 function Shell() {
   const { s, set, tab, go, rest, swipe, creating, feed, sheet: sheetOpen, setSheet, toast, say, cartCount, refresh, now } = useApp()
   const fk = Object.keys(s.friends).filter(k => s.friends[k]).join()
-  const cardVer = f => [!!s.liked[f.id], !!s.saved[f.id], s.coachSeen, s.diet.join(), now, (s.reviews[f.placeId] || []).length, fk, s.gift, !!s.ordered[f.placeId]].join('|')
+  const cardVer = f => [!!s.liked[f.id], !!s.saved[f.id], s.reactions[f.id] || '', s.coachSeen, s.diet.join(), now, (s.reviews[f.placeId] || []).length, fk, s.gift, !!s.ordered[f.placeId]].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null), tabRef = useRef(null)
   const scrolls = useRef({}), lastKey = useRef('')
@@ -237,7 +257,7 @@ function Shell() {
             </button>
             <div className="flex items-center gap-2 pointer-events-auto">
               <button onClick={() => go('discover')} aria-label="search" className="icon-btn"><Search size={20} /></button>
-              <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="icon-btn relative"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
+              <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" data-fly className="icon-btn relative"><ShoppingCart size={20} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
             </div>
           </div>
           <div className="absolute inset-x-0 z-20 flex justify-center gap-6 pointer-events-none" style={{ top: 'calc(max(20px, calc(env(safe-area-inset-top) + 12px)) + 52px)' }} role="group" aria-label="feed">
@@ -280,23 +300,11 @@ function Shell() {
       {rest && swipe && <Swipe r={byId[rest]} />}
       {rest && <EdgeBack />}
       {creating && <Create />}
+      <Peek />
       <Sheets />
       <Toast toast={toast} lift={tab === "feed" && !covered} top={!!sheetOpen} />
     </div>
   )
 }
 
-function fly(btn) {
-  try {
-    if (reduced()) return
-    const c = document.querySelector('[aria-label=cart]'); if (!btn || !c) return
-    const b = btn.getBoundingClientRect(), t = c.getBoundingClientRect()
-    const d = document.createElement('div')
-    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:#D63E1E;pointer-events:none`
-    document.body.appendChild(d)
-    const dx = t.left + t.width / 2 - (b.left + b.width / 2), dy = t.top + t.height / 2 - (b.top + b.height / 2)
-    const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx * .5}px,${dy * .5 - 50}px) scale(1.1)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .3 }], { duration: 450, easing: 'cubic-bezier(.4,0,.2,1)' })
-    an.onfinish = () => d.remove()
-  } catch { /* no-op */ }
-}
 export default function App() { return <Provider><Shell /><Splash /></Provider> }

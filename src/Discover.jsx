@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Heart, Star, Plus, ArrowRight, Search, X, ShoppingCart, Clock, Tag, Check, History, TrendingUp, Store, ChevronRight, ChevronDown } from 'lucide-react'
+import { Heart, Star, Plus, ArrowRight, Search, X, ShoppingCart, Clock, Tag, Check, History, TrendingUp, Store, ChevronRight, ChevronDown, RotateCw } from 'lucide-react'
 import { useApp } from './store'
 import { Rating, Stars, Section, useTaps } from './ui'
 import { CUISINES, ALL_DISHES, ETA, HEALTHY, DIETS, GIFT, dietOk, dealFor, RESTAURANTS, byId, TOP, reviewsSync } from './api'
 import { HOURS, openState } from './hours'
 import { THUMB } from './photos'
-import { buzz } from './fx'
+import { buzz, flyToBag } from './fx'
 import { usePull, PullIndicator } from './pull'
 import DishArt from './DishArt'
 import { FriendsRow } from './Friends'
+import { usePeek } from './interact'
+import { PollCard, livePolls } from './Polls'
 
 const Pill = ({ on, onClick, children, ...p }) => <button onClick={onClick} aria-pressed={!!on} {...p} className="chip">{children}</button>
 
@@ -45,9 +47,10 @@ function useDishTap(d) {
 function HeroCard({ d, n }) {
   const { rating } = useApp()
   const { photo, onClick, heart } = useDishTap(d)
+  const peek = usePeek(d.placeId, d.id)
   const r = byId[d.placeId]
   return (
-    <button onClick={onClick} className="snap-start shrink-0 w-[272px] h-[340px] relative rounded-lg overflow-hidden text-left" data-testid="hero-card">
+    <button {...peek} onClick={onClick} className="snap-start shrink-0 w-[272px] h-[340px] relative rounded-lg overflow-hidden text-left" data-testid="hero-card">
       <span ref={photo} data-photo className="absolute inset-0"><DishArt mini iid={d.id} /></span>
       <span className="absolute inset-0 scrim" />
       <span className="absolute left-3 top-3 h-8 min-w-8 px-2 rounded-full bg-white/92 grid place-items-center display text-[15px] text-ink tabular-nums" style={{ background: 'rgb(255 255 255 / .92)' }}>{String(n).padStart(2, '0')}</span>
@@ -63,9 +66,10 @@ function HeroCard({ d, n }) {
 function DishRow({ d, rank }) {
   const { rating } = useApp()
   const { photo, onClick, heart } = useDishTap(d)
+  const peek = usePeek(d.placeId, d.id)
   const r = byId[d.placeId]
   return (
-    <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
+    <button {...peek} onClick={onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
       {rank != null && <span className="w-7 display text-t3 text-muted tabular-nums text-right shrink-0">{rank}</span>}
       <span ref={photo} data-photo className="relative w-16 h-16 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid={d.id} />{heart}</span>
       <span className="flex-1 min-w-0">
@@ -82,10 +86,11 @@ function ProductCard({ d }) {
   const { s, set, say, rating, addToCart, openRestaurant } = useApp()
   const r = byId[d.placeId]
   const on = (s.picks[d.placeId] || []).includes(d.id)
+  const peek = usePeek(d.placeId, d.id)
   const heart = () => { set('picks', p => { const cur = p[d.placeId] || []; return { ...p, [d.placeId]: cur.includes(d.id) ? cur.filter(x => x !== d.id) : [...cur, d.id] } }); buzz(6); say(on ? 'Removed from your dishes' : `${d.name} saved to your dishes`) }
   return (
     <article className="relative bg-raised rounded-md card-shadow p-2.5 text-left" data-testid="product-card">
-      <button onClick={() => openRestaurant(d.placeId, { dish: d.id })} aria-label={`${d.name} from ${r.name}`} className="block w-full text-left">
+      <button {...peek} onClick={() => openRestaurant(d.placeId, { dish: d.id })} aria-label={`${d.name} from ${r.name}`} className="block w-full text-left">
         <span className="relative block aspect-[5/4] rounded-sm overflow-hidden"><DishArt thumb iid={d.id} />
           {TOP[d.placeId] === d.id && <span className="absolute left-2 top-2 h-6 px-2.5 rounded-full bg-brown text-white text-mini font-bold tracking-wide grid place-items-center">BESTSELLER</span>}
         </span>
@@ -95,7 +100,7 @@ function ProductCard({ d }) {
       </button>
       <button onClick={heart} aria-pressed={on} aria-label={on ? `remove ${d.name} from your dishes` : `save ${d.name}`} className="absolute right-4 top-4 w-9 h-9 rounded-full grid place-items-center card-shadow" style={{ background: 'rgb(255 255 255 / .95)' }}><Heart size={18} fill={on ? '#D63E1E' : 'none'} color={on ? '#D63E1E' : '#2B1D14'} /></button>
       <div className="mt-1.5 flex items-center justify-between"><span className="display text-[20px] tabular-nums">${d.price}</span>
-        <button onClick={() => addToCart(d.placeId, d)} aria-label={`add ${d.name} to cart`} className="w-10 h-10 rounded-full bg-accent text-white grid place-items-center"><Plus size={20} strokeWidth={2.8} /></button></div>
+        <button onClick={e => { flyToBag(e.currentTarget); addToCart(d.placeId, d) }} aria-label={`add ${d.name} to cart`} className="w-10 h-10 rounded-full bg-accent text-white grid place-items-center"><Plus size={20} strokeWidth={2.8} /></button></div>
     </article>)
 }
 
@@ -112,6 +117,13 @@ function CollectionBlock({ c, n, on, toggle, shape }) {
       </span>
     </button>)
 }
+
+// Static little wheel for the Spin entry (same colours as the real one).
+const MiniWheel = () => (
+  <svg viewBox="-24 -24 48 48" width="48" height="48" aria-hidden className="shrink-0">
+    {Array.from({ length: 8 }, (_, i) => { const a0 = (i * 45 - 22.5) * Math.PI / 180, a1 = (i * 45 + 22.5) * Math.PI / 180; return <path key={i} d={`M0 0 L${23 * Math.sin(a0)} ${-23 * Math.cos(a0)} A23 23 0 0 1 ${23 * Math.sin(a1)} ${-23 * Math.cos(a1)} Z`} fill={i % 2 ? '#FBF4EA' : '#3A2418'} /> })}
+    <circle r="23" fill="none" stroke="#3A2418" strokeWidth="2" /><circle r="8" fill="#D92B17" stroke="#fff" strokeWidth="2" />
+  </svg>)
 
 export default function Discover() {
   const { s, set, say, setSheet, openRestaurant, cartCount, rating, now } = useApp()
@@ -167,6 +179,9 @@ export default function Discover() {
     if (e.key === 'ArrowUp' && sug.length) { e.preventDefault(); setHi(h => (h <= 0 ? sug.length - 1 : h - 1)) }
     if (e.key === 'Enter') { if (hi >= 0 && sug[hi]) choose(sug[hi]); else searchFor(q) }
   }
+  // Spin pool = what Explore shows now: the filtered results, or every dish in your area.
+  const openSpin = () => { buzz(5); setSheet({ type: 'spin', pool: (active ? results : ALL_DISHES.filter(d => s.hood === 'All' || byId[d.placeId].hood === s.hood)).map(d => [d.placeId, d.id]) }) }
+  const poll = livePolls(s)[0]
   const clearAll = () => { setQ(''); setCu('all'); setCol(null); setF({ deals: false, healthy: false, fast: false, top: false, price: 0 }); set('diet', []) }
 
   return (
@@ -178,7 +193,7 @@ export default function Discover() {
           <h1 className="display text-t1">Discover</h1>
           <button onClick={() => setSheet({ type: 'hood' })} aria-label="change area" className="mt-1 -ml-1 px-1 min-h-8 inline-flex items-center gap-1 text-cap text-muted">Near {s.hood === 'All' ? 'all of Philly' : s.hood}<ChevronDown size={14} /></button>
         </div>
-        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" className="icon-btn-flat relative mb-1"><ShoppingCart size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-bg text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
+        <button onClick={() => setSheet({ type: 'cart' })} aria-label="cart" data-fly className="icon-btn-flat relative mb-1"><ShoppingCart size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-bg text-mini font-extrabold grid place-items-center">{cartCount}</span>}</button>
       </div>}
       <div ref={boxRef} className={`px-4 relative z-30 ${showPanel ? 'pt-[max(12px,env(safe-area-inset-top))]' : 'mt-3'}`}>
         <div className="relative z-10 flex items-center gap-2"><div className="field flex-1 min-w-0 flex items-center gap-2 bg-surface rounded-full pl-4 pr-1 h-12">
@@ -218,6 +233,7 @@ export default function Discover() {
       </div>
 
       <div className="flex gap-2 overflow-x-auto px-4 mt-3 py-1 hide-scroll">
+        {active ? <button onClick={openSpin} data-testid="spin-open-chip" aria-label="Spin the wheel" className="chip"><RotateCw size={14} /> Spin</button> : null}
         <Pill on={f.deals} onClick={() => flip('deals')}><Tag size={14} /> Deals</Pill>
         <Pill on={f.fast} onClick={() => flip('fast')}><Clock size={14} /> Under 30 min</Pill>
         <Pill on={f.top} onClick={() => flip('top')}>Top rated</Pill>
@@ -228,6 +244,13 @@ export default function Discover() {
       {dietOpen && <div className="flex flex-wrap gap-2 px-4 mt-2 fadein">{DIETS.map(d => <button key={d.id} aria-pressed={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])} className="chip">{s.diet.includes(d.id) && <Check size={13} />}{d.label}</button>)}</div>}
 
       {!active && <FriendsRow />}
+      {!active && poll && <PollCard poll={poll} cls="mx-4 mt-4" />}
+      {!active && (
+        <button onClick={openSpin} data-testid="spin-open" aria-label="Can't decide? Spin the wheel" className="tile mx-4 mt-4 w-[calc(100%-2rem)] !p-3 flex items-center gap-3 text-left">
+          <MiniWheel />
+          <span className="flex-1 min-w-0"><span className="block display text-t3">Can't decide?</span><span className="block text-cap text-muted truncate">Spin for a dish near you</span></span>
+          <span className="shrink-0 h-10 pl-3 pr-3.5 rounded-full bg-ink text-white text-cap font-bold inline-flex items-center gap-1.5"><RotateCw size={15} strokeWidth={2.6} />Spin</span>
+        </button>)}
 
       {!active && (
         <section className="mx-4 mt-5 relative overflow-hidden rounded-lg bg-brown text-white p-5 min-h-[168px]" data-testid="offer">
@@ -255,7 +278,7 @@ export default function Discover() {
       {active ? (
         <div className="mt-6" data-testid="results">
           <div className="px-4 mb-1 flex items-baseline justify-between gap-3" data-testid="result-count"><span className="text-cap text-muted">{C ? <b className="text-ink font-semibold">{C.title} · </b> : null}{results.length} {results.length === 1 ? 'dish' : 'dishes'}</span>{active && <button onClick={clearAll} className="btn-tertiary">Clear all</button>}</div>
-          {results.length === 0 ? <div className="text-center py-12 px-8"><div className="display text-t3">Nothing matches</div><p className="text-cap text-muted mt-1">Try fewer filters.</p><button onClick={clearAll} className="btn btn-primary mt-5">Clear filters</button></div> : (
+          {results.length === 0 ? <div className="text-center py-12 px-8"><div className="display text-t3">Nothing matches</div><p className="text-cap text-muted mt-1">Try fewer filters, or let the wheel pick.</p><div className="mt-5 flex justify-center gap-2"><button onClick={clearAll} className="btn btn-primary">Clear filters</button><button onClick={openSpin} data-testid="spin-open-empty" className="btn btn-secondary"><RotateCw size={17} /> Spin</button></div></div> : (
             <div className="stagger">{results.map(d => <DishRow key={d.id} d={d} />)}</div>)}
         </div>
       ) : (<>

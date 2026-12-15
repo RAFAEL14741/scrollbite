@@ -1,11 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCcw, Store, Bell, ChevronRight } from 'lucide-react'
+import { Check, X, MapPin, BadgeCheck, Minus, Plus, Trash2, Tag, Star, Camera, RotateCcw, Store, Bell, ChevronRight } from 'lucide-react'
 import { useApp } from './store'
 import { commentsSync, HOODS, CATEGORIES, RESTAURANTS, byId, item, DIETS, priceLines } from './api'
-import { reduced, buzz, springTo, rubber, velocity, impact } from './fx'
-import { when, Thumb } from './ui'
+import { reduced, buzz, springTo, rubber, velocity, impact, tick } from './fx'
+import { when, Thumb, Avatar } from './ui'
 import OptionsSheet from './Options'
-import { FriendSheet, PickPlaceSheet, PickFriendSheet } from './Friends'
+import { FriendSheet, PickPlaceSheet, PickFriendSheet, myFriends } from './Friends'
+import { PollSheet } from './Polls'
+import SpinSheet from './Spin'
+import { SwipeRow } from './interact'
 import { hasOpts, summary, unitPrice, keyOf, money } from './options'
 
 // iOS-style sheet: opens on a spring, follows the finger, snaps to a "medium" stop or closes by where a flick would
@@ -119,14 +122,10 @@ export default function Sheets() {
       </div>
     </Sheet>)
 
-  if (sheet.type === 'share') return (
-    <Sheet title="Share" onClose={close}>
-      <div className="text-ui text-muted mb-3">{sheet.text}</div>
-      <div className="rounded-sm bg-bg p-3 text-cap break-all select-all text-muted">{LINK()}</div>
-      <button onClick={() => { copy(LINK(), 'Link copied'); close() }} className={`mt-3 ${BTN}`}>Copy link</button>
-      <p className="text-cap text-muted mt-2 text-center">Send it to a friend so they can open ScrollBite</p>
-    </Sheet>)
+  if (sheet.type === 'share') return <ShareSheet sheet={sheet} onClose={close} copy={copy} />
 
+  if (sheet.type === 'poll') return <PollSheet placeId={sheet.placeId} onClose={close} Sheet={Sheet} />
+  if (sheet.type === 'spin') return <SpinSheet onClose={close} Sheet={Sheet} />
   if (sheet.type === 'friend') return <FriendSheet id={sheet.id} onClose={close} Sheet={Sheet} />
   if (sheet.type === 'pickplace') return <PickPlaceSheet id={sheet.id} onClose={close} Sheet={Sheet} />
   if (sheet.type === 'pickfriend') return <PickFriendSheet placeId={sheet.placeId} onClose={close} Sheet={Sheet} />
@@ -180,7 +179,7 @@ export default function Sheets() {
               </div>
               <div className="mt-2 divide-y divide-line">
                 {cs.map(c => { const it = item(pid, c.itemId), sum = summary(c.itemId, c.sel), unit = unitPrice(c.itemId, it.price, c.sel || {}); return (
-                  <div key={kOf(c)} className="flex items-center gap-3 py-3" data-testid="cart-line">
+                  <SwipeRow key={kOf(c)} cls="!rounded-none" rightLabel="Add one" onRight={() => bump(c, 1)} onLeft={() => removeWithUndo('cart', a => a.filter(x => !(x.placeId === c.placeId && kOf(x) === kOf(c))), `${it.name} removed`)}><div className="flex items-center gap-3 py-3 bg-raised" data-testid="cart-line">
                     <Thumb placeId={pid} itemId={c.itemId} cls="w-14 h-14" />
                     <button onClick={() => hasOpts(c.itemId) && setSheet({ type: 'options', placeId: pid, itemId: c.itemId, editKey: kOf(c) })} className="flex-1 min-w-0 text-left">
                       <span className="block text-ui font-bold truncate">{it.name}</span>
@@ -192,7 +191,7 @@ export default function Sheets() {
                       <b className="w-5 text-center tabular-nums">{c.qty}</b>
                       <button aria-label="more" onClick={() => bump(c, 1)} className="w-10 h-10 rounded-full grid place-items-center"><Plus size={16} /></button>
                     </div>
-                  </div>) })}
+                  </div></SwipeRow>) })}
               </div>
             </section>
             {deal && (
@@ -270,6 +269,35 @@ export default function Sheets() {
 
   if (sheet.type === 'settings') return <Sheet title="Settings" onClose={close}><Settings /></Sheet>
   return null
+}
+
+// Share: send the dish straight to a friend (simulated outbox, see store sendTo) with an emoji note, or copy the link.
+const NOTES = [['😋', 'yum'], ['🔥', 'fire'], ['👀', 'eyes'], ['get this!', 'get']]
+function ShareSheet({ sheet, onClose, copy }) {
+  const { s, sendTo } = useApp()
+  const [note, setNote] = useState(''), [sent, setSent] = useState({})
+  const fr = myFriends(s), dish = !!sheet.placeId
+  const send = p => { sendTo(p.id, { placeId: sheet.placeId, itemId: sheet.itemId, note }); setSent(o => ({ ...o, [p.id]: true })) }
+  return (
+    <Sheet title="Share" onClose={onClose}>
+      <div className="text-ui text-muted mb-3">{sheet.text}</div>
+      {dish && fr.length > 0 && <>
+        <div className="eyebrow">Send to</div>
+        <div className="mt-2 -mx-5 px-5 flex gap-3 overflow-x-auto hide-scroll" role="group" aria-label="Friends">
+          {fr.map(p => <button key={p.id} onClick={() => send(p)} aria-label={`Send to ${p.name}`} data-testid="send-friend" className="shrink-0 w-[64px] flex flex-col items-center gap-1.5">
+            <span className="relative"><Avatar name={p.name} color={p.color} cls="w-14 h-14 text-[22px]" />{sent[p.id] && <span className="react-in absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-leaf text-white grid place-items-center ring-2 ring-bg" data-testid="sent-check"><Check size={13} strokeWidth={3} /></span>}</span>
+            <span className="text-cap font-semibold truncate w-full text-center">{sent[p.id] ? 'Sent' : p.name}</span>
+          </button>)}
+        </div>
+        <div className="mt-3 flex gap-2 flex-wrap" role="group" aria-label="Add a note">
+          {NOTES.map(([n, k]) => <button key={k} onClick={() => { setNote(x => x === n ? '' : n); tick() }} aria-pressed={note === n} aria-label={`Note ${n}`} data-testid={`note-${k}`} className={`chip !h-10 !px-3.5 ${n.length < 3 ? 'text-[18px]' : ''}`}>{n}</button>)}
+        </div>
+        <div className="mt-4 border-t border-line" />
+      </>}
+      <div className="mt-3 rounded-sm bg-surface p-3 text-cap break-all select-all text-muted">{LINK()}</div>
+      <button onClick={() => { copy(LINK(), 'Link copied'); onClose() }} className={`mt-3 ${BTN}`}>Copy link</button>
+      <p className="text-cap text-muted mt-2 text-center">Anyone with the link can open ScrollBite</p>
+    </Sheet>)
 }
 
 const STAR_WORDS = ['', 'Bad', 'Not great', 'Good', 'Great', 'Loved it']

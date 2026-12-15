@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { ArrowLeft, Bookmark, Share2, Hand, Check, Plus, Clock, ThumbsUp, BadgeCheck, PenLine, Bike, MapPin, Leaf, Flame, UtensilsCrossed, Users } from 'lucide-react'
+import { ArrowLeft, Bookmark, Share2, Hand, Check, Plus, Clock, ThumbsUp, BadgeCheck, PenLine, Bike, MapPin, Leaf, Flame, UtensilsCrossed, Users, ShoppingBag, Vote } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { PEOPLE, TOP, MILES, ETA, dietOk, reviewsSync, ratingStats } from './api'
 import { openState, hoursText, priceTag } from './hours'
 import { ago, Stars, Avatar, Rating, Seg } from './ui'
 import { buzz } from './fx'
+import { QuickAdd, usePeek } from './interact'
+import { PollCard } from './Polls'
 
 export default function Restaurant({ r }) {
-  const { s, set, back, setSwipe, setSheet, toggle: flip, say, now, heroFor, rating } = useApp()
+  const { s, set, back, setSwipe, setSheet, toggle: flip, say, now, heroFor, rating, cartCount } = useApp()
   const st = openState(r.id, now)
   const cats = [...new Set(r.menu.map(m => m.cat))]
   const mine = s.picks[r.id] || []
@@ -33,8 +35,9 @@ export default function Restaurant({ r }) {
         <div className="absolute top-[max(12px,env(safe-area-inset-top))] inset-x-3 flex justify-between">
           <button onClick={back} aria-label="Back" className="icon-btn"><ArrowLeft size={21} /></button>
           <div className="flex gap-2">
+            <button onClick={() => setSheet({ type: 'cart' })} data-fly data-testid="rest-bag" aria-label={`open bag, ${cartCount} items`} className="icon-btn relative"><ShoppingBag size={19} />{cartCount > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-mini font-extrabold grid place-items-center tabular-nums">{cartCount}</span>}</button>
             <button onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from saved places' : 'Place saved') }} className="icon-btn" aria-label="save place" aria-pressed={savedPlace}><Bookmark size={20} fill={savedPlace ? '#2B1D14' : 'none'} /></button>
-            <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend` })} className="icon-btn" aria-label="share place"><Share2 size={19} /></button>
+            <button onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend`, placeId: r.id, itemId: lead.id })} className="icon-btn" aria-label="share place"><Share2 size={19} /></button>
           </div>
         </div>
       </div>
@@ -49,7 +52,8 @@ export default function Restaurant({ r }) {
           <span className="chip !h-9" aria-label={`price level ${priceTag(r.id).length} of 3`}>{priceTag(r.id)}</span>
           {ETA[r.id] && <span className="chip !h-9"><Bike size={15} aria-hidden />{ETA[r.id]} min</span>}
         </div>
-        <div className="mt-4 flex gap-2"><button onClick={() => setSwipe(true)} className="btn btn-primary flex-1 min-w-0 !px-3 whitespace-nowrap"><Hand size={19} /> Build a plate</button><button onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} className="btn btn-secondary flex-1 min-w-0 !px-3 whitespace-nowrap" data-testid="with-friend"><Users size={19} /> With a friend</button></div>
+        <button onClick={() => setSwipe(true)} className="mt-4 btn btn-primary w-full"><Hand size={19} /> Build a plate</button>
+        <div className="mt-2 flex gap-2"><button onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} className="btn btn-secondary !h-11 flex-1 min-w-0 !px-3 whitespace-nowrap" data-testid="with-friend"><Users size={18} /> With a friend</button><button onClick={() => setSheet({ type: 'poll', placeId: r.id })} className="btn btn-secondary !h-11 flex-1 min-w-0 !px-3 whitespace-nowrap" data-testid="poll-new" aria-label="Ask friends which dish to order"><Vote size={18} /> Ask friends</button></div>
         {!st.open && <div className="mt-3 rounded-md bg-surface px-4 py-3 text-cap flex gap-2.5"><Clock size={17} className="shrink-0 mt-px text-muted" /><span>Closed right now. You can still swipe the menu and pick dishes, then {r.cta === 'Book' ? 'book' : 'order'} after {st.opens}.</span></div>}
         {friends.length > 0 && (
           <div className="mt-4 flex items-center gap-3" data-testid="friends-here">
@@ -57,6 +61,7 @@ export default function Restaurant({ r }) {
             <span className="text-cap text-muted">{friends.map(f => f.name).join(', ')} go{friends.length === 1 ? 'es' : ''} here a lot</span>
           </div>)}
 
+        {s.polls.filter(x => x.placeId === r.id && !x.hidden).slice(0, 2).map(x => <PollCard key={x.id} poll={x} cls="mt-4" />)}
         <div className="sticky top-0 z-10 bg-bg -mx-4 pt-3 pb-2"><Seg tabs={[['menu', 'Menu'], ['reviews', 'Reviews'], ['info', 'Info']]} value={tab} onChange={setTab} /></div>
         <div className="mt-3 pb-28">
           {tab === 'info' && (
@@ -80,16 +85,7 @@ export default function Restaurant({ r }) {
             <section key={c} className="mb-6">
               <h3 className="display text-t3 mb-1">{c}</h3>
               <ul className="space-y-3">
-                {r.menu.filter(m => m.cat === c).map(m => { const on = mine.includes(m.id); return (
-                  <li key={m.id} className="flex items-center gap-3 p-2.5 rounded-md bg-raised card-shadow">
-                    <div className="relative w-24 h-24 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid={m.id} />{TOP[r.id] === m.id && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-accent text-white text-mini font-bold"><Flame size={11} aria-hidden />Top</span>}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-body font-semibold leading-tight line-clamp-2">{m.name}</div>
-                      <div className="text-cap text-muted truncate mt-0.5">{m.desc}</div>
-                      <div className="mt-1.5 flex items-center gap-2"><span className="display text-[20px] tabular-nums">${m.price}</span>{r.category === 'food' && dietOk(m.id, ['vegetarian']) && <Leaf size={15} className="text-muted" aria-label="vegetarian" />}</div>
-                    </div>
-                    <button onClick={() => { toggle(m.id); buzz(5) }} className={`w-11 h-11 rounded-full grid place-items-center shrink-0 ${on ? 'bg-accent text-white' : 'bg-surface text-ink'}`} aria-label={on ? `remove ${m.name}` : 'add item'} aria-pressed={on}>{on ? <Check size={19} strokeWidth={2.8} /> : <Plus size={20} />}</button>
-                  </li>) })}
+                {r.menu.filter(m => m.cat === c).map(m => <MenuRow key={m.id} r={r} m={m} />)}
               </ul>
             </section>
           ))}
@@ -108,6 +104,20 @@ export default function Restaurant({ r }) {
       )}
     </div>
   )
+}
+
+// Menu row: long-press = peek, + = straight into the bag (turns into a stepper).
+function MenuRow({ r, m }) {
+  const peek = usePeek(r.id, m.id)
+  return (
+    <li {...peek} data-testid="menu-row" className="flex items-start gap-3 p-2.5 rounded-md bg-raised card-shadow" style={{ WebkitTouchCallout: 'none' }}>
+      <div className="relative w-24 h-24 rounded-sm overflow-hidden shrink-0"><DishArt thumb iid={m.id} />{TOP[r.id] === m.id && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-accent text-white text-mini font-bold"><Flame size={11} aria-hidden />Top</span>}</div>
+      <div className="flex-1 min-w-0 self-stretch flex flex-col">
+        <div className="text-body font-semibold leading-tight line-clamp-2">{m.name}</div>
+        <div className="text-cap text-muted truncate mt-0.5">{m.desc}</div>
+        <div className="mt-auto pt-1 flex items-center gap-2"><span className="display text-[20px] tabular-nums">${m.price}</span>{r.category === 'food' && dietOk(m.id, ['vegetarian']) && <Leaf size={15} className="text-muted" aria-label="vegetarian" />}<span className="ml-auto" /><QuickAdd placeId={r.id} it={m} /></div>
+      </div>
+    </li>)
 }
 
 // Ratings breakdown + written reviews (seeded demo reviews plus yours), newest first.

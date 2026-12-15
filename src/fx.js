@@ -190,3 +190,59 @@ export function velocity(samples) {
 export function gulp() {
   try { if (reduced()) return; const c = document.querySelector('[aria-label=cart]'); if (!c) return; c.classList.remove('gulp'); void c.offsetWidth; c.classList.add('gulp') } catch { /* no-op */ }
 }
+
+// ---- small one-shot effects (WAAPI transform/opacity on a throwaway node, removed when done) ----
+// Is el the thing a finger would hit at its centre (not covered by a page/sheet, not inert)?
+const onTop = el => { try { const r = el.getBoundingClientRect(); if (!r.width || el.closest('[inert]')) return false; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (el === h || el.contains(h)) } catch { return false } }
+// A dot flies from btn to the bag icon you can see right now ([data-fly] marks bag icons), which then gulps.
+export function flyToBag(btn, color = '#D92B17') {
+  try {
+    if (reduced() || !btn) return
+    const c = [...document.querySelectorAll('[data-fly]')].reverse().find(onTop); if (!c) return
+    const b = btn.getBoundingClientRect(), t = c.getBoundingClientRect()
+    const d = document.createElement('div')
+    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:${color};pointer-events:none;will-change:transform`
+    document.body.appendChild(d)
+    const dx = t.left + t.width / 2 - (b.left + b.width / 2), dy = t.top + t.height / 2 - (b.top + b.height / 2)
+    const an = d.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 60}px) scale(1.1)`, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .4 }], { duration: 480, easing: 'cubic-bezier(.4,0,.2,1)' })
+    an.onfinish = () => { d.remove(); c.classList.remove('gulp'); void c.offsetWidth; c.classList.add('gulp') }
+  } catch { /* no-op */ }
+}
+// Big heart at a point inside box (double-tap to like). ~700ms, scale + opacity only.
+export function heartAt(box, x, y) {
+  try {
+    const r = box.getBoundingClientRect(), s = 104, d = document.createElement('div')
+    d.setAttribute('aria-hidden', 'true'); d.dataset.testid = 'double-like'
+    d.style.cssText = `position:absolute;z-index:15;left:${x - r.left - s / 2}px;top:${y - r.top - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;will-change:transform,opacity`
+    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#D92B17"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
+    box.appendChild(d)
+    const tilt = (Math.random() * 24 - 12).toFixed(1)
+    if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).onfinish = () => d.remove(); return }
+    d.animate([
+      { transform: `rotate(${tilt}deg) scale(.2)`, opacity: 0 },
+      { transform: `rotate(${tilt}deg) scale(1.15)`, opacity: 1, offset: .22 },
+      { transform: `rotate(${tilt}deg) scale(.95)`, opacity: 1, offset: .38 },
+      { transform: `rotate(${tilt}deg) scale(1)`, opacity: 1, offset: .62 },
+      { transform: `rotate(${tilt}deg) translateY(-70px) scale(1.25)`, opacity: 0 },
+    ], { duration: 720, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove()
+  } catch { /* no-op */ }
+}
+// 3-5 copies of an emoji float up from el (reaction picked). Fixed-position nodes, removed when done.
+export function floatUp(emoji, el, n = 4) {
+  try {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement('div'); d.textContent = emoji; d.setAttribute('aria-hidden', 'true'); d.dataset.float = '1'
+      const size = 26 + Math.round(Math.random() * 14)
+      d.style.cssText = `position:fixed;z-index:80;left:${cx - size / 2}px;top:${cy - size / 2}px;font-size:${size}px;line-height:1;pointer-events:none;will-change:transform,opacity`
+      document.body.appendChild(d)
+      const dx = (Math.random() - .5) * 90, rise = 260 + Math.random() * 220, rot = (Math.random() - .5) * 40
+      if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).onfinish = () => d.remove(); continue }
+      d.animate([
+        { transform: 'translate(0,0) scale(.4)', opacity: 0 },
+        { transform: `translate(${dx * .3}px,-40px) scale(1.1)`, opacity: 1, offset: .15 },
+        { transform: `translate(${dx}px,${-rise}px) scale(.9) rotate(${rot}deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 400, delay: i * 90, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => d.remove()
+    }
+  } catch { /* no-op */ }
+}

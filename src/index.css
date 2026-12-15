@@ -198,3 +198,21 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, htm
 .screen::after { content: ''; display: block; height: var(--bar2, 0px); }
 
 .chip[aria-pressed=true] { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
+
+/* ================= INTERACTIVE BUTTONS (ui-buttons) ================= */
+/* Stepper number: the new value springs in from the direction it moved. */
+@keyframes qa-up { from { transform: translateY(10px) scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes qa-down { from { transform: translateY(-10px) scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
+.qa-n { display: block; }
+.qa-up { animation: qa-up var(--dur-pop) var(--spring-pop) both; }
+.qa-down { animation: qa-down var(--dur-pop) var(--spring-pop) both; }
+/* Reaction bar: each emoji pops in on a spring, staggered by inline animation-delay. */
+@keyframes react-in { from { transform: translateY(10px) scale(.3); opacity: 0 } to { transform: none; opacity: 1 } }
+.react-in { animation: react-in var(--dur-pop) var(--spring-pop) both; }
+/* Peek: the action under the finger while sliding. */
+.peek-act[data-hot] { scale: .95; transition-duration: 80ms; }
+.btn-primary.peek-act[data-hot] { background: #B82312; }
+.btn-secondary.peek-act[data-hot] { background: var(--color-surface); }
+/* Poll result bars grow with a transform (scaleX), never width. */
+.poll-bar { transform-origin: left; transition: transform var(--dur-pop) var(--spring-pop); }
+@media (prefers-reduced-motion: reduce) { .qa-up, .qa-down, .react-in { animation: fade-only .15s ease-out both !important } }

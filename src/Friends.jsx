@@ -17,6 +17,9 @@ export const friendPicks = (p, r) => {
   if (ids.size < 2) r.menu.slice(0, 2).forEach(m => ids.add(m.id))
   return r.menu.filter(m => ids.has(m.id))
 }
+// Friends' reactions on a feed video. SIMULATED (a stable hash of friend + video) until reactions sync via Supabase.
+const RX = ['🔥', '😋', '🤤', '💯']
+export const friendReactions = (frs, fid) => frs.map(p => { let h = 7; for (const c of p.id + fid) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 4 === 3 ? null : { p, e: RX[h % 4] } }).filter(Boolean)
 // One-line status for a friend: their latest order.
 const lastLine = p => { const [pl, it, when] = p.recent[0]; const d = item(pl, it); return d ? { dish: d.name, place: byId[pl].name, when, pl, it } : null }
 
