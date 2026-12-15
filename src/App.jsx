@@ -297,7 +297,7 @@ function Shell() {
   useLayoutEffect(() => {
     const g = seg.current, u = uline.current, b = g?.querySelector('[aria-pressed=true]'); if (!b || !u) return
     const x = `${b.offsetLeft + b.offsetWidth / 2 - 12}px 0`
-    if (!u.dataset.ready) { u.style.transition = 'none'; u.style.translate = x; void u.offsetWidth; u.style.transition = ''; u.dataset.ready = '1' } else u.style.translate = x
+    if (!u.dataset.ready) { const t = u.style.transition; u.style.transition = 'none'; u.style.translate = x; void u.offsetWidth; u.style.transition = t; u.dataset.ready = '1' } else u.style.translate = x
   }, [s.feedMode, tab, s.onboarded])
   // Each tab keeps its own scroll position.
   useLayoutEffect(() => { const sc = tabRef.current?.querySelector('.screen'); if (sc) sc.scrollTop = scrolls.current[tab] || 0 }, [tab])

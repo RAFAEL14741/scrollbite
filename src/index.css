@@ -234,10 +234,10 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, htm
 .empty-in { animation: emptyin .5s var(--spring-snap) both; }
 @keyframes floatonce { 0%, 100% { transform: none } 35% { transform: translateY(-7px) rotate(-4deg) } 70% { transform: translateY(-2px) rotate(2deg) } }
 .float-once { animation: floatonce 1.4s ease-in-out .25s 1; }
-/* SPIN button breathes while it waits (the only idle loop inside a sheet). Pauses when the tab is hidden,
+/* SPIN button breathes while it waits (a halo ring inside it, so the button itself never moves under a finger) (the only idle loop inside a sheet). Pauses when the tab is hidden,
    while a page moves, and stops while pressed so the press scale reads. */
-@keyframes breathe { from { transform: none } to { transform: scale(1.04) } }
-.breathe { animation: breathe 1.3s ease-in-out infinite alternate; }
+@keyframes breathe { from { transform: none; opacity: .55 } to { transform: scale(1.06); opacity: .12 } }
+.breathe { animation: breathe 1.2s ease-in-out infinite alternate; }
 .breathe:active, html[data-hidden] .breathe, html[data-vt] .breathe { animation-play-state: paused; }
 html[data-hidden] .kenburns, html[data-hidden] .spin { animation-play-state: paused !important; }
 /* Tab bar: the whole tab does not shrink, its icon does (press), and springs back. */

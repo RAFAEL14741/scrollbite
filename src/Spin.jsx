@@ -88,7 +88,8 @@ export default function SpinSheet({ onClose, Sheet, pool }) {
           <svg viewBox="0 0 26 32" width="26" height="32"><path d="M13 31 L2 9 A12 12 0 1 1 24 9 Z" fill="#D92B17" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" /></svg>
         </span>
         <button onClick={spin} disabled={phase === 'spinning'} data-testid="spin-go" aria-label={phase === 'done' ? 'Spin again' : 'Spin the wheel'}
-          className={`absolute left-1/2 top-1/2 -ml-[42px] -mt-[42px] w-[84px] h-[84px] rounded-full bg-accent text-white display text-[19px] tracking-wide grid place-items-center ring-[5px] ring-white disabled:opacity-100 ${phase === 'idle' ? 'breathe' : ''}`}>
+          className={`absolute left-1/2 top-1/2 -ml-[42px] -mt-[42px] w-[84px] h-[84px] rounded-full bg-accent text-white display text-[19px] tracking-wide grid place-items-center ring-[5px] ring-white disabled:opacity-100`}>
+          {phase === 'idle' && <span aria-hidden data-testid="spin-halo" className="breathe absolute -inset-[11px] rounded-full border-[3px] border-accent pointer-events-none" />}
           {phase === 'spinning' ? <RotateCw size={24} className="opacity-90" /> : 'SPIN'}
         </button>
       </div>

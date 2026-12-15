@@ -59,7 +59,8 @@ const FX = { share: el => nudge(el, 3, -3), back: el => nudge(el, -4, 0), search
 export function installMotion() {
   if (typeof document === 'undefined' || document.__motion) return
   document.__motion = 1
-  const target = b => b.querySelector('svg') || b
+  // Steppers animate the button itself: their icon can be swapped (minus -> trash) by the re-render this click causes.
+  const target = b => (b.dataset.fx === 'plus' || b.dataset.fx === 'minus' ? b : b.querySelector('svg') || b)
   document.addEventListener('click', e => { const b = e.target.closest?.('[data-fx]'); if (b && b.dataset.fx !== 'trash') FX[b.dataset.fx]?.(target(b)) }, { capture: true, passive: true })
   document.addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-fx=trash]'); if (b) shake(target(b)) }, { capture: true, passive: true })
   // Idle loops pause while the tab is hidden (CSS: html[data-hidden]).
