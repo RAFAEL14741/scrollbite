@@ -1,16 +1,19 @@
+// Create.jsx — /create and /create/:placeId: post a clip (owner: check-in builder).
+// Only for places you have checked in at. Pick or record a video, tag the dish, short caption, post.
 import { useEffect, useRef, useState } from 'react'
-import { Video, Upload, X, ArrowLeft } from 'lucide-react'
-import DishArt from './DishArt'
 import { useApp } from './store'
 import { byId } from './api'
-import { Button } from './ui'
+import { Icon, Button, Chip, Thumb, PlaceIcon, PlaceName, when, possessive } from './ui'
 
-// Create.jsx — /create and /create/:placeId: post a clip (owner: check-in builder). Only for places you checked in at.
-// Ordering removed by foundation; not restyled yet.
+function Label({ children, hint }) {
+  return <div className="mt-6 mb-2.5 flex items-baseline justify-between gap-3"><h2 className="eyebrow !text-soft">{children}</h2>{hint && <span className="text-mini text-muted">{hint}</span>}</div>
+}
+
 export default function Create({ placeId: initial = null }) {
-  const { s, set, say, go, back, nav, visited } = useApp()
+  const { s, set, say, go, back, nav, visited, lastVisit } = useApp()
   const been = [...new Set(s.checkins.map(c => c.placeId))].map(id => byId[id]).filter(Boolean)
-  const [placeId, setPlace] = useState(initial && visited(initial) ? initial : null)
+  const [skip, setSkip] = useState(false) // "post from a place you have been" after landing on one you have not
+  const [placeId, setPlace] = useState(initial && visited(initial) ? initial : been.length === 1 ? been[0].id : null)
   const [itemId, setItem] = useState(null)
   const [video, setVideo] = useState(null)
   const [cap, setCap] = useState('')
@@ -18,46 +21,90 @@ export default function Create({ placeId: initial = null }) {
   useEffect(() => { vid.current = video }, [video])
   // Free the clip's memory if the user leaves without posting it.
   useEffect(() => () => { if (!posted.current && vid.current) URL.revokeObjectURL(vid.current) }, [])
+
+  const header = (
+    <div className="h-[60px] flex items-center -ml-3 shrink-0"><button onClick={back} aria-label="Back" className="w-11 h-11 grid place-items-center"><Icon.Back size={22} /></button></div>)
+
+  // Not allowed: no check-in anywhere, or the place in the link has not been checked in at.
+  const wanted = initial && byId[initial]
+  if (been.length === 0 || (wanted && !visited(initial) && !skip)) {
+    const name = wanted && !visited(initial) ? wanted.name : null
+    return (
+      <div className="min-h-full flex flex-col px-5 pb-8" data-testid="create-blocked">
+        {header}
+        <div className="flex-1 flex flex-col items-center justify-center text-center pb-16">
+          <span aria-hidden className="w-14 h-14 rounded-full bg-surface border border-hair grid place-items-center text-soft"><Icon.Scan size={26} /></span>
+          <h1 className="display text-t3 mt-4">{name ? `Check in at ${name} first` : 'Check in first'}</h1>
+          <p className="text-ui text-soft mt-2 max-w-[290px]">Clips on ScrollBite come from people who were there. Scan the code at the counter, then you can post.</p>
+          <Button className="mt-6 w-full max-w-[300px]" icon={<Icon.Scan size={20} />} onClick={() => nav('/checkin', { replace: true })}>Scan at the counter</Button>
+          {name && been.length > 0 && <Button variant="ghost" size="md" className="mt-2" onClick={() => { setSkip(true); setPlace(been.length === 1 ? been[0].id : null) }}>Post from a place you have been</Button>}
+        </div>
+      </div>)
+  }
+
   const r = placeId && byId[placeId]
   const drop = () => { if (video) URL.revokeObjectURL(video); setVideo(null) }
-  const pick = e => { const f = e.target.files?.[0]; if (f) { drop(); setVideo(URL.createObjectURL(f)) } }
-  const ready = placeId && itemId && video
-  const post = () => {
-    posted.current = true
-    const f = { id: Date.now(), placeId, itemId, by: '@you', likes: 0, video, caption: cap.trim(), verified: true }
-    set('posts', p => [f, ...p]); say('Posted to Watch'); go('watch')
+  const pick = e => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    if (!f.type.startsWith('video/')) { say('Pick a video clip'); return }
+    drop(); setVideo(URL.createObjectURL(f))
   }
-  const lbl = 'display text-t3 mt-7 mb-3 flex items-center gap-2'
-  const num = n => <span className="w-6 h-6 rounded-full bg-raised text-cap font-sans font-bold grid place-items-center">{n}</span>
+  const ready = !!(r && itemId && video)
+  const post = () => {
+    if (!ready) return
+    posted.current = true
+    set('posts', p => [{ id: Date.now(), placeId, itemId, by: '@you', likes: 0, video, caption: cap.trim(), verified: true }, ...p])
+    say(`Posted. It is on Watch and ${possessive(r.name)} page.`); go('watch')
+  }
+  const need = !video ? 'Add a clip' : !r ? 'Pick a place' : !itemId ? 'Pick the dish' : ''
+
   return (
-    <div className="px-4 pb-10">
-      <div className="pt-[max(12px,env(safe-area-inset-top))] -mx-1"><button onClick={back} aria-label="Back" className="icon-btn-flat"><ArrowLeft size={20} /></button></div>
-      <h1 className="display text-t2 mt-4">Post a clip</h1>
-      <p className="text-ui text-muted mt-1">Show what you got. You can post for places you checked in at.</p>
-      {been.length === 0 && <div className="mt-6 tile"><p className="text-ui">Check in at a place first, then post a clip from there.</p><Button className="mt-3" onClick={() => nav('/checkin')}>Check in</Button></div>}
+    <div className="min-h-full flex flex-col px-5" data-testid="create">
+      {header}
+      <h1 className="display text-t2">Post a clip</h1>
+      <p className="text-ui text-soft mt-1">Show what you had. Only people who were there can post.</p>
 
-      <h3 className={lbl}>{num(1)} Clip</h3>
-      {video ? (
-        <div className="relative rounded-md overflow-hidden bg-black"><video src={video} controls muted playsInline className="w-full max-h-72 object-contain" /><button onClick={drop} aria-label="remove video" className="absolute top-2 right-2 icon-btn"><X size={18} /></button></div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="h-24 rounded-md bg-gold text-on-gold grid place-items-center display text-[17px] cursor-pointer"><span className="inline-flex items-center gap-2"><Video size={20} /> Record</span><input type="file" accept="video/*" capture="environment" className="hidden" onChange={pick} /></label>
-          <label className="h-24 rounded-md border border-line grid place-items-center display text-[17px] cursor-pointer"><span className="inline-flex items-center gap-2"><Upload size={20} /> Upload</span><input type="file" accept="video/*" className="hidden" onChange={pick} /></label>
-        </div>
-      )}
+      <Label>Where</Label>
+      {been.length === 1 || (initial && visited(initial) && !skip)
+        ? <div className="rounded-lg bg-surface px-3.5 py-3 flex items-center gap-3">
+            <span className="w-10 h-10 rounded-md bg-raised grid place-items-center text-soft shrink-0"><PlaceIcon kind={r.icon} size={22} /></span>
+            <div className="min-w-0 flex-1"><PlaceName place={r} as="div" size="sm" className="truncate" /><div className="text-cap text-muted">Checked in {when(lastVisit(r.id))}</div></div>
+            {been.length > 1 && <Button variant="ghost" size="md" className="!px-2 shrink-0" onClick={() => { setSkip(true); setPlace(null); setItem(null) }}>Change</Button>}
+          </div>
+        : <div className="flex gap-2 overflow-x-auto hide-scroll -mx-5 px-5 py-1" role="group" aria-label="Places you checked in at">
+            {been.map(x => <Chip key={x.id} on={placeId === x.id} className="shrink-0 max-w-[75%]" onClick={() => { setPlace(x.id); setItem(null) }}><span className="truncate">{x.name}</span></Chip>)}
+          </div>}
 
-      <h3 className={lbl}>{num(2)} Where is it from?</h3>
-      <div className="flex gap-2 overflow-x-auto hide-scroll -mx-4 px-4 py-1">{been.map(x => <button key={x.id} aria-pressed={placeId === x.id} onClick={() => { setPlace(x.id); setItem(null) }} className="chip">{x.name}</button>)}</div>
+      <Label>Your clip</Label>
+      {video
+        ? <div className="relative rounded-lg overflow-hidden bg-media">
+            <video src={video} controls muted playsInline className="w-full max-h-[340px] object-contain bg-bg" />
+            <button onClick={drop} aria-label="Remove clip" className="absolute top-1.5 right-1.5 w-11 h-11 rounded-md bg-[rgb(18_17_16/.62)] grid place-items-center"><Icon.Close size={20} /></button>
+          </div>
+        : <div className="grid grid-cols-2 gap-2.5">
+            <label className="h-[92px] rounded-lg bg-gold text-on-gold flex flex-col items-center justify-center gap-1.5 text-[16px] font-extrabold cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cream">
+              <Icon.Video size={24} />Record<input type="file" accept="video/*" capture="environment" className="sr-only" onChange={pick} /></label>
+            <label className="h-[92px] rounded-lg border-[1.5px] border-line flex flex-col items-center justify-center gap-1.5 text-[16px] font-bold cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cream">
+              <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /></svg>Choose from phone<input type="file" accept="video/*" className="sr-only" onChange={pick} /></label>
+          </div>}
 
-      <h3 className={lbl}>{num(3)} Which dish?</h3>
-      {r ? <div className="grid grid-cols-3 gap-2 stagger" key={placeId}>{r.menu.map(m => <button key={m.id} onClick={() => setItem(m.id)} aria-pressed={itemId === m.id} className={`rounded-sm overflow-hidden text-left bg-raised ring-2 ${itemId === m.id ? 'ring-ink' : 'ring-transparent'}`}><div className="aspect-square"><DishArt mini iid={m.id} /></div><div className="text-cap font-semibold p-2 leading-tight">{m.name}</div></button>)}</div>
-        : <p className="text-cap text-muted">Pick a place first.</p>}
+      <Label hint={r ? undefined : 'Pick a place first'}>Which dish</Label>
+      {r
+        ? <div className="grid grid-cols-3 gap-2 stagger" key={placeId} role="group" aria-label="Dish in the clip">{r.menu.map(m => {
+            const on = itemId === m.id
+            return <button key={m.id} onClick={() => setItem(m.id)} aria-pressed={on} className={`rounded-md overflow-hidden text-left bg-surface border-[1.5px] ${on ? 'border-gold' : 'border-transparent'}`}>
+              <Thumb placeId={r.id} itemId={m.id} cls="w-full aspect-square" round="rounded-none" />
+              <div className="text-cap font-semibold px-2 py-1.5 leading-[16px] min-h-[44px]">{m.name}</div></button>
+          })}</div>
+        : <p className="text-cap text-muted">The dish list shows up once you pick where you were.</p>}
 
-      <h3 className={lbl}>{num(4)} Caption <span className="text-cap text-muted font-sans font-normal">(optional)</span></h3>
-      <input value={cap} onChange={e => setCap(e.target.value)} maxLength={80} aria-label="caption" placeholder="Why should people try this?" className="w-full rounded-md bg-surface px-4 h-12 text-ui outline-none" />
+      <Label hint={`${cap.length}/80`}>Say a little <span className="normal-case tracking-normal font-normal text-muted">(optional)</span></Label>
+      <input value={cap} onChange={e => setCap(e.target.value)} maxLength={80} aria-label="Caption" placeholder="Why should people try this?" className="field w-full rounded-md px-3.5 h-12 text-ui outline-none" />
 
-      <button disabled={!ready} onClick={post} className="mt-7 w-full btn btn-primary">Post clip</button>
-      {!ready && <p className="text-cap text-muted mt-2 text-center">Add a clip, a place and a dish to post</p>}
-    </div>
-  )
+      <div className="mt-auto pt-6 sticky bottom-0 bg-bg pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Button full disabled={!ready} onClick={post}>Post clip</Button>
+        <p className="text-cap text-muted mt-2 text-center min-h-[18px]">{need ? `${need} to post` : 'Goes on Watch and on the place page'}</p>
+      </div>
+    </div>)
 }
