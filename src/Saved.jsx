@@ -13,7 +13,7 @@ const X = ({ label, onClick, cls = '' }) => (
   <button aria-label={label} data-fx="x" onClick={onClick} className={`w-11 h-11 grid place-items-center text-muted shrink-0 ${cls}`}><Icon.Close size={18} /></button>)
 
 // One place as a card: photo, tag, name, "Pizza · 0.4 mi · Open". Also used by Pick for me.
-export function PlaceCard({ id, onOpen, onRemove, label }) {
+export function PlaceCard({ id, onOpen, onRemove }) {
   const { visited, lastVisit } = useApp()
   const ref = useRef(null), r = byId[id], been = visited(id), last = lastVisit(id)
   const inner = (

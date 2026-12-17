@@ -83,7 +83,7 @@ export default function MapScreen() {
   const empty = <Empty filtered={filtered} onClear={clear} onWider={() => setSheet({ type: 'area' })} radius={radius} />
   if (wide) return (
     <div className="h-full flex bg-bg" data-testid="map-screen">
-      <section aria-label="Places near you" className="w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
+      <section aria-label="Places near you" className="w-[300px] min-[1024px]:w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
         <div className="px-5 pt-5 shrink-0">
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 -ml-2 max-w-full flex items-center gap-1.5 px-2 rounded-md text-ui font-bold hover:bg-surface">
             <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />

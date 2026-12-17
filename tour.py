@@ -185,13 +185,13 @@ def flows():
         pg.goto(BASE + '/map'); pg.wait_for_timeout(800)
         pg.get_by_placeholder('Search places or food').fill('pizza'); pg.wait_for_timeout(500)
         step('Slice Brothers' in pg.evaluate('document.body.innerText'), 'search finds Slice'); pg.get_by_placeholder('Search places or food').fill('')
-        pg.get_by_role('button', name='Open now').click(); pg.wait_for_timeout(300); step(pg.get_by_role('button', name='Open now').get_attribute('aria-pressed') == 'true', 'filter chip on'); pg.get_by_role('button', name='Open now').click()
+        pg.get_by_role('button', name='Open now', exact=True).click(); pg.wait_for_timeout(300); step(pg.get_by_role('button', name='Open now', exact=True).get_attribute('aria-pressed') == 'true', 'filter chip on'); pg.get_by_role('button', name='Open now', exact=True).click()
         pin = pg.get_by_role('button', name=re.compile('Slice Brothers.*')).first; pin.click(); pg.wait_for_timeout(400)
         step(pg.query_selector('[data-testid=map-callout]') is not None, 'pin callout'); shot('map_callout')
         pg.get_by_role('button', name=re.compile('open the place page')).click(); pg.wait_for_timeout(800); step('/place/slice' in pg.url, 'place page ' + pg.url)
         # menu swipe -> Want to try -> Saved
         pg.get_by_role('button', name='Swipe the menu').click(); pg.wait_for_timeout(800); step('/plate' in pg.url, 'plate ' + pg.url)
-        pg.get_by_role('button', name=re.compile('Want to try')).first.click(); pg.wait_for_timeout(500)
+        pg.get_by_role('button', name=re.compile('want to try', re.I)).last.click(); pg.wait_for_timeout(500)
         pg.goto(BASE + '/saved'); pg.wait_for_timeout(600); pg.get_by_role('tab', name='Want to try').click(); pg.wait_for_timeout(400)
         step('Meat lovers' in pg.evaluate('document.body.innerText') or 'Margherita' in pg.evaluate('document.body.innerText'), 'Want to try shows in Saved'); shot('saved_want')
         # poll between two places from the place page

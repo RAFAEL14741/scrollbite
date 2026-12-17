@@ -13,7 +13,7 @@ import { useLongPress } from './interact'
 import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
-import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, ShopFront, Empty } from './ui'
+import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
 const compactQ = typeof matchMedia === 'function' ? matchMedia('(max-height: 719px)') : null
