@@ -29,3 +29,8 @@ The script crops to 9:16, scales to 540x960, keeps 3 to 6 seconds, encodes H.264
   Keep clips short: 10 clips at ~0.7 MB adds ~9 MB to the page. For many clips, host them and
   switch `src/videos.js` to URLs instead.
 - Use your own footage or clips you have the rights to. Tag them as demo content until a real place signs up.
+
+## Sample clips in this folder (Dec 17 2026)
+
+The 8 clips here are free stock video from Mixkit (mixkit.co, Mixkit Stock Video Free License), standing in until real places film their own.
+s1 44001, g1 47191, a1 32518, t1 43925, v1 45718, b1 43264, r1 4295, f1 43242.
