@@ -91,8 +91,6 @@ function Pin({ row, on, dest, isOpen, x, y, onPin, z }) {
         </svg>
         <span className="absolute left-[13px] top-[12px] flex"><PlaceIcon kind={p.icon} size={20} color={gold || visited ? 'var(--color-bg)' : 'var(--color-gold)'} sw={gold ? 2.2 : 2.4} /></span>
         {f && <span aria-hidden className="absolute -left-1 -top-[5px] w-[22px] h-[22px] rounded-full border-2 border-bg grid place-items-center text-mini font-bold text-ink" style={{ background: f.color || '#5C4E7A' }}>{f.name[0]}</span>}
-        {visited && !dest && <span aria-hidden className="absolute left-[30px] -top-1 w-[18px] h-[18px] rounded-full bg-bg border-2 border-cream grid place-items-center"><Icon.Check size={12} color="var(--color-gold)" sw={3.5} /></span>}
-        {isOpen && <span aria-hidden className="absolute left-[34px] top-[33px] w-3 h-3 rounded-full bg-neon border-2 border-bg" />}
       </span>
     </span>)
   const style = { transform: `translate3d(${x - 23}px, ${y - 47}px, 0)`, zIndex: z }

@@ -101,13 +101,18 @@ export const Seg = ({ tabs, value, onChange }) => {
 export function StatusTag({ visited, size = 'md', className = '' }) {
   if (size === 'sm') return visited
     ? <span className={`inline-flex items-center gap-[5px] h-6 pl-1.5 pr-2 rounded-sm bg-cream text-bg text-mini font-bold ${className}`}><Icon.Check size={12} />Been here</span>
-    : <span className={`inline-flex items-center gap-1.5 h-6 pl-[7px] pr-2 rounded-sm bg-bg text-ink text-mini font-bold ${className}`}><span aria-hidden className="w-[9px] h-[9px] rounded-[3px] border-2 border-gold" />New to you</span>
+    : null // cards only label the exception
   return visited
     ? <span className={`inline-flex items-center gap-1.5 h-6 pl-1.5 pr-2.5 rounded-xs bg-cream text-bg text-mini font-bold tracking-[.04em] ${className}`}><Icon.Check size={12} />BEEN HERE</span>
     : <span className={`inline-flex items-center gap-1.5 h-6 pl-[7px] pr-[9px] rounded-xs border border-[rgb(243_239_230/.55)] text-ink text-mini font-bold tracking-[.04em] ${className}`}>
         <svg aria-hidden width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="var(--color-gold)" strokeWidth="1.5"><rect x=".75" y=".75" width="10.5" height="12.5" rx="2" /><path d="M6 1v12M1 7h10" /></svg>NEW TO YOU</span>
 }
 // Neon dot + "Open until 11pm" (or "Open" when short). Closed = muted "Closed · opens 11am". Reads hours.js.
+// Cards: say nothing while a place is open, " · Closed" when it is not.
+export function ClosedNote({ placeId }) {
+  const { now } = useApp()
+  return openState(placeId, now).open ? null : <span className="text-muted"> · Closed</span>
+}
 export function OpenStatus({ placeId, short, className = '' }) {
   const { now } = useApp()
   const st = openState(placeId, now)

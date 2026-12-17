@@ -6,7 +6,7 @@ import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
 import { CLIPS } from './videos'
-import { PHOTO, placePhoto } from './photos'
+import { PHOTO } from './photos'
 import { buzz, heartAt, success, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
@@ -14,7 +14,7 @@ import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
 import { radiusText } from './MapSheets'
-import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, Empty } from './ui'
+import { Icon, Button, IconButton, OpenStatus, PlaceName, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
 const compactQ = typeof matchMedia === 'function' ? matchMedia('(max-height: 719px)') : null
@@ -60,8 +60,7 @@ function CardBody({ f, active }) {
   const down2 = e => { onDown(e); if (!e.target.closest('button,a,input')) lp.onPointerDown(e) }
   const last = been ? lastVisit(r.id) : null
   const lastDays = last ? Math.max(0, Math.round((Date.now() - last) / 864e5)) : 0
-  const likeBtn = <IconButton label={liked ? 'Unlike' : 'Like'} pressed={liked} variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
-  const shareBtn = <IconButton label="Share" variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })}><Icon.Share /></IconButton>
+  const likeBtn = <IconButton label={liked ? 'Unlike' : 'Like'} pressed={liked} variant="dark" className="border border-line" size={compact ? 44 : 52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
   const muteBtn = vsrc && !f.image && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={compact ? 44 : 52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>
   return (
     <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
@@ -74,33 +73,27 @@ function CardBody({ f, active }) {
           : <DishArt iid={it.id} active={active} />}
         <div className="absolute inset-x-0 top-0 h-[120px]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,.84) 0%, rgba(18,17,16,.76) 36%, rgba(18,17,16,.36) 68%, rgba(18,17,16,0) 100%)' }} />
         {/* the food is the point: the fade only covers the text, with an eased ramp so it has no visible edge */}
-        <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 340 : 410, background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.2) 8%, rgba(18,17,16,.58) 18%, rgba(18,17,16,.8) 29%, rgba(18,17,16,.89) 46%, rgba(18,17,16,.94) 72%, rgba(18,17,16,.95) 100%)' }} />
+        <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 270 : 300, background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.2) 8%, rgba(18,17,16,.58) 18%, rgba(18,17,16,.8) 29%, rgba(18,17,16,.89) 46%, rgba(18,17,16,.94) 72%, rgba(18,17,16,.95) 100%)' }} />
         <div aria-hidden className="absolute inset-[6px] rounded-[13px] border-[1.5px] border-gold pointer-events-none" />
       </div>
 
       {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
       <div data-over className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
-        {!compact && (
-          <div className="self-end w-[52px] flex flex-col items-center gap-3.5 mb-3.5">
-            <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="w-[52px] h-[52px] rounded-full border-2 border-gold p-0.5 bg-bg">
-              <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
-            </button>
-            {likeBtn}{shareBtn}{muteBtn}
-          </div>)}
+        {/* sharing lives on the place page and in the quick look (press and hold), so the photo stays clear */}
+        {muteBtn && <div className="self-end mb-3.5">{muteBtn}</div>}
         <div className="flex flex-col pr-1 min-w-0">
-          <div className="flex items-center gap-3 h-6 flex-wrap"><StatusTag visited={been} /><OpenStatus placeId={r.id} className="text-[13px] [&_*]:!text-soft !text-soft" /></div>
-          <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left mt-2.5 min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
-          <Signoff place={r} prefix="from " tone="cream" size={22} className="-mt-0.5 -mb-0.5" />
-          <div className="mt-2.5 text-ui font-semibold">{r.cuisine} · {MILES[r.id]} mi{r.familyRun ? ' · Family-run' : ''}</div>
-          <div className={`mt-1 text-cap font-medium text-soft ${compact && !f.caption ? 'hidden land:block' : ''}`}>In the clip: {it.name}{f.caption ? ` · ${f.caption}` : ''}</div>
-          <div className="mt-3.5 flex flex-col gap-2.5 empty:hidden">
-            {fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
-            {!been && !(compact && fr) && <DealLine place={r} className="!text-[13px]" />}
-            {been && !(compact && fr) && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
+          <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
+          <div className="mt-1 flex items-center gap-2 flex-wrap text-ui font-semibold"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-soft !text-soft" /></div>
+          {f.caption && <div className="mt-1 text-cap font-medium text-soft">{f.caption}</div>}
+          <div className="mt-3 empty:hidden">
+            {/* ONE reason to go: you know it, a friend went, or the first-visit deal */}
+            {!been && fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
+            {!been && !fr && <DealLine place={r} className="!text-[13px]" />}
+            {been && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
           </div>
           <div className="mt-[18px] flex gap-2.5">
             <Button className="flex-1 min-w-0" icon={compact ? null : <Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
-            {compact && <>{likeBtn}{shareBtn}</>}
+            {likeBtn}
             <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" className={saved ? '' : '!border-line !text-ink'} size={compact ? 44 : 52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
           </div>
         </div>

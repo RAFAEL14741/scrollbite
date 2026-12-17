@@ -3,7 +3,7 @@
 // Clips are tilted cream polaroids, like the clips row on the place page. Swipe a place or dish left to remove (Undo).
 import { useRef, useState } from 'react'
 import { useApp } from './store'
-import { Thumb, Seg, Title, Empty, StatusTag, OpenStatus, PlaceName, Button, Icon } from './ui'
+import { Thumb, Seg, Title, Empty, StatusTag, ClosedNote, PlaceName, Button, Icon } from './ui'
 import { byId, item, MILES, nearby } from './api'
 import { SwipeRow } from './interact'
 import DishArt from './DishArt'
@@ -21,9 +21,9 @@ export function PlaceCard({ id, onOpen, onRemove, onSave }) {
       <button onClick={() => onOpen(ref.current)} className="flex items-center gap-3 flex-1 min-w-0 text-left min-h-[88px]" aria-label={`${r.name}, open place`}>
         <span ref={ref} className="shrink-0"><Thumb placeId={id} cls="w-[84px] h-[84px]" round="rounded-md" /></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 flex-wrap"><StatusTag visited={been} size="sm" />{been && last && <span className="text-mini text-muted">{dateShort(last)}</span>}</span>
-          <PlaceName place={r} as="h3" size="sm" className="mt-1.5 line-clamp-2 !text-[16px] !leading-[20px]" />
-          <span className="block text-cap text-soft mt-1 truncate">{r.cuisine} · {MILES[id]} mi · <OpenStatus placeId={id} short /></span>
+          <span className="flex items-center gap-2 flex-wrap empty:hidden"><StatusTag visited={been} size="sm" />{been && last && <span className="text-mini text-muted">{dateShort(last)}</span>}</span>
+          <PlaceName place={r} as="h3" size="sm" className="mt-1 line-clamp-2 !text-[16px] !leading-[20px]" />
+          <span className="block text-cap text-soft mt-1 truncate">{r.cuisine} · {MILES[id]} mi<ClosedNote placeId={id} /></span>
         </span>
       </button>
       {onRemove && <X label={`Remove ${r.name} from saved`} onClick={onRemove} />}
@@ -72,12 +72,12 @@ export default function Saved() {
   const dishes = Object.keys(s.wantToTry).filter(p => byId[p]).flatMap(p => s.wantToTry[p].map(i => ({ placeId: p, it: item(p, i) })).filter(d => d.it))
   const places = Object.keys(s.savedPlaces).filter(k => s.savedPlaces[k] && byId[k])
   const unplace = id => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${byId[id].name} removed`)
-  // A short list gets the nearest places you have not saved or been to, so the screen is useful from day one.
-  const ideas = places.length < 4 ? nearby({ filter: 'new', checkins: s.checkins, now, radius: s.radius }).map(x => x.place.id).filter(id => !s.savedPlaces[id]).slice(0, 3) : []
+  // An almost empty list gets the nearest places you have not saved or been to, so the screen is useful from day one.
+  const ideas = places.length < 2 ? nearby({ filter: 'new', checkins: s.checkins, now, radius: s.radius }).map(x => x.place.id).filter(id => !s.savedPlaces[id]).slice(0, 3) : []
   const toMap = <Button className="mt-5" onClick={() => go('map')}>Open the map</Button>
   return (
     <div className="screen pb-10">
-      <Title sub="Places, clips and dishes you set aside">Saved</Title>
+      <Title>Saved</Title>
       <Seg tabs={[['places', 'Places'], ['clips', 'Clips'], ['dishes', 'Want to try']]} value={t} onChange={setT} />
       <div key={t} className="fade-up">
         {t === 'places' && (places.length === 0

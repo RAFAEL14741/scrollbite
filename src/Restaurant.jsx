@@ -3,7 +3,7 @@
 // friends, hours + address, sticky bar (save + check in). The owner accent only colours name, tag, sign-off,
 // shop front, deal frame and the window frame. Buttons stay gold. No ordering anywhere.
 import { useState, useRef } from 'react'
-import { Check, Plus, ThumbsUp, PenLine, Leaf, Layers, Users, Vote } from 'lucide-react'
+import { Check, Plus, ThumbsUp, PenLine, Leaf, Layers, Vote } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP, MILES, dietOk, reviewsSync, friendsWhoWent, daysAgoText } from './api'
@@ -30,6 +30,10 @@ export default function Restaurant({ r }) {
   const mine = s.posts.filter(p => p.placeId === r.id && r.menu.some(m => m.id === p.itemId)).map(p => ({ key: 'p' + p.id, itemId: p.itemId, by: p.by || 'You' }))
   const top = [...r.menu].sort((a, b) => b.picks - a.picks).map(m => ({ key: m.id, itemId: m.id }))
   const clips = [...mine, ...top.filter(t => !mine.some(m => m.itemId === t.itemId))].slice(0, 6)
+  // The page opens with the three most picked; the rest is one tap away.
+  const long = r.menu.length > 4
+  const [full, setFull] = useState(!long)
+  const short = [...r.menu].sort((a, b) => b.picks - a.picks).slice(0, 3)
   const tilts = [-4, 2.5, -1.5, 3, -2.5, 1.5]
 
   return (
@@ -51,7 +55,7 @@ export default function Restaurant({ r }) {
         </div>
         <div className="absolute inset-x-[22px] bottom-4 flex items-end justify-between gap-2">
           {r.familyRun ? <span className="h-7 px-3 rounded-sm border-2 border-cream text-[13px] font-extrabold tracking-[.06em] text-cream grid place-items-center -rotate-3" style={{ background: r.accent, fontStretch: '112%' }}>FAMILY-RUN</span> : <span />}
-          <StatusTag visited={been} />
+          {been && <StatusTag visited />}
         </div>
       </div>
 
@@ -99,7 +103,9 @@ export default function Restaurant({ r }) {
       {/* menu */}
       <div className="mx-6 mt-[22px]">
         <div className="eyebrow">{service ? 'Services' : 'On the menu'}</div>
-        {cats.map(c => (
+        {!full && <ul className="mt-2.5">{short.map(m => <MenuRow key={m.id} r={r} m={m} service={service} />)}</ul>}
+        {long && !full && <button type="button" onClick={() => setFull(true)} className="btn btn-tertiary !px-0">See the full {service ? 'list' : 'menu'}</button>}
+        {full && cats.map(c => (
           <section key={c} className="mt-2.5" aria-label={c}>
             {cats.length > 1 && <div className="text-cap font-bold text-soft pt-1">{c}</div>}
             <ul>{r.menu.filter(m => m.cat === c).map(m => <MenuRow key={m.id} r={r} m={m} service={service} />)}</ul>
@@ -108,7 +114,6 @@ export default function Restaurant({ r }) {
         {/* quiet secondary entries: swipe + plate cost, with a friend, ask friends */}
         {!service && <div className="mt-4 rounded-md border-[1.5px] border-line divide-y divide-hair">
           <QuietRow icon={<Layers size={18} />} label="Swipe the menu" hint="And see what a plate would cost" onClick={() => setPlate(true)} />
-          <QuietRow icon={<Users size={18} />} label="Swipe with a friend" onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} testid="with-friend" />
           <QuietRow icon={<Vote size={18} />} label="Ask friends where to go" onClick={() => setSheet({ type: 'poll', placeId: r.id })} />
         </div>}
       </div>
@@ -123,7 +128,6 @@ export default function Restaurant({ r }) {
 
       <div className="px-6 mt-6 flex items-center justify-between gap-3" data-testid="info-tab">
         <div className="text-[14px] leading-5 min-w-0">{r.street}, {r.hood}<br /><span className="text-muted">{hoursText(r.id)}</span></div>
-        <Button size="md" variant="outline" className="shrink-0 !border-cream" onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
       </div>
 
       </div>
@@ -172,22 +176,18 @@ function Reviews({ r }) {
   const { s, set, setSheet, ratingOf } = useApp()
   const [all, setAll] = useState(false)
   const mine = s.reviews[r.id] || []
-  const { dist, n, avg } = ratingOf(r.id)
-  const max = Math.max(...dist), day = 864e5
+  const { n, avg } = ratingOf(r.id)
+  const day = 864e5
   const items = [
     ...mine.map(x => ({ ...x, who: 'You', you: true, days: Math.max(0, Math.floor((Date.now() - x.ts) / day)), helpful: 0 })),
     ...reviewsSync(r.id),
   ].sort((a, b) => a.days - b.days)
-  const shown = all ? items : items.slice(0, 2)
+  const shown = all ? items : items.slice(0, 1)
   const vote = id => { set('helpful', o => ({ ...o, [id]: !o[id] })); buzz(5) }
   return (
     <section id="reviews" aria-labelledby="rv-h">
       <div className="flex items-center justify-between gap-3"><h3 id="rv-h" className="eyebrow">From people who checked in</h3><Button size="md" variant="outline" icon={<PenLine size={14} />} onClick={() => setSheet({ type: 'review', placeId: r.id })}>Rate</Button></div>
-      {n > 0 ? <div className="mt-3 tile flex gap-5 items-center">
-        <div className="text-center shrink-0 w-20"><div className="display text-[36px] leading-none">{avg.toFixed(1)}</div><div className="mt-1.5 flex justify-center"><Stars n={Math.round(avg)} /></div><div className="text-mini text-muted mt-1">{n} ratings</div></div>
-        <div className="flex-1 space-y-1.5" aria-label="Rating breakdown">{dist.map((c, i) => (
-          <div key={i} className="flex items-center gap-2 text-mini"><span className="w-3 text-muted tabular">{5 - i}</span><span className="flex-1 h-1.5 rounded-full bg-raised overflow-hidden"><span className="block h-full rounded-full bg-cream origin-left" style={{ transform: `scaleX(${max ? c / max : 0})` }} /></span><span className="w-8 text-right text-muted tabular">{c}</span></div>))}</div>
-      </div> : <p className="mt-3 text-[14px] text-muted">No ratings yet. Check in here and be the first.</p>}
+      {n > 0 ? <div className="mt-2 flex items-center gap-3"><span className="display text-[28px] leading-none">{avg.toFixed(1)}</span><Stars n={Math.round(avg)} /><span className="text-cap text-muted">{n} ratings</span></div> : <p className="mt-3 text-[14px] text-muted">No ratings yet. Check in here and be the first.</p>}
       <div className="mt-1 divide-y divide-hair">{shown.map(x => { const on = !!s.helpful[x.id]; return (
         <article key={x.id} className="py-3.5">
           <div className="text-ui font-semibold">{x.who}</div><div className="flex items-center gap-2 text-mini text-muted"><Stars n={x.stars} size={11} /> {ago(x.days)}</div>
@@ -195,6 +195,6 @@ function Reviews({ r }) {
           {x.photo && <img src={x.photo} alt={`Photo from ${x.who}`} className="mt-2 w-32 h-32 rounded-sm object-cover" />}
           {!x.you && <button onClick={() => vote(x.id)} aria-pressed={on} className={`mt-1 -ml-2 inline-flex items-center gap-1.5 px-2 min-h-11 text-cap font-semibold ${on ? 'text-ink' : 'text-muted'}`}><ThumbsUp size={14} fill={on ? 'currentColor' : 'none'} /> Helpful · <Roll v={x.helpful + (on ? 1 : 0)} /></button>}
         </article>) })}</div>
-      {items.length > 2 && <button type="button" onClick={() => setAll(a => !a)} aria-expanded={all} className="btn btn-tertiary !px-0">{all ? 'Show fewer' : `Show all ${items.length} reviews`}</button>}
+      {items.length > 1 && <button type="button" onClick={() => setAll(a => !a)} aria-expanded={all} className="btn btn-tertiary !px-0">{all ? 'Show fewer' : `Show all ${items.length} reviews`}</button>}
     </section>)
 }
