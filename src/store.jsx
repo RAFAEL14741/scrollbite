@@ -4,6 +4,7 @@ import { nowMins } from './hours'
 import { buzz, vt, tick, success } from './fx'
 import * as router from './router'
 
+export const RADII = [0.5, 1, 2]
 export const REACTIONS = ['🔥', '😋', '🤤', '💯']
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -31,7 +32,7 @@ function seed() {
     saved: {}, savedPlaces: { bowls: true }, liked: {}, reactions: {},
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
     comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [],
-    hood: 'Mayfair', diet: [], feedMode: 'foryou', onboarded: false, coachSeen: false, notif: false, name: '',
+    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', onboarded: false, coachSeen: false, notif: false, name: '',
   }
 }
 
@@ -58,7 +59,8 @@ function load() {
       wantToTry: Object.fromEntries(Object.entries(keepPlaces(s.wantToTry)).map(([p, ids]) => [p, arr(ids).filter(i => item(p, i))])),
       diet: arr(s.diet).filter(d => typeof d === 'string'),
       hood: typeof s.hood === 'string' ? s.hood : 'Mayfair',
-      posts: arr(s.posts).filter(p => p && item(p.placeId, p.itemId)).map(p => ({ ...p, video: null, lost: true })),
+      radius: RADII.includes(Number(s.radius)) ? Number(s.radius) : 1,
+      posts: arr(s.posts).filter(p => p && item(p.placeId, p.itemId)).map(p => ({ ...p, video: null, image: null, lost: true })),
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       savedPlaces: keepPlaces(s.savedPlaces),
@@ -67,7 +69,7 @@ function load() {
       name: str(s.name, 30), notif: !!s.notif,
       reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
       outbox: arr(s.outbox).filter(o => o && person(o.to) && byId[o.placeId]).slice(0, 30).map(o => ({ id: str(o.id, 40), to: o.to, note: str(o.note, 20), placeId: o.placeId, itemId: item(o.placeId, o.itemId) ? o.itemId : null, ts: Number(o.ts) || Date.now() })),
-      polls: arr(s.polls).filter(x => x && byId[x.placeId] && item(x.placeId, x.a) && item(x.placeId, x.b)).slice(0, 10).map(x => ({ id: str(x.id, 40), placeId: x.placeId, a: x.a, b: x.b, ts: Number(x.ts) || Date.now(), votes: obj(x.votes), hidden: !!x.hidden })),
+      polls: arr(s.polls).filter(x => x && byId[x.a] && byId[x.b] && x.a !== x.b).slice(0, 10).map(x => ({ id: str(x.id, 40), a: x.a, b: x.b, ts: Number(x.ts) || Date.now(), votes: obj(x.votes), hidden: !!x.hidden })),
     }
   } catch { return INIT }
 }
@@ -95,7 +97,7 @@ export function Provider({ children }) {
   const tref = useRef()
 
   // Uploaded clips are blob: URLs that die on reload, so they are never written to storage.
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ ...s, posts: s.posts.map(p => ({ ...p, video: null })) })) } catch { /* storage full or blocked */ } }, [s])
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ ...s, posts: s.posts.map(p => ({ ...p, video: null, image: null })) })) } catch { /* storage full or blocked */ } }, [s])
   // Open/closed labels follow the clock (and the #now=HH:MM override).
   useEffect(() => {
     const t = () => setNow(nowMins()), i = setInterval(t, 30000)
@@ -151,7 +153,7 @@ export function Provider({ children }) {
   const friendPlaces = new Set(Object.keys(byId).filter(id => friendsWhoWent(id, s.friends).length))
   const feed = shuffled(s.feedMode === 'friends' ? base.filter(f => friendPlaces.has(f.placeId)) : base, seedN)
   const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && base.length > 1 && shuffled(base, n)[0]?.id === first) n++; return n })
-  const removePost = id => setS(o => { const p = o.posts.find(x => x.id === id); if (p?.video) URL.revokeObjectURL(p.video); return { ...o, posts: o.posts.filter(x => x.id !== id) } })
+  const removePost = id => setS(o => { const p = o.posts.find(x => x.id === id); if (p?.video) URL.revokeObjectURL(p.video); if (p?.image) URL.revokeObjectURL(p.image); return { ...o, posts: o.posts.filter(x => x.id !== id) } })
 
   // ---- navigation (every route change runs a page transition, fx.js vt) ----
   const apply = p => setRoute(r => { const x = router.parse(p); return { path: p, tab: x.depth === 0 ? x.tab : r.tab } })
@@ -163,7 +165,7 @@ export function Provider({ children }) {
       const src = heroSrc.current
       if (src?.isConnected && src.dataset.heroSrc === from.placeId) hero = { name: `hero-${from.placeId}`, from: document.querySelector(`[data-hero="${from.placeId}"]`), to: src }
     }
-    const leaving = type === 'pop' && from.depth >= to.depth ? pageEl(routeRef.current.path) : null
+    const leaving = (type === 'pop' && from.depth >= to.depth) || (type === 'replace' && from.depth > 0) ? pageEl(routeRef.current.path) : null
     vt(() => { commit(); apply(p); setSheetRaw(null) }, { type, dir, hero, leaving })
   }
   useEffect(() => router.listen((p, type, dir) => run(p, type, dir, () => {})), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -203,7 +205,7 @@ export function Provider({ children }) {
   // Build-a-plate swipe for a place (who = friend id for a shared plate). setPlate(false) goes back.
   const setPlate = (on, who, placeId) => { setPlateWith(on && who ? who : null); const pid = placeId || R.placeId; if (on && pid) nav(`/place/${pid}/plate`); else if (!on) back() }
   const heroFor = id => heroDish.current[id] || TOP[id]
-  const reset = () => { s.posts.forEach(p => p.video && URL.revokeObjectURL(p.video)); setS(seed()); setSheet(null); setSeed(0); router.replace('/'); setRoute({ path: '/', tab: 'watch' }) }
+  const reset = () => { s.posts.forEach(p => { if (p.video) URL.revokeObjectURL(p.video); if (p.image) URL.revokeObjectURL(p.image) }); setS(seed()); setSheet(null); setSeed(0); router.replace('/'); setRoute({ path: '/', tab: 'watch' }) }
 
   // ---- activity / friends ----
   const markRead = ids => set('read', o => { const n = { ...o }; ids.forEach(i => { n[i] = true }); return n })
@@ -215,8 +217,8 @@ export function Provider({ children }) {
     set('outbox', o => [{ id: 'o' + Date.now(), to, note: note || '', placeId, itemId: itemId || TOP[placeId], ts: Date.now() }, ...o].slice(0, 30))
     success(); say(`Sent to ${p.name}${note ? ' ' + note : ''}`)
   }
-  // Friend polls. Friends' votes are SIMULATED (a timer per friend) until polls live in Supabase.
-  const newPoll = (placeId, a, b) => { const id = 'p' + Date.now(); setS(o => ({ ...o, polls: [{ id, placeId, a, b, ts: Date.now(), votes: {}, hidden: false }, ...o.polls].slice(0, 10) })); success(); say('Poll sent to your friends'); return id }
+  // Friend polls: a poll is between two PLACES, { a: placeId, b: placeId }. Friends' votes are SIMULATED (a timer per friend) until polls live in Supabase.
+  const newPoll = (a, b) => { const id = 'p' + Date.now(); setS(o => ({ ...o, polls: [{ id, a, b, ts: Date.now(), votes: {}, hidden: false }, ...o.polls].slice(0, 10) })); success(); say('Poll sent to your friends'); return id }
   const votePoll = (id, who, pick) => setS(o => ({ ...o, polls: o.polls.map(x => x.id === id ? { ...x, votes: { ...x.votes, [who]: pick } } : x) }))
   const patchPoll = (id, patch) => setS(o => ({ ...o, polls: o.polls.map(x => x.id === id ? { ...x, ...patch } : x) }))
   const pollTimers = useRef({})

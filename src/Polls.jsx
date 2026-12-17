@@ -1,33 +1,20 @@
 // Polls.jsx — "Where should we go?" (owner: you builder). You pick two places, friends vote, the winner leads to Go there.
-//   setSheet({ type: 'poll', placeId? })   make a poll (placeId = first place, optional).   <PollCard poll={...} /> shows one.
+//   setSheet({ type: 'poll', placeId? })   make a poll (placeId = place A, pre-picked, optional).   <PollCard poll={...} /> shows one.
 // Friends' votes are SIMULATED (store.jsx gives each followed friend a timer, 1-3s) until polls live in Supabase.
-//
-// STORE LIMIT (see requests/you.md): the store only keeps a poll if `a` and `b` are menu items of `placeId`, so two
-// different places cannot be stored directly. Until the store takes `{ a: placeId, b: placeId }`, the second place is
-// packed into the item pair (a, b) of the first place, and unpacked by `pollPlaces`. Everything else reads `pollPlaces`.
+// A poll is stored as { a: placeId, b: placeId }.
+
 import { useEffect, useRef, useState } from 'react'
 import { Swap, Roll } from './motion'
 import { useApp } from './store'
 import { Avatar, Sheet, Button, Icon, Thumb, PlaceName } from './ui'
-import { byId, RESTAURANTS, MILES, nearby } from './api'
+import { byId, MILES, nearby } from './api'
 import { myFriends } from './Friends'
 import { tick } from './fx'
 
 export const voters = s => myFriends(s).slice(0, 3)
 
-const others = id => RESTAURANTS.filter(r => r.id !== id)
-// Two place ids -> [placeId, a, b] for the store.
-const packPoll = (idA, idB) => {
-  const A = byId[idA], n = A.menu.length, k = others(idA).findIndex(r => r.id === idB)
-  return [idA, A.menu[Math.floor(k / n)].id, A.menu[k % n].id]
-}
-// A stored poll -> [placeA, placeB] (places), or null for an old or broken poll.
-export const pollPlaces = poll => {
-  const A = byId[poll.placeId]; if (!A) return null
-  const n = A.menu.length, ia = A.menu.findIndex(m => m.id === poll.a), ib = A.menu.findIndex(m => m.id === poll.b)
-  const B = others(A.id)[ia * n + ib]
-  return ia < 0 || ib < 0 || !B ? null : [A, B]
-}
+// A stored poll { a: placeId, b: placeId } -> [placeA, placeB], or null when a place no longer exists.
+export const pollPlaces = poll => (byId[poll.a] && byId[poll.b] ? [byId[poll.a], byId[poll.b]] : null)
 
 function PollSheet({ sheet, onClose }) {
   const { s, newPoll } = useApp()
@@ -37,7 +24,7 @@ function PollSheet({ sheet, onClose }) {
   const toggle = id => { tick(); setPick(p => p.includes(id) ? p.filter(x => x !== id) : p.length >= 2 ? [p[1], id] : [...p, id]) }
   const [st, setSt] = useState(''), tm = useRef([])
   useEffect(() => () => tm.current.forEach(clearTimeout), [])
-  const post = () => { if (pick.length < 2 || st) return; setSt('posting'); tm.current.push(setTimeout(() => setSt('done'), 300), setTimeout(() => { newPoll(...packPoll(pick[0], pick[1])); onClose() }, 620)) }
+  const post = () => { if (pick.length < 2 || st) return; setSt('posting'); tm.current.push(setTimeout(() => setSt('done'), 300), setTimeout(() => { newPoll(pick[0], pick[1]); onClose() }, 620)) }
   return (
     <Sheet title="Where should we go?" onClose={onClose}>
       <p className="text-ui text-soft">Pick two places. {fr.length ? `${fr.map(p => p.name).join(' and ')} vote${fr.length > 1 ? '' : 's'}, and the winner is where you go.` : 'Follow friends first so they can vote.'}</p>

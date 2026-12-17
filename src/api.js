@@ -133,14 +133,14 @@ const hay = r => (r.name + ' ' + r.cuisine + ' ' + r.street + ' ' + r.hood + ' '
 // Every typed word must start a word in the text ("sal" finds salmon, not "pretzels al").
 export const matches = (text, q) => { const ws = text.toLowerCase().split(/[^a-z0-9$&]+/); return words(q).every(w => ws.some(x => x.startsWith(w))) }
 // filter: null | 'new' | 'friends' | 'open' (or an array of them, all must hold).
-// ctx: checkins (yours), friends ({id:true}), now (minutes, default the clock).
-export function nearby({ filter = null, query = '', checkins = [], friends = null, now = nowMins() } = {}) {
+// radius: miles (the store's 0.5 / 1 / 2, one value for Watch, Map and Settings). ctx: checkins (yours), friends ({id:true}), now (minutes, default the clock).
+export function nearby({ filter = null, query = '', checkins = [], friends = null, now = nowMins(), radius = Infinity } = {}) {
   const fs = [].concat(filter || [])
   const been = new Set(checkins.map(c => c.placeId))
   return RESTAURANTS.map(r => ({
     place: r, miles: MILES[r.id], visited: been.has(r.id),
     friends: friendsWhoWent(r.id, friends || undefined), open: openState(r.id, now).open,
-  })).filter(x => (!query.trim() || matches(hay(x.place), query))
+  })).filter(x => x.miles <= radius && (!query.trim() || matches(hay(x.place), query))
     && (!fs.includes('new') || !x.visited) && (!fs.includes('friends') || x.friends.length > 0) && (!fs.includes('open') || x.open))
     .sort((a, b) => a.miles - b.miles)
 }

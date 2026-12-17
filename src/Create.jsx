@@ -1,5 +1,5 @@
 // Create.jsx — /create and /create/:placeId: post a clip (owner: check-in builder).
-// Only for places you have checked in at. Pick or record a video, tag the dish, short caption, post.
+// Only for places you have checked in at. Pick or record a video or a photo, tag the dish, short caption, post.
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import { byId } from './api'
@@ -15,10 +15,10 @@ export default function Create({ placeId: initial = null }) {
   const [skip, setSkip] = useState(false) // "post from a place you have been" after landing on one you have not
   const [placeId, setPlace] = useState(initial && visited(initial) ? initial : been.length === 1 ? been[0].id : null)
   const [itemId, setItem] = useState(null)
-  const [video, setVideo] = useState(null)
+  const [media, setMedia] = useState(null) // { url, kind: 'video' | 'image' }
   const [cap, setCap] = useState('')
   const posted = useRef(false), vid = useRef(null)
-  useEffect(() => { vid.current = video }, [video])
+  useEffect(() => { vid.current = media?.url || null }, [media])
   // Free the clip's memory if the user leaves without posting it.
   useEffect(() => () => { if (!posted.current && vid.current) URL.revokeObjectURL(vid.current) }, [])
 
@@ -43,21 +43,22 @@ export default function Create({ placeId: initial = null }) {
   }
 
   const r = placeId && byId[placeId]
-  const drop = () => { if (video) URL.revokeObjectURL(video); setVideo(null) }
+  const drop = () => { if (media) URL.revokeObjectURL(media.url); setMedia(null) }
   const pick = e => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
-    if (!f.type.startsWith('video/')) { say('Pick a video clip'); return }
-    drop(); setVideo(URL.createObjectURL(f))
+    const kind = f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : null
+    if (!kind) { say('Pick a video or a photo'); return }
+    drop(); setMedia({ url: URL.createObjectURL(f), kind })
   }
-  const ready = !!(r && itemId && video)
+  const ready = !!(r && itemId && media)
   const post = () => {
     if (!ready) return
     posted.current = true
-    set('posts', p => [{ id: Date.now(), placeId, itemId, by: '@you', likes: 0, video, caption: cap.trim(), verified: true }, ...p])
+    set('posts', p => [{ id: Date.now(), placeId, itemId, by: '@you', likes: 0, video: media.kind === 'video' ? media.url : null, image: media.kind === 'image' ? media.url : null, caption: cap.trim(), verified: true }, ...p])
     say(`Posted. It is on Watch and ${possessive(r.name)} page.`); go('watch')
   }
-  const need = !video ? 'Add a clip' : !r ? 'Pick a place' : !itemId ? 'Pick the dish' : ''
+  const need = !media ? 'Add a clip or photo' : !r ? 'Pick a place' : !itemId ? 'Pick the dish' : ''
 
   return (
     <div className="min-h-full flex flex-col px-5" data-testid="create">
@@ -76,17 +77,19 @@ export default function Create({ placeId: initial = null }) {
             {been.map(x => <Chip key={x.id} on={placeId === x.id} className="shrink-0 max-w-[75%]" onClick={() => { setPlace(x.id); setItem(null) }}><span className="truncate">{x.name}</span></Chip>)}
           </div>}
 
-      <Label>Your clip</Label>
-      {video
+      <Label>Your clip or photo</Label>
+      {media
         ? <div className="relative rounded-lg overflow-hidden bg-media">
-            <video src={video} controls muted playsInline className="w-full max-h-[340px] object-contain bg-bg" />
-            <button onClick={drop} aria-label="Remove clip" className="absolute top-1.5 right-1.5 w-11 h-11 rounded-md bg-[rgb(18_17_16/.62)] grid place-items-center"><Icon.Close size={20} /></button>
+            {media.kind === 'video'
+              ? <video src={media.url} controls muted playsInline className="w-full max-h-[340px] object-contain bg-bg" />
+              : <img src={media.url} alt="Your photo" className="w-full max-h-[340px] object-contain bg-bg" />}
+            <button onClick={drop} aria-label="Remove clip or photo" className="absolute top-1.5 right-1.5 w-11 h-11 rounded-md bg-[rgb(18_17_16/.62)] grid place-items-center"><Icon.Close size={20} /></button>
           </div>
         : <div className="grid grid-cols-2 gap-2.5">
             <label className="h-[92px] rounded-lg bg-gold text-on-gold flex flex-col items-center justify-center gap-1.5 text-[16px] font-extrabold cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cream">
-              <Icon.Video size={24} />Record<input type="file" accept="video/*" capture="environment" className="sr-only" onChange={pick} /></label>
+              <Icon.Video size={24} />Record<input type="file" accept="video/*,image/*" capture="environment" className="sr-only" onChange={pick} /></label>
             <label className="h-[92px] rounded-lg border-[1.5px] border-line flex flex-col items-center justify-center gap-1.5 text-[16px] font-bold cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cream">
-              <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /></svg>Choose from phone<input type="file" accept="video/*" className="sr-only" onChange={pick} /></label>
+              <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /></svg>Choose from phone<input type="file" accept="video/*,image/*" className="sr-only" onChange={pick} /></label>
           </div>}
 
       <Label hint={r ? undefined : 'Pick a place first'}>Which dish</Label>

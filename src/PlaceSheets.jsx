@@ -1,13 +1,11 @@
 // PlaceSheets.jsx — sheets opened from the place page (owner: place builder).
 //   setSheet({ type: 'review', placeId, stars? })   rate + review (only after a check-in there)
-//   setSheet({ type: 'hours', placeId })            address, hours, Directions
 import { useState } from 'react'
 import { Star, Camera, X } from 'lucide-react'
 import { useApp } from './store'
-import { byId, MILES, item } from './api'
-import { hoursText } from './hours'
+import { byId, item } from './api'
 import { buzz } from './fx'
-import { Sheet, Button, OpenStatus, Icon } from './ui'
+import { Sheet, Button, Icon } from './ui'
 import DishArt from './DishArt'
 
 const STAR_WORDS = ['', 'Bad', 'Not great', 'Good', 'Great', 'Loved it']
@@ -52,18 +50,6 @@ function ReviewSheet({ sheet, onClose }) {
     </Sheet>)
 }
 
-function HoursSheet({ sheet, onClose }) {
-  const { nav } = useApp()
-  const r = byId[sheet.placeId]
-  return (
-    <Sheet title={r.name} onClose={onClose}>
-      <div className="text-ui">{r.street}, {r.hood} · {MILES[r.id]} mi</div>
-      <div className="text-ui text-soft mt-1">{hoursText(r.id)}</div>
-      <OpenStatus placeId={r.id} className="mt-2 text-ui" />
-      <Button full className="mt-4" onClick={() => { onClose(); nav(`/go/${r.id}`) }}>Go there</Button>
-    </Sheet>)
-}
-
 // A clip from the place page, closer up. Still a photo until real video exists. Information only.
 function ClipSheet({ sheet, onClose }) {
   const { wants, toggleWant, say } = useApp()
@@ -79,4 +65,4 @@ function ClipSheet({ sheet, onClose }) {
     </Sheet>)
 }
 
-export const PLACE_SHEETS = { review: ReviewSheet, hours: HoursSheet, clip: ClipSheet }
+export const PLACE_SHEETS = { review: ReviewSheet, clip: ClipSheet }

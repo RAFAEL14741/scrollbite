@@ -216,8 +216,7 @@ export function CheckedIn({ place: p }) {
       <div className={`h-[60px] flex items-center shrink-0 ${short ? 'absolute left-2 top-0 z-10' : 'self-start -ml-3'}`}><button onClick={() => go('watch')} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={22} /></button></div>
       <div className={`relative ${short ? 'mt-3' : ''}`}>
         <div aria-hidden className="ci-glow absolute -inset-x-12 -inset-y-6 pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(243,239,230,.09), rgba(243,239,230,0))' }} />
-        {/* Drawn at 290 and scaled here: ShopFront's own entrance animation would otherwise drop its scale. */}
-        <div className="relative" style={{ width: 290 * k, height: 302 * k }}><div style={{ width: 290, transform: `scale(${k})`, transformOrigin: '0 0' }}><ShopFront place={p} lit animate width={290} /></div></div>
+        <ShopFront place={p} lit animate width={Math.round(290 * k)} />
       </div>
       <div className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-soft fade-up" style={delay(d[0])}><span aria-hidden className="w-[18px] h-[18px] rounded-full bg-gold grid place-items-center text-on-gold"><Icon.Check size={12} /></span>You&#8217;re checked in</div>
       <div className="mt-2.5 max-w-full fade-up" style={delay(d[0] + 40)}><PlaceName place={p} size="md" className={`text-center [overflow-wrap:anywhere] ${nameSize(p.name)}`} /></div>

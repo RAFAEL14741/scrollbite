@@ -59,12 +59,14 @@ function CardBody({ f, active }) {
   const lastDays = last ? Math.max(0, Math.round((Date.now() - last) / 864e5)) : 0
   const likeBtn = <IconButton label={liked ? 'Unlike' : 'Like'} pressed={liked} variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
   const shareBtn = <IconButton label="Share" variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })}><Icon.Share /></IconButton>
-  const muteBtn = vsrc && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={compact ? 44 : 52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>
+  const muteBtn = vsrc && !f.image && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={compact ? 44 : 52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>
   return (
     <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
       {/* the clip, framed as a shop window */}
       <div ref={media} data-media className="absolute left-2 right-2 top-2 bottom-1 rounded-[18px] overflow-hidden bg-media">
-        {vsrc
+        {f.image
+          ? <img src={f.image} alt={`Photo of ${it.name}`} className="absolute inset-0 w-full h-full object-cover" />
+          : vsrc
           ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
         <div className="absolute inset-x-0 top-0 h-[130px] scrim-top" />
@@ -123,7 +125,7 @@ export default function Feed() {
     return () => io.disconnect()
   }, [key])
   const mode = s.feedMode || 'foryou'
-  const miles = s.radius || 1
+  const miles = s.radius
   // A different list starts at the top (the old scroll position would land on a random card).
   useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode])
   const hasFriends = Object.values(s.friends).some(Boolean)

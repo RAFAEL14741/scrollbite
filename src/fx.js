@@ -105,7 +105,7 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   const id = ++seq, red = reduced(), W = document.querySelector('[data-tab]')?.offsetWidth || innerWidth
   // Before the change: copy the page that leaves (pop) and measure the shared photo's start.
   let ghost = null
-  if (type === 'pop' && leaving?.isConnected) {
+  if ((type === 'pop' || type === 'replace') && leaving?.isConnected) {
     ghost = cloneOut(leaving); const st = leaving.scrollTop
     leaving.parentNode.insertBefore(ghost, leaving.nextSibling); ghost.scrollTop = st
   }
@@ -115,13 +115,19 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   html.dataset.nav = type; html.dataset.vt = '1'
   // Measure the shared photo's end BEFORE any page animation starts (getBoundingClientRect includes transforms).
   const heroTo = heroFrom && A ? (typeof hero.to === 'function' ? hero.to() : hero.to) : null, B = heroTo?.isConnected ? heroTo.getBoundingClientRect() : null
+  // replace (scanner -> Checked in): fade through Window Black, so the page underneath never flashes.
+  let cover = null
+  if (type === 'replace' && ghost) {
+    const tp = pagesNow().pop()
+    if (tp) { cover = document.createElement('div'); cover.setAttribute('aria-hidden', 'true'); Object.assign(cover.style, { position: 'absolute', inset: '0', zIndex: '29', background: '#121110', pointerEvents: 'none' }); tp.parentNode.insertBefore(cover, tp) }
+  }
   const anims = [], ease = smooth()
   const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
   const pages = pagesNow(), top = pages[pages.length - 1], under = pages.length > 1 ? [pages[pages.length - 2]] : baseLayers()
   const back = [{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-0.3 * W}px,0,0)`, opacity: 0.85 }]
   if (type === 'tab' || type === 'replace' || red) {
     const el = type === 'tab' ? document.querySelector('[data-tab]') : type === 'push' || type === 'replace' ? top : null
-    if (el) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }, 'fade-in')
+    if (el) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: cover ? 180 : 150, delay: cover ? 90 : 0, fill: 'backwards', easing: 'ease-out' }, 'fade-in')
     if (ghost) run(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }, 'fade-out')
   } else if (type === 'push') {
     run(top, [{ transform: 'translate3d(100%,0,0)' }, { transform: 'none' }], {}, 'page-in')
@@ -134,7 +140,7 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   if (B) morph(heroFrom, A, heroTo, B, type === 'pop').forEach(a => anims.push(a))
   live = anims
   log({ nav: type, dir: html.dataset.dir, anims: anims.map(a => a.id + (a.id.startsWith('hero') && hero ? '|' + hero.name : '')) })
-  const end = () => { ghost?.remove(); if (id === seq) { delete html.dataset.nav; delete html.dataset.vt } }
+  const end = () => { ghost?.remove(); cover?.remove(); if (id === seq) { delete html.dataset.nav; delete html.dataset.vt } }
   if (!anims.length) { end(); return }
   Promise.all(anims.map(a => a.finished.catch(() => {}))).then(end)
 }

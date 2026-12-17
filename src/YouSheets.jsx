@@ -7,6 +7,7 @@ import { Bell } from 'lucide-react'
 import { useApp } from './store'
 import { HOODS, DIETS } from './api'
 import { buzz } from './fx'
+import { RADII } from './MapSheets'
 import { Sheet, Button, Chip, useCopy, CopyBtn } from './ui'
 
 const Label = ({ children, cls = 'mt-6' }) => <div className={`eyebrow mb-2 ${cls}`}>{children}</div>
@@ -27,7 +28,9 @@ function Settings() {
     <input value={s.name} onChange={e => set('name', e.target.value.slice(0, 30))} maxLength={30} aria-label="display name" placeholder="Your name" className="field w-full rounded-md px-4 h-12 font-semibold outline-none" />
     <Label>Area</Label>
     <div className="flex flex-wrap gap-2">{HOODS.map(h => <Chip key={h} on={s.hood === h} onClick={() => set('hood', h)}>{h}</Chip>)}</div>
-    <p className="text-cap text-muted mt-2">Places within a mile of the area you pick.</p>
+    <Label>How far</Label>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="How far">{RADII.map(([r, l]) => <Chip key={r} on={s.radius === r} onClick={() => set('radius', r)}>{l}</Chip>)}</div>
+    <p className="text-cap text-muted mt-2">Places within this distance of the area you pick.</p>
     <Label>Food you avoid</Label>
     <div className="flex flex-wrap gap-2">{DIETS.map(d => { const on = s.diet.includes(d.id); return <Chip key={d.id} on={on} onClick={() => set('diet', a => on ? a.filter(x => x !== d.id) : [...a, d.id])}>{d.label}</Chip> })}</div>
     <Label>Notifications</Label>

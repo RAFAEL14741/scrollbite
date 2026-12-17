@@ -146,13 +146,13 @@ export function DealTicket({ place, variant = 'offer', endsAt, className = '' })
   const fv = place.firstVisit; if (!fv) return null
   const photo = THUMB[fv.itemId] || PHOTO[fv.itemId]
   if (variant === 'offer') return (
-    <div className={`relative h-[84px] rounded-lg bg-surface flex items-center gap-3.5 pl-3.5 pr-[18px] ${className}`}>
+    <div className={`relative min-h-[84px] rounded-lg bg-surface flex items-center gap-3.5 py-3.5 pl-3.5 pr-[18px] ${className}`}>
       <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px]" style={{ borderColor: place.accent }} />
-      <span aria-hidden className="absolute -left-[9px] top-[33px] w-[18px] h-[18px] rounded-full bg-bg" /><span aria-hidden className="absolute -right-[9px] top-[33px] w-[18px] h-[18px] rounded-full bg-bg" />
+      <span aria-hidden className="absolute -left-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" /><span aria-hidden className="absolute -right-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" />
       <img src={photo} alt={item(place.id, fv.itemId)?.name || ''} className="relative w-14 h-14 rounded-sm object-cover shrink-0" />
       <div className="relative flex-1 min-w-0">
         <div className="eyebrow !tracking-[.12em]" style={{ color: place.accentText }}>First-visit deal</div>
-        <div className="mt-[3px] text-[15px] leading-5 font-bold">{fv.text}</div>
+        <div className="mt-[3px] text-[15px] leading-5 font-bold [text-wrap:balance] break-words">{fv.text}</div>
         <div className="mt-0.5 text-mini text-muted">Yours when you check in here</div>
       </div>
     </div>)
@@ -161,7 +161,7 @@ export function DealTicket({ place, variant = 'offer', endsAt, className = '' })
       <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px] border-gold" />
       <div className="relative flex gap-3.5 items-center">
         <img src={photo} alt={item(place.id, fv.itemId)?.name || ''} className="w-16 h-16 rounded-sm object-cover shrink-0" />
-        <div className="min-w-0"><div className="eyebrow !text-gold !font-extrabold !tracking-[.14em]">First-visit deal</div><div className="mt-1 text-[18px] leading-[23px] font-bold">{fv.text}</div></div>
+        <div className="min-w-0"><div className="eyebrow !text-gold !font-extrabold !tracking-[.14em]">First-visit deal</div><div className="mt-1 text-[18px] leading-[23px] font-bold [text-wrap:balance] break-words">{fv.text}</div></div>
       </div>
       <div className="relative mt-3.5 border-t-[1.5px] border-dashed border-line h-[50px] flex items-center gap-2.5">
         {left > 0 ? <>
@@ -176,15 +176,31 @@ export function DealTicket({ place, variant = 'offer', endsAt, className = '' })
 // The drawn shop window: striped awning, name on an arc, "PIZZA · FRANKFORD AVE", hero photo in a circle, all in the
 // place's own accent. lit = the inside glows cream (after check-in); unlit = dark glass (place page "Our story" slot).
 // animate = play the light-up (the ONE big moment: use it on the Checked-in screen only). width = drawn width in px.
+// Sign text: one arc for short names, otherwise two straight lines (first words only when even that is too long).
+// Never smaller than 13px, so a long name stays readable.
+function signLines(name) {
+  const CH = 18, words = name.split(/\s+/), lines = []
+  let cur = ''
+  for (const w of words) { if (!cur) cur = w; else if ((cur + ' ' + w).length <= CH) cur += ' ' + w; else { lines.push(cur); cur = w } }
+  if (cur) lines.push(cur)
+  if (lines.length > 2) { const two = lines.slice(0, 2); two[1] = two[1].replace(/[\s&,.\u2019']+$/, '') + '\u2026'; return two }
+  return lines
+}
 export function ShopFront({ place, lit = true, animate = false, width = 290, photo, className = '' }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const k = width / 290, a = place.accent, dark = shade(a, -0.33)
-  const name = place.name.toUpperCase(), fs = Math.min(21, Math.round(21 * 14 / Math.max(14, name.length)))
+  const name = place.name.toUpperCase(), arc = name.length <= 16
+  const fs = Math.min(21, Math.round(21 * 14 / Math.max(14, name.length)))
+  const lines = arc ? null : signLines(name)
+  const lfs = lines ? Math.max(13, Math.min(19, Math.floor((236 / Math.max(...lines.map(l => l.length)) - 1.5) / 0.78))) : 0
   const src = photo || placePhoto(place.id)
   const inside = lit ? '#F3EFE6' : '#1B1A18'
+  const ink = lit ? a : place.accentText
   return (
     <div className={className} style={{ width, height: Math.round(302 * k) }} role="img" aria-label={`${place.name} shop window`}>
-      <div className={animate ? 'win-in' : ''} style={{ width: 290, transform: `scale(${k})`, transformOrigin: '0 0' }}>
+      {/* scale lives on its own element: the entrance animation (win-in) runs on the child and keeps the scale */}
+      <div style={{ width: 290, transform: `scale(${k})`, transformOrigin: '0 0' }}>
+      <div className={animate ? 'win-in' : ''}>
         <svg aria-hidden width="290" height="50" viewBox="0 0 290 50" style={{ display: 'block' }}>
           <rect x="0" y="0" width="290" height="8" rx="3" fill={dark} />
           {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${i * 29} 6H${i * 29 + 29}V34A14.5 14.5 0 0 1 ${i * 29} 34Z`} fill={i % 2 ? '#F3EFE6' : a} />)}
@@ -193,8 +209,11 @@ export function ShopFront({ place, lit = true, animate = false, width = 290, pho
           {lit && <div aria-hidden className={animate ? 'light-rise' : ''} style={{ position: 'absolute', inset: 0, background: inside }} />}
           <div className={animate ? 'win-inside' : ''} style={{ position: 'relative', height: '100%' }}>
             <svg width="268" height="78" viewBox="0 0 268 78" style={{ display: 'block', margin: '6px auto 0' }} aria-hidden>
-              <path id={`arc${uid}`} d="M18 70 Q134 6 250 70" fill="none" />
-              <text fontFamily="Archivo, system-ui, sans-serif" fontSize={fs} fontWeight="800" letterSpacing="1.5" fill={lit ? a : place.accentText} style={{ fontStretch: '125%' }}><textPath href={`#arc${uid}`} startOffset="50%" textAnchor="middle">{name}</textPath></text>
+              {arc ? <>
+                <path id={`arc${uid}`} d="M18 70 Q134 6 250 70" fill="none" />
+                <text fontFamily="Archivo, system-ui, sans-serif" fontSize={fs} fontWeight="800" letterSpacing="1.5" fill={ink} style={{ fontStretch: '125%' }}><textPath href={`#arc${uid}`} startOffset="50%" textAnchor="middle">{name}</textPath></text>
+              </> : lines.map((l, i) => (
+                <text key={i} x="134" y={lines.length === 1 ? 46 : 36 + i * Math.round(lfs * 1.2)} textAnchor="middle" fontFamily="Archivo, system-ui, sans-serif" fontSize={lfs} fontWeight="800" letterSpacing="1" fill={ink} style={{ fontStretch: '125%' }}>{l}</text>))}
             </svg>
             <div style={{ marginTop: -6, textAlign: 'center', fontSize: 14, fontWeight: 700, letterSpacing: '.16em', color: lit ? '#55524C' : '#9C978D' }}>{place.cuisine.toUpperCase()} · {place.street.toUpperCase()}</div>
             <img src={src} alt="" style={{ display: 'block', margin: '12px auto 0', width: 116, height: 116, borderRadius: 58, objectFit: 'cover', border: `4px solid ${a}` }} />
@@ -202,6 +221,7 @@ export function ShopFront({ place, lit = true, animate = false, width = 290, pho
           <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 104, borderTop: `1.5px solid ${hexA(a, 0.35)}` }} />
         </div>
         <div aria-hidden style={{ margin: '0 -4px', height: 8, borderRadius: 3, background: '#2A2826' }} />
+      </div>
       </div>
     </div>)
 }

@@ -1,13 +1,13 @@
 // MapScreen.jsx — the Map tab (owner: map builder), the C-Map screen.
 // A full-bleed drawn street map with pins, a header (area picker + search), filter chips floating on the map, and a
 // "Near you" sheet that drags between peek / half / full. Search and the chips really filter the pins AND the list.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import { nearby, MILES } from './api'
 import { placePhoto } from './photos'
 import ShopMap from './ShopMap'
 import { PlaceList } from './Discover'
-import { radiusOf, radiusText } from './MapSheets'
+import { radiusText } from './MapSheets'
 import { Icon, Chip, StatusTag, OpenStatus } from './ui'
 
 const HEADER = 124, FREE_TOP = 184, TRANS = 'transform 300ms cubic-bezier(.32,.72,0,1)'
@@ -33,9 +33,8 @@ export default function MapScreen() {
     m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect()
   }, [])
 
-  const radius = radiusOf(s)
-  const all = nearby({ filter, query: q, checkins: s.checkins, friends: s.friends, now })
-  const rows = useMemo(() => all.filter(r => r.miles <= radius), [all.map(r => r.place.id + r.visited + r.open + r.friends.length).join(','), radius]) // eslint-disable-line react-hooks/exhaustive-deps
+  const radius = s.radius
+  const rows = nearby({ filter, query: q, checkins: s.checkins, friends: s.friends, now, radius })
   const selId = rows.some(r => r.place.id === sel) ? sel : null
   const flip = f => setFilter(x => x.includes(f) ? x.filter(y => y !== f) : [...x, f])
   const filtered = !!q.trim() || filter.length > 0

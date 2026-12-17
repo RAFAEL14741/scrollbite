@@ -80,7 +80,7 @@ export default function Restaurant({ r }) {
             <li key={c.key} className="snap-start">
               <button type="button" aria-label={`Clip: ${m.name}`} onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: m.id, by: c.by })} className="block w-[104px] rounded-xs bg-cream px-1 pt-1 text-left" style={{ transform: `rotate(${tilts[k % tilts.length]}deg)` }}>
                 <span className="block w-[96px] h-[84px] rounded-[3px] overflow-hidden"><DishArt mini iid={m.id} /></span>
-                <span className="h-[26px] flex items-center gap-1 text-[12px] font-bold text-bg min-w-0"><svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill={r.accent} className="shrink-0"><path d="M7 4v16l13-8z" /></svg><span className="truncate">{m.name}</span></span>
+                <span className="min-h-[34px] py-1 flex items-start gap-1 text-[12px] leading-[14px] font-bold text-bg min-w-0"><svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill={r.accent} className="shrink-0 mt-[2px]"><path d="M7 4v16l13-8z" /></svg><span className="line-clamp-2 min-w-0">{m.name}</span></span>
               </button>
             </li>) })}
         </ul>
@@ -105,10 +105,10 @@ export default function Restaurant({ r }) {
         {!service && <div className="mt-4 rounded-md border-[1.5px] border-line divide-y divide-hair">
           <QuietRow icon={<Layers size={18} />} label="Swipe the menu" hint="And see what a plate would cost" onClick={() => setPlate(true)} />
           <QuietRow icon={<Users size={18} />} label="Swipe with a friend" onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} testid="with-friend" />
-          <QuietRow icon={<Vote size={18} />} label="Ask friends what to get" onClick={() => setSheet({ type: 'poll', placeId: r.id })} />
+          <QuietRow icon={<Vote size={18} />} label="Ask friends where to go" onClick={() => setSheet({ type: 'poll', placeId: r.id })} />
         </div>}
       </div>
-      {s.polls.filter(x => x.placeId === r.id && !x.hidden).slice(0, 2).map(x => <PollCard key={x.id} poll={x} cls="mx-4 mt-4" />)}
+      {s.polls.filter(x => (x.a === r.id || x.b === r.id) && !x.hidden).slice(0, 2).map(x => <PollCard key={x.id} poll={x} cls="mx-4 mt-4" />)}
 
       <div className="px-6 mt-7"><Reviews r={r} /></div>
 
@@ -126,7 +126,7 @@ export default function Restaurant({ r }) {
         <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
         {today
           ? <Button className="flex-1 !text-[15px]" variant="outline" disabled icon={<Icon.Check size={22} />}>Checked in today</Button>
-          : <Button className="flex-1 !text-[15px] min-[360px]:!text-[16px]" icon={<Icon.Scan size={22} />} onClick={() => nav('/checkin')}>Check in: scan at the counter</Button>}
+          : <Button className="flex-1 min-w-0 !text-[15px] min-[360px]:!text-[16px] max-[359px]:!text-[13px] max-[359px]:!px-3 max-[359px]:!gap-2 max-[359px]:!whitespace-normal max-[359px]:leading-[16px]" icon={<Icon.Scan size={22} />} onClick={() => nav('/checkin')}>Check in: scan at the counter</Button>}
       </div>
     </div>)
 }

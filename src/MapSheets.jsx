@@ -3,10 +3,11 @@
 //   setSheet({ type: 'filters' })   area + distance + diet filters
 import { useApp } from './store'
 import { HOODS, DIETS } from './api'
+import { RADII as VALID } from './store'
 import { Sheet, Button, Chip } from './ui'
 
-export const RADII = [[0.5, 'Half a mile'], [1, 'A mile'], [2, '2 miles']]
-export const radiusOf = s => (RADII.some(r => r[0] === s.radius) ? s.radius : 1)
+const LABEL = { 0.5: 'Half a mile', 1: 'A mile', 2: '2 miles' }
+export const RADII = VALID.map(r => [r, LABEL[r]])
 export const radiusText = r => (r === 0.5 ? 'within half a mile' : r === 1 ? 'within a mile' : `within ${r} miles`)
 
 function Distance() {
@@ -15,7 +16,7 @@ function Distance() {
     <>
       <div className="eyebrow mt-5 mb-2">How far</div>
       <div className="flex gap-2 flex-wrap" role="group" aria-label="How far">
-        {RADII.map(([r, l]) => <Chip key={r} on={radiusOf(s) === r} onClick={() => set('radius', r)}>{l}</Chip>)}
+        {RADII.map(([r, l]) => <Chip key={r} on={s.radius === r} onClick={() => set('radius', r)}>{l}</Chip>)}
       </div>
     </>)
 }

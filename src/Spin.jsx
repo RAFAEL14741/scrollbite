@@ -5,14 +5,14 @@ import { useApp } from './store'
 import { nearby, MILES } from './api'
 import { Sheet, Button, StatusTag, OpenStatus, Thumb, PlaceName, DealLine, Icon } from './ui'
 
-export function pickOrder(checkins, friends) {
-  const all = nearby({ checkins, friends })
+export function pickOrder(checkins, friends, radius) {
+  const all = nearby({ checkins, friends, radius })
   return [...all.filter(x => !x.visited && x.open), ...all.filter(x => !x.visited && !x.open), ...all.filter(x => x.visited)]
 }
 
 function PickSheet({ onClose }) {
   const { s, nav, openPlace } = useApp()
-  const [list] = useState(() => pickOrder(s.checkins, s.friends))
+  const [list] = useState(() => pickOrder(s.checkins, s.friends, s.radius))
   const [i, setI] = useState(0)
   if (!list.length) return <Sheet title="Pick for me" onClose={onClose}><p className="text-ui text-soft">No places near you yet. Try another area in Settings.</p></Sheet>
   const x = list[i % list.length], p = x.place
