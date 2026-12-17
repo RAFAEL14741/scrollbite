@@ -33,6 +33,13 @@ export function parse(p = '/') {
 }
 const canon = p => { const x = parse(p); return x.page === 'place' ? `/place/${x.placeId}` : x.page === 'plate' ? `/place/${x.placeId}/plate` : (p || '/').replace(/\/+$/, '') || '/' }
 
+const ROOTS = new Set([...TABS, 'place', 'r', 'go', 'checkin', 'counter', 'create'])
+function findBase({ hostname, pathname }) {
+  const b = import.meta.env.BASE_URL || '/'
+  if (!b.startsWith('.')) return b.replace(/\/$/, '') // an absolute vite `base` such as /scrollbite/
+  const first = pathname.split('/')[1] || ''
+  return /\.github\.io$/.test(hostname) && first && !ROOTS.has(first) && !/\.html?$/.test(first) ? '/' + first : ''
+}
 let mode = 'memory', base = '', stack = ['/'], idx = 0, listener = null, pending = null, started = false, layer = false
 const layerBacks = [] // newest first wins
 const url = p => base + p + location.search + location.hash
@@ -51,9 +58,14 @@ export function start() {
   try {
     const { protocol, pathname } = location
     if (!/^https?:$/.test(protocol) || /\.html?$/.test(pathname)) throw new Error('no url mode')
-    // Only the configured base (vite `base`) is a prefix. Anything after it is a route (unknown = NotFound page).
-    base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
-    path = canon(pathname.startsWith(base) ? pathname.slice(base.length) || '/' : '/')
+    // Prefix = hosting folder, "" at a domain root. The single-file build uses a relative base ('./'), which means
+    // "no fixed prefix": then GitHub Pages project sites (user.github.io/scrollbite/) are detected at run time.
+    base = findBase(location)
+    // 404.html sends deep links here as ?sb=/place/slice (GitHub Pages has no SPA fallback): restore the real path.
+    const redirected = new URLSearchParams(location.search).get('sb')
+    let pn = pathname
+    if (redirected && redirected.startsWith('/')) { pn = base + redirected.split(/[?#]/)[0]; const rest = redirected.slice(redirected.split(/[?#]/)[0].length); history.replaceState(null, '', pn + rest + location.hash) }
+    path = canon(pn.startsWith(base) ? pn.slice(base.length) || '/' : '/')
     history.replaceState({ sb: '/', i: 0 }, '', url('/'))
     mode = 'url'
   } catch {
