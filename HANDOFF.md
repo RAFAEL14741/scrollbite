@@ -33,8 +33,12 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Short phones open the Map with one-line "Near you" cards (phones turned sideways still open it low).
 - Tablet map: filters fit one row, long place names wrap.
 
+- Motion (filmed frame by frame): tabs no longer dip to black; opening and closing a place is one photo move (no sideways slide, no see-through double image, text appears once); sheets arrive full.
+- Watch: the dark fade only covers the text, short screens show fewer lines. Every text on the 8 clips is 4.7:1 or better.
+- Place page: Go there is the main button, Check in is next to it. Onboarding is 2 screens. Changing the neighborhood changes distances, feed order and the map dot.
+
 ## KNOWN GAPS
-- Changing the neighborhood does not move you: distances are always from one fixed point in Mayfair (HOME in src/meta.js). Needs real location.
+- Each neighborhood is one sample spot (HOMES in src/meta.js), not the phone's real location.
 - Place page has no side panel at 768-1023 (one wide column); Watch side panel shows from 1024.
 - scripts/perf is older measuring tooling, not updated.
 - Not tested on a real phone.

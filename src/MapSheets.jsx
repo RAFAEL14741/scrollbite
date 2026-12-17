@@ -25,7 +25,7 @@ function AreaSheet({ onClose }) {
   const { s, set, say } = useApp()
   return (
     <Sheet title="Where are you?" onClose={onClose}>
-      <p className="text-ui text-soft mb-3">Places near this neighborhood show first. Sample places are all in Northeast Philly.</p>
+      <p className="text-ui text-soft mb-3">The feed, the map and every distance start from here.</p>
       <div className="eyebrow mb-2">Neighborhood</div>
       <div className="flex flex-wrap gap-2">
         {HOODS.map(h => <Chip key={h} on={s.hood === h} onClick={() => { set('hood', h); say(`Showing ${h}`) }}>{h}</Chip>)}

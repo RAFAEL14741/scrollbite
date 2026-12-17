@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { feedSeed as FEED, byId, item, dietOk, ratingStats, TOP, PEOPLE, person, MILES, checkIn as apiCheckIn, DEAL_MS, friendsWhoWent } from './api'
+import { feedSeed as FEED, HOODS, byId, item, dietOk, ratingStats, TOP, PEOPLE, person, MILES, setHood, checkIn as apiCheckIn, DEAL_MS, friendsWhoWent } from './api'
 import { nowMins } from './hours'
 import { buzz, vt, tick, success } from './fx'
 import * as router from './router'
@@ -58,7 +58,7 @@ function load() {
       deals: Object.fromEntries(Object.entries(keepPlaces(s.deals)).filter(([, d]) => d && Number(d.startedAt)).map(([k, d]) => [k, { startedAt: Number(d.startedAt) }])),
       wantToTry: Object.fromEntries(Object.entries(keepPlaces(s.wantToTry)).map(([p, ids]) => [p, arr(ids).filter(i => item(p, i))])),
       diet: arr(s.diet).filter(d => typeof d === 'string'),
-      hood: typeof s.hood === 'string' ? s.hood : 'Mayfair',
+      hood: HOODS.includes(s.hood) ? s.hood : 'Mayfair',
       radius: RADII.includes(Number(s.radius)) ? Number(s.radius) : 1,
       posts: arr(s.posts).filter(p => p && item(p.placeId, p.itemId)).map(p => ({ ...p, video: null, image: null, lost: true })),
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
@@ -84,6 +84,7 @@ function shuffled(list, seedN) {
 
 export function Provider({ children }) {
   const [s, setS] = useState(load)
+  setHood(s.hood)
   const [toast, setToast] = useState(null)
   const [sheet, setSheetRaw] = useState(null)
   // Route lives in the URL (router.js). tab = the tab under any pushed page.

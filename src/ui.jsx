@@ -286,7 +286,6 @@ export function Sheet({ title, onClose, children, label }) {
   }
   useLayoutEffect(() => {
     draw(OFF()); glide(0); document.documentElement.dataset.sheet = '1'
-    ;[...(box.current?.children || [])].slice(1, 5).forEach((el, i) => run(el, [{ translate: '0 12px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, delay: 100 + i * 40, easing: EASE.out, fill: 'backwards', id: 'sheet-row' }))
     return () => { delete document.documentElement.dataset.sheet }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

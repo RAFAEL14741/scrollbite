@@ -30,6 +30,13 @@ export const HEALTHY = new Set(['t1', 't2', 't3', 'a1', 'a2', 'a4', 'a6', 'b2'])
 
 // Where "you" are in the sample (a Mayfair rowhome). The real app uses the phone's location.
 export const HOME = { lat: 40.0362, lng: -75.0465, label: 'Mayfair' }
+// One sample spot per neighborhood, so changing the area moves you on the map and changes every distance.
+const HOMES = {
+  Mayfair: HOME,
+  Tacony: { lat: 40.0262, lng: -75.0392, label: 'Tacony' }, Holmesburg: { lat: 40.0421, lng: -75.0318, label: 'Holmesburg' },
+  Rhawnhurst: { lat: 40.0437, lng: -75.0528, label: 'Rhawnhurst' }, Lawncrest: { lat: 40.0262, lng: -75.0592, label: 'Lawncrest' },
+}
+export const homeOf = hood => HOMES[hood] || HOME
 // Straight-line miles between two { lat, lng } points.
 export function milesBetween(a, b) {
   const R = 3958.8, rad = x => (x * Math.PI) / 180
@@ -37,8 +44,15 @@ export function milesBetween(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
   return 2 * R * Math.asin(Math.sqrt(h))
 }
-// Distance from HOME to each place, rounded to 0.1 mi. ONE source for every "0.4 mi" on screen.
-export const MILES = Object.fromEntries(RESTAURANTS.map(r => [r.id, Math.max(0.1, Math.round(milesBetween(HOME, r) * 10) / 10)]))
+// Distance from your spot to each place, rounded to 0.1 mi. ONE source for every "0.4 mi" on screen.
+export const MILES = {}
+let at = null
+// Called by the store on every render: refills MILES in place when the neighborhood changes (a no-op otherwise).
+export function setHood(hood) {
+  const h = homeOf(hood); if (h === at) return
+  at = h; RESTAURANTS.forEach(r => { MILES[r.id] = Math.max(0.1, Math.round(milesBetween(h, r) * 10) / 10) })
+}
+setHood('Mayfair')
 
 export const CUISINES = [
   { id: 'all', label: 'All', iid: null },

@@ -79,22 +79,27 @@ function morph(fromEl, A, toEl, B, pop) {
   outer.setAttribute('aria-hidden', 'true')
   const la = ghostLayer(fromEl, A.width, A.height), lb = ghostLayer(toEl, B.width, B.height)
   outer.append(la, lb); document.body.appendChild(outer)
-  toEl.style.visibility = 'hidden'
+  const show = toEl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1, offset: 0.64 }, { opacity: 1 }], { duration: DUR, id: 'hero-show' })
   const N = 24, w = (2 * Math.PI) / 0.4, o = [], ka = [], kb = []
   for (let i = 0; i <= N; i++) {
     const t = (i / N) * (DUR / 1000), p = i === N ? 1 : 1 - Math.exp(-w * t) * (1 + w * t) // critically damped spring
     const x = A.left + (B.left - A.left) * p, y = A.top + (B.top - A.top) * p, ww = A.width + (B.width - A.width) * p, hh = A.height + (B.height - A.height) * p
     const ox = ww / B.width, oy = hh / B.height
-    o.push({ transform: `translate(${x - B.left}px,${y - B.top}px) scale(${ox},${oy})` })
+    // The ghost melts away over the real screen at the end, so text and buttons under it never snap in.
+    o.push({ transform: `translate(${x - B.left}px,${y - B.top}px) scale(${ox},${oy})`, opacity: i / N < 0.66 ? 1 : 1 - (i / N - 0.66) / 0.34 })
     const inner = (nw, nh) => { const k = Math.max(ww / nw, hh / nh); return `translate(${(ww - k * nw) / 2 / ox}px,${(hh - k * nh) / 2 / oy}px) scale(${k / ox},${k / oy})` }
     const f = i / N
-    ka.push({ transform: inner(A.width, A.height), opacity: pop ? (f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3) : Math.max(0, 1 - f / 0.5) })
-    kb.push({ transform: inner(B.width, B.height), opacity: pop ? (f < 0.6 ? 0 : (f - 0.6) / 0.4) : Math.min(1, f / 0.35) })
+    // The old photo stays solid underneath while the new one fades in on top: two half-clear photos would show the page through.
+    ka.push({ transform: inner(A.width, A.height) })
+    kb.push({ transform: inner(B.width, B.height), opacity: pop ? Math.min(1, Math.max(0, (f - 0.35) / 0.3)) : Math.min(1, f / 0.35) })
   }
-  const opt = { duration: DUR, easing: 'linear' }
+  const opt = { duration: DUR, easing: 'linear', fill: 'forwards' } // forwards: never one frame of the ghost snapping back before it is removed
   const a1 = outer.animate(o, { ...opt, id: 'hero-morph' }), a2 = la.animate(ka, { ...opt, id: pop ? 'hero-fade-out-late' : 'hero-fade-out' }), a3 = lb.animate(kb, { ...opt, id: pop ? 'hero-fade-in-late' : 'hero-fade-in-early' })
-  a1.finished.catch(() => {}).finally(() => { outer.remove(); toEl.style.visibility = '' })
-  return [a1, a2, a3]
+  a1.finished.catch(() => {}).finally(() => { outer.remove() })
+  // Text that sits over the photo it lands on (a feed card) waits for it, so it appears once instead of show, hide, show.
+  const over = pop && toEl.parentElement?.querySelector('[data-over]')
+  const late = over ? [over.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: DUR, id: 'hero-text' })] : []
+  return [a1, a2, a3, show, ...late]
 }
 
 export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null } = {}) {
@@ -109,7 +114,8 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
     ghost = cloneOut(leaving); const st = leaving.scrollTop
     leaving.parentNode.insertBefore(ghost, leaving.nextSibling); ghost.scrollTop = st
   }
-  const heroFrom = !red && hero?.from?.isConnected ? hero.from : null, A = heroFrom?.getBoundingClientRect()
+  const seen = el => { const r = el.getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 20 }
+  const heroFrom = !red && hero?.from?.isConnected && seen(hero.from) ? hero.from : null, A = heroFrom?.getBoundingClientRect()
   if (heroFrom && ghost) { const h = ghost.querySelector('[data-hero-ghost]'); if (h) h.style.visibility = 'hidden' }
   flushSync(update)
   html.dataset.nav = type; html.dataset.vt = '1'
@@ -125,7 +131,17 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
   const pages = pagesNow(), top = pages[pages.length - 1], under = pages.length > 1 ? [pages[pages.length - 2]] : baseLayers()
   const back = [{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-0.3 * W}px,0,0)`, opacity: 0.85 }]
-  if (type === 'tab' || type === 'replace' || red) {
+  if (type === 'tab' && !red) {
+    // Tabs swap at once (no dip to black): the new screen only settles a few px from the side it lives on.
+    run(document.querySelector('[data-tab]'), [{ transform: `translate3d(${dir * 18}px,0,0)`, opacity: 0.6 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 260 }, 'tab-in')
+  } else if (B && (type === 'push' || type === 'pop')) {
+    // With a shared photo the photo IS the transition: the page rises and fades in around it, it does not also slide sideways.
+    const page = type === 'push' ? top : ghost, dim = type === 'push' ? under : pages.length ? [top] : baseLayers()
+    const a = [{ opacity: 0, transform: 'translate3d(0,26px,0)' }, { opacity: 1, offset: 0.45 }, { opacity: 1, transform: 'none' }]
+    const b = [{ opacity: 1, transform: 'none' }, { opacity: 0, offset: 0.4 }, { opacity: 0, transform: 'translate3d(0,26px,0)' }]
+    if (page) run(page, type === 'push' ? a : b, type === 'pop' ? { fill: 'forwards' } : {}, type === 'push' ? 'page-rise' : 'page-fall')
+    dim.forEach(el => run(el, type === 'push' ? [{ opacity: 1 }, { opacity: 0.15, offset: 0.3 }, { opacity: 0.15 }] : [{ opacity: 0.15 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], {}, 'page-dim'))
+  } else if (type === 'tab' || type === 'replace' || red) {
     const el = type === 'tab' ? document.querySelector('[data-tab]') : type === 'push' || type === 'replace' ? top : null
     if (el) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: cover ? 180 : 150, delay: cover ? 90 : 0, fill: 'backwards', easing: 'ease-out' }, 'fade-in')
     if (ghost) run(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }, 'fade-out')

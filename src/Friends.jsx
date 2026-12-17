@@ -90,7 +90,7 @@ function PickFriendSheet({ sheet, onClose }) {
 export function PersonRow({ p, right, sub }) {
   const { setSheet } = useApp()
   return (
-    <li className="flex items-center gap-1 pl-4 pr-3">
+    <li className="flex items-center gap-1 px-5">
       <button onClick={() => setSheet({ type: 'friend', id: p.id })} className="flex items-center gap-3 flex-1 min-w-0 min-h-[60px] text-left" aria-label={`${p.name}, open page`}>
         <Avatar name={p.name} color={p.color} size={44} />
         <span className="flex-1 min-w-0"><span className="block text-ui font-semibold truncate">{p.name}</span><span className="block text-cap text-muted truncate">{sub || `Goes to ${byId[p.most.placeId].name}`}</span></span>
@@ -109,11 +109,11 @@ export function Requests() {
   return (
     <section className="mt-5" data-testid="requests">
       <Section title="Asking to follow you" />
-      <ul className="mt-2 mx-4 rounded-lg bg-surface py-1 divide-y divide-hair">{list.map(id => { const p = person(id); return (
+      <ul className="mt-2 mx-5 rounded-lg bg-surface py-1 divide-y divide-hair">{list.map(id => { const p = person(id); return (
         <li key={id} className="flex items-center gap-2 pl-3 pr-2 min-h-[64px]">
           <Avatar name={p.name} color={p.color} size={44} />
           <span className="flex-1 min-w-0 pl-1"><span className="block text-ui font-semibold truncate">{p.name}</span><span className="block text-cap text-muted truncate">@{p.handle}</span></span>
-          <Button size="md" onClick={() => decide(id, true)} aria-label={`accept ${p.name}`}>Accept</Button>
+          <Button size="md" variant="outline" className="shrink-0 max-[359px]:!px-2.5" onClick={() => decide(id, true)} aria-label={`accept ${p.name}`}>Accept</Button>
           <button onClick={() => decide(id, false)} className="w-11 h-11 grid place-items-center text-muted" aria-label={`decline ${p.name}`}><Icon.Close size={17} /></button>
         </li>) })}</ul>
     </section>)
@@ -128,7 +128,7 @@ export function FindPeople() {
   const add = p => { addFriend(p.id); set('reqs', o => (o[p.id] ? o : { ...o, [p.id]: 'accepted' })); buzz(6); say(`You follow ${p.name} now`) }
   return (
     <div data-testid="find-people">
-      <div className="field mx-4 flex items-center gap-2.5 h-12 rounded-md px-3.5">
+      <div className="field mx-5 flex items-center gap-2.5 h-12 rounded-md px-3.5">
         <Icon.Search size={19} color="var(--color-muted)" />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find people by name" aria-label="find people by name" className="flex-1 min-w-0 h-12 bg-transparent outline-none text-ui" autoCapitalize="none" autoCorrect="off" />
         {q && <button onClick={() => setQ('')} aria-label="clear people search" className="w-11 h-11 -mr-3 grid place-items-center text-muted"><Icon.Close size={16} /></button>}
@@ -136,7 +136,7 @@ export function FindPeople() {
       {list.length === 0 && <p className="px-5 mt-3 text-cap text-muted">{q.trim() ? `No one goes by "${q.trim()}". Try a first name.` : 'You follow everyone nearby so far.'}</p>}
       <ul className="mt-1" key={q.trim()}>{list.map(p => { const f = !!s.friends[p.id]; return (
         <PersonRow key={p.id} p={p} right={<Button size="md" variant="outline" disabled={f} onClick={() => add(p)} aria-label={f ? `${p.name} followed` : `follow ${p.name}`} className="shrink-0">{f ? <><Icon.Check size={14} />Following</> : 'Follow'}</Button>} />) })}</ul>
-      <button onClick={() => setSheet({ type: 'invite' })} className="mx-4 mt-1 btn-tertiary inline-flex items-center gap-1.5"><Icon.Share size={15} /> Invite someone with a link</button>
+      <button onClick={() => setSheet({ type: 'invite' })} className="mx-5 !px-0 mt-1 btn-tertiary inline-flex items-center gap-1.5"><Icon.Share size={15} /> Invite someone with a link</button>
     </div>)
 }
 

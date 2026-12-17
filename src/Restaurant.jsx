@@ -34,9 +34,9 @@ export default function Restaurant({ r }) {
 
   return (
     <div className="min-h-full">
-      {/* the window frame, painted in the owner's colour; stays put while the page scrolls */}
-      <div aria-hidden className="sticky top-0 h-0 z-20 pointer-events-none wide:hidden">
-        <div className="frame-open absolute inset-x-1.5 top-1.5 rounded-[16px] border-[1.5px]" style={{ borderColor: r.accent, height: 'calc(100dvh - 108px)' }} />
+      {/* the window frame, painted in the owner's colour: it frames the photo and fades out before the text */}
+      <div aria-hidden className="relative h-0 z-20 pointer-events-none wide:hidden">
+        <div className="frame-open absolute inset-x-1.5 top-1.5 rounded-[16px] border-[1.5px]" style={{ borderColor: r.accent, height: 300, WebkitMaskImage: 'linear-gradient(#000 130px, transparent 290px)', maskImage: 'linear-gradient(#000 130px, transparent 290px)' }} />
       </div>
 
       <div className="max-w-[640px] min-[1024px]:max-w-[1160px] land:max-w-none mx-auto wide:px-6 land:px-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:gap-x-14 min-[1024px]:items-start land:grid land:grid-cols-2 land:gap-x-6 land:items-start">
@@ -130,10 +130,10 @@ export default function Restaurant({ r }) {
       </div>
 
       <div className="sticky bottom-0 inset-x-0 z-30 mt-8 px-5 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-hair flex gap-2.5 wide:justify-center">
-        <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
-        {today
-          ? <Button className="flex-1 wide:flex-none wide:w-[420px] !text-[15px]" variant="outline" disabled icon={<Icon.Check size={22} />}>Checked in today</Button>
-          : <Button className="flex-1 wide:flex-none wide:w-[420px] min-w-0 !text-[15px] min-[360px]:!text-[16px] max-[359px]:!text-[13px] max-[359px]:!px-3 max-[359px]:!gap-2 max-[359px]:!whitespace-normal max-[359px]:leading-[16px]" icon={<Icon.Scan size={22} />} onClick={() => nav('/checkin')}>Check in: scan at the counter</Button>}
+        <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" className={savedPlace ? '' : '!border-line !text-ink'} size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
+        {/* you read this page at home, so going there is the main action; checking in is for when you stand at the counter */}
+        <Button variant="outline" className="shrink-0 !px-3.5 !text-[15px] max-[359px]:!px-2.5 max-[359px]:!text-[14px]" disabled={today} icon={today ? <Icon.Check size={20} /> : <Icon.Scan size={20} className="max-[359px]:hidden" />} aria-label={today ? 'Checked in today' : 'Check in: scan at the counter'} onClick={() => nav('/checkin')}>{today ? 'Checked in' : 'Check in'}</Button>
+        <Button className="flex-1 wide:flex-none wide:w-[320px] min-w-0" icon={<Icon.Go size={20} className="shrink-0 max-[359px]:hidden" />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
       </div>
     </div>)
 }

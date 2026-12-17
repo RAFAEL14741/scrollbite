@@ -154,7 +154,7 @@ export default function ShopMap({ pins = [], user = HOME, routeTo = null, routeM
   }, [visRect, userW, route, pins])
 
   // Fit when the set of pins / the route changes (animated after the first), or on resize while the user has not touched the map.
-  const idsKey = pins.map(x => x.place.id).join(',') + '|' + (routeTo || '') + routeMode
+  const idsKey = pins.map(x => x.place.id).join(',') + '|' + (routeTo || '') + routeMode + (user.label || '')
   const fitRef = useRef(fitView); fitRef.current = fitView
   useLayoutEffect(() => {
     if (!size.w) return
@@ -316,7 +316,7 @@ export default function ShopMap({ pins = [], user = HOME, routeTo = null, routeM
   useLayoutEffect(() => { if (callOn && callRef.current) setCallW(callRef.current.offsetWidth) }, [callOn, selected, now])
   const callLeft = selRow ? clamp(selRow.xy[0] - callW / 2, 8, Math.max(8, size.w - 8 - callW)) : 0
 
-  const hood = HOME.label
+  const hood = user.label || HOME.label
   const ready = size.w > 0
   return (
     <div ref={box} className={`relative isolate overflow-hidden bg-[#171615] outline-offset-[-3px] ${className}`} style={{ touchAction: 'none', ...style }} data-testid="shop-map"

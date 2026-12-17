@@ -72,13 +72,14 @@ function CardBody({ f, active }) {
           : vsrc
           ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
-        <div className="absolute inset-x-0 top-0 h-[130px] scrim-top" />
-        <div className="absolute inset-x-0 bottom-0 h-[520px] max-h-[70%] land:hidden" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.78) 26%, rgba(18,17,16,.9) 48%, rgba(18,17,16,.94) 100%)' }} />
+        <div className="absolute inset-x-0 top-0 h-[120px]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,.84) 0%, rgba(18,17,16,.76) 36%, rgba(18,17,16,.36) 68%, rgba(18,17,16,0) 100%)' }} />
+        {/* the food is the point: the fade only covers the text, with an eased ramp so it has no visible edge */}
+        <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 340 : 410, background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.2) 8%, rgba(18,17,16,.58) 18%, rgba(18,17,16,.8) 29%, rgba(18,17,16,.89) 46%, rgba(18,17,16,.94) 72%, rgba(18,17,16,.95) 100%)' }} />
         <div aria-hidden className="absolute inset-[6px] rounded-[13px] border-[1.5px] border-gold pointer-events-none" />
       </div>
 
       {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
-      <div className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
+      <div data-over className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
         {!compact && (
           <div className="self-end w-[52px] flex flex-col items-center gap-3.5 mb-3.5">
             <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="w-[52px] h-[52px] rounded-full border-2 border-gold p-0.5 bg-bg">
@@ -87,20 +88,20 @@ function CardBody({ f, active }) {
             {likeBtn}{shareBtn}{muteBtn}
           </div>)}
         <div className="flex flex-col pr-1 min-w-0">
-          <div className="flex items-center gap-3 h-6 flex-wrap"><StatusTag visited={been} /><OpenStatus placeId={r.id} className="text-[13px]" /></div>
+          <div className="flex items-center gap-3 h-6 flex-wrap"><StatusTag visited={been} /><OpenStatus placeId={r.id} className="text-[13px] [&_*]:!text-soft !text-soft" /></div>
           <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left mt-2.5 min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
           <Signoff place={r} prefix="from " tone="cream" size={22} className="-mt-0.5 -mb-0.5" />
           <div className="mt-2.5 text-ui font-semibold">{r.cuisine} · {MILES[r.id]} mi{r.familyRun ? ' · Family-run' : ''}</div>
-          <div className="mt-1 text-cap font-medium text-soft">In the clip: {it.name}{f.caption ? ` · ${f.caption}` : ''}</div>
+          <div className={`mt-1 text-cap font-medium text-soft ${compact && !f.caption ? 'hidden land:block' : ''}`}>In the clip: {it.name}{f.caption ? ` · ${f.caption}` : ''}</div>
           <div className="mt-3.5 flex flex-col gap-2.5 empty:hidden">
             {fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
-            {!been && <DealLine place={r} className="!text-[13px]" />}
-            {been && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
+            {!been && !(compact && fr) && <DealLine place={r} className="!text-[13px]" />}
+            {been && !(compact && fr) && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
           </div>
           <div className="mt-[18px] flex gap-2.5">
             <Button className="flex-1 min-w-0" icon={compact ? null : <Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
             {compact && <>{likeBtn}{shareBtn}</>}
-            <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" size={compact ? 44 : 52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
+            <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" className={saved ? '' : '!border-line !text-ink'} size={compact ? 44 : 52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
           </div>
         </div>
       </div>
@@ -110,7 +111,7 @@ function CardBody({ f, active }) {
 export default function Feed() {
   const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited } = useApp()
   const covered = route.depth > 0
-  const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join()].join('|')
+  const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null)
   const key = feed.map(f => f.id).join(',')
@@ -130,7 +131,7 @@ export default function Feed() {
   const mode = s.feedMode || 'foryou'
   const miles = s.radius
   // A different list starts at the top (the old scroll position would land on a random card).
-  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode, miles])
+  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode, miles, s.hood])
   const hasFriends = Object.values(s.friends).some(Boolean)
   const wide = useLayout() === 'wide'
   const cur = feed[Math.min(idx, feed.length - 1)]
@@ -143,8 +144,8 @@ export default function Feed() {
       </button>
       <div className="flex items-center pointer-events-auto" role="group" aria-label="Feed">
         {[['foryou', 'For you'], ['friends', 'Friends']].map(([k, l]) => { const on = mode === k; return (
-          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`h-11 px-2.5 max-[360px]:px-2 flex flex-col items-center justify-center gap-1 text-ui whitespace-nowrap ${on ? 'font-bold text-ink' : 'font-medium text-soft'}`}>
-            {l}<span aria-hidden className={`w-[18px] h-0.5 rounded-[1px] ${on ? 'bg-gold' : ''}`} /></button>) })}
+          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`relative h-11 px-2.5 max-[360px]:px-2 flex items-center justify-center text-ui whitespace-nowrap ${on ? 'font-bold text-ink' : 'font-medium text-ink'}`}>
+            {l}<span aria-hidden className={`absolute bottom-[7px] left-1/2 -translate-x-1/2 w-[18px] h-0.5 rounded-[1px] ${on ? 'bg-gold' : ''}`} /></button>) })}
       </div>
     </div>
     <PullIndicator pull={pull} busy={busy} drag={drag} top={84} />

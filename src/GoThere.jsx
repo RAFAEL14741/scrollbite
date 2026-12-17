@@ -4,12 +4,12 @@
 import { useMemo, useState } from 'react'
 import { useApp } from './store'
 import { hoursText } from './hours'
-import { MILES, walkMins, driveMins, mapsUrl } from './api'
+import { MILES, homeOf, walkMins, driveMins, mapsUrl } from './api'
 import ShopMap from './ShopMap'
 import { Icon, Button, Segmented, OpenStatus, DealLine, PlaceName } from './ui'
 
 export default function GoThere({ place: p }) {
-  const { back, nav, visited, openPlace } = useApp()
+  const { s, back, nav, visited, openPlace } = useApp()
   const [mode, setMode] = useState('walk')
   const mi = MILES[p.id], w = walkMins(mi), d = driveMins(mi), been = visited(p.id)
   const pins = useMemo(() => [{ place: p, visited: been }], [p, been])
@@ -23,7 +23,7 @@ export default function GoThere({ place: p }) {
           <span className="text-[14px] font-medium text-muted whitespace-nowrap shrink-[3] min-w-0 truncate max-[359px]:hidden">· {p.street}</span>
         </div>
       </div>
-      <ShopMap pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="flex-1 min-h-[210px] wide:col-start-2 wide:row-start-1 wide:row-span-2 wide:min-h-0" />
+      <ShopMap user={homeOf(s.hood)} pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="flex-1 min-h-[210px] wide:col-start-2 wide:row-start-1 wide:row-span-2 wide:min-h-0" />
       <div className="shrink-0 rounded-t-xl bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] -mt-5 relative z-10 sheet-up wide:col-start-1 wide:row-start-2 wide:mt-0 wide:rounded-none wide:bg-bg wide:border-r wide:border-hair wide:overflow-y-auto wide:px-7 wide:pt-2 wide:animate-none">
         <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-line wide:hidden" />
         <div className="mt-4 flex items-baseline gap-2.5">

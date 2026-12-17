@@ -87,7 +87,7 @@ function DealRow({ id }) {
 }
 
 const Group = ({ title, testid, children }) => (
-  <section className="mt-6" data-testid={testid}><Section title={title} /><ul className="mt-2.5 mx-4 rounded-lg bg-surface divide-y divide-hair overflow-hidden">{children}</ul></section>)
+  <section className="mt-6" data-testid={testid}><Section title={title} /><ul className="mt-2.5 mx-5 rounded-lg bg-surface divide-y divide-hair overflow-hidden">{children}</ul></section>)
 
 export default function Activity() {
   const { s, markRead, go, visited } = useApp()

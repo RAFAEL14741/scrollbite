@@ -29,13 +29,13 @@ export function PlaceCard({ id, onOpen, onRemove, onSave }) {
       {onRemove && <X label={`Remove ${r.name} from saved`} onClick={onRemove} />}
       {onSave && <button aria-label={`Save ${r.name}`} onClick={onSave} className="w-11 h-11 grid place-items-center text-gold shrink-0"><Icon.Save size={22} /></button>}
     </div>)
-  return <li className="px-4 py-1.5">{onRemove ? <SwipeRow onLeft={onRemove}>{inner}</SwipeRow> : inner}</li>
+  return <li className="px-5 py-1.5">{onRemove ? <SwipeRow onLeft={onRemove}>{inner}</SwipeRow> : inner}</li>
 }
 
 function DishRow({ placeId, it, onOpen, onRemove }) {
   const ref = useRef(null), r = byId[placeId]
   return (
-    <li className="px-4 py-1.5"><SwipeRow onLeft={onRemove}>
+    <li className="px-5 py-1.5"><SwipeRow onLeft={onRemove}>
       <div className="flex items-center gap-1 rounded-lg bg-surface p-2.5 pr-1">
         <button onClick={() => onOpen(ref.current)} className="flex items-center gap-3 flex-1 min-w-0 text-left min-h-[64px]">
           <span ref={ref} className="shrink-0"><Thumb placeId={placeId} itemId={it.id} cls="w-16 h-16" round="rounded-md" /></span>
@@ -84,7 +84,7 @@ export default function Saved() {
           ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on the Map." action={toMap} />
           : <><ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul></>)}
         {t === 'places' && ideas.length > 0 && <section className="mt-6" data-testid="saved-ideas">
-          <h2 className="px-4 text-t4 font-bold" style={{ fontStretch: '112%' }}>Close by and new to you</h2>
+          <h2 className="px-5 text-t4 font-bold" style={{ fontStretch: '112%' }}>Close by and new to you</h2>
           <ul className="mt-2 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{ideas.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onSave={() => { toggle('savedPlaces', id); say(`${byId[id].name} saved`) }} />)}</ul>
         </section>}
         {t === 'clips' && (vids.length === 0

@@ -105,7 +105,7 @@ def fit():
             pg.on('pageerror', lambda e, t=tag: errs.append(f'{t}: PAGEERROR {e}'))
             pg.goto(BASE + '/'); pg.wait_for_timeout(900)
             pg.screenshot(path=f'{d}/00_onboarding.png'); files.append(f'{d}/00_onboarding.png'); check(pg, f'{tag} onboarding 1', W, H, touch)
-            for _ in range(2): pg.get_by_role('button', name=re.compile('^Continue')).click(); pg.wait_for_timeout(300)
+            for _ in range(1): pg.get_by_role('button', name=re.compile('^Continue')).click(); pg.wait_for_timeout(300)
             pg.screenshot(path=f'{d}/01_onboarding3.png'); check(pg, f'{tag} onboarding 3', W, H, touch)
             ctx.close()
             ctx = new_ctx(b, W, H); pg = ctx.new_page()
@@ -162,7 +162,7 @@ def flows():
         os.makedirs(OUT + '/flows', exist_ok=True)
         shot = lambda n: pg.screenshot(path=f'{OUT}/flows/{n}.png')
         pg.goto(BASE + '/'); pg.wait_for_timeout(900)
-        for _ in range(3): pg.get_by_role('button', name=re.compile('Continue|Start watching')).click(); pg.wait_for_timeout(250)
+        for _ in range(2): pg.get_by_role('button', name=re.compile('Continue|Start watching')).click(); pg.wait_for_timeout(250)
         pg.wait_for_timeout(500); step(pg.query_selector('.reel') is not None, 'Watch after onboarding')
         # Watch -> Go there
         pg.locator('.reel [data-active] >> text=Go there').first.click() if False else pg.get_by_role('button', name='Go there').first.click(); pg.wait_for_timeout(700)
@@ -227,6 +227,16 @@ def flows():
         p2.evaluate(f"(()=>{{const k='{KEY}',s=JSON.parse(localStorage.getItem(k));s.radius=.5;s.feedMode='friends';s.friends={{tony:true}};localStorage.setItem(k,JSON.stringify(s))}})()")
         p2.goto(BASE + '/'); p2.wait_for_timeout(900); p2.screenshot(path=f'{OUT}/flows/feed_wider.png')
         p2.get_by_role('button', name='Look within a mile').click(); p2.wait_for_timeout(500); step(len(miles()) == 1, 'empty feed widens'); c2.close()
+        # the neighborhood moves you: other distances, other order, and every area has something close
+        c3 = new_ctx(b, 390, 844); p3 = c3.new_page(); firsts = {}
+        for hood in ('Mayfair', 'Tacony', 'Holmesburg', 'Rhawnhurst', 'Lawncrest'):
+            p3.goto(BASE + '/'); p3.wait_for_timeout(500); p3.get_by_role('button', name=re.compile('Change area')).click(); p3.wait_for_timeout(400)
+            p3.get_by_role('dialog').get_by_role('button', name=hood, exact=True).click(); p3.get_by_role('button', name='Done').click(); p3.wait_for_timeout(500)
+            rows = p3.evaluate("[...document.querySelectorAll('.reel')].map(e=>e.querySelector('h2').textContent+' '+/([0-9.]+) mi/.exec(e.innerText.replace(/\\n/g,' '))[1])"); firsts[hood] = rows[0] if rows else None
+            print('   ', hood, rows); step(len(rows) >= 3, f'{hood} has places close by')
+        step(len(set(firsts.values())) >= 4, f'neighborhood changes what is nearest {firsts}'); c3.close()
+        # place page: going there is the main action, checking in is right next to it
+        pg.goto(BASE + '/place/slice'); pg.wait_for_timeout(600); step(pg.get_by_role('button', name=re.compile('^Check(ed)? in')).count() >= 1 and pg.get_by_role('button', name='Go there').count() >= 1, 'place page offers Go there and Check in'); pg.goto(BASE + '/you'); pg.wait_for_timeout(500)
         pg.get_by_role('button', name='Pick for me').click(); pg.wait_for_timeout(600)
         # Back closes sheets, not the page
         pg.go_back(); pg.wait_for_timeout(600); step(pg.query_selector('[role=dialog]') is None and '/you' in pg.url, 'Back closes the sheet ' + pg.url)
