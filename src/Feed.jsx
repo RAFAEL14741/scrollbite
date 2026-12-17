@@ -6,7 +6,7 @@ import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
 import { CLIPS } from './videos'
-import { PHOTO } from './photos'
+import { PHOTO, placePhoto } from './photos'
 import { buzz, heartAt, success, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
@@ -14,7 +14,7 @@ import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
 import { radiusText } from './MapSheets'
-import { Icon, Button, IconButton, OpenStatus, PlaceName, DealLine, FriendLine, Empty } from './ui'
+import { Icon, Button, IconButton, OpenStatus, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
 const compactQ = typeof matchMedia === 'function' ? matchMedia('(max-height: 719px)') : null
@@ -60,43 +60,41 @@ function CardBody({ f, active }) {
   const down2 = e => { onDown(e); if (!e.target.closest('button,a,input')) lp.onPointerDown(e) }
   const last = been ? lastVisit(r.id) : null
   const lastDays = last ? Math.max(0, Math.round((Date.now() - last) / 864e5)) : 0
-  const likeBtn = <IconButton label={liked ? 'Unlike' : 'Like'} pressed={liked} variant="dark" className="border border-line" size={compact ? 44 : 52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
-  const muteBtn = vsrc && !f.image && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={compact ? 44 : 52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>
+  // TikTok layout: the clip fills the screen, actions stack on the right, small text bottom left.
+  const rail = 'w-12 h-12 grid place-items-center text-ink [filter:drop-shadow(0_1px_3px_rgb(0_0_0/.6))]'
+  const reason = !been && fr ? <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />
+    : !been ? <DealLine place={r} className="!text-[14px]" />
+    : <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>
   return (
     <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
-      {/* the clip, framed as a shop window */}
-      <div ref={media} data-media className="absolute left-2 right-2 top-2 bottom-1 land:right-1/2 rounded-[18px] overflow-hidden bg-media">
+      <div ref={media} data-media className="absolute inset-0 land:right-1/2 overflow-hidden bg-media">
         {f.image
           ? <img src={f.image} alt={`Photo of ${it.name}`} className="absolute inset-0 w-full h-full object-cover" />
           : vsrc
           ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
-        <div className="absolute inset-x-0 top-0 h-[120px]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,.84) 0%, rgba(18,17,16,.76) 36%, rgba(18,17,16,.36) 68%, rgba(18,17,16,0) 100%)' }} />
-        {/* the food is the point: the fade only covers the text, with an eased ramp so it has no visible edge */}
-        <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 270 : 300, background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.2) 8%, rgba(18,17,16,.58) 18%, rgba(18,17,16,.8) 29%, rgba(18,17,16,.89) 46%, rgba(18,17,16,.94) 72%, rgba(18,17,16,.95) 100%)' }} />
-        <div aria-hidden className="absolute inset-[6px] rounded-[13px] border-[1.5px] border-gold pointer-events-none" />
+        <div className="absolute inset-x-0 top-0 h-[110px]" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0))' }} />
+        <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 230 : 260, background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.35) 35%, rgba(0,0,0,.72) 100%)' }} />
       </div>
 
-      {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
-      <div data-over className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
-        {/* sharing lives on the place page, so the photo stays clear */}
-        {muteBtn && <div className="self-end mb-3.5">{muteBtn}</div>}
-        <div className="flex flex-col pr-1 min-w-0">
-          <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
-          <div className="mt-1 flex items-center gap-2 flex-wrap text-ui font-semibold"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-soft !text-soft" /></div>
-          {f.caption && <div className="mt-1 text-cap font-medium text-soft">{f.caption}</div>}
-          <div className="mt-3 empty:hidden">
-            {/* ONE reason to go: you know it, a friend went, or the first-visit deal */}
-            {!been && fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
-            {!been && !fr && <DealLine place={r} className="!text-[13px]" />}
-            {been && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
-          </div>
-          <div className="mt-[18px] flex gap-2.5">
-            <Button className="flex-1 min-w-0" icon={compact ? null : <Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
-            {likeBtn}
-            <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" className={saved ? '' : '!border-line !text-ink'} size={compact ? 44 : 52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
-          </div>
-        </div>
+      {/* right rail */}
+      <div className="absolute right-2 bottom-4 z-10 flex flex-col items-center gap-2 land:right-[calc(50%+8px)]">
+        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="relative w-12 h-12 mb-2 rounded-full border-2 border-ink p-0">
+          <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
+        </button>
+        <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={like} className={rail}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} size={32} /></span></button>
+        <button type="button" aria-label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} aria-pressed={saved} onClick={save} className={rail}><span ref={saveIc} className={saved ? 'text-gold' : ''}><Icon.Save on={saved} size={30} /></span></button>
+        <button type="button" aria-label="Share" onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })} className={rail}><Icon.Share size={30} /></button>
+        {vsrc && !f.image && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted(m => !m)} className={rail}>{muted ? <VolumeX size={28} /> : <Volume2 size={28} />}</button>}
+      </div>
+
+      {/* bottom left text */}
+      <div data-over className="absolute left-4 right-[76px] bottom-4 z-10 flex flex-col items-start min-w-0 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:justify-center [text-shadow:0_1px_3px_rgb(0_0_0/.6)]">
+        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center max-w-full"><h2 className="display m-0 text-[20px] leading-6 text-ink truncate" style={{ fontStretch: '112%' }}>{r.name}</h2></button>
+        <div className="-mt-1 flex items-center gap-2 flex-wrap text-[14px] font-semibold text-ink"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-ink !text-ink" /></div>
+        {f.caption && <div className="mt-1 text-[14px] text-ink line-clamp-2">{f.caption}</div>}
+        <div className="mt-2">{reason}</div>
+        <button onClick={() => nav(`/go/${r.id}`)} className="mt-3 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={16} />Go there</button>
       </div>
     </section>)
 }
@@ -131,7 +129,7 @@ export default function Feed() {
   const step = d => feedRef.current?.scrollBy({ top: d * feedRef.current.clientHeight, behavior: reduced() ? 'auto' : 'smooth' })
   return (<div className="relative h-full wide:flex wide:justify-center wide:gap-4 wide:p-4">
     <div className="relative h-full wide:w-[420px] wide:shrink-0 wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
-    <div className="absolute top-6 left-5 right-3 max-[360px]:left-6 land:left-[calc(50%+16px)] land:top-2 z-20 flex items-center justify-between pointer-events-none">
+    <div className="absolute top-4 left-3 right-3 max-[360px]:left-3 land:left-[calc(50%+16px)] land:top-2 z-20 flex items-center justify-between pointer-events-none">
       <button onClick={() => setSheet({ type: 'area' })} aria-label={`Change area, now ${s.hood}`} className="pointer-events-auto h-11 flex items-center gap-1.5 px-1 text-ui font-bold text-ink whitespace-nowrap min-w-0">
         <Icon.Pin size={20} className="max-[340px]:hidden" /><span className="truncate max-w-[34vw] min-[400px]:max-w-[44vw] -mr-1">{s.hood}</span><span>· {miles} mi</span><Icon.ChevronDown size={16} />
       </button>
