@@ -25,9 +25,16 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Motion: transform and opacity only, reduced motion respected (fx.js, motion.jsx).
 - Tests: `python3 tour.py` (fit mode) and `python3 tour.py <url> <out> --flows`.
 
+## FIXED ON front-window-fixes (Dec 16 2026)
+- Watch follows "How far" (0.5 / 1 / 2 mi), like the Map. An empty feed offers the next distance.
+- Pull to refresh mixes places only inside the same half-mile ring, so a farther place never jumps a nearer one.
+- The heart on a clip puts it in Saved > Clips (before, nothing in the app could fill that tab). The old `saved` state key is gone, `liked` is the one source.
+- Saved shows "Close by and new to you" while you have fewer than 4 saved places. Sample state has 3 places and 3 clips.
+- Short phones open the Map with one-line "Near you" cards (phones turned sideways still open it low).
+- Tablet map: filters fit one row, long place names wrap.
+
 ## KNOWN GAPS
-- The Watch feed does not filter by distance; only the pill shows the radius.
-- Map "Near you" sheet on phones under 700 high opens at its low snap.
+- Changing the neighborhood does not move you: distances are always from one fixed point in Mayfair (HOME in src/meta.js). Needs real location.
 - Place page has no side panel at 768-1023 (one wide column); Watch side panel shows from 1024.
 - scripts/perf is older measuring tooling, not updated.
 - Not tested on a real phone.

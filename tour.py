@@ -203,6 +203,31 @@ def flows():
         # Pick for me
         pg.goto(BASE + '/you'); pg.wait_for_timeout(600); pg.get_by_role('button', name='Pick for me').click(); pg.wait_for_timeout(700)
         step(pg.query_selector('[role=dialog]') is not None, 'Pick for me opens'); shot('pick')
+        pg.go_back(); pg.wait_for_timeout(500)
+        # distance filters the feed; refresh keeps near first; a heart lands in Saved > Clips (clean sample state)
+        c2 = new_ctx(b, 390, 844); p2 = c2.new_page(); p2.on('pageerror', lambda e: errs.append(f'flow: PAGEERROR {e}'))
+        miles = lambda: p2.evaluate("[...document.querySelectorAll('.reel')].map(e=>parseFloat(/([0-9.]+) mi/.exec(e.innerText.replace(/\\n/g,' '))[1]))")
+        counts = {}
+        p2.goto(BASE + '/'); p2.wait_for_timeout(900)
+        for name, r in (('Half a mile', .5), ('2 miles', 2), ('A mile', 1)):
+            p2.get_by_role('button', name=re.compile('Change area')).click(); p2.wait_for_timeout(500)
+            p2.get_by_role('button', name=name, exact=True).click(); p2.get_by_role('button', name='Done').click(); p2.wait_for_timeout(600)
+            ms = miles(); counts[r] = len(ms); step(ms and max(ms) <= r, f'feed within {r} mi, got {ms}'); step(ms == sorted(ms), f'feed nearest first {ms}')
+        step(counts[.5] < counts[1] < counts[2], f'a wider area shows more {counts}')
+        first = miles()
+        p2.evaluate("""async()=>{const el=document.querySelector('.feed'),f=(t,y)=>{const o=new Touch({identifier:1,target:el,clientX:200,clientY:y});el.dispatchEvent(new TouchEvent(t,{bubbles:true,cancelable:true,touches:t==='touchend'?[]:[o],changedTouches:[o]}))};
+          f('touchstart',150);for(let y=160;y<=520;y+=20){f('touchmove',y);await new Promise(r=>setTimeout(r,16))}f('touchend',520)}"""); p2.wait_for_timeout(1500)
+        after = miles(); rings = [-(-m // .5) for m in after]
+        step(after != first, f'pull to refresh reorders {after}'); step(rings == sorted(rings), f'refresh keeps near first {after}')
+        n0 = p2.evaluate(f"Object.values(JSON.parse(localStorage.getItem('{KEY}')).liked).filter(Boolean).length")
+        p2.get_by_role('button', name='Like', exact=True).first.click(); p2.wait_for_timeout(300)
+        p2.goto(BASE + '/saved'); p2.wait_for_timeout(500); p2.get_by_role('tab', name='Clips').click(); p2.wait_for_timeout(400)
+        step(p2.get_by_role('button', name=re.compile('^Remove clip of')).count() == n0 + 1, 'a liked clip lands in Saved'); p2.screenshot(path=f'{OUT}/flows/saved_clips.png')
+        # feed with nothing in range offers the next distance
+        p2.evaluate(f"(()=>{{const k='{KEY}',s=JSON.parse(localStorage.getItem(k));s.radius=.5;s.feedMode='friends';s.friends={{tony:true}};localStorage.setItem(k,JSON.stringify(s))}})()")
+        p2.goto(BASE + '/'); p2.wait_for_timeout(900); p2.screenshot(path=f'{OUT}/flows/feed_wider.png')
+        p2.get_by_role('button', name='Look within a mile').click(); p2.wait_for_timeout(500); step(len(miles()) == 1, 'empty feed widens'); c2.close()
+        pg.get_by_role('button', name='Pick for me').click(); pg.wait_for_timeout(600)
         # Back closes sheets, not the page
         pg.go_back(); pg.wait_for_timeout(600); step(pg.query_selector('[role=dialog]') is None and '/you' in pg.url, 'Back closes the sheet ' + pg.url)
         # unknown URL + deep links

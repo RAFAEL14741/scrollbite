@@ -20,7 +20,7 @@ function Settings() {
   const clear = () => {
     if (sure !== 'clear') return arm('clear')
     clearTimeout(t.current); setSure('')
-    set('saved', {}); set('wantToTry', {}); set('savedPlaces', {}); set('recent', []); buzz(12); say('Saved clips, dishes and places cleared')
+    set('liked', {}); set('wantToTry', {}); set('savedPlaces', {}); set('recent', []); buzz(12); say('Saved clips, dishes and places cleared')
   }
   const wipe = () => { if (sure !== 'wipe') return arm('wipe'); clearTimeout(t.current); reset() }
   return (<>

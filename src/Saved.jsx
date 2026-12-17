@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react'
 import { useApp } from './store'
 import { Thumb, Seg, Title, Empty, StatusTag, OpenStatus, PlaceName, Button, Icon } from './ui'
-import { byId, item, MILES } from './api'
+import { byId, item, MILES, nearby } from './api'
 import { SwipeRow } from './interact'
 import DishArt from './DishArt'
 
@@ -13,7 +13,7 @@ const X = ({ label, onClick, cls = '' }) => (
   <button aria-label={label} data-fx="x" onClick={onClick} className={`w-11 h-11 grid place-items-center text-muted shrink-0 ${cls}`}><Icon.Close size={18} /></button>)
 
 // One place as a card: photo, tag, name, "Pizza · 0.4 mi · Open". Also used by Pick for me.
-export function PlaceCard({ id, onOpen, onRemove }) {
+export function PlaceCard({ id, onOpen, onRemove, onSave }) {
   const { visited, lastVisit } = useApp()
   const ref = useRef(null), r = byId[id], been = visited(id), last = lastVisit(id)
   const inner = (
@@ -27,6 +27,7 @@ export function PlaceCard({ id, onOpen, onRemove }) {
         </span>
       </button>
       {onRemove && <X label={`Remove ${r.name} from saved`} onClick={onRemove} />}
+      {onSave && <button aria-label={`Save ${r.name}`} onClick={onSave} className="w-11 h-11 grid place-items-center text-gold shrink-0"><Icon.Save size={22} /></button>}
     </div>)
   return <li className="px-4 py-1.5">{onRemove ? <SwipeRow onLeft={onRemove}>{inner}</SwipeRow> : inner}</li>
 }
@@ -65,12 +66,14 @@ function ClipCard({ f, k, onOpen, onRemove }) {
 }
 
 export default function Saved() {
-  const { s, feedAll, openPlace, go, removeWithUndo } = useApp()
+  const { s, feedAll, openPlace, go, removeWithUndo, toggle, say, now } = useApp()
   const [t, setT] = useState('places')
-  const vids = feedAll.filter(f => s.saved[f.id])
+  const vids = feedAll.filter(f => s.liked[f.id])
   const dishes = Object.keys(s.wantToTry).filter(p => byId[p]).flatMap(p => s.wantToTry[p].map(i => ({ placeId: p, it: item(p, i) })).filter(d => d.it))
   const places = Object.keys(s.savedPlaces).filter(k => s.savedPlaces[k] && byId[k])
   const unplace = id => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${byId[id].name} removed`)
+  // A short list gets the nearest places you have not saved or been to, so the screen is useful from day one.
+  const ideas = places.length < 4 ? nearby({ filter: 'new', checkins: s.checkins, now, radius: s.radius }).map(x => x.place.id).filter(id => !s.savedPlaces[id]).slice(0, 3) : []
   const toMap = <Button className="mt-5" onClick={() => go('map')}>Open the map</Button>
   return (
     <div className="screen pb-10">
@@ -79,11 +82,14 @@ export default function Saved() {
       <div key={t} className="fade-up">
         {t === 'places' && (places.length === 0
           ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on the Map." action={toMap} />
-          : <><ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul>
-            {places.length < 4 && <div className="hidden min-[1024px]:flex mx-4 mt-4 rounded-lg border border-dashed border-line px-5 py-4 items-center justify-between gap-4"><div><div className="display text-t4" style={{ fontStretch: '112%' }}>Find more places</div><p className="text-cap text-muted mt-0.5">Tap the bookmark on a place and it waits here.</p></div><Button variant="outline" size="md" onClick={() => go('map')}>Open the map</Button></div>}</>)}
+          : <><ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul></>)}
+        {t === 'places' && ideas.length > 0 && <section className="mt-6" data-testid="saved-ideas">
+          <h2 className="px-4 text-t4 font-bold" style={{ fontStretch: '112%' }}>Close by and new to you</h2>
+          <ul className="mt-2 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{ideas.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onSave={() => { toggle('savedPlaces', id); say(`${byId[id].name} saved`) }} />)}</ul>
+        </section>}
         {t === 'clips' && (vids.length === 0
-          ? <Empty icon={Icon.Video} title="No saved clips" text="Save a clip you like on Watch and it lands here." action={<Button className="mt-5" onClick={() => go('watch')}>Open Watch</Button>} />
-          : <ul className="mt-5 px-5 grid grid-cols-2 min-[1024px]:grid-cols-3 gap-x-4 gap-y-5">{vids.map((f, k) => <ClipCard key={f.id} f={f} k={k} onOpen={el => openPlace(f.placeId, { dish: f.itemId, from: el })} onRemove={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), 'Clip removed from saved')} />)}</ul>)}
+          ? <Empty icon={Icon.Video} title="No saved clips" text="Tap the heart on a clip and it lands here." action={<Button className="mt-5" onClick={() => go('watch')}>Open Watch</Button>} />
+          : <ul className="mt-5 px-5 grid grid-cols-2 min-[1024px]:grid-cols-3 gap-x-4 gap-y-5">{vids.map((f, k) => <ClipCard key={f.id} f={f} k={k} onOpen={el => openPlace(f.placeId, { dish: f.itemId, from: el })} onRemove={() => removeWithUndo('liked', o => ({ ...o, [f.id]: false }), 'Clip removed from saved')} />)}</ul>)}
         {t === 'dishes' && (dishes.length === 0
           ? <Empty icon={Icon.Heart} title="Nothing to try yet" text="Swipe right on a dish in a place's menu and it waits here. Find a place on the Map." action={toMap} />
           : <ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{dishes.map(({ placeId, it }) => <DishRow key={placeId + it.id} placeId={placeId} it={it} onOpen={el => openPlace(placeId, { dish: it.id, from: el })} onRemove={() => removeWithUndo('wantToTry', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} />)}</ul>)}

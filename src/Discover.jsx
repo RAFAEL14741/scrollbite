@@ -21,9 +21,9 @@ export function PlaceList({ rows, empty = 'No places match.', activeId = null })
             <button type="button" onClick={e => openPlace(p.id, { from: e.currentTarget.querySelector('img') })} className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left">
               <Thumb placeId={p.id} cls="w-16 h-16 shrink-0" round="rounded-md" />
               <span className="flex-1 min-w-0">
-                <span className="block text-[15px] leading-5 font-extrabold truncate" style={{ fontStretch: '112%' }}>{p.name}</span>
+                <span className="block text-[15px] leading-5 font-extrabold line-clamp-2" style={{ fontStretch: '112%' }}>{p.name}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-cap text-faint min-w-0"><span className="truncate shrink">{p.cuisine} · {miles} mi</span><span aria-hidden>·</span><OpenStatus placeId={p.id} short className="shrink-0 whitespace-nowrap" /></span>
-                <span className="mt-1 flex items-center gap-2 min-w-0"><StatusTag visited={visited} size="sm" className="shrink-0" />{who && <span className="text-mini text-soft truncate">{who}</span>}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0"><StatusTag visited={visited} size="sm" className="shrink-0" />{who && <span className="text-mini text-soft truncate">{who}</span>}</span>
               </span>
             </button>
             <button type="button" onClick={() => nav(`/go/${p.id}`)} aria-label={`Go there: ${p.name}`} className="shrink-0 w-11 h-11 rounded-full border-[1.5px] border-gold text-gold grid place-items-center"><Icon.Go size={18} /></button>

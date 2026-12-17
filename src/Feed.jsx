@@ -13,6 +13,7 @@ import { useLongPress } from './interact'
 import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
+import { radiusText } from './MapSheets'
 import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
@@ -107,7 +108,7 @@ function CardBody({ f, active }) {
 }
 
 export default function Feed() {
-  const { s, set, feed, refresh, say, setSheet, route, sheet, visited } = useApp()
+  const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited } = useApp()
   const covered = route.depth > 0
   const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join()].join('|')
   const [idx, setIdx] = useState(0)
@@ -129,7 +130,7 @@ export default function Feed() {
   const mode = s.feedMode || 'foryou'
   const miles = s.radius
   // A different list starts at the top (the old scroll position would land on a random card).
-  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode])
+  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode, miles])
   const hasFriends = Object.values(s.friends).some(Boolean)
   const wide = useLayout() === 'wide'
   const cur = feed[Math.min(idx, feed.length - 1)]
@@ -150,7 +151,9 @@ export default function Feed() {
     {feed.length === 0 ? (
       <div className="h-full grid place-items-center text-center px-8 pt-16">
         <div className="max-w-[320px]">
-          {mode === 'friends'
+          {widerTo
+            ? <Empty icon={Icon.Pin} title={`Nothing ${radiusText(miles)}`} text={mode === 'friends' ? 'Your friends checked in a bit farther out.' : 'There are places a bit farther out.'} action={<Button className="mt-5" onClick={() => set('radius', widerTo)}>Look {radiusText(widerTo)}</Button>} />
+            : mode === 'friends'
             ? <Empty icon={Icon.Friends} title={hasFriends ? 'No friend check-ins yet' : 'Follow a few people first'} text={hasFriends ? 'When a friend checks in at a place near you, their spot shows up here. Until then, For you has the whole area.' : 'Friends show up here once you follow them in You. Until then, For you has the whole area.'} action={<Button className="mt-5" onClick={() => set('feedMode', 'foryou')}>Show For you</Button>} />
             : <Empty icon={Icon.Pin} title="Nothing matches right now" text={s.diet.length ? 'Your diet filters hide every place near you.' : 'No places to show for this area yet. Try a different area.'} action={<Button className="mt-5" onClick={() => s.diet.length ? set('diet', []) : setSheet({ type: 'area' })}>{s.diet.length ? 'Clear filters' : 'Change area'}</Button>} />}
         </div>

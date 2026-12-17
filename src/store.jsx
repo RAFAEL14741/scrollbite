@@ -29,7 +29,7 @@ function seed() {
     checkins,                                   // [{ placeId, at }] newest first
     deals: Object.fromEntries(checkins.map(c => [c.placeId, { startedAt: c.at }])), // first-visit deal windows
     wantToTry: { slice: ['s1'], sushilane: ['a1'] }, // { placeId: [itemId] } dishes you swiped right on
-    saved: {}, savedPlaces: { bowls: true }, liked: {}, reactions: {},
+    savedPlaces: { bowls: true, sushilane: true, grill: true }, liked: { 1: true, 5: true, 6: true }, reactions: {}, // a liked clip lands in Saved > Clips
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
     comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [],
     hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', onboarded: false, coachSeen: false, notif: false, name: '',
@@ -65,7 +65,7 @@ function load() {
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       savedPlaces: keepPlaces(s.savedPlaces),
       friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: s.feedMode === 'friends' ? 'friends' : 'foryou',
-      liked: obj(s.liked), saved: obj(s.saved), follows: obj(s.follows), comments: obj(s.comments),
+      liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments),
       name: str(s.name, 30), notif: !!s.notif,
       reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
       outbox: arr(s.outbox).filter(o => o && person(o.to) && byId[o.placeId]).slice(0, 30).map(o => ({ id: str(o.id, 40), to: o.to, note: str(o.note, 20), placeId: o.placeId, itemId: item(o.placeId, o.itemId) ? o.itemId : null, ts: Number(o.ts) || Date.now() })),
@@ -74,7 +74,7 @@ function load() {
   } catch { return INIT }
 }
 
-// Deterministic shuffle so a refresh reorders the feed but the first load is always nearest first.
+// Deterministic shuffle: a refresh mixes places that are about as far away (see feed below), the first load is nearest first.
 function shuffled(list, seedN) {
   if (!seedN) return list
   const a = [...list]; let x = seedN * 9301 + 49297
@@ -149,10 +149,17 @@ export function Provider({ children }) {
   // ---- feed: one clip per place, nearest first. Friends mode = places your friends checked in at ----
   const feedAll = [...s.posts, ...FEED]
   const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
-  const base = feedAll.filter((f, i, all) => dishesFor(f).length > 0 && all.findIndex(g => g.placeId === f.placeId) === i).sort((a, b) => (a.by === '@you' ? -1 : 0) || MILES[a.placeId] - MILES[b.placeId])
+  const base = feedAll.filter((f, i, all) => dishesFor(f).length > 0 && all.findIndex(g => g.placeId === f.placeId) === i).sort((a, b) => (b.by === '@you') - (a.by === '@you') || MILES[a.placeId] - MILES[b.placeId])
   const friendPlaces = new Set(Object.keys(byId).filter(id => friendsWhoWent(id, s.friends).length))
-  const feed = shuffled(s.feedMode === 'friends' ? base.filter(f => friendPlaces.has(f.placeId)) : base, seedN)
-  const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && base.length > 1 && shuffled(base, n)[0]?.id === first) n++; return n })
+  // "How far" holds here too, same as the Map. Your own clips always show to you.
+  const pool = s.feedMode === 'friends' ? base.filter(f => friendPlaces.has(f.placeId)) : base
+  const inRange = pool.filter(f => f.by === '@you' || MILES[f.placeId] <= s.radius)
+  // Refresh never puts a farther ring (each half mile) above a nearer one: near first is the promise of the app.
+  const ring = f => (f.by === '@you' ? -1 : Math.ceil(MILES[f.placeId] / 0.5))
+  const feed = shuffled(inRange, seedN).sort((a, b) => ring(a) - ring(b))
+  // The next distance that would show something, or null (used by the empty feed).
+  const widerTo = inRange.length ? null : RADII.find(r => r > s.radius && pool.some(f => MILES[f.placeId] <= r)) || null
+  const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && inRange.length > 1 && shuffled(inRange, n).sort((a, b) => ring(a) - ring(b))[0]?.id === first) n++; return n })
   const removePost = id => setS(o => { const p = o.posts.find(x => x.id === id); if (p?.video) URL.revokeObjectURL(p.video); if (p?.image) URL.revokeObjectURL(p.image); return { ...o, posts: o.posts.filter(x => x.id !== id) } })
 
   // ---- navigation (every route change runs a page transition, fx.js vt) ----
@@ -238,7 +245,7 @@ export function Provider({ children }) {
   const value = {
     s, set, toggle, say, toast, setToast, sheet, setSheet, removeWithUndo, now,
     route: { ...R, path: route.path, tab }, tab, path: route.path, go, nav, back, openPlace, heroFor, setPlate, plateWith,
-    feed, feedAll, refresh, seed: seedN, dishesFor, removePost,
+    feed, feedAll, widerTo, refresh, seed: seedN, dishesFor, removePost,
     rating, ratingOf, visited, lastVisit, activeDeal, checkIn, wants, toggleWant,
     markRead, addFriend, react, sendTo, newPoll, votePoll, patchPoll, reset,
   }

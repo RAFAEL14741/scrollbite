@@ -9,7 +9,7 @@ import ShopMap from './ShopMap'
 import { PlaceList } from './Discover'
 import { radiusText } from './MapSheets'
 import { Icon, Chip, StatusTag, OpenStatus } from './ui'
-import { useLayout } from './layout'
+import { useLayout, layoutNow } from './layout'
 
 const HEADER = 124, FREE_TOP = 184, TRANS = 'transform 300ms cubic-bezier(.32,.72,0,1)'
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,7 +25,7 @@ function Empty({ filtered, onClear, onWider, radius }) {
 
 export default function MapScreen() {
   const { s, setSheet, openPlace, nav, now } = useApp()
-  const [q, setQ] = useState(''), [filter, setFilter] = useState([]), [snap, setSnap] = useState(() => (typeof window !== 'undefined' && window.innerHeight < 700 ? 'low' : 'peek')), [sel, setSel] = useState(null), [recenter, setRecenter] = useState(0)
+  const [q, setQ] = useState(''), [filter, setFilter] = useState([]), [snap, setSnap] = useState(() => (typeof window !== 'undefined' && layoutNow() === 'land' ? 'low' : 'peek')), [sel, setSel] = useState(null), [recenter, setRecenter] = useState(0)
   const box = useRef(null), sheet = useRef(null), cards = useRef(null), drag = useRef(null), swallow = useRef(false)
   const [H, setH] = useState(() => (typeof window === 'undefined' ? 700 : window.innerHeight - 106))
   useLayoutEffect(() => {
@@ -43,7 +43,7 @@ export default function MapScreen() {
 
   // sheet geometry: the sheet is one tall box moved with translateY; "visible" = how many px show above the tab bar
   const full = Math.max(260, H - FREE_TOP)
-  const compact = H < 600, peekV = compact ? 218 : 248
+  const compact = H < 600, peekV = compact ? 150 : 248 // short phones get one-line cards so the map keeps its room
   const vis = { low: 60, peek: peekV, mid: Math.min(full - 40, Math.max(peekV + 80, Math.round(H * 0.55))), full }
   const yOf = k => full - vis[k]
   const mapBottom = snap === 'full' ? vis.mid : vis[snap]
@@ -83,7 +83,7 @@ export default function MapScreen() {
   const empty = <Empty filtered={filtered} onClear={clear} onWider={() => setSheet({ type: 'area' })} radius={radius} />
   if (wide) return (
     <div className="h-full flex bg-bg" data-testid="map-screen">
-      <section aria-label="Places near you" className="w-[300px] min-[1024px]:w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
+      <section aria-label="Places near you" className="w-[328px] min-[1024px]:w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
         <div className="px-5 pt-5 shrink-0">
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 -ml-2 max-w-full flex items-center gap-1.5 px-2 rounded-md text-ui font-bold hover:bg-surface">
             <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
@@ -93,8 +93,8 @@ export default function MapScreen() {
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search places or food" aria-label="Search places or food" enterKeyHint="search" className="flex-1 min-w-0 bg-transparent outline-none text-ui font-medium" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="w-11 h-11 grid place-items-center text-soft shrink-0"><Icon.Close size={18} /></button>}
           </label>
-          <div className="mt-3 flex gap-2 flex-wrap" role="group" aria-label="Filters">
-            {chips.map(([id, label, icon]) => <Chip key={id} on={filter.includes(id)} icon={icon} className="!px-3 !gap-1.5" onClick={() => flip(id)}>{label}</Chip>)}
+          <div className="mt-3 flex gap-2 max-[1023px]:gap-1.5 flex-wrap" role="group" aria-label="Filters">
+            {chips.map(([id, label, icon]) => <Chip key={id} on={filter.includes(id)} icon={icon} className="!px-3 !gap-1.5 max-[1023px]:!px-2.5 max-[1023px]:[&>:first-child]:hidden" onClick={() => flip(id)}>{label}</Chip>)}
           </div>
           <h2 className="mt-4 h-11 flex items-center text-t4 font-bold" style={{ fontStretch: '112%' }}>{title}</h2>
         </div>
@@ -147,10 +147,18 @@ export default function MapScreen() {
         {snap === 'peek' || snap === 'low' ? (
           rows.length === 0 ? empty :
           <div ref={cards} className="flex gap-3 px-5 pt-1 pb-3 overflow-x-auto hide-scroll" data-testid="near-cards">
-            {rows.map(({ place: p, visited }) => (
+            {rows.map(({ place: p, visited }) => compact ? (
               <button type="button" key={p.id} data-card={p.id} onClick={() => openPlace(p.id, { from: null })}
-                className={`shrink-0 w-[156px] rounded-lg bg-bg p-1.5 text-left ${p.id === selId ? 'outline outline-[1.5px] outline-gold' : ''}`}>
-                <span className={`relative block w-full ${compact ? 'h-[72px]' : 'h-[100px]'} rounded-[10px] overflow-hidden`}><img src={placePhoto(p.id, true)} alt="" className="w-full h-full object-cover" /><StatusTag visited={visited} size="sm" className="absolute left-2 top-2" /></span>
+                className={`shrink-0 w-[252px] h-[72px] rounded-lg bg-bg p-1.5 pr-3 flex items-center gap-3 text-left ${p.id === selId ? 'outline outline-[1.5px] outline-gold' : ''}`}>
+                <img src={placePhoto(p.id, true)} alt="" className="w-[60px] h-[60px] rounded-[10px] object-cover shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] leading-[18px] font-extrabold truncate" style={{ fontStretch: '112%' }}>{p.name}</span>
+                  <span className="mt-1 flex items-center gap-1 text-mini leading-4 text-faint min-w-0"><span className="truncate shrink">{p.cuisine} · {MILES[p.id]} mi</span><span aria-hidden>·</span><OpenStatus placeId={p.id} short className="shrink-0" /></span>
+                </span>
+              </button>) : (
+              <button type="button" key={p.id} data-card={p.id} onClick={() => openPlace(p.id, { from: null })}
+                className={`shrink-0 w-[200px] rounded-lg bg-bg p-1.5 text-left ${p.id === selId ? 'outline outline-[1.5px] outline-gold' : ''}`}>
+                <span className={`relative block w-full h-[100px] rounded-[10px] overflow-hidden`}><img src={placePhoto(p.id, true)} alt="" className="w-full h-full object-cover" /><StatusTag visited={visited} size="sm" className="absolute left-2 top-2" /></span>
                 <span className="block px-1 pt-2.5 pb-2">
                   <span className="block text-[14px] leading-[18px] font-extrabold truncate" style={{ fontStretch: '112%' }}>{p.name}</span>
                   <span className="mt-0.5 flex items-center gap-1 text-mini leading-4 text-faint min-w-0"><span className="truncate shrink">{p.cuisine} · {MILES[p.id]} mi</span><span aria-hidden>·</span><OpenStatus placeId={p.id} short className="shrink-0" /></span>
