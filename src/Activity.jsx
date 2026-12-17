@@ -1,9 +1,10 @@
-// Activity.jsx — /activity (owner: you builder). Ordering removed by foundation; not restyled yet.
-import { useRef, useState } from 'react'
-import { Check, X, Search, Store, Link2, Heart } from 'lucide-react'
+// Activity.jsx — /activity (owner: you builder). Friends' check-ins and clips, deals at places you saved, saved places that just opened.
+// Wording is always "checked in". Rows sit in surface cards, newest first, a gold dot marks what you have not opened.
+import { useRef } from 'react'
 import { useApp } from './store'
-import { Thumb, Avatar, Title, Section, Stars, useQuery, Button } from './ui'
-import { byId, item, person, getActivity, getRequests, searchPeople } from './api'
+import { Thumb, Avatar, Title, Section, Icon, Empty, DealLine, useQuery, Button } from './ui'
+import { byId, item, person, getActivity } from './api'
+import { Requests } from './Friends'
 import { buzz } from './fx'
 
 const on = o => Object.keys(o).filter(k => o[k]).sort()
@@ -38,7 +39,7 @@ function sentence(g) {
   switch (g.kind) {
     case 'checkedin': return <>{who} checked in at {place}</>
     case 'posted': return more ? <>{who} posted clips from {place}</> : <>{who} posted a clip of {it.name}</>
-    case 'rated': return <>{who} rated {place}</>
+    case 'rated': return <>{who} left a note about {place}</>
     case 'likes': { const n = g.others.length; return <><b className="font-semibold">{p?.name}{n ? ` +${n}` : ''}</b> liked your clip of {it.name}</> }
     case 'sent': return <>You sent <b className="font-semibold">{p?.name}</b> {it.name}{g.note ? ` ${g.note}` : ''}</>
     case 'opened': return <>{place}, a place you saved, just opened</>
@@ -58,80 +59,51 @@ function Row({ g }) {
   }
   return (
     <li>
-      <button onClick={open} data-row={g.kind} data-unread={unread || undefined} className="relative w-full flex items-center gap-3 pl-5 pr-4 py-2.5 text-left">
-        {unread && <span data-testid="unread-dot" className="absolute left-1.5 top-1/2 -mt-1 w-2 h-2 rounded-full bg-gold" aria-label="unread" />}
+      <button onClick={open} data-row={g.kind} data-unread={unread || undefined} className="relative w-full flex items-center gap-3 pl-4 pr-3 py-2.5 text-left min-h-[68px]">
+        {unread && <span data-testid="unread-dot" className="absolute left-1 top-1/2 -mt-1 w-2 h-2 rounded-full bg-gold" aria-label="unread" />}
         {g.kind === 'opened'
-          ? <span className="w-10 h-10 rounded-full bg-surface grid place-items-center shrink-0"><Store size={18} className="text-neon" /></span>
+          ? <span className="w-10 h-10 rounded-full bg-bg grid place-items-center shrink-0"><span className="w-2.5 h-2.5 rounded-full bg-neon" /></span>
           : <span className="relative w-10 h-10 shrink-0">
               {people.slice(0, 2).map((id, k) => { const p = person(id); return <span key={id} className={`absolute ${people.length > 1 ? (k ? 'right-0 bottom-0' : 'left-0 top-0') : 'inset-0'}`}><Avatar name={p.name} color={p.color} size={people.length > 1 ? 28 : 40} ring={people.length > 1} /></span> })}
             </span>}
         <span className="flex-1 min-w-0">
-          <span className="block text-ui leading-snug">{sentence(g)}{g.kind === 'likes' && <Heart size={13} className="inline ml-1 -mt-0.5 text-gold" fill="currentColor" />} <span className="text-muted whitespace-nowrap">· {ago(g.mins)}</span></span>
-          {g.kind === 'rated' && <span className="mt-1 flex items-center gap-2 text-cap text-muted"><Stars n={g.stars} size={11} /><span className="truncate">“{g.text}”</span></span>}
-          {g.kind === 'opened' && <span className="block text-cap text-muted mt-0.5">{g.label}</span>}
+          <span className="block text-ui leading-snug">{sentence(g)} <span className="text-muted whitespace-nowrap">· {ago(g.mins)}</span></span>
+          {g.kind === 'opened' && <span className="block text-cap text-neon mt-0.5">{g.label}</span>}
+          {g.kind !== 'opened' && <span className="block text-cap text-muted mt-0.5 truncate">{byId[g.placeId].street}</span>}
         </span>
-        <span ref={thumb} className="shrink-0 w-12 h-12 rounded-sm overflow-hidden"><Thumb placeId={g.placeId} itemId={g.itemId} cls="w-12 h-12" /></span>
+        <span ref={thumb} className="shrink-0 w-12 h-12 rounded-md overflow-hidden"><Thumb placeId={g.placeId} itemId={g.itemId} cls="w-12 h-12" round="" /></span>
       </button>
     </li>)
 }
 
-function Requests() {
-  const { s, set, addFriend, say } = useApp()
-  const { data } = useQuery(['requests'], getRequests)
-  const list = (data || []).filter(id => !s.reqs[id] && !s.friends[id])
-  if (!list.length) return null
-  const decide = (id, yes) => { set('reqs', o => ({ ...o, [id]: yes ? 'accepted' : 'declined' })); if (yes) { addFriend(id); say(`You and ${person(id).name} follow each other now`) } buzz(6) }
+function DealRow({ id }) {
+  const { openPlace } = useApp(), r = byId[id]
   return (
-    <section className="mt-6" data-testid="requests">
-      <Section title={`Requests · ${list.length}`} />
-      <ul className="mt-2">{list.map(id => { const p = person(id); return (
-        <li key={id} className="flex items-center gap-3 px-4 py-2">
-          <Avatar name={p.name} color={p.color} />
-          <span className="flex-1 min-w-0 text-ui leading-snug"><b className="font-semibold">{p.name}</b> <span className="text-muted max-[360px]:hidden">@{p.handle}</span><span className="block text-cap text-muted">wants to follow you</span></span>
-          <Button size="md" onClick={() => decide(id, true)} aria-label={`accept ${p.name}`}>Accept</Button>
-          <button onClick={() => decide(id, false)} className="icon-btn-flat" aria-label={`decline ${p.name}`}><X size={17} /></button>
-        </li>) })}</ul>
-    </section>)
+    <li><button onClick={() => openPlace(id)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left min-h-[68px]">
+      <Thumb placeId={id} cls="w-12 h-12" round="rounded-md" />
+      <span className="flex-1 min-w-0"><span className="block text-ui font-bold truncate">{r.name}</span><DealLine place={r} prefix="" className="!text-cap !leading-snug mt-0.5 !items-start" /><span className="block text-mini text-muted mt-0.5">Yours when you check in here</span></span>
+      <Icon.ChevronRight size={16} color="var(--color-muted)" />
+    </button></li>)
 }
 
-function FindPeople() {
-  const { s, set, addFriend, say, setSheet } = useApp()
-  const [q, setQ] = useState('')
-  const { data } = useQuery(['people', q.trim().toLowerCase()], () => searchPeople(q))
-  const list = (data || []).slice(0, q.trim() ? 6 : 3)
-  const add = p => { addFriend(p.id); set('reqs', o => (o[p.id] ? o : { ...o, [p.id]: 'accepted' })); buzz(6); say(`You follow ${p.name} now`) }
-  return (
-    <section className="mt-8" data-testid="find-people">
-      <Section title="Find people" action={<button onClick={() => setSheet({ type: 'invite' })} className="btn-tertiary inline-flex items-center gap-1.5"><Link2 size={14} /> Invite link</button>} />
-      <div className="field mx-4 mt-3 flex items-center gap-2 h-12 rounded-full bg-surface px-4">
-        <Search size={18} className="text-muted shrink-0" />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by username" aria-label="search people by username" className="flex-1 min-w-0 bg-transparent outline-none text-ui" autoCapitalize="none" autoCorrect="off" />
-        {q && <button onClick={() => setQ('')} aria-label="clear people search" className="w-10 h-10 -mr-3 grid place-items-center text-muted"><X size={16} /></button>}
-      </div>
-      {list.length === 0 && <p className="px-4 mt-3 text-cap text-muted">No one goes by “{q.trim()}”. Try a first name.</p>}
-      <ul className="mt-1 stagger" key={q.trim()}>{list.map(p => { const f = !!s.friends[p.id]; return (
-        <li key={p.id} className="flex items-center gap-3 px-4 py-2">
-          <Avatar name={p.name} color={p.color} />
-          <span className="flex-1 min-w-0"><span className="block text-ui font-semibold">{p.name}</span><span className="block text-cap text-muted truncate">@{p.handle} · goes to {byId[p.most.placeId].name}</span></span>
-          <button disabled={f} onClick={() => add(p)} aria-label={f ? `${p.name} added` : `add ${p.name}`} className={`btn btn-sm ${f ? 'text-muted' : 'border border-line text-ink'}`}>{f ? <><Check size={14} /> Added</> : 'Add'}</button>
-        </li>) })}</ul>
-    </section>)
-}
+const Group = ({ title, testid, children }) => (
+  <section className="mt-6" data-testid={testid}><Section title={title} /><ul className="mt-2.5 mx-4 rounded-lg bg-surface divide-y divide-hair overflow-hidden">{children}</ul></section>)
 
 export default function Activity() {
-  const { s, markRead, go } = useApp()
+  const { s, markRead, go, visited } = useApp()
   const { items, unread, loaded } = useActivityFeed()
   const friends = on(s.friends).length
   const fresh = collapse(items.filter(a => a.mins < 1440)), earlier = collapse(items.filter(a => a.mins >= 1440))
+  const deals = on(s.savedPlaces).filter(id => byId[id]?.firstVisit && !visited(id))
   return (
-    <div className="screen pb-10">
+    <div className="screen pb-12">
       <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}><button onClick={() => go('you')} aria-label="back to You" className="inline-flex items-center gap-1 min-h-11 min-w-11 -ml-1 px-1 text-cap font-bold text-muted">‹ You</button><br />Activity</Title>
       <Requests />
-      {fresh.length > 0 && <section className="mt-6" data-testid="group-new"><Section title="New" /><ul className="mt-1 stagger">{fresh.map(g => <Row key={g.key} g={g} />)}</ul></section>}
-      {earlier.length > 0 && <section className="mt-6" data-testid="group-earlier"><Section title="Earlier" /><ul className="mt-1 stagger">{earlier.map(g => <Row key={g.key} g={g} />)}</ul></section>}
-      {loaded && friends > 0 && items.length === 0 && <p className="px-4 mt-6 text-cap text-muted">Nothing new from your people yet.</p>}
-      {friends === 0 && items.length === 0 && <p className="px-4 mt-6 text-cap text-muted">Follow friends and you'll see where they check in here.</p>}
-      <FindPeople />
+      {deals.length > 0 && <Group title="Deals at places you saved" testid="group-deals">{deals.map(id => <DealRow key={id} id={id} />)}</Group>}
+      {fresh.length > 0 && <Group title="New" testid="group-new">{fresh.map(g => <Row key={g.key} g={g} />)}</Group>}
+      {earlier.length > 0 && <Group title="Earlier" testid="group-earlier">{earlier.map(g => <Row key={g.key} g={g} />)}</Group>}
+      {loaded && friends > 0 && items.length === 0 && deals.length === 0 && <Empty title="Nothing new yet" text="When your friends check in or post a clip, it shows up here." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('map')}>Open the Map</Button>} />}
+      {friends === 0 && items.length === 0 && deals.length === 0 && <Empty title="No one to follow along with yet" text="Follow friends on You and you will see where they check in." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('you')}>Go to You</Button>} />}
     </div>
   )
 }
