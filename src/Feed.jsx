@@ -1,7 +1,7 @@
 // Feed.jsx — the Watch tab (owner: feed builder). Moved out of App.jsx; first port of C-Feed.
 // Full-screen clips framed as a shop window; one place per slot, nearest first. Pull to refresh.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { VolumeX, Volume2, Utensils } from 'lucide-react'
+import { VolumeX, Volume2 } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
@@ -9,19 +9,29 @@ import { CLIPS } from './videos'
 import { PHOTO, placePhoto } from './photos'
 import { buzz, heartAt, success } from './fx'
 import { usePull, PullIndicator } from './pull'
+import { useLongPress } from './interact'
 import { pop, drop, useOnChange } from './motion'
-import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine } from './ui'
+import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, ShopFront, Empty } from './ui'
+
+// Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
+const compactQ = typeof matchMedia === 'function' ? matchMedia('(max-height: 719px)') : null
+function useCompact() {
+  const [c, setC] = useState(!!compactQ?.matches)
+  useEffect(() => { if (!compactQ) return; const h = () => setC(compactQ.matches); compactQ.addEventListener('change', h); return () => compactQ.removeEventListener('change', h) }, [])
+  return c
+}
 
 // Feed cards do not subscribe to the app context: they re-render only when their own props change
 // (ver = every piece of app state a card shows, built by cardVer). Scrolling re-renders 2 cards, not all.
 const Card = memo(CardBody, (a, b) => a.f === b.f && a.active === b.active && a.ver === b.ver)
 function CardBody({ f, active }) {
-  const A = useAct(), { s, dishesFor, visited } = A.get()
+  const A = useAct(), { s, dishesFor, visited, lastVisit } = A.get()
   const { toggle, say, setSheet, openPlace, nav } = A
   const r = byId[f.placeId]
   const it = dishesFor(f)[0]
   const vref = useRef(null), media = useRef(null), lastTap = useRef(null), down = useRef(null), heartIc = useRef(null), saveIc = useRef(null)
   const [muted, setMuted] = useState(true)
+  const compact = useCompact()
   const liked = !!s.liked[f.id], saved = !!s.savedPlaces[r.id], been = visited(r.id)
   const fr = friendsWhoWent(r.id, s.friends)[0]
   // A real clip for this dish (src/videos/<dishId>.mp4) wins; an uploaded post video plays first.
@@ -42,42 +52,51 @@ function CardBody({ f, active }) {
     else lastTap.current = { t, x: e.clientX, y: e.clientY }
   }
   const save = () => { toggle('savedPlaces', r.id); buzz(6); say(saved ? `${r.name} removed from Saved` : `${r.name} saved`) }
+  // Press and hold on the clip = quick look at the place (no actions that add anything).
+  const lp = useLongPress(() => { buzz(10); setSheet({ type: 'quicklook', f }) }, 450)
+  const down2 = e => { onDown(e); if (!e.target.closest('button,a,input')) lp.onPointerDown(e) }
+  const last = been ? lastVisit(r.id) : null
+  const lastDays = last ? Math.max(0, Math.round((Date.now() - last) / 864e5)) : 0
+  const likeBtn = <IconButton label={liked ? 'Unlike' : 'Like'} pressed={liked} variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
+  const shareBtn = <IconButton label="Share" variant="dark" className={compact ? 'border border-line' : ''} size={compact ? 44 : 52} onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })}><Icon.Share /></IconButton>
+  const muteBtn = vsrc && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={compact ? 44 : 52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>
   return (
-    <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { down.current = null }}>
+    <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
       {/* the clip, framed as a shop window */}
       <div ref={media} data-media className="absolute left-2 right-2 top-2 bottom-1 rounded-[18px] overflow-hidden bg-media">
         {vsrc
           ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
-        <div className="absolute inset-x-0 top-0 h-[120px] scrim-top" />
-        <div className="absolute inset-x-0 bottom-0 h-[460px] max-h-[62%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.78) 26%, rgba(18,17,16,.9) 48%, rgba(18,17,16,.94) 100%)' }} />
+        <div className="absolute inset-x-0 top-0 h-[130px] scrim-top" />
+        <div className="absolute inset-x-0 bottom-0 h-[520px] max-h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.78) 26%, rgba(18,17,16,.9) 48%, rgba(18,17,16,.94) 100%)' }} />
         <div aria-hidden className="absolute inset-[6px] rounded-[13px] border-[1.5px] border-gold pointer-events-none" />
       </div>
 
-      {/* right rail */}
-      <div className="absolute right-[22px] z-10 w-[52px] flex flex-col items-center gap-3.5" style={{ bottom: 318 }}>
-        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="w-[52px] h-[52px] rounded-full border-2 border-gold p-0.5">
-          <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
-        </button>
-        <IconButton label="Like" pressed={liked} variant="dark" size={52} onClick={like}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} /></span></IconButton>
-        <IconButton label="Share" variant="dark" size={52} onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })}><Icon.Share /></IconButton>
-        {vsrc && hasAudio && <IconButton label={muted ? 'Unmute' : 'Mute'} variant="dark" size={52} onClick={() => setMuted(m => !m)}>{muted ? <VolumeX size={22} /> : <Volume2 size={22} />}</IconButton>}
-      </div>
-
-      {/* place block */}
-      <div className="absolute left-[26px] right-[26px] bottom-[18px] z-10 flex flex-col">
-        <div className="flex items-center gap-3 h-6"><StatusTag visited={been} /><OpenStatus placeId={r.id} className="text-[13px]" /></div>
-        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left mt-2.5 min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" /></button>
-        <Signoff place={r} prefix="from " tone="cream" size={22} className="mt-0.5" />
-        <div className="mt-2 text-ui font-semibold">{r.cuisine} · {MILES[r.id]} mi{r.familyRun ? ' · Family-run' : ''}</div>
-        <div className="mt-1 text-cap font-medium text-soft">In the clip: {it.name}{f.caption ? ` · ${f.caption}` : ''}</div>
-        <div className="mt-3.5 flex flex-col gap-2">
-          {fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
-          {!been && <DealLine place={r} className="!text-[13px]" />}
-        </div>
-        <div className="mt-[18px] flex gap-2.5">
-          <Button className="flex-1" icon={<Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
-          <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" size={52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
+      {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
+      <div className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4">
+        {!compact && (
+          <div className="self-end w-[52px] flex flex-col items-center gap-3.5 mb-3.5">
+            <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="w-[52px] h-[52px] rounded-full border-2 border-gold p-0.5 bg-bg">
+              <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
+            </button>
+            {likeBtn}{shareBtn}{muteBtn}
+          </div>)}
+        <div className="flex flex-col pr-1 min-w-0">
+          <div className="flex items-center gap-3 h-6 flex-wrap"><StatusTag visited={been} /><OpenStatus placeId={r.id} className="text-[13px]" /></div>
+          <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left mt-2.5 min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
+          <Signoff place={r} prefix="from " tone="cream" size={22} className="-mt-0.5 -mb-0.5" />
+          <div className="mt-2.5 text-ui font-semibold">{r.cuisine} · {MILES[r.id]} mi{r.familyRun ? ' · Family-run' : ''}</div>
+          <div className="mt-1 text-cap font-medium text-soft">In the clip: {it.name}{f.caption ? ` · ${f.caption}` : ''}</div>
+          <div className="mt-3.5 flex flex-col gap-2.5 empty:hidden">
+            {fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
+            {!been && <DealLine place={r} className="!text-[13px]" />}
+            {been && <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>}
+          </div>
+          <div className="mt-[18px] flex gap-2.5">
+            <Button className="flex-1 min-w-0" icon={compact ? null : <Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
+            {compact && <>{likeBtn}{shareBtn}</>}
+            <IconButton label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={saved} variant="gold" size={compact ? 44 : 52} onClick={save}><span ref={saveIc}><Icon.Save on={saved} size={22} /></span></IconButton>
+          </div>
         </div>
       </div>
     </section>)
@@ -104,22 +123,29 @@ export default function Feed() {
     return () => io.disconnect()
   }, [key])
   const mode = s.feedMode || 'foryou'
+  const miles = s.radius || 1
+  // A different list starts at the top (the old scroll position would land on a random card).
+  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode])
+  const hasFriends = Object.values(s.friends).some(Boolean)
   return (<>
-    <div className="absolute top-6 left-5 right-5 z-20 flex items-center justify-between pointer-events-none">
-      <button onClick={() => setSheet({ type: 'area' })} aria-label="change area" className="pointer-events-auto h-11 flex items-center gap-1.5 px-1 text-ui font-bold text-ink">
-        <Icon.Pin size={20} /><span>{s.hood} · 1 mi</span><Icon.ChevronDown size={16} />
+    <div className="absolute top-6 left-5 right-3 max-[360px]:left-6 z-20 flex items-center justify-between pointer-events-none">
+      <button onClick={() => setSheet({ type: 'area' })} aria-label={`Change area, now ${s.hood}`} className="pointer-events-auto h-11 flex items-center gap-1.5 px-1 text-ui font-bold text-ink whitespace-nowrap min-w-0">
+        <Icon.Pin size={20} className="max-[340px]:hidden" /><span className="truncate max-w-[34vw] min-[400px]:max-w-[44vw] -mr-1">{s.hood}</span><span>· {miles} mi</span><Icon.ChevronDown size={16} />
       </button>
-      <div className="flex items-center gap-1 pointer-events-auto" role="group" aria-label="feed">
+      <div className="flex items-center pointer-events-auto" role="group" aria-label="Feed">
         {[['foryou', 'For you'], ['friends', 'Friends']].map(([k, l]) => { const on = mode === k; return (
-          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`h-11 px-2.5 flex flex-col items-center justify-center gap-1 text-ui ${on ? 'font-bold text-ink' : 'font-medium text-soft'}`}>
+          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`h-11 px-2.5 max-[360px]:px-2 flex flex-col items-center justify-center gap-1 text-ui whitespace-nowrap ${on ? 'font-bold text-ink' : 'font-medium text-soft'}`}>
             {l}<span aria-hidden className={`w-[18px] h-0.5 rounded-[1px] ${on ? 'bg-gold' : ''}`} /></button>) })}
       </div>
     </div>
     <PullIndicator pull={pull} busy={busy} drag={drag} top={84} />
     {feed.length === 0 ? (
-      <div className="h-full grid place-items-center text-center px-10">
-        <div className="empty-in"><Utensils size={28} className="mx-auto text-muted" /><div className="display text-t4 mt-3">{mode === 'friends' ? 'No friend check-ins yet' : 'Nothing here yet'}</div><p className="text-cap text-muted mt-1">{mode === 'friends' ? 'When friends check in somewhere, it shows up here.' : 'No places match your diet filters.'}</p>
-          <Button className="mt-5" onClick={() => mode === 'friends' ? set('feedMode', 'foryou') : set('diet', [])}>{mode === 'friends' ? 'Show For you' : 'Clear filters'}</Button></div>
+      <div className="h-full grid place-items-center text-center px-8 pt-16">
+        <div className="max-w-[320px]">
+          {mode === 'friends'
+            ? <Empty icon={Icon.Friends} title={hasFriends ? 'No friend check-ins yet' : 'Follow a few people first'} text={hasFriends ? 'When a friend checks in at a place near you, their spot shows up here. Until then, For you has the whole area.' : 'Friends show up here once you follow them in You. Until then, For you has the whole area.'} action={<Button className="mt-5" onClick={() => set('feedMode', 'foryou')}>Show For you</Button>} />
+            : <Empty icon={Icon.Pin} title="Nothing matches right now" text={s.diet.length ? 'Your diet filters hide every place near you.' : 'No places to show for this area yet. Try a different area.'} action={<Button className="mt-5" onClick={() => s.diet.length ? set('diet', []) : setSheet({ type: 'area' })}>{s.diet.length ? 'Clear filters' : 'Change area'}</Button>} />}
+        </div>
       </div>
     ) : (
       <main ref={feedRef} className="feed" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>

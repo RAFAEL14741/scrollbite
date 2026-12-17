@@ -1,12 +1,13 @@
 // FeedSheets.jsx — sheets opened from the Watch feed (owner: feed builder).
 //   setSheet({ type: 'comments', f })                       comments under a clip (f = feed item)
 //   setSheet({ type: 'share', text, placeId?, itemId? })    send to a friend / copy link (used app-wide)
+//   setSheet({ type: 'quicklook', f })                      press and hold a clip: the place at a glance, reactions, comments
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
-import { useApp } from './store'
-import { commentsSync, byId, PEOPLE } from './api'
-import { success, tick } from './fx'
-import { Sheet, Avatar, Button, useCopy, CopyBtn } from './ui'
+import { useApp, REACTIONS } from './store'
+import { commentsSync, byId, PEOPLE, MILES, friendsWhoWent, daysAgoText } from './api'
+import { success, tick, buzz } from './fx'
+import { Sheet, Avatar, Button, useCopy, CopyBtn, ShopFront, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine } from './ui'
 
 const LINK = () => location.href
 
@@ -19,14 +20,15 @@ function CommentsSheet({ sheet, onClose }) {
   return (
     <Sheet title={`Comments (${all.length})`} onClose={onClose}>
       {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-bg p-3"><span className="text-ui"><span className="text-muted">Clip by </span><b>{f.by}</b></span><Button size="md" variant={s.follows[f.by] ? 'outline' : 'primary'} onClick={() => { toggle('follows', f.by); if (!s.follows[f.by]) success(); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }}>{s.follows[f.by] ? 'Following' : 'Follow'}</Button></div>}
+      {all.length === 0 && <p className="text-cap text-muted py-4 text-center">No comments yet. Say what you thought of {r.name}.</p>}
       <div className="space-y-3">
-        {all.map((c, i) => <div key={i} className="flex gap-3"><Avatar name={c.who} color="#3A3631" size={32} /><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="text-mini text-gold font-bold ml-1">Checked in</span>}</div><div className="text-ui text-soft">{c.text}</div></div></div>)}
+        {all.map((c, i) => <div key={i} className="flex gap-3"><Avatar name={c.who} color="#3A3631" size={32} /><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="inline-flex items-center gap-1 h-5 px-1.5 ml-1.5 rounded-xs bg-cream text-bg text-mini font-bold align-middle">Been here</span>}</div><div className="text-ui text-soft [overflow-wrap:anywhere]">{c.text}</div></div></div>)}
       </div>
       <div className="flex gap-2 mt-4">
         <input value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && post()} aria-label="write a comment" placeholder="Add a comment" className="field flex-1 min-w-0 rounded-md px-4 h-11 text-ui outline-none" />
         <Button size="md" onClick={post}>Post</Button>
       </div>
-      <button onClick={() => { onClose(); openPlace(r.id) }} className="mt-3 w-full min-h-11 rounded-md border-[1.5px] border-line font-semibold text-ui">See {r.name}</button>
+      <button onClick={() => { onClose(); openPlace(r.id) }} className="mt-4 w-full min-h-11 rounded-md border-[1.5px] border-line font-semibold text-ui px-3">See {r.name}</button>
     </Sheet>)
 }
 
@@ -55,9 +57,49 @@ function ShareSheet({ sheet, onClose }) {
         </div>
         <div className="mt-4 border-t border-hair" />
       </>}
+      {dish && fr.length === 0 && <p className="text-cap text-muted mb-1">Follow friends in You and you can send places straight to them.</p>}
       <div className="mt-3 rounded-sm bg-bg p-3 text-cap break-all select-all text-muted">{LINK()}</div>
       <CopyBtn copy={copy} msg="Link copied" label="Copy link" onDone={onClose} />
     </Sheet>)
 }
 
-export const FEED_SHEETS = { comments: CommentsSheet, share: ShareSheet }
+// Press and hold a clip: the place at a glance. Nothing here adds or buys anything; it reacts, comments, or goes to the place.
+function QuickLookSheet({ sheet, onClose }) {
+  const { s, react, setSheet, nav, openPlace, visited, lastVisit } = useApp()
+  const f = sheet.f, r = byId[f.placeId], been = visited(r.id)
+  const fr = friendsWhoWent(r.id, s.friends)[0], mine = s.reactions[f.id]
+  const n = (s.comments[f.id] || []).length + commentsSync(f.itemId).length
+  const days = been ? Math.max(0, Math.round((Date.now() - lastVisit(r.id)) / 864e5)) : 0
+  return (
+    <Sheet title="Quick look" onClose={onClose}>
+      <div className="flex gap-4 items-start">
+        <ShopFront place={r} lit={false} width={132} className="shrink-0" />
+        <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2 flex-wrap"><StatusTag visited={been} size="sm" /></div>
+          <PlaceName place={r} as="h3" size="sm" tone="gold" className="[overflow-wrap:anywhere]" />
+          <OpenStatus placeId={r.id} className="text-cap" />
+          <div className="text-cap text-soft">{r.cuisine} · {MILES[r.id]} mi{r.familyRun ? ' · Family-run' : ''}</div>
+        </div>
+      </div>
+      <p className="text-ui text-soft mt-4">{r.story}</p>
+      <Signoff place={r} prefix="from " tone="cream" size={22} className="mt-1" />
+      <div className="mt-3 flex flex-col gap-2">
+        {fr && <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />}
+        {!been && <DealLine place={r} />}
+        {been && <div className="text-cap text-soft">You checked in {days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}</div>}
+      </div>
+      <div className="eyebrow mt-5">What did you think of the clip?</div>
+      <div className="mt-2 flex gap-2" role="group" aria-label="Reactions">
+        {REACTIONS.map(e => <button key={e} onClick={() => { react(f.id, e); if (mine !== e) buzz(8) }} aria-pressed={mine === e} aria-label={`React ${e}`} className={`w-12 h-12 rounded-md grid place-items-center text-[22px] border-[1.5px] ${mine === e ? 'border-gold bg-raised' : 'border-line'}`}>{e}</button>)}
+      </div>
+      <div className="mt-5 flex flex-col gap-2.5">
+        <Button full onClick={() => { onClose(); nav(`/go/${r.id}`) }}>Go there</Button>
+        <div className="flex gap-2.5">
+          <Button variant="outline" className="flex-1 min-w-0" onClick={() => { onClose(); openPlace(r.id) }}>See place</Button>
+          <Button variant="outline" className="flex-1 min-w-0" onClick={() => setSheet({ type: 'comments', f })}>Comments{n ? ` (${n})` : ''}</Button>
+        </div>
+      </div>
+    </Sheet>)
+}
+
+export const FEED_SHEETS = { comments: CommentsSheet, share: ShareSheet, quicklook: QuickLookSheet }
