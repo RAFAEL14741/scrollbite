@@ -5,7 +5,8 @@ import { reduced } from './fx'
 // transform/opacity (or the individual scale/translate/rotate properties, so it stacks with CSS press scale and
 // layout transforms). No React state per frame, nothing left running. Reduced motion = no movement (returns null).
 const tok = (k, fb) => (typeof document !== 'undefined' && document.documentElement.style.getPropertyValue(k)) || fb
-export const EASE = { out: 'cubic-bezier(.2,.8,.2,1)', pop: () => tok('--spring-pop', 'cubic-bezier(.3,1.6,.5,1)'), snap: () => tok('--spring-snap', 'cubic-bezier(.2,1.1,.3,1)') }
+// Spec tokens: ease.out (.23,1,.32,1), ease.drawer (.32,.72,0,1). Springs come from fx.js installSprings().
+export const EASE = { out: 'cubic-bezier(.23,1,.32,1)', drawer: 'cubic-bezier(.32,.72,0,1)', inOut: 'cubic-bezier(.77,0,.175,1)', emph: 'cubic-bezier(.05,.7,.1,1)', pop: () => tok('--spring-pop', 'cubic-bezier(.3,1.6,.5,1)'), snap: () => tok('--spring-snap', 'cubic-bezier(.2,1.1,.3,1)') }
 export const POP_MS = 575, SNAP_MS = 400
 export function run(el, kf, o) {
   try { if (!el?.animate || reduced() || !el.isConnected) return null; return el.animate(kf, o) } catch { return null }
@@ -27,32 +28,6 @@ export const turn = (el, deg = 90, ms = 320) => run(el, [{ rotate: '0deg' }, { r
 const tilt = el => run(el, [{ rotate: '0deg', scale: '1', easing: EASE.out }, { rotate: '-14deg', scale: '1.12', offset: 0.35, easing: EASE.pop() }, { rotate: '0deg', scale: '1' }], { duration: 520, id: 'fx-tilt' })
 const squash = el => run(el, [{ scale: '1', easing: EASE.out }, { scale: '1.35 .7', offset: 0.3, easing: EASE.pop() }, { scale: '1' }], { duration: 460, id: 'fx-squash' })
 const plus = el => run(el, [{ rotate: '0deg', scale: '1', easing: EASE.out }, { rotate: '90deg', scale: '1.2', offset: 0.4, easing: EASE.pop() }, { rotate: '90deg', scale: '1' }], { duration: 520, id: 'fx-plus' })
-
-// Particle burst around el: 6 short lines + 6 dots fly out and fade (Twitter-heart style). Throwaway fixed nodes.
-export function burst(el, { color = '#D92B17', dot = color, r = 26, n = 6 } = {}) {
-  try {
-    if (!el || reduced()) return
-    const b = el.getBoundingClientRect(); if (!b.width) return
-    const box = document.createElement('div'); box.dataset.burst = '1'; box.setAttribute('aria-hidden', 'true')
-    box.style.cssText = `position:fixed;left:${b.left + b.width / 2}px;top:${b.top + b.height / 2}px;width:0;height:0;z-index:90;pointer-events:none`
-    const parts = []
-    for (let i = 0; i < n * 2; i++) {
-      const line = i < n, a = (360 / n) * (i % n) + (line ? 0 : 180 / n), d = document.createElement('span')
-      d.style.cssText = line ? `position:absolute;left:-1.5px;top:-4px;width:3px;height:8px;border-radius:2px;background:${color}` : `position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:${dot}`
-      box.appendChild(d); parts.push([d, a, line])
-    }
-    document.body.appendChild(box)
-    let left = parts.length
-    parts.forEach(([d, a, line]) => {
-      const R = line ? r : r * 0.72
-      d.animate([
-        { transform: `rotate(${a}deg) translateY(${-R * 0.45}px) scale(.3)`, opacity: 1 },
-        { transform: `rotate(${a}deg) translateY(${-R}px) scale(1)`, opacity: 1, offset: 0.55 },
-        { transform: `rotate(${a}deg) translateY(${-R * 1.15}px) scale(.2)`, opacity: 0 },
-      ], { duration: line ? 520 : 600, easing: 'cubic-bezier(.15,.7,.3,1)', id: 'fx-burst' }).onfinish = () => { if (--left === 0) box.remove() }
-    })
-  } catch { /* decoration only */ }
-}
 
 // Icon effects by name, used by data-fx on any button (one delegated listener, zero React cost, works in memo cards).
 const FX = { share: el => nudge(el, 3, -3), back: el => nudge(el, -4, 0), search: tilt, plus, minus: squash, trash: shake, x: el => turn(el, 90), pop: el => pop(el, 1.2), hop, wheel: el => turn(el, 200, 520) }

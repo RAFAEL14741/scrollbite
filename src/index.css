@@ -1,67 +1,109 @@
 @import "tailwindcss";
 
-/* ================= DESIGN TOKENS (Comfort Food Light: cream chrome, full-bleed food photos) =================
-   bg / surface / raised = depth (no drop shadows; only sheets get one).
-   gold = ratings ONLY. open = open-now ONLY. accent = primary actions + unread + active nav dot. */
-@font-face { font-family: 'Bricolage Grotesque Variable'; font-style: normal; font-display: swap; font-weight: 200 800; src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations'); }
-@font-face { font-family: 'Plus Jakarta Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 800; src: url('../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations'); }
+/* ================= FONTS (self-hosted, inlined into the single-file build) =================
+   Archivo variable WITH the width axis (62%..125%): names/headlines use font-stretch 125% + weight 800.
+   Yellowtail: ONLY the owner's sign-off line. Latin subsets only, to keep the one-file build small. */
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2-variations'); }
+@font-face { font-family: 'Yellowtail'; font-style: normal; font-display: swap; font-weight: 400; src: url('../node_modules/@fontsource/yellowtail/files/yellowtail-latin-400-normal.woff2') format('woff2'); }
 
+/* ================= DESIGN TOKENS: look C "Front Window" =================
+   Every screen is dark (Window Black). Gold Leaf = the ONE action colour (main buttons, active tab, pins of places
+   new to you) and never sits on a light surface (use gold-ink #7A5C0E there). Cream = text, "Been here".
+   Neon = ONLY open status. Each place's own accent (place.accent / place.accentText) is set inline, only on that
+   place's page, its shop window and its sign-off. Text never under 12px (text-mini = 12). Tap targets >= 44px. */
 @theme static {
-  --color-bg: #FFFFFF;
-  --color-surface: #F4EEE6;
-  --color-raised: #FFFFFF;
-  --color-ink: #1A110B;
-  --color-muted: #6E5F54;
-  --color-accent: #D92B17;
-  --color-brown: #3A2418;   /* second main: nav ink, banners, badges */
-  --color-leaf: #15803D;    /* bonus: veg, deals, done ticks */
-  --color-gold: #F5B400;
-  --color-cream: #FBF4EA;
-  --color-open: #15803D;
-  --color-line: #1A110B14;
+  --color-bg: #121110;        /* Window Black: app background */
+  --color-surface: #1A1917;   /* cards, sheets, deal tickets */
+  --color-raised: #1F1E1C;    /* inputs, pressed rows */
+  --color-media: #1B1A18;     /* behind photos/clips while they load */
+  --color-line: #3A3631;      /* borders, outline buttons, dotted menu leaders */
+  --color-hair: #2A2826;      /* dividers, header/nav top border */
+  --color-ink: #F3EFE6;       /* main text (cream) */
+  --color-soft: #C9C4BA;      /* secondary text */
+  --color-muted: #9C978D;     /* tertiary text, inactive tab */
+  --color-faint: #A8A397;     /* placeholder, map labels */
+  --color-cream: #F3EFE6;     /* "Been here" tag + pin fill, light surfaces */
+  --color-gold: #D2A93A;      /* Gold Leaf: the action colour */
+  --color-gold-ink: #7A5C0E;  /* gold for text/icons on a LIGHT surface */
+  --color-accent: #D2A93A;    /* alias of gold (old class names keep working) */
+  --color-on-gold: #121110;   /* text/icons on gold */
+  --color-neon: #7FA6FF;      /* open now / open until */
+  --color-open: #7FA6FF;      /* alias of neon */
+  --color-danger: #E5735F;    /* destructive text only (Remove), never a fill */
 
+  --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-md: 12px;          /* buttons, inputs, icon buttons */
+  --radius-lg: 14px;          /* cards, tickets */
+  --radius-xl: 20px;          /* sheets */
 
-  --font-display: 'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Archivo', system-ui, sans-serif;
+  --font-script: 'Yellowtail', cursive;
 
-  /* Bricolage titles 32/24/20, Inter UI 17/15/13/11 */
-  --text-t1: 32px; --text-t1--line-height: 1.04;
-  --text-t2: 24px; --text-t2--line-height: 1.1;
-  --text-t3: 20px; --text-t3--line-height: 1.15;
-  --text-body: 17px; --text-body--line-height: 1.4;
-  --text-ui: 15px; --text-ui--line-height: 1.35;
-  --text-cap: 13px; --text-cap--line-height: 1.35;
-  --text-mini: 11px; --text-mini--line-height: 1.3;
+  /* Type scale. Headline sizes (t*) are meant for the wide display face (.display). 12px floor. */
+  --text-t1: 32px; --text-t1--line-height: 34px;   /* place name on feed / place page */
+  --text-t2: 26px; --text-t2--line-height: 32px;   /* "8 min walk", screen titles */
+  --text-t3: 20px; --text-t3--line-height: 24px;   /* section titles */
+  --text-t4: 17px; --text-t4--line-height: 22px;   /* small headers ("Near you", page header name) */
+  --text-body: 17px; --text-body--line-height: 24px;
+  --text-ui: 15px; --text-ui--line-height: 20px;
+  --text-cap: 13px; --text-cap--line-height: 18px;
+  --text-mini: 12px; --text-mini--line-height: 16px; /* the smallest text allowed */
 
-  --ease-app: cubic-bezier(.2, .8, .2, 1);
-  --ease-morph: cubic-bezier(.3, 0, .1, 1);
+  --shadow-sheet: 0 -1px 0 #2A2826;
+  --shadow-lift: 0 8px 24px rgb(0 0 0 / .45);
+
+  /* Motion (MOTION-SPEC 1.2). Use as ease-out / ease-drawer utilities, durations via var(--dur-*). */
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-emph: cubic-bezier(.05, .7, .1, 1);
+  --ease-exit: cubic-bezier(.3, 0, .8, .15);
+  --ease-app: cubic-bezier(.23, 1, .32, 1);
 }
 
 :root {
-  --navh: 60px;
-  --navfull: calc(var(--navh) + env(safe-area-inset-bottom));
+  /* Durations (MOTION-SPEC 1.1) */
+  --dur-press-in: 120ms; --dur-press-out: 160ms; --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 300ms; --dur-stagger: 40ms;
+  /* Spring fallbacks; fx.js installSprings() replaces --spring-* with exact linear() curves at start. */
+  --spring-snap: cubic-bezier(.2, 1, .3, 1); --spring-sheet: cubic-bezier(.32, .72, 0, 1); --spring-push: cubic-bezier(.2, 1, .3, 1);
+  --spring-hero: cubic-bezier(.2, 1, .3, 1); --spring-pop: cubic-bezier(.3, 1.5, .5, 1); --spring-reward: cubic-bezier(.3, 1.4, .5, 1); --spring-smooth: cubic-bezier(.2, 1, .3, 1);
+  --dur-snap: .403s; --dur-sheet: .518s; --dur-push: .483s; --dur-hero: .575s; --dur-pop: .403s; --dur-reward: .69s; --dur-smooth: .483s;
+
+  /* Tab bar: 62px of tabs + the home-indicator area (at least 22px, so 84px total like the mockups). */
+  --navh: 62px;
+  --navfull: calc(var(--navh) + max(22px, env(safe-area-inset-bottom)));
   --appw: min(100vw, 480px);
-  color-scheme: light;
+  color-scheme: dark;
 }
 /* App feel: the page itself never scrolls or rubber-bands (only inner scrollers do), no text selection, callout,
    tap flash or double-tap-zoom delay on UI chrome. Text fields stay selectable. */
 body { position: fixed; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 input, textarea, [contenteditable], .select-all, .select-text { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img { -webkit-user-drag: none; }
-html, body, #root { height: 100%; margin: 0; background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
-.display { font-family: var(--font-display); letter-spacing: -0.02em; font-weight: 700; }
+html { font-size: 16px; } /* 1rem = 16px so Tailwind sizes (h-11 = 44px) are exact */
+html, body, #root { height: 100%; margin: 0; background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+body { font-size: 15px; }
+button, input, textarea, select { font-family: inherit; }
+
+/* ---- type helpers ---- */
+.display { font-family: var(--font-display); font-stretch: 125%; font-weight: 800; letter-spacing: -0.01em; }  /* names, headlines */
+.wide { font-stretch: 125%; }
+.semiwide { font-stretch: 112%; }   /* small names on cards, map labels, eyebrow tags */
+.signoff { font-family: var(--font-script); font-weight: 400; letter-spacing: 0; line-height: 1.2; }  /* owner sign-off ONLY */
+.eyebrow { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-muted); }
+.tabular { font-variant-numeric: tabular-nums; }
+
 .hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
 input, textarea { color: var(--color-ink); }
-input::placeholder, textarea::placeholder { color: var(--color-muted); }
-:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+input::placeholder, textarea::placeholder { color: var(--color-faint); }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabindex='-1']:focus-visible { outline: none; }
 .field { background: var(--color-raised) !important; border: 1px solid var(--color-line); }
-.field:focus-within { border-color: var(--color-ink); }
+.field:focus-within { border-color: var(--color-soft); }
 
-/* screens sit above the nav bar (nav = 64px + iPhone home-indicator inset) */
+/* ---- screen layers: tab screens sit above the tab bar; pages (.layer) cover everything ---- */
 .feed { height: calc(100dvh - var(--navfull)); overflow-y: scroll; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
 .reel { height: calc(100dvh - var(--navfull)); scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; background: var(--color-bg); }
@@ -70,190 +112,131 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
 .layer { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; background: var(--color-bg); }
 .layer::-webkit-scrollbar { display: none; }
 
-/* ================= COMPONENTS ================= */
+/* ================= COMPONENT CLASSES (ui.jsx renders most of these; plain classes for quick use) ================= */
 @layer components {
-  /* Card = raised, 16 radius, 12 padding */
-  .tile { background: var(--color-raised); border-radius: var(--radius-md); padding: 14px; border: 1px solid var(--color-line); }
-  /* Chip 32px, surface; selected = ink fill, dark text */
-  .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--color-raised); border: 1px solid var(--color-line); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; position: relative; }
-  .chip::after { content: ''; position: absolute; inset: -4px 0; } /* 44px tap target */
-  .chip-m { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; background: rgb(0 0 0 / .5); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }  /* chip over media */
-  .chip[aria-pressed="true"], .chip.on { background: var(--color-accent); color: #fff; box-shadow: none; }
-  /* Buttons */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
-  .btn-primary { height: 52px; padding: 0 20px; background: var(--color-accent); color: #fff; font-family: var(--font-sans); font-weight: 600; font-size: 16px; }
-  .btn-secondary { height: 52px; padding: 0 18px; border: 1px solid var(--color-line); background: var(--color-raised); color: var(--color-ink); font-size: 15px; }
-  .btn-media { background: #fff; color: var(--color-ink); border: 0; }
-  .btn-sm { height: 40px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
-  .btn-tertiary { min-height: 40px; padding: 0 4px; color: var(--color-ink); font-weight: 600; font-size: 13px; text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 4px; }
+  .tile { background: var(--color-surface); border-radius: var(--radius-lg); padding: 14px; }
+  /* Filter chip (C-Map): 44px, pill, dark with a hairline; on = cream fill, dark text. */
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--color-bg); border: 1px solid var(--color-line); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+  .chip[aria-pressed="true"], .chip.on { background: var(--color-cream); color: var(--color-bg); border-color: var(--color-cream); }
+  .chip-m { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 8px; background: rgb(18 17 16 / .62); color: var(--color-ink); font-size: 13px; font-weight: 600; white-space: nowrap; }  /* chip over media */
+  /* Buttons: 52px, radius 12. Primary = gold with Window Black text. */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: var(--radius-md); font-weight: 700; white-space: nowrap; }
+  .btn-primary { height: 52px; padding: 0 20px; background: var(--color-gold); color: var(--color-on-gold); font-weight: 800; font-size: 16px; letter-spacing: .01em; }
+  .btn-secondary { height: 52px; padding: 0 18px; border: 1.5px solid var(--color-line); background: transparent; color: var(--color-ink); font-size: 16px; }
+  .btn-gold-outline { height: 52px; padding: 0 18px; border: 1.5px solid var(--color-gold); background: var(--color-bg); color: var(--color-gold); font-size: 16px; }
+  .btn-media { background: rgb(18 17 16 / .62); color: var(--color-ink); border: 0; }
+  .btn-sm { height: 44px; padding: 0 16px; font-size: 14px; border-radius: var(--radius-md); }
+  .btn-tertiary { min-height: 44px; padding: 0 6px; color: var(--color-soft); font-weight: 600; font-size: 14px; }
   .btn:disabled { opacity: .4; }
   .btn-primary:disabled { background: var(--color-raised); color: var(--color-muted); opacity: 1; }
-  /* Round icon button over media: solid black/45, no blur */
-  .icon-btn { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: rgb(255 255 255 / .94); color: var(--color-ink); }
+  /* Icon buttons: 44px, radius 12 (glass over photos, plain on black). */
+  .icon-btn { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: rgb(18 17 16 / .62); color: var(--color-ink); }
   .icon-btn:focus:not(:focus-visible) { outline: none; }
-  .icon-btn-flat { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: var(--color-raised); color: var(--color-ink); border: 1px solid var(--color-line); }
-  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
-  .hairline { border-color: var(--color-line); }
-  /* Media scrim: bottom only, 2 stops */
-  .scrim { background: linear-gradient(to top, rgb(26 14 6 / .86), rgb(26 14 6 / 0) 52%); pointer-events: none; }
-  .scrim-soft { background: linear-gradient(to top, rgb(26 14 6 / .8), rgb(26 14 6 / 0) 70%); pointer-events: none; }
-  .card-shadow { border: 1px solid var(--color-line); }
+  .icon-btn-flat { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: transparent; color: var(--color-ink); }
+  .hairline { border-color: var(--color-hair); }
+  /* Legibility scrims over photos (functional, not decoration). */
+  .scrim { background: linear-gradient(180deg, rgb(18 17 16 / 0) 0%, rgb(18 17 16 / .78) 60%, rgb(18 17 16 / .92) 100%); pointer-events: none; }
+  .scrim-top { background: linear-gradient(180deg, rgb(18 17 16 / .62), rgb(18 17 16 / 0)); pointer-events: none; }
+  .scrim-soft { background: linear-gradient(to top, rgb(18 17 16 / .85), rgb(18 17 16 / 0) 70%); pointer-events: none; }
+  .card-shadow { border: 1px solid var(--color-hair); }
 }
 
 /* ================= MOTION =================
-   Only transform/opacity animate. Tap 100ms, toast 200ms, tab 220ms, push 320ms, morph 380ms, sheet 360ms. */
+   Only transform/opacity animate. Press: scale .97 in 120ms ease-out, release on the press spring.
+   The check-in (shop window lights up) is the ONE big moment; everything else is quiet. */
 button, a, label { -webkit-tap-highlight-color: transparent; }
-/* ONE press system: instant in (80ms), soft spring out. Everything uses the `scale` property so layers never stack. */
-:root { --press: .96; }
-:where(button) { transition: scale var(--dur-snap, .4s) var(--spring-snap), opacity .2s, background-color .2s, color .2s; }
-:where(button:not(:disabled):active) { scale: .97; transition-duration: 80ms, .2s, .2s, .2s; transition-timing-function: ease-out; }
+:root { --press: .97; }
+:where(button, a[href], [data-press]) { transition: scale var(--dur-snap) var(--spring-snap), opacity var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast); }
+:where(button:not(:disabled), a[href], [data-press]):active { scale: var(--press); transition-duration: var(--dur-press-in), var(--dur-fast), var(--dur-fast), var(--dur-fast); transition-timing-function: var(--ease-out); }
 @media (hover: hover) { button:not(:disabled):hover { opacity: .92; } }
 
 @keyframes pop { 0% { transform: scale(1) } 45% { transform: scale(1.18) } 100% { transform: scale(1) } }
-.pop { animation: pop .24s var(--ease-app); }
-@keyframes heart { 0% { opacity: 0; transform: scale(.4) } 30% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.25) translateY(-24px) } }
-.bigheart { animation: heart .7s ease-out forwards; }
+.pop { animation: pop .24s var(--ease-out); }
 @keyframes kb { from { transform: scale(1) } to { transform: scale(1.06) translateY(-1%) } }
-html[data-sheet] .kenburns, html[data-vt] .kenburns, html[data-sheet] .skel, html[data-sheet] .pulse::after { animation-play-state: paused !important; } /* nothing idle animates under a moving sheet or page */
+html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paused !important; } /* nothing idle animates under a moving sheet or page */
 .kenburns { animation: kb 9s ease-in-out infinite alternate; will-change: transform; backface-visibility: hidden; }  /* only the active feed card */
 @keyframes dishin { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }
-.dishin { animation: dishin .22s var(--ease-app); }
-@keyframes sheetin { from { transform: translateY(100%) } to { transform: none } }
-.sheet-in { animation: sheetin .36s var(--ease-app); }
+.dishin { animation: dishin var(--dur-base) var(--ease-out); }
 @keyframes fadein { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-.fadein { animation: fadein .22s var(--ease-app) both; }
-@keyframes toastin { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
-.toast { animation: toastin .2s ease-out; } /* the app toast springs in from JS (App.jsx Toast) */
+.fadein { animation: fadein var(--dur-base) var(--ease-out) both; }
+.fade-up { animation: fadein var(--dur-base) var(--ease-out) both; }
 @keyframes dropin { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
-.dropin { animation: dropin .16s ease-out both; }
-/* list stagger: 40ms per item, first 8 only, once per mount (CSS animation runs when the element mounts, not on
-   re-render). fill backwards = nothing lingers after it lands (no leftover stacking contexts). */
+.dropin { animation: dropin var(--dur-fast) var(--ease-out) both; }
+/* list stagger: 40ms per item, first 6 only, once per mount. */
 @keyframes rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
-.stagger > * { animation: rise var(--dur-snap, .4s) var(--spring-snap) backwards; }
+.stagger > * { animation: rise var(--dur-slow) var(--ease-out) backwards; }
 .stagger > *:nth-child(2) { animation-delay: 40ms } .stagger > *:nth-child(3) { animation-delay: 80ms }
 .stagger > *:nth-child(4) { animation-delay: 120ms } .stagger > *:nth-child(5) { animation-delay: 160ms }
-.stagger > *:nth-child(6) { animation-delay: 200ms } .stagger > *:nth-child(7) { animation-delay: 240ms }
-.stagger > *:nth-child(8) { animation-delay: 280ms } .stagger > *:nth-child(n+9) { animation: none }
-@keyframes pulsering { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(1.5); opacity: 0 } }
-.pulse { position: relative; }
-.pulse::after { content: ''; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--color-accent); animation: pulsering 1.6s ease-out 3; pointer-events: none; } /* yum hint, first card only */
+.stagger > *:nth-child(6) { animation-delay: 200ms } .stagger > *:nth-child(n+7) { animation: none }
 @keyframes spin { to { transform: rotate(360deg) } }
-.spin { animation: spin .7s linear infinite; }
-@keyframes splashin { from { opacity: 0; transform: scale(.92) } to { opacity: 1; transform: none } }
-.splash-in { animation: splashin .45s var(--ease-app) both; }
-@keyframes risein { from { opacity: 0; transform: translateY(8px) scale(.7) } to { opacity: 1; transform: none } }
-.rise-in { animation: risein .3s var(--ease-app) both; }
+.spin { animation: spin .8s linear infinite; }
+@keyframes splashin { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
+.splash-in { animation: splashin var(--dur-slow) var(--ease-out) both; }
+@keyframes risein { from { opacity: 0; transform: translateY(8px) scale(.9) } to { opacity: 1; transform: none } }
+.rise-in { animation: risein var(--dur-slow) var(--ease-out) both; }
+/* Sheets / route cards: slide up on the drawer curve. */
+@keyframes sheetup { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+.sheet-up { animation: sheetup var(--dur-slow) var(--ease-drawer) both; }
+/* Shop window (ShopFront): the one big moment. Window settles in, light rises from the sill, inside fades up. */
+@keyframes win-in { from { transform: translateY(8px) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes light-rise { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.win-in { animation: win-in var(--dur-slow) var(--ease-out) both; }
+.light-rise { animation: light-rise 500ms var(--ease-out) 120ms both; }
+.win-inside { animation: fadein var(--dur-base) var(--ease-out) 480ms both; }
+/* Place page frame opening in the owner colour. */
+@keyframes frame-open { from { transform: scale(.96); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+.frame-open { animation: frame-open var(--dur-slow) var(--ease-out) both; }
+/* Countdown clock hand on the live deal ticket. */
+@keyframes tick-hand { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+.tick-hand { animation: tick-hand 60s steps(60) infinite; transform-origin: 1px 6px; }
 
-/* Skeleton: plain surface first, shimmer only appears if loading takes >150ms. Shimmer = moving transform. */
-@keyframes shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
-@keyframes appear { from { opacity: 0 } to { opacity: 1 } }
-.skel { background: var(--color-surface); position: relative; overflow: hidden; }
-.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(43 29 20 / .06) 50%, transparent 70%); animation: shimmer 1.3s linear 3, appear .2s 150ms both; } /* finite: an offscreen lazy image would otherwise re-style the page every frame forever */
 .sheet-grab { touch-action: none; cursor: grab; }
 
+/* Everything that only decorates stops under reduced motion; state changes become short fades. */
 @media (prefers-reduced-motion: reduce) {
-  /* Apple swaps slides and zooms for a short crossfade and keeps direct feedback; it does not remove everything. */
-  *, *::before, *::after { animation-iteration-count: 1 !important; animation-delay: 0ms !important; scale: none !important; }
-  .kenburns, .pulse::after, .swipehand, .stagger > *, .breathe, .float-once { animation: none !important; }
-  .swap-in, .check-pop, .empty-in { animation: fade-only .15s ease-out both !important; }
-  .dishin, .fadein, .toast, .dropin, .tagin { animation: fade-only .15s ease-out both !important; }
+  *, *::before, *::after { animation-iteration-count: 1 !important; animation-delay: 0ms !important; }
+  .kenburns, .stagger > *, .float-once, .tick-hand { animation: none !important; }
+  .win-in, .light-rise, .win-inside, .frame-open, .sheet-up, .check-pop, .swap-in, .empty-in, .dishin, .fadein, .fade-up, .dropin, .rise-in, .splash-in { animation: fade-only .15s ease-out both !important; }
+  .light-rise { animation: none !important; }
   * { transition-duration: .15s !important; }
+  :where(button, a[href], [data-press]):active { scale: none; opacity: .8; }
 }
 @keyframes fade-only { from { opacity: 0 } to { opacity: 1 } }
 
 /* Page transitions (push/pop/tab/shared photo) run in fx.js vt(): WAAPI transform/opacity on the real layers. */
 
-/* ================= PLATE (swipe deck) — flat surfaces, one soft rim ================= */
-.dish-chip { box-shadow: 0 0 0 2px var(--color-surface); position: relative; }
-.plate { background: var(--color-raised); box-shadow: 0 2px 4px #2B1D1408, 0 12px 32px #2B1D1415; }
-.plate::before { content: none; }
+/* ================= PLATE (menu swipe) ================= */
+.dish-chip { box-shadow: 0 0 0 2px var(--color-bg); position: relative; }
+.plate { background: var(--color-surface); border: 1px solid var(--color-hair); }
 .plate > * { position: relative; z-index: 1; }
-.plate > .plate-glow { position: absolute; inset: -2px; border-radius: 50%; opacity: 0; pointer-events: none; z-index: 0; box-shadow: 0 0 0 2px var(--color-accent), 0 0 24px 2px rgb(214 62 30 / .45); }
 .plate-ghost { position: absolute; left: 0; top: 0; overflow: hidden; z-index: 60; pointer-events: none; will-change: transform, width, height; }
 .plate-ghost > * { width: 100%; height: 100%; }
-.bigplate { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
-.bigplate-well { background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-line); }
+.bigplate { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-hair); }
+.bigplate-well { background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-hair); }
 
-@keyframes swipehand { 0% { transform: translateX(6px) } 60% { transform: translateX(-6px) } 100% { transform: translateX(6px) } }
-.swipehand { display: inline-block; animation: swipehand 1.1s ease-in-out 3; }
-
-/* ---- motion v3 (springs are installed by fx.js installSprings(); these are the fallbacks) ---- */
-:root { --spring-snap: cubic-bezier(.2, 1.1, .3, 1); --spring-sheet: cubic-bezier(.2, 1, .3, 1); --spring-pop: cubic-bezier(.3, 1.6, .5, 1); --spring-smooth: cubic-bezier(.2, 1, .3, 1); --dur-snap: .4s; --dur-sheet: .575s; --dur-pop: .575s; --dur-smooth: .46s; }
-.btn, .icon-btn, .icon-btn-flat, .chip, .tile, [data-press] { transition: scale var(--dur-snap) var(--spring-snap), background-color .2s, box-shadow .2s; }
-.btn:not(:disabled):active, .chip:not(:disabled):active, [data-press]:active { scale: var(--press); transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
-.icon-btn:not(:disabled):active, .icon-btn-flat:not(:disabled):active { scale: .9; transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
-.tile:not(:disabled):active { scale: .98; transition-duration: 80ms, .2s, .2s; transition-timing-function: ease-out; }
-@keyframes shake { 0%,100% { transform: none } 20% { transform: translateX(-6px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(4px) } }
-.shake { animation: shake .45s ease-in-out; }
-@keyframes gulp { 0% { transform: scale(1) } 30% { transform: scale(1.18, .82) } 65% { transform: scale(.94, 1.08) } 100% { transform: scale(1) } }
-.gulp { animation: gulp .5s var(--ease-app); }
-.sheet { transition-timing-function: var(--spring-sheet); }
-@keyframes tagin { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
-.tagin { animation: tagin .5s var(--spring-pop) both; animation-delay: .08s; }
-@media (prefers-reduced-motion: reduce) { .tagin, .gulp, .shake { animation: none !important } }
 .meta-line > span + span::before { content: '·'; margin: 0 7px; opacity: .8; }
 .meta-line > span { flex-shrink: 0; } .meta-line > span:last-child { flex-shrink: 1; min-width: 0; }
 
-.grain { isolation: isolate; } .grain:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
-.grain::after { content:''; position:absolute; inset:0; z-index:-1; opacity:.07; pointer-events:none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
-.sticker { transform: rotate(-3deg); box-shadow: 0 2px 0 #3A2418; }
-.bar-lift { padding-bottom: calc(12px + var(--bar, 0px)); transition: padding-bottom .3s var(--spring-snap, ease); }
-.screen::after { content: ''; display: block; height: var(--bar2, 0px); }
-
-.chip[aria-pressed=true] { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
-
-/* ================= INTERACTIVE BUTTONS (ui-buttons) ================= */
-/* Stepper number: the new value springs in from the direction it moved. */
-@keyframes qa-up { from { transform: translateY(10px) scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
-@keyframes qa-down { from { transform: translateY(-10px) scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
-.qa-n { display: block; }
-.qa-up { animation: qa-up var(--dur-pop) var(--spring-pop) both; }
-.qa-down { animation: qa-down var(--dur-pop) var(--spring-pop) both; }
-/* Reaction bar: each emoji pops in on a spring, staggered by inline animation-delay. */
+/* ================= SMALL MOTION PRIMITIVES (motion.jsx) ================= */
 @keyframes react-in { from { transform: translateY(10px) scale(.3); opacity: 0 } to { transform: none; opacity: 1 } }
 .react-in { animation: react-in var(--dur-pop) var(--spring-pop) both; }
-/* Peek: the action under the finger while sliding. */
-.peek-act[data-hot] { scale: .95; transition-duration: 80ms; }
-.btn-primary.peek-act[data-hot] { background: #B82312; }
-.btn-secondary.peek-act[data-hot] { background: var(--color-surface); }
-/* Poll result bars grow with a transform (scaleX), never width. */
-.poll-bar { transform-origin: left; transition: transform var(--dur-pop) var(--spring-pop); }
-@media (prefers-reduced-motion: reduce) { .qa-up, .qa-down, .react-in { animation: fade-only .15s ease-out both !important } }
-
-/* ================= MOTION v2 (ui-motion2): one language = snappy spring + a touch of overshoot ================= */
-/* Rolling numbers: old and new value share one grid cell; the cell clips the slide. */
+.poll-bar { transform-origin: left; transition: transform var(--dur-snap) var(--spring-snap); }
 .roll { display: inline-grid; overflow: hidden; vertical-align: bottom; justify-items: center; line-height: inherit; }
 .roll > * { grid-area: 1 / 1; }
-/* Button success morph: the new label springs in, its check pops a beat later. */
-@keyframes swapin { from { opacity: 0; transform: translateY(6px) scale(.85) } to { opacity: 1; transform: none } }
-.swap-in { animation: swapin var(--dur-pop, .575s) var(--spring-pop) both; }
-@keyframes checkpop { 0% { transform: scale(0) rotate(-35deg) } 100% { transform: none } }
-.check-pop { animation: checkpop var(--dur-pop, .575s) var(--spring-pop) 60ms both; }
-/* Empty states: fade up, then the icon floats once. */
-@keyframes emptyin { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-.empty-in { animation: emptyin .5s var(--spring-snap) both; }
-@keyframes floatonce { 0%, 100% { transform: none } 35% { transform: translateY(-7px) rotate(-4deg) } 70% { transform: translateY(-2px) rotate(2deg) } }
-.float-once { animation: floatonce 1.4s ease-in-out .25s 1; }
-/* SPIN button breathes while it waits (a halo ring inside it, so the button itself never moves under a finger) (the only idle loop inside a sheet). Pauses when the tab is hidden,
-   while a page moves, and stops while pressed so the press scale reads. */
-@keyframes breathe { from { transform: none; opacity: .55 } to { transform: scale(1.06); opacity: .12 } }
-.breathe { animation: breathe 1.2s ease-in-out infinite alternate; }
-.breathe:active, html[data-hidden] .breathe, html[data-vt] .breathe { animation-play-state: paused; }
-html[data-hidden] .kenburns, html[data-hidden] .spin { animation-play-state: paused !important; }
-/* Tab bar: the whole tab does not shrink, its icon does (press), and springs back. */
-[data-navbar] button:active { scale: none; }
-[data-navbar] [data-ic] { display: inline-block; transition: scale var(--dur-snap) var(--spring-snap); }
-[data-navbar] button:active [data-ic] { scale: .84; transition-duration: 80ms; transition-timing-function: ease-out; }
-/* Feed rail: icon presses deeper than a normal button. */
+@keyframes swapin { from { opacity: 0; transform: translateY(6px) scale(.9) } to { opacity: 1; transform: none } }
+.swap-in { animation: swapin var(--dur-snap) var(--spring-snap) both; }
+@keyframes checkpop { 0% { transform: scale(.4) rotate(-20deg); opacity: 0 } 100% { transform: none; opacity: 1 } }
+.check-pop { animation: checkpop var(--dur-pop) var(--spring-pop) 60ms both; }
+@keyframes emptyin { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.empty-in { animation: emptyin var(--dur-slow) var(--ease-out) both; }
+/* Tab bar: the tab does not shrink, its icon does (press), and springs back. */
+[data-navbar] button:active, [data-navbar] a:active { scale: none; }
+[data-navbar] [data-ic] { display: inline-flex; transition: scale var(--dur-snap) var(--spring-snap); }
+[data-navbar] button:active [data-ic] { scale: .88; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
 .rail-btn:active { scale: none; }
 .rail-btn > span:first-child { transition: scale var(--dur-snap) var(--spring-snap); }
-.rail-btn:active > span:first-child { scale: .8; transition-duration: 80ms; transition-timing-function: ease-out; }
+.rail-btn:active > span:first-child { scale: .85; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
 /* Pager dots: the active dot stretches into a pill (scaleX), never a width change. */
-.dot { width: 6px; height: 4px; border-radius: 999px; background: #fff; opacity: .45; transition: scale var(--dur-snap) var(--spring-snap), opacity .2s; }
+.dot { width: 6px; height: 4px; border-radius: 999px; background: var(--color-ink); opacity: .45; transition: scale var(--dur-snap) var(--spring-snap), opacity .2s; }
 .dot.on { scale: 2.4 1; opacity: 1; }
-/* Anything else that is tappable but not a <button>. */
-:where(a.btn, label[data-press], [role=switch]) { transition: scale var(--dur-snap, .4s) var(--spring-snap); }
-:where(a.btn, label[data-press], [role=switch]):active { scale: .97; transition-duration: 80ms; transition-timing-function: ease-out; }
-/* Switch knob + progress bars move with transforms (were left/width). */
 .knob { transition: translate var(--dur-snap) var(--spring-snap); }
-.grow-x { transform-origin: left; transition: transform var(--dur-pop) var(--spring-pop); }

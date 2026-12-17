@@ -1,4 +1,4 @@
-// Opening hours (demo data) and price level per place. Hours are [open, close] in decimal 24h time;
+// Opening hours (sample data) and price level per place. Hours are [open, close] in decimal 24h time;
 // a close past 24 means after midnight (26 = 2am). All times are Philadelphia time (America/New_York).
 export const HOURS = { slice: [11, 23], griddle: [11, 22], sushilane: [12, 21.5], bowls: [8, 18], grill: [12, 22], brew: [7, 18], rowhome: [16, 26], barber: [9, 19] }
 export const PRICE = { slice: 1, griddle: 1, sushilane: 2, bowls: 1, grill: 3, brew: 1, rowhome: 2, barber: 2 }
@@ -34,3 +34,5 @@ export function openState(id, now) {
   }
   return { open: false, opens: clock(h[0]), label: `Closed, opens ${clock(h[0])}` }
 }
+// "Open until 11pm" / "Open" (short) / "Closed · opens 11am". Used by <OpenStatus>.
+export const openText = (st, short) => st.open ? (short ? 'Open' : st.label) : (short ? 'Closed' : `Closed · opens ${st.opens}`)

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { X, Heart, ArrowLeft, Check, ShoppingBasket } from 'lucide-react'
+import { X, Bookmark, ArrowLeft } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP } from './api'
@@ -47,13 +47,11 @@ function BigPlate({ mine, total }) {
   )
 }
 
-// Group plate result: you both swiped, friend's side reveals, matches go to the bag together.
-function Together({ r, fr, mine, fpick, reveal, setReveal, addedSig, setAddedSig, addMany, setSheet, onAgain }) {
+// Group plate result: you both swiped, friend's side reveals. Matches are what you both want to try.
+function Together({ fr, mine, fpick, reveal, setReveal, onAgain }) {
   const fid = new Set(fpick.map(m => m.id)), mid = new Set(mine.map(m => m.id))
   const both = mine.filter(m => fid.has(m.id)), onlyMe = mine.filter(m => !fid.has(m.id)), onlyFr = fpick.filter(m => !mid.has(m.id))
   const sum = a => a.reduce((x, m) => x + m.price, 0)
-  const sig = both.map(m => m.id).join(',')
-  const added = both.length > 0 && addedSig === 'g' + sig
   useEffect(() => { if (reveal && both.length) buzz([10, 40, 16]) }, [reveal]) // eslint-disable-line react-hooks/exhaustive-deps
   const Row = ({ m, tag }) => (
     <div className="flex items-center gap-3 rounded-md p-2 bg-raised border border-line">
@@ -65,7 +63,7 @@ function Together({ r, fr, mine, fpick, reveal, setReveal, addedSig, setAddedSig
     <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-5 pb-8" data-testid="together">
       {!reveal ? (
         <div className="text-center pt-6">
-          <div className="flex justify-center -space-x-3"><Avatar name="You" color="#3A2418" cls="w-20 h-20 text-[30px] ring-4 ring-bg" /><Avatar name={fr.name} color={fr.color} cls="w-20 h-20 text-[30px] ring-4 ring-bg" /></div>
+          <div className="flex justify-center -space-x-3"><Avatar name="You" color="#3A3631" size={80} ring /><Avatar name={fr.name} color={fr.color} size={80} ring /></div>
           <h3 className="display text-t2 mt-5">{fr.name} swiped too</h3>
           <p className="text-cap text-muted mt-1">You picked {mine.length}. See what you both want.</p>
           <button onClick={() => setReveal(true)} className="btn btn-primary w-full mt-6" data-testid="reveal">Show matches</button>
@@ -74,12 +72,9 @@ function Together({ r, fr, mine, fpick, reveal, setReveal, addedSig, setAddedSig
         <div className="text-center">
           <div className="eyebrow">You both want</div>
           <div className="display text-[44px] leading-none mt-1 tabular-nums rise-in">{both.length}</div>
-          <p className="text-cap text-muted mt-1">{both.length ? `$${sum(both)} for the matches` : `No overlap yet. Try another category together.`}</p>
+          <p className="text-cap text-muted mt-1">{both.length ? `About $${sum(both)} if you get all of them` : `No overlap yet. Try another category together.`}</p>
         </div>
         {both.length > 0 && <div className="mt-4 space-y-2">{both.map(m => <Row key={m.id} m={m} tag="You both picked this" />)}</div>}
-        {both.length > 0 && (added
-          ? <button onClick={() => setSheet({ type: 'cart' })} className="mt-4 w-full btn btn-secondary"><Check size={18} /> Matches in your bag · View bag</button>
-          : <button onClick={() => { addMany(r.id, both); setAddedSig('g' + sig) }} className="mt-4 w-full btn btn-primary" data-testid="add-matches"><ShoppingBasket size={20} /> Add {both.length} match{both.length > 1 ? 'es' : ''} · ${sum(both)}</button>)}
         {onlyMe.length > 0 && <><div className="eyebrow mt-6">Only you</div><div className="mt-2 space-y-2">{onlyMe.map(m => <Row key={m.id} m={m} />)}</div></>}
         {onlyFr.length > 0 && <><div className="eyebrow mt-5">Only {fr.name}</div><div className="mt-2 space-y-2">{onlyFr.map(m => <Row key={m.id} m={m} />)}</div></>}
         <button onClick={onAgain} className="mt-4 w-full btn btn-tertiary !no-underline text-muted">Swipe again</button>
@@ -88,11 +83,11 @@ function Together({ r, fr, mine, fpick, reveal, setReveal, addedSig, setAddedSig
 }
 
 export default function Swipe({ r }) {
-  const { s, set, back, setSheet, addMany, plateWith } = useApp()
+  const { s, set, back, plateWith } = useApp()
   const fr = plateWith ? person(plateWith) : null
   const fpick = fr ? friendPicks(fr, r) : []
   const [reveal, setReveal] = useState(false)
-  const picks = s.picks, setPicks = v => set('picks', v), onClose = back
+  const picks = s.wantToTry, setPicks = v => set('wantToTry', v), onClose = back
   const cats = ['All', ...new Set(r.menu.map(m => m.cat))]
   const [cat, setCat] = useState('All')
   const items = r.menu.filter(m => cat === 'All' || m.cat === cat)
@@ -100,7 +95,6 @@ export default function Swipe({ r }) {
   const dxRef = useRef(0), yumRef = useRef(null), nopeRef = useRef(null), nextRef = useRef(null)
   const [fly, setFly] = useState(0)
   const [ghosting, setGhosting] = useState(false)
-  const [addedSig, setAddedSig] = useState(null)
   const start = useRef(null)
   const rootRef = useRef(null), cardRef = useRef(null), slotRef = useRef(null), glowRef = useRef(null), chipRefs = useRef({})
   const busy = useRef(false), timer = useRef(), ghost = useRef(null), land = useRef(null), lastDir = useRef(0)
@@ -207,15 +201,13 @@ export default function Swipe({ r }) {
     snapAnim.current = springTo(d, 0, { v0: v, duration: 0.4, bounce: 0.2 }, (x, end) => { applyDx(x); if (end) setSnapping(false) })
   }
 
-  const sig = mine.map(m => m.id).join(',')
-  const added = n > 0 && addedSig === sig
   const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : 0
 
   return (
-    <div ref={rootRef} data-page={`/r/${r.id}/swipe`} className="absolute inset-0 z-40 bg-bg flex flex-col overflow-hidden">
+    <div ref={rootRef} className="absolute inset-0 bg-bg flex flex-col overflow-hidden">
       <div className="px-4 pt-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
         <button onClick={onClose} className="icon-btn-flat" aria-label="Back to menu"><ArrowLeft size={21} /></button>
-        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{done ? (fr ? `You and ${fr.name}` : 'Your plate') : `${Math.min(i + 1, items.length)} of ${items.length}${fr ? ' · with ' + fr.name : ''}`}</div></div>
+        <div className="text-center"><div className="display text-[17px]">{r.name}</div><div className="text-mini text-muted">{fr ? `With ${fr.name}` : done ? 'Your plate' : 'Swipe right to want to try'}</div></div>
         <div className="w-11" />
       </div>
       <div className="flex gap-2 px-4 mt-3 py-1 overflow-x-auto hide-scroll">
@@ -231,41 +223,41 @@ export default function Swipe({ r }) {
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 scrim" />
-              <div className="absolute top-5 left-5 text-[28px] display text-white bg-accent rounded-sm px-3 -rotate-12" ref={yumRef} style={{ opacity: 0 }}>YUM</div>
-              <div className="absolute top-5 right-5 text-[28px] display text-bg bg-ink rounded-sm px-3 rotate-12" ref={nopeRef} style={{ opacity: 0 }}>NOPE</div>
+              <div className="absolute top-5 left-5 text-[24px] display text-on-gold bg-gold rounded-sm px-3 -rotate-12" ref={yumRef} style={{ opacity: 0 }}>WANT</div>
+              <div className="absolute top-5 right-5 text-[24px] display text-bg bg-cream rounded-sm px-3 rotate-12" ref={nopeRef} style={{ opacity: 0 }}>SKIP</div>
               <div className="absolute bottom-0 inset-x-0 p-5">
                 <div className="flex items-end justify-between gap-3">
                   <h3 className="display text-t1 text-white">{items[i].name}</h3>
                   <div className="display text-t2 tabular-nums text-white">${items[i].price}</div>
                 </div>
                 <p className="text-ui text-white/80 mt-1">{items[i].desc}</p>
-                <p className="text-cap text-white/60 mt-1">{items[i].cat}{TOP[r.id] === items[i].id ? ' · Most ordered' : ''}</p>
+                <p className="text-cap text-white/60 mt-1">{items[i].cat}{TOP[r.id] === items[i].id ? ' · Popular here' : ''}</p>
               </div>
             </div>
           </div>
 
           <div className="plate relative mx-4 mb-3 h-[68px] shrink-0 rounded-full flex items-center pl-10 pr-11" aria-label="your plate">
-            <div ref={glowRef} className="plate-glow" />
+            <div ref={glowRef} className="hidden" />
             <div className="flex items-center">
               {shown.map((m, k) => <Chip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
-              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'bg-accent/10 text-accent' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
+              <div ref={slotRef} className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-mini font-extrabold ${n > MAXCHIPS ? 'dish-chip bg-raised text-ink' : n === 0 ? 'bg-gold/10 text-gold' : 'opacity-0'}`} style={{ marginLeft: n ? -11 : 0, zIndex: 9 }}>{n > MAXCHIPS ? `+${n - MAXCHIPS}` : ''}</div>
             </div>
             {n === 0
-              ? <span className="ml-3 text-cap text-muted font-semibold">Swipe right to plate it</span>
+              ? <span className="ml-3 text-cap text-muted font-semibold">Swipe right if you want to try it</span>
               : <div className="ml-auto text-right leading-none"><div ref={totalRef} className="display text-[22px] tabular-nums">{'$' + total}</div><div className="eyebrow mt-1" data-testid="plate-count">{n} dish{n > 1 ? 'es' : ''}</div></div>}
           </div>
 
           <div className="flex items-center justify-center gap-8 pb-[max(16px,env(safe-area-inset-bottom))]">
             <button onClick={() => decide(-1)} className="w-16 h-16 rounded-full bg-surface grid place-items-center text-ink" aria-label="skip"><X size={28} /></button>
-            <button onClick={() => decide(1)} className={`w-20 h-20 rounded-full bg-accent text-white grid place-items-center ${i === 0 && !fly ? 'pulse' : ''}`} aria-label="yum"><Heart size={34} fill="currentColor" /></button>
+            <button onClick={() => decide(1)} className="w-20 h-20 rounded-full bg-gold text-on-gold grid place-items-center" aria-label="want to try"><Bookmark size={32} /></button>
             <div className="w-16" />
           </div>
         </>
       ) : (
-        fr ? <Together r={r} fr={fr} mine={mine} fpick={fpick} reveal={reveal} setReveal={setReveal} addedSig={addedSig} setAddedSig={setAddedSig} addMany={addMany} setSheet={setSheet} onAgain={() => { setI(0); setCat('All'); setReveal(false) }} /> :
+        fr ? <Together fr={fr} mine={mine} fpick={fpick} reveal={reveal} setReveal={setReveal} onAgain={() => { setI(0); setCat('All'); setReveal(false) }} /> :
         <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-5 pb-8">
-          <h3 className="display text-t2 text-center">Finish your plate</h3>
-          <p className="text-cap text-muted text-center mt-1">{n ? 'Remove anything you are not feeling.' : 'Your plate is empty.'}</p>
+          <h3 className="display text-t2 text-center">Your plate</h3>
+          <p className="text-cap text-muted text-center mt-1">{n ? 'Dishes you want to try here. Remove anything you are not feeling.' : 'Your plate is empty.'}</p>
           <BigPlate mine={mine} total={total} />
           <div className="mt-5 space-y-2">
             {mine.map(m => (
@@ -277,9 +269,7 @@ export default function Swipe({ r }) {
               </div>
             ))}
           </div>
-          {n > 0 && (added
-            ? <button onClick={() => setSheet({ type: 'cart' })} className="mt-5 w-full btn btn-secondary"><Check size={18} /> On your plate · View cart</button>
-            : <button onClick={() => { addMany(r.id, mine); setAddedSig(sig) }} className="mt-5 w-full btn btn-primary"><ShoppingBasket size={20} /> Add all to cart · ${total}</button>)}
+          {n > 0 && <p className="mt-5 text-cap text-muted text-center">What this would cost: about ${total} before tax. Prices are from the menu; you pay at the counter.</p>}
           <button onClick={() => { setI(0); setCat('All') }} className="mt-1 w-full btn btn-tertiary !no-underline text-muted">Swipe again</button>
         </div>
       )}

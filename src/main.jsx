@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { boot, place } from './api'
+import { boot } from './api'
 import { start } from './router'
 import { installSprings } from './fx'
 import { installMotion } from './motion'
@@ -10,7 +10,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }) // iOS Safa
 
 // Load the catalog (seed today, Supabase later), read the starting route, then render.
 boot().then(() => {
-  start(id => !!place(id))
+  start()
   createRoot(document.getElementById('root')).render(<App />)
 })
 

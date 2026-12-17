@@ -1,0 +1,32 @@
+// MapSheets.jsx — sheets opened from the Map tab and the feed's area pill (owner: map builder).
+//   setSheet({ type: 'area' })      neighborhood picker ("Mayfair · within a mile")
+//   setSheet({ type: 'filters' })   area + diet filters
+import { useApp } from './store'
+import { HOODS, DIETS } from './api'
+import { Sheet, Button, Chip } from './ui'
+
+function AreaSheet({ onClose }) {
+  const { s, set, say } = useApp()
+  return (
+    <Sheet title="Where are you?" onClose={onClose}>
+      <p className="text-ui text-soft mb-3">Places near this neighborhood show first. Sample places are all in Northeast Philly.</p>
+      <div className="flex flex-wrap gap-2">
+        {HOODS.map(h => <Chip key={h} on={s.hood === h} onClick={() => { set('hood', h); onClose(); say(`Showing ${h}`) }}>{h}</Chip>)}
+      </div>
+    </Sheet>)
+}
+
+function FiltersSheet({ onClose }) {
+  const { s, set } = useApp()
+  return (
+    <Sheet title="Filters" onClose={onClose}>
+      <div className="eyebrow mb-2">Where</div>
+      <div className="flex gap-2 flex-wrap">{HOODS.map(h => <Chip key={h} on={s.hood === h} onClick={() => set('hood', h)}>{h}</Chip>)}</div>
+      <div className="eyebrow mt-5 mb-2">Diet</div>
+      <div className="flex gap-2 flex-wrap">{DIETS.map(d => <Chip key={d.id} on={s.diet.includes(d.id)} onClick={() => set('diet', a => a.includes(d.id) ? a.filter(x => x !== d.id) : [...a, d.id])}>{d.label}</Chip>)}</div>
+      <p className="text-cap text-muted mt-3">Diet tags are best guesses, not allergen info. Ask the place about serious allergies.</p>
+      <Button full className="mt-4" onClick={onClose}>Done</Button>
+    </Sheet>)
+}
+
+export const MAP_SHEETS = { area: AreaSheet, hood: AreaSheet, filters: FiltersSheet }

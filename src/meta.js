@@ -1,5 +1,5 @@
-// Extra demo data: diet flags (ESTIMATES, not real allergen info), travel time, distance, deals, friend activity.
-import { RESTAURANTS } from './data'
+// Extra sample data: diet flags (ESTIMATES, not real allergen info), where "you" are, and distances.
+import { RESTAURANTS, byId } from './data'
 
 const F = (...a) => a
 // What each dish CONTAINS. Services (barber) have no entry = always allowed.
@@ -28,34 +28,23 @@ export const dietOk = (itemId, diet = []) => {
 }
 export const HEALTHY = new Set(['t1', 't2', 't3', 'a1', 'a2', 'a4', 'a6', 'b2'])
 
-export const ETA = { slice: 22, griddle: 28, sushilane: 35, bowls: 18, grill: 40, brew: 12, rowhome: 30, barber: null }
-export const MILES = { slice: 1.2, griddle: 2.4, sushilane: 0.8, bowls: 1.9, grill: 1.5, brew: 1.1, rowhome: 2.6, barber: 0.9 }
-// Deals take `off` dollars when the order at that place is at least `min`.
-const DEALS = {
-  slice: { label: '$6 off $15+', off: 6, min: 15 },
-  griddle: { label: '$3 off $20+', off: 3, min: 20 },
-  sushilane: { label: '$5 off $25+', off: 5, min: 25 },
-  brew: { label: '$1 off $8+', off: 1, min: 8 },
+// Where "you" are in the sample (a Mayfair rowhome). The real app uses the phone's location.
+export const HOME = { lat: 40.0362, lng: -75.0465, label: 'Mayfair' }
+// Straight-line miles between two { lat, lng } points.
+export function milesBetween(a, b) {
+  const R = 3958.8, rad = x => (x * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
 }
-export const DEALS_BY_PLACE = DEALS
-// Welcome offer from Discover: $5 off the first order at one place, once claimed.
-export const GIFT = { placeId: 'bowls', off: 5, label: '$5 off first order' }
-
-// The one place deal math lives. `s` = app state (for the welcome offer).
-export const dealFor = (placeId, s) => {
-  if (s?.gift && placeId === GIFT.placeId && !s.ordered?.[placeId]) return { label: GIFT.label, off: GIFT.off, min: 0 }
-  return DEALS[placeId] || null
-}
-const dealOff = (deal, sub) => (deal && sub >= (deal.min || 0) ? Math.min(deal.off, sub) : 0)
-export const priceLines = (placeId, lines, s) => {
-  const sub = lines.reduce((a, l) => a + l.price * (l.qty || 1), 0), deal = dealFor(placeId, s), off = dealOff(deal, sub)
-  return { sub, deal, off, total: sub - off }
-}
+// Distance from HOME to each place, rounded to 0.1 mi. ONE source for every "0.4 mi" on screen.
+export const MILES = Object.fromEntries(RESTAURANTS.map(r => [r.id, Math.max(0.1, Math.round(milesBetween(HOME, r) * 10) / 10)]))
 
 export const CUISINES = [
   { id: 'all', label: 'All', iid: null },
   { id: 'Pizza', label: 'Pizza', iid: 's2' }, { id: 'Burgers', label: 'Burgers', iid: 'g1' }, { id: 'Sushi', label: 'Sushi', iid: 'a2' },
   { id: 'Bowls', label: 'Bowls', iid: 't1' }, { id: 'American grill', label: 'Grill', iid: 'v1' }, { id: 'Coffee', label: 'Coffee', iid: 'b1' }, { id: 'Cocktails', label: 'Cocktails', iid: 'r1' }, { id: 'Barber', label: 'Barber', iid: 'f1' },
 ]
-// Every dish as a flat list for search / discover.
+// Every dish as a flat list for search.
 export const ALL_DISHES = RESTAURANTS.flatMap(r => r.menu.map(it => ({ ...it, placeId: r.id })))
+export const placeName = id => byId[id]?.name || ''

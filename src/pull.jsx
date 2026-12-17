@@ -52,8 +52,8 @@ export function usePull(ref, onRefresh, on = true) {
 export function PullIndicator({ pull, busy, drag, top = 64 }) {
   return (
     <div className="absolute left-1/2 z-40 pointer-events-none" style={{ top, transform: `translate(-50%, ${pull - 56}px)`, opacity: Math.min(1, pull / 36), transition: drag ? 'none' : 'transform .36s var(--ease-app), opacity .2s' }}>
-      <div data-testid="pull" data-armed={pull >= FIRE || undefined} className="w-10 h-10 rounded-full bg-ink grid place-items-center" style={{ scale: pull >= FIRE && !busy ? '1.14' : '1', transition: 'scale var(--dur-pop) var(--spring-pop)' }}>
-        <RotateCw size={20} color="#FBF5EC" strokeWidth={2.5} className={busy ? 'spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
+      <div data-testid="pull" data-armed={pull >= FIRE || undefined} className="w-10 h-10 rounded-full bg-surface border border-line grid place-items-center" style={{ scale: pull >= FIRE && !busy ? '1.14' : '1', transition: 'scale var(--dur-pop) var(--spring-pop)' }}>
+        <RotateCw size={20} color="#D2A93A" strokeWidth={2.5} className={busy ? 'spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 4}deg)` }} />
       </div>
       <span className="sr-only" role="status">{busy ? 'Refreshing' : ''}</span>
     </div>

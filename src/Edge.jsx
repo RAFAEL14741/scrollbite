@@ -8,7 +8,7 @@ export default function EdgeBack() {
   const { back } = useApp()
   const g = useRef(null)
   const pages = () => {
-    const all = [...document.querySelectorAll('[data-page^="/r/"]')], top = all[all.length - 1]
+    const all = [...document.querySelectorAll('[data-page]:not([data-tab])')], top = all[all.length - 1]
     if (!top) return {}
     const under = all.length > 1 ? all[all.length - 2] : document.querySelector('[data-tab]')
     return { top, under }

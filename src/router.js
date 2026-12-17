@@ -1,53 +1,75 @@
-// Tiny router. Paths: /feed /saved /discover /activity /profile, /r/:slug, /r/:slug/swipe, /create.
+// Tiny router.
+// Routes:
+//   /                       Watch tab (feed)          /map  /saved  /you  /activity   (tab screens, depth 0)
+//   /place/:id              place page (depth 1)      /place/:id/plate  build-a-plate swipe (depth 2)
+//   /go/:id                 Go there (depth 1)
+//   /checkin                scanner (depth 1)         /checkin/done/:id  Checked in (depth 1, replaces /checkin)
+//   /counter/:id            printable counter card with the shop's QR (depth 1)
+//   /create  /create/:id    post a clip (depth 1)
+//   anything else           NotFound page (depth 1)
+// Old links /r/:id and /r/:id/swipe are rewritten to /place/:id(/plate).
 // Three modes, picked once at start:
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
-export const TABS = ['feed', 'discover', 'bag', 'saved', 'profile', 'activity']
-const ROUTE_RE = /\/(feed|saved|discover|bag|activity|profile|create|r\/[a-z0-9-]+(?:\/swipe)?)\/?$/
+// Layers: an open sheet pushes one extra history entry (pushLayer) so the phone's Back button closes the sheet, not the page.
+export const TABS = ['watch', 'map', 'saved', 'you', 'activity']
+export const tabPath = t => (t === 'watch' ? '/' : '/' + t)
 
-export function parse(p) {
-  const m = /^\/r\/([a-z0-9-]+)(\/swipe)?$/.exec(p || '')
-  if (m) return { rest: m[1], swipe: !!m[2], depth: m[2] ? 2 : 1 }
-  if (p === '/create') return { create: true, depth: 1 }
-  const t = (p || '').replace(/^\/|\/$/g, '')
-  return { tab: TABS.includes(t) ? t : 'feed', depth: 0 }
+// -> { tab?, page?, placeId?, depth }
+export function parse(p = '/') {
+  p = (p || '/').replace(/\/+$/, '') || '/'
+  if (p === '/') return { tab: 'watch', depth: 0 }
+  const t = p.slice(1)
+  if (TABS.includes(t)) return { tab: t, depth: 0 }
+  let m
+  if ((m = /^\/(?:place|r)\/([a-z0-9-]+)(\/plate|\/swipe)?$/.exec(p))) return m[2] ? { page: 'plate', placeId: m[1], depth: 2 } : { page: 'place', placeId: m[1], depth: 1 }
+  if ((m = /^\/go\/([a-z0-9-]+)$/.exec(p))) return { page: 'go', placeId: m[1], depth: 1 }
+  if (p === '/checkin') return { page: 'checkin', depth: 1 }
+  if ((m = /^\/checkin\/done\/([a-z0-9-]+)$/.exec(p))) return { page: 'checkedin', placeId: m[1], depth: 1 }
+  if ((m = /^\/counter\/([a-z0-9-]+)$/.exec(p))) return { page: 'counter', placeId: m[1], depth: 1 }
+  if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', placeId: m[1] || null, depth: 1 }
+  return { page: 'notfound', depth: 1 }
 }
+const canon = p => { const x = parse(p); return x.page === 'place' ? `/place/${x.placeId}` : x.page === 'plate' ? `/place/${x.placeId}/plate` : (p || '/').replace(/\/+$/, '') || '/' }
 
-let mode = 'memory', base = '', stack = ['/feed'], idx = 0, listener = null, pending = null, started = false
+let mode = 'memory', base = '', stack = ['/'], idx = 0, listener = null, pending = null, started = false, layer = false
+const layerBacks = [] // newest first wins
 const url = p => base + p + location.search + location.hash
-const write = (p, i, replace) => {
+const write = (p, i, replace, isLayer) => {
   if (mode === 'memory') return
-  const st = { sb: p, i }
+  const st = { sb: p, i, layer: !!isLayer }
   if (mode === 'url') history[replace ? 'replaceState' : 'pushState'](st, '', url(p))
   else history[replace ? 'replaceState' : 'pushState'](st, '')
 }
 
 // Read the starting route and set up history. Deep links get a real entry under them so Back lands in the app.
-export function start(ok = () => true) {
+export function start() {
   if (started) return stack[idx]
   started = true
-  let path = '/feed'
+  let path = '/'
   try {
     const { protocol, pathname } = location
     if (!/^https?:$/.test(protocol) || /\.html?$/.test(pathname)) throw new Error('no url mode')
-    const m = ROUTE_RE.exec(pathname)
-    if (m) path = pathname.slice(m.index).replace(/\/$/, '')
-    base = (m ? pathname.slice(0, m.index) : pathname).replace(/\/$/, '')
-    history.replaceState({ sb: '/feed', i: 0 }, '', url('/feed'))
+    // Only the configured base (vite `base`) is a prefix. Anything after it is a route (unknown = NotFound page).
+    base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+    path = canon(pathname.startsWith(base) ? pathname.slice(base.length) || '/' : '/')
+    history.replaceState({ sb: '/', i: 0 }, '', url('/'))
     mode = 'url'
   } catch {
-    try { history.replaceState({ sb: '/feed', i: 0 }, ''); mode = 'state' } catch { mode = 'memory' }
+    try { history.replaceState({ sb: '/', i: 0 }, ''); mode = 'state' } catch { mode = 'memory' }
   }
   const r = parse(path)
-  if (r.rest && !ok(r.rest)) path = '/feed'
-  const chain = r.rest && ok(r.rest) ? ['/feed', `/r/${r.rest}`, ...(r.swipe ? [path] : [])] : path === '/feed' ? ['/feed'] : ['/feed', path]
-  stack = ['/feed']; idx = 0
+  const chain = r.depth === 0 ? (path === '/' ? ['/'] : ['/', path]) : r.page === 'plate' ? ['/', `/place/${r.placeId}`, path] : ['/', path]
+  stack = ['/']; idx = 0
   try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }) } catch { mode = 'memory' }
   if (mode !== 'memory') {
     addEventListener('popstate', e => {
       const st = e.state
       if (!st || typeof st.sb !== 'string') return
+      if (pending?.type === 'layer') { pending = null; idx = st.i; return } // our own popLayer()
+      if (layer && st.i < idx && st.sb === stack[idx]) { layer = false; idx = st.i; layerBacks[layerBacks.length - 1]?.(); return } // Back with a sheet open
+      layer = !!st.layer
       const type = pending?.type || (st.i < idx ? 'pop' : 'push'), dir = pending?.dir || 0
       pending = null; idx = st.i; stack[idx] = st.sb
       listener?.(st.sb, type, dir)
@@ -59,22 +81,42 @@ export function start(ok = () => true) {
 }
 
 export const listen = fn => { listener = fn; return () => { if (listener === fn) listener = null } }
+// fn runs when the phone's Back button is pressed while a layer (sheet) is open. The top sheet sets it.
+export const onLayerBack = fn => { layerBacks.push(fn); return () => { const i = layerBacks.lastIndexOf(fn); if (i >= 0) layerBacks.splice(i, 1) } }
 export const current = () => stack[idx]
 export const previous = () => (idx > 0 ? stack[idx - 1] : null)
 export const routeMode = () => mode
+export const hasLayer = () => layer
 export function push(p) {
+  if (layer) { layer = false; stack[idx] = p; try { write(p, idx, true) } catch { mode = 'memory' } return } // a sheet's entry becomes the page
   stack = stack.slice(0, idx + 1); stack.push(p); idx++
   try { write(p, idx, false) } catch { mode = 'memory' }
 }
 export function replace(p) {
+  layer = false
   stack[idx] = p
   try { write(p, idx, true) } catch { mode = 'memory' }
 }
 // Go back one entry. Returns false when there is nothing to go back to (caller then replaces).
 export function back(type = 'pop', dir = 0) {
-  if (idx <= 0) return false
+  let steps = 1
+  if (layer) { layer = false; idx--; steps = 2 } // skip the sheet's entry too
+  if (idx <= 0) { if (steps === 2 && mode !== 'memory') { pending = { type: 'layer' }; try { history.back() } catch { pending = null } } return false }
   if (mode === 'memory') { idx--; listener?.(stack[idx], type, dir); return true }
   pending = { type, dir }
-  try { history.back() } catch { pending = null; mode = 'memory'; idx--; listener?.(stack[idx], type, dir) }
+  try { history.go(-steps) } catch { pending = null; mode = 'memory'; idx--; listener?.(stack[idx], type, dir) }
   return true
+}
+// Sheets: one history entry while any sheet is open.
+export function pushLayer() {
+  if (layer || mode === 'memory') return
+  layer = true; stack = stack.slice(0, idx + 1); stack.push(stack[idx]); idx++
+  try { write(stack[idx], idx, false, true) } catch { layer = false; mode = 'memory' }
+}
+export function popLayer() {
+  if (!layer) return
+  layer = false
+  if (mode === 'memory') return
+  pending = { type: 'layer' }; idx--
+  try { history.back() } catch { pending = null }
 }

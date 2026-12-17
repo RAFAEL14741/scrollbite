@@ -34,7 +34,7 @@ export const skipVT = () => { skip = true }
 // VT snapshots the whole screen (several full-screen textures at 3x on iPhone), re-styles the document every frame,
 // and eats taps until it ends. Here the real layers move instead: WAAPI transform/opacity only (compositor), the
 // page that leaves is a throwaway DOM clone, and the shared photo is a small ghost. Taps keep working mid-transition.
-// type: tab | push | pop. dir: +1/-1 for tabs. hero: { name, from: el, to: el | () => el }. leaving: page that goes away on pop.
+// type: tab | push | pop | replace (crossfade of the new top page). dir: +1/-1 for tabs. hero: { name, from: el, to: el | () => el }. leaving: page that goes away on pop.
 let live = [], seq = 0
 const DUR = 460
 const smooth = () => document.documentElement.style.getPropertyValue('--spring-smooth') || 'cubic-bezier(.2,1,.3,1)'
@@ -119,8 +119,8 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
   const pages = pagesNow(), top = pages[pages.length - 1], under = pages.length > 1 ? [pages[pages.length - 2]] : baseLayers()
   const back = [{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-0.3 * W}px,0,0)`, opacity: 0.85 }]
-  if (type === 'tab' || red) {
-    const el = type === 'tab' ? document.querySelector('[data-tab]') : type === 'push' ? top : null
+  if (type === 'tab' || type === 'replace' || red) {
+    const el = type === 'tab' ? document.querySelector('[data-tab]') : type === 'push' || type === 'replace' ? top : null
     if (el) run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' }, 'fade-in')
     if (ghost) run(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }, 'fade-out')
   } else if (type === 'push') {
@@ -151,13 +151,14 @@ export function springCSS(duration, bounce) {
   }
   return `linear(${pts.join(', ')})`
 }
-// Presets: snappy = press release, chips, small settles. smooth = sheets, pages. bouncy = rewards only.
-const PRESETS = { snap: [0.35, 0.15], sheet: [0.5, 0], pop: [0.5, 0.3] }
+// Presets become CSS vars --spring-<name> + --dur-<name>. Bounce only on pop/reward (rare moments).
+// Tokens from MOTION-SPEC 1.3 (duration, bounce): snap = spring.snappy, sheet, push, hero, pop, reward.
+const PRESETS = { snap: [0.35, 0.1], sheet: [0.45, 0.05], push: [0.42, 0], hero: [0.5, 0.12], pop: [0.35, 0.4], reward: [0.6, 0.32] }
 export function installSprings() {
   try {
     const r = document.documentElement.style
     for (const [k, [d, b]] of Object.entries(PRESETS)) { r.setProperty('--spring-' + k, springCSS(d, b)); r.setProperty('--dur-' + k, (d * 1.15).toFixed(3) + 's') }
-    r.setProperty('--spring-smooth', springCSS(0.4, 0)); r.setProperty('--dur-smooth', '0.46s')
+    r.setProperty('--spring-smooth', springCSS(0.42, 0)); r.setProperty('--dur-smooth', '0.483s')
   } catch { /* old browser keeps the cubic-bezier fallbacks from the stylesheet */ }
 }
 // JS spring for gestures: starts from the finger's velocity (px/ms) so a release keeps its momentum, and can be
@@ -186,35 +187,13 @@ export function velocity(samples) {
   if (s.length < 2) return 0
   const a = s[0], b = s[s.length - 1]; return (b[1] - a[1]) / Math.max(1, b[0] - a[0])
 }
-// The cart icon squashes and settles when something lands in it (the "Gulp").
-export function gulp() {
-  try { if (reduced()) return; const c = document.querySelector('[aria-label=cart]'); if (!c) return; c.classList.remove('gulp'); void c.offsetWidth; c.classList.add('gulp') } catch { /* no-op */ }
-}
-
-// ---- small one-shot effects (WAAPI transform/opacity on a throwaway node, removed when done) ----
-// Is el the thing a finger would hit at its centre (not covered by a page/sheet, not inert)?
-const onTop = el => { try { const r = el.getBoundingClientRect(); if (!r.width || el.closest('[inert]')) return false; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (el === h || el.contains(h)) } catch { return false } }
-// A dot flies from btn to the bag icon you can see right now ([data-fly] marks bag icons), which then gulps.
-export function flyToBag(btn, color = '#D92B17') {
-  try {
-    if (reduced() || !btn) return
-    const c = [...document.querySelectorAll('[data-fly]')].reverse().find(onTop); if (!c) return
-    const b = btn.getBoundingClientRect(), t = c.getBoundingClientRect()
-    const d = document.createElement('div')
-    d.style.cssText = `position:fixed;z-index:90;left:${b.left + b.width / 2 - 8}px;top:${b.top + b.height / 2 - 8}px;width:16px;height:16px;border-radius:50%;background:${color};pointer-events:none;will-change:transform`
-    document.body.appendChild(d)
-    const dx = t.left + t.width / 2 - (b.left + b.width / 2), dy = t.top + t.height / 2 - (b.top + b.height / 2)
-    const an = d.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 60}px) scale(1.1)`, offset: .45 }, { transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .4 }], { duration: 480, easing: 'cubic-bezier(.4,0,.2,1)' })
-    an.onfinish = () => { d.remove(); c.classList.remove('gulp'); void c.offsetWidth; c.classList.add('gulp') }
-  } catch { /* no-op */ }
-}
 // Big heart at a point inside box (double-tap to like). ~700ms, scale + opacity only.
 export function heartAt(box, x, y) {
   try {
     const r = box.getBoundingClientRect(), s = 104, d = document.createElement('div')
     d.setAttribute('aria-hidden', 'true'); d.dataset.testid = 'double-like'
     d.style.cssText = `position:absolute;z-index:15;left:${x - r.left - s / 2}px;top:${y - r.top - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;will-change:transform,opacity`
-    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#D92B17"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
+    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#D2A93A"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
     box.appendChild(d)
     const tilt = (Math.random() * 24 - 12).toFixed(1)
     if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).onfinish = () => d.remove(); return }
