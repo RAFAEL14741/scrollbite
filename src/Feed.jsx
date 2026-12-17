@@ -79,7 +79,7 @@ function CardBody({ f, active }) {
 
       {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
       <div data-over className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
-        {/* sharing lives on the place page and in the quick look (press and hold), so the photo stays clear */}
+        {/* sharing lives on the place page, so the photo stays clear */}
         {muteBtn && <div className="self-end mb-3.5">{muteBtn}</div>}
         <div className="flex flex-col pr-1 min-w-0">
           <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center"><PlaceName place={r} as="h2" tone="gold" className="[overflow-wrap:anywhere]" /></button>
