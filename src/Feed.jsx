@@ -7,10 +7,12 @@ import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
 import { CLIPS } from './videos'
 import { PHOTO, placePhoto } from './photos'
-import { buzz, heartAt, success } from './fx'
+import { buzz, heartAt, success, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
 import { pop, drop, useOnChange } from './motion'
+import { useLayout } from './layout'
+import WatchPanel from './WatchPanel'
 import { Icon, Button, IconButton, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine, ShopFront, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
@@ -63,19 +65,19 @@ function CardBody({ f, active }) {
   return (
     <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
       {/* the clip, framed as a shop window */}
-      <div ref={media} data-media className="absolute left-2 right-2 top-2 bottom-1 rounded-[18px] overflow-hidden bg-media">
+      <div ref={media} data-media className="absolute left-2 right-2 top-2 bottom-1 land:right-1/2 rounded-[18px] overflow-hidden bg-media">
         {f.image
           ? <img src={f.image} alt={`Photo of ${it.name}`} className="absolute inset-0 w-full h-full object-cover" />
           : vsrc
           ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
         <div className="absolute inset-x-0 top-0 h-[130px] scrim-top" />
-        <div className="absolute inset-x-0 bottom-0 h-[520px] max-h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.78) 26%, rgba(18,17,16,.9) 48%, rgba(18,17,16,.94) 100%)' }} />
+        <div className="absolute inset-x-0 bottom-0 h-[520px] max-h-[70%] land:hidden" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0) 0%, rgba(18,17,16,.78) 26%, rgba(18,17,16,.9) 48%, rgba(18,17,16,.94) 100%)' }} />
         <div aria-hidden className="absolute inset-[6px] rounded-[13px] border-[1.5px] border-gold pointer-events-none" />
       </div>
 
       {/* right rail + place block share one bottom-anchored column, so a long name pushes the rail up instead of running under it */}
-      <div className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4">
+      <div className="absolute left-[26px] right-[22px] bottom-[22px] z-10 flex flex-col max-[360px]:left-5 max-[360px]:right-4 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:bottom-3 land:justify-center land:overflow-y-auto land:hide-scroll">
         {!compact && (
           <div className="self-end w-[52px] flex flex-col items-center gap-3.5 mb-3.5">
             <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="w-[52px] h-[52px] rounded-full border-2 border-gold p-0.5 bg-bg">
@@ -129,8 +131,12 @@ export default function Feed() {
   // A different list starts at the top (the old scroll position would land on a random card).
   useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode])
   const hasFriends = Object.values(s.friends).some(Boolean)
-  return (<>
-    <div className="absolute top-6 left-5 right-3 max-[360px]:left-6 z-20 flex items-center justify-between pointer-events-none">
+  const wide = useLayout() === 'wide'
+  const cur = feed[Math.min(idx, feed.length - 1)]
+  const step = d => feedRef.current?.scrollBy({ top: d * feedRef.current.clientHeight, behavior: reduced() ? 'auto' : 'smooth' })
+  return (<div className="relative h-full wide:flex wide:justify-center wide:gap-4 wide:p-4">
+    <div className="relative h-full wide:w-[420px] wide:shrink-0 wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
+    <div className="absolute top-6 left-5 right-3 max-[360px]:left-6 land:left-[calc(50%+16px)] land:top-2 z-20 flex items-center justify-between pointer-events-none">
       <button onClick={() => setSheet({ type: 'area' })} aria-label={`Change area, now ${s.hood}`} className="pointer-events-auto h-11 flex items-center gap-1.5 px-1 text-ui font-bold text-ink whitespace-nowrap min-w-0">
         <Icon.Pin size={20} className="max-[340px]:hidden" /><span className="truncate max-w-[34vw] min-[400px]:max-w-[44vw] -mr-1">{s.hood}</span><span>· {miles} mi</span><Icon.ChevronDown size={16} />
       </button>
@@ -150,8 +156,16 @@ export default function Feed() {
         </div>
       </div>
     ) : (
-      <main ref={feedRef} className="feed" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
+      <main ref={feedRef} className="feed wide:!h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
         {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} ver={cardVer(f)} active={i === idx && !covered} /></div>)}
       </main>)}
-  </>)
+    </div>
+    {wide && feed.length > 0 && <>
+      <div className="self-center flex flex-col gap-3" role="group" aria-label="Clips">
+        <IconButton label="Previous clip" variant="plain" className="border border-line hover:bg-surface" disabled={idx <= 0} onClick={() => step(-1)}><Icon.ChevronDown size={22} className="rotate-180" /></IconButton>
+        <IconButton label="Next clip" variant="plain" className="border border-line hover:bg-surface" disabled={idx >= feed.length - 1} onClick={() => step(1)}><Icon.ChevronDown size={22} /></IconButton>
+      </div>
+      <div className="min-w-0 flex-1 max-w-[300px] min-[1200px]:max-w-[420px] max-[1023px]:hidden">{cur && <WatchPanel place={byId[cur.placeId]} />}</div>
+    </>}
+  </div>)
 }

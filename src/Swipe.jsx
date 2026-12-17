@@ -208,19 +208,19 @@ export default function Swipe({ r }) {
   const off = fly ? fly * Math.max(520, (typeof innerWidth === 'number' ? innerWidth : 400) * 1.2) : 0
 
   return (
-    <div ref={rootRef} className="absolute inset-0 bg-bg flex flex-col overflow-hidden">
+    <div ref={rootRef} className="absolute inset-0 wide:inset-x-[max(0px,calc((100%-560px)/2))] wide:border-x wide:border-hair bg-bg flex flex-col overflow-hidden land:grid land:grid-cols-[minmax(0,1fr)_minmax(0,340px)] land:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
       <div aria-hidden className="absolute inset-x-1.5 top-1.5 bottom-1.5 rounded-[16px] border-[1.5px] pointer-events-none z-10" style={{ borderColor: r.accent }} />
-      <div className="px-5 pt-[max(20px,env(safe-area-inset-top))] flex items-center gap-3">
+      <div className="px-5 pt-[max(20px,env(safe-area-inset-top))] flex items-center gap-3 land:col-start-1 land:row-start-1 land:pt-3">
         <IconButton label="Back to menu" onClick={onClose} data-fx="back"><Icon.Back size={22} /></IconButton>
         <div className="min-w-0 flex-1"><PlaceName place={r} as="div" size="sm" tone="accent" className="truncate" /><div className="text-cap text-muted truncate">{fr ? `With ${fr.name}` : done ? 'What this would cost' : 'Swipe right to want to try'}</div></div>
       </div>
-      <div className="flex gap-2 px-5 mt-3 py-1 overflow-x-auto hide-scroll shrink-0">
+      <div className="flex gap-2 px-5 mt-3 py-1 overflow-x-auto hide-scroll shrink-0 land:col-start-2 land:row-start-1 land:mt-3 land:pr-6">
         {cats.map(c => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}
       </div>
 
       {!done ? (
         <>
-          <div className="relative flex-1 mx-5 mt-4 mb-3 min-h-0">
+          <div className="relative flex-1 mx-5 mt-4 mb-3 min-h-0 land:col-start-1 land:row-start-2 land:row-span-3 land:mt-2 land:mb-5">
             {items[i + 1] && <div ref={nextRef} className="absolute inset-0 rounded-lg overflow-hidden border border-hair" style={{ transform: 'translateY(8px) scale(.94)', opacity: 0.5 }}><DishArt mini iid={items[i + 1].id} /></div>}
             <div ref={cardRef} key={items[i].id} className="absolute inset-0 rounded-lg overflow-hidden bg-raised select-none"
               style={{ touchAction: 'none', cursor: 'grab', opacity: ghosting ? 0 : 1, transform: ghosting ? 'none' : `translateX(${off}px) rotate(${off / 18}deg)`, transition: start.current != null || ghosting || snapping ? 'none' : 'transform .25s var(--ease-app)' }}
@@ -240,7 +240,7 @@ export default function Swipe({ r }) {
             </div>
           </div>
 
-          <button type="button" disabled={n === 0} onClick={() => setI(items.length)} className="plate relative mx-5 mb-3 h-[68px] shrink-0 rounded-lg flex items-center pl-5 pr-4 text-left w-[calc(100%-40px)]" aria-label={n ? `Your plate, ${n} dish${n > 1 ? 'es' : ''}, about $${total}. See what it would cost` : 'Your plate is empty'}>
+          <button type="button" disabled={n === 0} onClick={() => setI(items.length)} className="plate relative mx-5 mb-3 h-[68px] shrink-0 rounded-lg flex items-center pl-5 pr-4 text-left w-[calc(100%-40px)] land:col-start-2 land:row-start-3 land:mx-0 land:w-[calc(100%-24px)]" aria-label={n ? `Your plate, ${n} dish${n > 1 ? 'es' : ''}, about $${total}. See what it would cost` : 'Your plate is empty'}>
             <div ref={glowRef} className="hidden" />
             <div className="flex items-center">
               {shown.map((m, k) => <DishChip key={m.id} m={m} z={k + 1} overlap={k ? -11 : 0} setRef={el => { if (el) chipRefs.current[m.id] = el; else delete chipRefs.current[m.id] }} />)}
@@ -251,14 +251,14 @@ export default function Swipe({ r }) {
               : <div className="ml-auto text-right leading-none"><div ref={totalRef} className="display text-[22px] tabular-nums">{'$' + total}</div><div className="eyebrow mt-1" data-testid="plate-count">{n} dish{n > 1 ? 'es' : ''} · see cost</div></div>}
           </button>
 
-          <div className="flex items-center justify-center gap-3 px-5 pb-[max(22px,env(safe-area-inset-bottom))] shrink-0">
+          <div className="flex items-center justify-center gap-3 px-5 pb-[max(22px,env(safe-area-inset-bottom))] shrink-0 land:col-start-2 land:row-start-4 land:pl-0 land:pr-6 land:pb-5">
             <Button variant="outline" className="w-[38%]" onClick={() => decide(-1)} aria-label="skip" icon={<X size={22} />}>Skip</Button>
             <Button className="flex-1" onClick={() => decide(1)} aria-label="want to try" icon={<Icon.Save size={22} />}>Want to try</Button>
           </div>
         </>
       ) : (
         fr ? <Together fr={fr} mine={mine} fpick={fpick} reveal={reveal} setReveal={setReveal} onAgain={() => { setI(0); setCat('All'); setReveal(false) }} /> :
-        <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-4 pb-8">
+        <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-4 pb-8 land:col-span-2 land:row-start-2 land:row-span-3">
           <h3 className="display text-t3">Your plate</h3>
           <p className="text-cap text-muted mt-1">{n ? 'Dishes you want to try here. Remove anything you are not feeling.' : 'Nothing here yet. Swipe right on a dish you want to try.'}</p>
           {n > 0 && <CostCard total={total} n={n} r={r} />}

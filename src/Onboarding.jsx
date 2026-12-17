@@ -12,7 +12,7 @@ const DIST = [['0.5', '0.5 mi'], ['1', '1 mi'], ['2', '2 mi']]
 function ScanDraw() {
   const cells = [[0, 0], [1, 0], [3, 0], [4, 0], [0, 1], [2, 1], [4, 1], [1, 2], [2, 2], [3, 2], [0, 3], [2, 3], [4, 3], [0, 4], [1, 4], [3, 4], [4, 4]]
   return (
-    <svg aria-hidden width="150" height="150" viewBox="0 0 150 150" fill="none" className="block mx-auto">
+    <svg aria-hidden width="150" height="150" viewBox="0 0 150 150" fill="none" className="block mx-auto land:w-[84px] land:h-[84px]">
       <g stroke="var(--color-gold)" strokeWidth="4" strokeLinecap="round">
         <path d="M6 38V14a8 8 0 0 1 8-8h24M112 6h24a8 8 0 0 1 8 8v24M144 112v24a8 8 0 0 1-8 8h-24M38 144H14a8 8 0 0 1-8-8v-24" />
       </g>
@@ -29,10 +29,10 @@ export default function Onboarding() {
   const radius = String(s.radius || 1)
   const next = () => step < 2 ? setStep(step + 1) : set('onboarded', true)
   return (
-    <div className="h-full flex flex-col bg-bg">
+    <div className="h-full flex flex-col bg-bg wide:bg-transparent">
       <div className="pt-[max(12px,env(safe-area-inset-top))] px-5 flex items-center justify-between h-14 shrink-0">
         <div className="flex gap-1.5" role="img" aria-label={`Step ${step + 1} of 3`}>
-          {[0, 1, 2].map(i => <span key={i} aria-hidden className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === step ? 'w-6 bg-gold' : 'w-1.5 bg-line'}`} />)}
+          {[0, 1, 2].map(i => <span key={i} aria-hidden className={`h-1.5 w-1.5 rounded-full dot-step ${i === step ? 'bg-gold' : 'bg-line'}`} style={{ scale: i === step ? '4 1' : '1 1', marginInline: i === step ? 9 : 0 }} />)}
         </div>
         {step < 2 && <button onClick={() => set('onboarded', true)} className="min-h-11 px-2 -mr-2 text-ui font-semibold text-soft">Skip</button>}
       </div>
@@ -40,12 +40,12 @@ export default function Onboarding() {
       <div className="flex-1 overflow-y-auto px-6 pt-2 hide-scroll" key={step}>
         <div className="fadein min-h-full flex flex-col">
           {step === 0 && (<>
-            <div className="flex justify-center mt-2 mb-6"><ShopFront place={slice} lit={false} width={Math.min(236, typeof innerWidth === 'number' ? innerWidth - 100 : 236)} /></div>
+            <div className="flex justify-center mt-2 mb-6 land:mb-3"><ShopFront place={slice} lit={false} width={Math.max(120, Math.min(236, typeof innerWidth === 'number' ? innerWidth - 100 : 236, typeof innerHeight === 'number' ? Math.round(innerHeight * (innerHeight < 500 ? 0.22 : 0.32)) : 236))} /></div>
             <h1 className="display text-t1 max-[360px]:text-t2">The good spots near your house</h1>
             <p className="text-body text-soft mt-3">Short clips from small, family-run places close to you. Nearest first. One place, one slot. Nobody pays to move up.</p>
           </>)}
           {step === 1 && (<>
-            <div className="mt-4 mb-6"><ScanDraw /></div>
+            <div className="mt-4 mb-6 land:mt-1 land:mb-2"><ScanDraw /></div>
             <h1 className="display text-t1 max-[360px]:text-t2">Scan the code at the counter</h1>
             <p className="text-body text-soft mt-3">That is your proof you went. Places you have been to say <b className="text-ink font-semibold">Been here</b>. The rest say <b className="text-ink font-semibold">New to you</b>.</p>
             <ul className="mt-6 flex flex-col gap-3.5 pb-4">

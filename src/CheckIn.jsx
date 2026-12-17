@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
 import { useApp } from './store'
+import { useLayout } from './layout'
 import { RESTAURANTS, placeByQr, DEAL_MS } from './api'
 import { THUMB, PHOTO } from './photos'
 import { Icon, Button, ShopFront, DealTicket, useCountdown, Signoff, PlaceName, PlaceIcon, StatusTag, stamp, possessive } from './ui'
@@ -107,10 +108,11 @@ export function Scanner() {
   else if (cam === 'live') line = { t: 'Point at the QR code on the counter card' }
 
   return (
-    <div className="min-h-full flex flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))]" data-testid="scanner">
-      <div className="h-[60px] flex items-center -ml-3 shrink-0"><button onClick={back} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={22} /></button></div>
+    <div className="min-h-full flex flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))] wide:min-h-0 wide:my-10 wide:rounded-xl wide:border wide:border-hair wide:bg-surface wide:px-8 wide:pb-8" data-testid="scanner">
+      <div className="h-[60px] flex items-center -ml-3 shrink-0 wide:h-[68px]"><button onClick={back} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={22} /></button></div>
       <h1 className="display text-t2">Check in</h1>
       <p className="text-ui text-soft mt-1">Scan the QR code on the counter card.</p>
+      <p className="hidden wide:block text-cap text-muted mt-1" data-testid="phone-note">Checking in is meant for your phone, at the shop.</p>
 
       <div className={`mt-4 mx-auto rounded-xl overflow-hidden relative bg-media ${off ? 'min-h-[212px]' : 'aspect-square'}`} style={{ width: frame }} data-testid="viewfinder" data-cam={cam}>
         <video ref={videoRef} muted playsInline autoPlay aria-label="Camera view" className={`absolute inset-0 w-full h-full object-cover ${cam === 'live' ? '' : 'invisible'}`} />
@@ -195,7 +197,7 @@ const nameSize = n => (n.length > 34 ? '!text-[20px] !leading-[25px]' : n.length
 
 export function CheckedIn({ place: p }) {
   const { s, go, nav, openPlace, lastVisit } = useApp()
-  const short = useShort(), k = short ? 0.56 : 0.88
+  const short = useShort(), wide = useLayout() === 'wide', k = short ? 0.56 : wide ? 1 : 0.88
   const at = lastVisit(p.id)
   if (!at) return (
     <div className="min-h-full grid place-items-center text-center px-8"><div>

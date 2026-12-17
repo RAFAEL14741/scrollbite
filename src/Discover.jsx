@@ -9,7 +9,7 @@ const names = fr => {
   return n.length === 0 ? '' : n.length === 1 ? `${n[0]} went` : n.length === 2 ? `${n[0]} and ${n[1]} went` : `${n[0]}, ${n[1]} and ${n.length - 2} more went`
 }
 
-export function PlaceList({ rows, empty = 'No places match.' }) {
+export function PlaceList({ rows, empty = 'No places match.', activeId = null }) {
   const { openPlace, nav } = useApp()
   if (!rows.length) return typeof empty === 'string' ? <p className="px-5 py-8 text-center text-cap text-muted">{empty}</p> : empty
   return (
@@ -17,7 +17,7 @@ export function PlaceList({ rows, empty = 'No places match.' }) {
       {rows.map(({ place: p, miles, visited, friends = [] }) => {
         const who = names(friends)
         return (
-          <li key={p.id} className="flex items-center pl-5 pr-2">
+          <li key={p.id} className={`flex items-center pl-5 pr-2 hover:bg-surface/60 ${p.id === activeId ? 'bg-surface' : ''}`}>
             <button type="button" onClick={e => openPlace(p.id, { from: e.currentTarget.querySelector('img') })} className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left">
               <Thumb placeId={p.id} cls="w-16 h-16 shrink-0" round="rounded-md" />
               <span className="flex-1 min-w-0">

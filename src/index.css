@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Layout variants (see layout.js): `wide:` = tablet/desktop, `land:` = phone turned sideways. The shell sets data-layout. */
+@custom-variant wide (&:where([data-layout="wide"] *));
+@custom-variant land (&:where([data-layout="land"] *));
+@custom-variant rail (&:where([data-layout="wide"] *, [data-layout="land"] *));
+
 /* ================= FONTS (self-hosted, inlined into the single-file build) =================
    Archivo variable WITH the width axis (62%..125%): names/headlines use font-stretch 125% + weight 800.
    Yellowtail: ONLY the owner's sign-off line. Latin subsets only, to keep the one-file build small. */
@@ -77,6 +82,7 @@
   --appw: min(100vw, 480px);
   color-scheme: dark;
 }
+[data-layout="wide"], [data-layout="land"] { --navfull: 0px; } /* the rail replaces the bottom tab bar */
 /* App feel: the page itself never scrolls or rubber-bands (only inner scrollers do), no text selection, callout,
    tap flash or double-tap-zoom delay on UI chrome. Text fields stay selectable. */
 body { position: fixed; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
@@ -101,16 +107,28 @@ input::placeholder, textarea::placeholder { color: var(--color-faint); }
 :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabindex='-1']:focus-visible { outline: none; }
 .field { background: var(--color-raised) !important; border: 1px solid var(--color-line); }
-.field:focus-within { border-color: var(--color-soft); }
+.field:focus-within { border-color: var(--color-gold); box-shadow: 0 0 0 1px var(--color-gold); }
+/* Mouse + keyboard: gold focus ring on every interactive element (:focus-visible above), quiet hover states. */
+@media (hover: hover) {
+  .chip:hover { border-color: var(--color-soft); }
+  :is(button, a).bg-gold:hover, .btn-primary:hover { opacity: 1; filter: brightness(1.08); }
+  li > button:not([class*="bg-"]):hover, li > a[href]:hover { background-color: rgb(243 239 230 / .05); }
+  .tile:hover, [data-press]:hover { background-color: var(--color-raised); }
+  a[href]:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a[href].inline-flex:hover, a[href].btn:hover { text-decoration: none; }
+}
 
 /* ---- screen layers: tab screens sit above the tab bar; pages (.layer) cover everything ---- */
-.feed { height: calc(100dvh - var(--navfull)); overflow-y: scroll; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.feed { container-type: size; height: calc(100dvh - var(--navfull)); overflow-y: scroll; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
-.reel { height: calc(100dvh - var(--navfull)); scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; background: var(--color-bg); }
+.reel { height: 100cqh; scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; background: var(--color-bg); }
 .screen { height: calc(100dvh - var(--navfull)); overflow-y: auto; scrollbar-width: none; }
+/* Wide: the scroller spans the area, its content sits in a centred column (about 720px). */
+[data-layout="wide"] .screen { padding-inline: max(0px, calc((100% - 720px) / 2)); }
 .screen::-webkit-scrollbar { display: none; }
 .layer { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; background: var(--color-bg); }
 .layer::-webkit-scrollbar { display: none; }
+[data-layout="wide"] .layer[data-col] { padding-inline: max(0px, calc((100% - var(--col)) / 2)); }
 
 /* ================= COMPONENT CLASSES (ui.jsx renders most of these; plain classes for quick use) ================= */
 @layer components {
@@ -239,4 +257,5 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 /* Pager dots: the active dot stretches into a pill (scaleX), never a width change. */
 .dot { width: 6px; height: 4px; border-radius: 999px; background: var(--color-ink); opacity: .45; transition: scale var(--dur-snap) var(--spring-snap), opacity .2s; }
 .dot.on { scale: 2.4 1; opacity: 1; }
+.dot-step { transition: scale var(--dur-snap) var(--spring-snap), background-color var(--dur-fast); }
 .knob { transition: translate var(--dur-snap) var(--spring-snap); }

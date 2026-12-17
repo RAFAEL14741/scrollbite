@@ -79,13 +79,14 @@ export default function Saved() {
       <div key={t} className="fade-up">
         {t === 'places' && (places.length === 0
           ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on the Map." action={toMap} />
-          : <ul className="mt-3">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul>)}
+          : <><ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul>
+            {places.length < 4 && <div className="hidden min-[1024px]:flex mx-4 mt-4 rounded-lg border border-dashed border-line px-5 py-4 items-center justify-between gap-4"><div><div className="display text-t4" style={{ fontStretch: '112%' }}>Find more places</div><p className="text-cap text-muted mt-0.5">Tap the bookmark on a place and it waits here.</p></div><Button variant="outline" size="md" onClick={() => go('map')}>Open the map</Button></div>}</>)}
         {t === 'clips' && (vids.length === 0
           ? <Empty icon={Icon.Video} title="No saved clips" text="Save a clip you like on Watch and it lands here." action={<Button className="mt-5" onClick={() => go('watch')}>Open Watch</Button>} />
-          : <ul className="mt-5 px-5 grid grid-cols-2 gap-x-4 gap-y-5">{vids.map((f, k) => <ClipCard key={f.id} f={f} k={k} onOpen={el => openPlace(f.placeId, { dish: f.itemId, from: el })} onRemove={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), 'Clip removed from saved')} />)}</ul>)}
+          : <ul className="mt-5 px-5 grid grid-cols-2 min-[1024px]:grid-cols-3 gap-x-4 gap-y-5">{vids.map((f, k) => <ClipCard key={f.id} f={f} k={k} onOpen={el => openPlace(f.placeId, { dish: f.itemId, from: el })} onRemove={() => removeWithUndo('saved', o => ({ ...o, [f.id]: false }), 'Clip removed from saved')} />)}</ul>)}
         {t === 'dishes' && (dishes.length === 0
           ? <Empty icon={Icon.Heart} title="Nothing to try yet" text="Swipe right on a dish in a place's menu and it waits here. Find a place on the Map." action={toMap} />
-          : <ul className="mt-3">{dishes.map(({ placeId, it }) => <DishRow key={placeId + it.id} placeId={placeId} it={it} onOpen={el => openPlace(placeId, { dish: it.id, from: el })} onRemove={() => removeWithUndo('wantToTry', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} />)}</ul>)}
+          : <ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{dishes.map(({ placeId, it }) => <DishRow key={placeId + it.id} placeId={placeId} it={it} onOpen={el => openPlace(placeId, { dish: it.id, from: el })} onRemove={() => removeWithUndo('wantToTry', o => ({ ...o, [placeId]: o[placeId].filter(i => i !== it.id) }), `${it.name} removed`)} />)}</ul>)}
       </div>
     </div>)
 }

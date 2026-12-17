@@ -35,11 +35,13 @@ export default function Restaurant({ r }) {
   return (
     <div className="min-h-full">
       {/* the window frame, painted in the owner's colour; stays put while the page scrolls */}
-      <div aria-hidden className="sticky top-0 h-0 z-20 pointer-events-none">
+      <div aria-hidden className="sticky top-0 h-0 z-20 pointer-events-none wide:hidden">
         <div className="frame-open absolute inset-x-1.5 top-1.5 rounded-[16px] border-[1.5px]" style={{ borderColor: r.accent, height: 'calc(100dvh - 108px)' }} />
       </div>
 
-      <div className="relative h-[196px]">
+      <div className="max-w-[640px] min-[1024px]:max-w-[1160px] land:max-w-none mx-auto wide:px-6 land:px-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:gap-x-14 min-[1024px]:items-start land:grid land:grid-cols-2 land:gap-x-6 land:items-start">
+      <div className="min-w-0">
+      <div className="relative h-[196px] wide:h-[300px] wide:mt-6 wide:rounded-xl wide:overflow-hidden">
         <div data-hero={r.id} className="absolute inset-0 overflow-hidden bg-media"><DishArt mini iid={lead.id} /></div>
         <div className="absolute inset-x-0 top-0 h-24 scrim-top" />
         <div className="absolute inset-x-0 bottom-0 h-[90px]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.85))' }} />
@@ -88,10 +90,12 @@ export default function Restaurant({ r }) {
 
       {/* first-visit deal: offer, live countdown, or a calm used note */}
       {r.firstVisit && (!been
-        ? <OfferCard r={r} />
+        ? <DealTicket place={r} className="mx-4 mt-2" />
         : deal ? <DealTicket place={r} variant="live" endsAt={deal.endsAt} className="mx-4 mt-2" />
         : <div className="mx-4 mt-2 rounded-lg bg-surface px-4 py-3.5 text-cap text-muted"><span className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>First-visit deal</span><div className="mt-1 text-[15px] leading-5 text-soft">{r.firstVisit.text}</div><div className="mt-0.5">Used when you first checked in here</div></div>)}
 
+      </div>
+      <div className="min-w-0 wide:pt-3">
       {/* menu */}
       <div className="mx-6 mt-[22px]">
         <div className="eyebrow">{service ? 'Services' : 'On the menu'}</div>
@@ -122,27 +126,14 @@ export default function Restaurant({ r }) {
         <Button size="md" variant="outline" className="shrink-0 !border-cream" onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
       </div>
 
-      <div className="sticky bottom-0 inset-x-0 z-30 mt-8 px-5 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-hair flex gap-2.5">
+      </div>
+      </div>
+
+      <div className="sticky bottom-0 inset-x-0 z-30 mt-8 px-5 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-hair flex gap-2.5 wide:justify-center">
         <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
         {today
-          ? <Button className="flex-1 !text-[15px]" variant="outline" disabled icon={<Icon.Check size={22} />}>Checked in today</Button>
-          : <Button className="flex-1 min-w-0 !text-[15px] min-[360px]:!text-[16px] max-[359px]:!text-[13px] max-[359px]:!px-3 max-[359px]:!gap-2 max-[359px]:!whitespace-normal max-[359px]:leading-[16px]" icon={<Icon.Scan size={22} />} onClick={() => nav('/checkin')}>Check in: scan at the counter</Button>}
-      </div>
-    </div>)
-}
-
-// Same as the foundation's offer ticket but grows with its text (the shared one has a fixed 84px height that clips at 320px).
-function OfferCard({ r }) {
-  const fv = r.firstVisit, it = r.menu.find(m => m.id === fv.itemId)
-  return (
-    <div className="relative mx-4 mt-2 min-h-[84px] rounded-lg bg-surface flex items-center gap-3.5 py-3.5 pl-3.5 pr-[18px]">
-      <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px]" style={{ borderColor: r.accent }} />
-      <span aria-hidden className="absolute -left-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" /><span aria-hidden className="absolute -right-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" />
-      <span className="relative w-14 h-14 rounded-sm overflow-hidden shrink-0" role="img" aria-label={it?.name || ''}><DishArt thumb iid={fv.itemId} /></span>
-      <div className="relative flex-1 min-w-0">
-        <div className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>First-visit deal</div>
-        <div className="mt-[3px] text-[15px] leading-5 font-bold break-words">{fv.text}</div>
-        <div className="mt-0.5 text-mini text-muted">Yours when you check in here</div>
+          ? <Button className="flex-1 wide:flex-none wide:w-[420px] !text-[15px]" variant="outline" disabled icon={<Icon.Check size={22} />}>Checked in today</Button>
+          : <Button className="flex-1 wide:flex-none wide:w-[420px] min-w-0 !text-[15px] min-[360px]:!text-[16px] max-[359px]:!text-[13px] max-[359px]:!px-3 max-[359px]:!gap-2 max-[359px]:!whitespace-normal max-[359px]:leading-[16px]" icon={<Icon.Scan size={22} />} onClick={() => nav('/checkin')}>Check in: scan at the counter</Button>}
       </div>
     </div>)
 }

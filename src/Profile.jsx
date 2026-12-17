@@ -48,7 +48,8 @@ export default function Profile() {
         <Button variant="outline" size="md" className="flex-1" icon={<Icon.Video size={18} />} onClick={() => nav('/create')}>Post a clip</Button>
       </div>
 
-      <section className="mt-9" aria-label="Places you've been">
+      <div className="min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:grid-rows-[auto_1fr] min-[1024px]:gap-x-3 min-[1024px]:items-start">
+      <section className="mt-9 min-[1024px]:col-start-1 min-[1024px]:row-start-1" aria-label="Places you've been">
         <Section title="Places you've been" />
         {s.checkins.length === 0 ? (
           <div className="mx-4 mt-3 rounded-lg bg-surface p-4" data-testid="been-empty">
@@ -64,7 +65,7 @@ export default function Profile() {
             </button></li>) })}</ul>)}
       </section>
 
-      <section className="mt-9" aria-label="Friends">
+      <section className="mt-9 min-[1024px]:col-start-2 min-[1024px]:row-start-1 min-[1024px]:row-span-2" aria-label="Friends">
         <Section title="Friends" sub="Where they check in shows on Watch and the Map." />
         {polls.length > 0 && <div className="mt-3 space-y-3">{polls.slice(0, 2).map(p => <PollCard key={p.id} poll={p} cls="mx-4" />)}</div>}
         {friends.length === 0 ? <p className="px-5 mt-3 text-cap text-muted">You are not following anyone yet. Find people below.</p> : (
@@ -74,13 +75,14 @@ export default function Profile() {
         <FindPeople />
       </section>
 
-      <section className="mt-9" aria-label="Your clips">
+      <section className="mt-9 min-[1024px]:col-start-1 min-[1024px]:row-start-2" aria-label="Your clips">
         <Section title="Your clips" />
         {s.posts.length === 0 ? <p className="px-5 mt-2 text-cap text-muted">Nothing posted yet. After you check in at a place you can post a clip of what you had.</p> : (
           <ul className="mt-3 mx-4 rounded-lg bg-surface divide-y divide-hair">{s.posts.map(f => { const r = byId[f.placeId], it = item(f.placeId, f.itemId); return (
             <li key={f.id} className="pl-3 pr-1 py-2 flex items-center gap-3"><Thumb placeId={f.placeId} itemId={f.itemId} cls="w-12 h-14" round="rounded-md" /><div className="flex-1 min-w-0"><div className="text-ui font-semibold truncate">{it.name}</div><div className="text-cap text-muted truncate">{r.name}{f.lost ? ' · clip not kept after reload' : ''}</div></div><button aria-label={`delete clip of ${it.name}`} data-fx="trash" onClick={() => { removePost(f.id); say('Clip deleted') }} className="w-11 h-11 grid place-items-center text-muted"><Icon.Close size={17} /></button></li>) })}</ul>)}
       </section>
 
+      </div>
       <button onClick={() => setSheet({ type: 'settings' })} className="mx-4 mt-9 w-[calc(100%-2rem)] min-h-12 rounded-lg bg-surface px-4 flex items-center justify-between text-ui font-semibold">Settings<Icon.ChevronRight size={16} color="var(--color-muted)" /></button>
       <p data-testid="sample-data" className="px-5 mt-4 text-mini text-muted">Prototype with sample places, people and ratings. Photos: Unsplash.</p>
     </div>)

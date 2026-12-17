@@ -9,6 +9,7 @@ import ShopMap from './ShopMap'
 import { PlaceList } from './Discover'
 import { radiusText } from './MapSheets'
 import { Icon, Chip, StatusTag, OpenStatus } from './ui'
+import { useLayout } from './layout'
 
 const HEADER = 124, FREE_TOP = 184, TRANS = 'transform 300ms cubic-bezier(.32,.72,0,1)'
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -76,9 +77,38 @@ export default function MapScreen() {
     if (c && snap !== 'mid' && snap !== 'full') row.scrollTo({ left: Math.max(0, c.offsetLeft - 20), behavior: reduced() ? 'auto' : 'smooth' })
   }, [selId, snap])
 
+  const wide = useLayout() === 'wide'
   const chips = [['new', 'New to you', <Chip.Box key="b" />], ['friends', 'Friends went', <Icon.Friends key="f" size={16} />], ['open', 'Open now', <Chip.Dot key="d" />]]
   const title = q.trim() ? 'Results' : filter.length ? 'Matching places' : 'Near you'
   const empty = <Empty filtered={filtered} onClear={clear} onWider={() => setSheet({ type: 'area' })} radius={radius} />
+  if (wide) return (
+    <div className="h-full flex bg-bg" data-testid="map-screen">
+      <section aria-label="Places near you" className="w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
+        <div className="px-5 pt-5 shrink-0">
+          <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 -ml-2 max-w-full flex items-center gap-1.5 px-2 rounded-md text-ui font-bold hover:bg-surface">
+            <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
+          </button>
+          <label className="mt-2 h-12 rounded-md bg-raised border border-line flex items-center gap-2.5 pl-3.5 pr-1 focus-within:border-gold hover:border-soft">
+            <Icon.Search size={20} className="text-soft shrink-0" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search places or food" aria-label="Search places or food" enterKeyHint="search" className="flex-1 min-w-0 bg-transparent outline-none text-ui font-medium" />
+            {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="w-11 h-11 grid place-items-center text-soft shrink-0"><Icon.Close size={18} /></button>}
+          </label>
+          <div className="mt-3 flex gap-2 flex-wrap" role="group" aria-label="Filters">
+            {chips.map(([id, label, icon]) => <Chip key={id} on={filter.includes(id)} icon={icon} className="!px-3 !gap-1.5" onClick={() => flip(id)}>{label}</Chip>)}
+          </div>
+          <h2 className="mt-4 h-11 flex items-center text-t4 font-bold" style={{ fontStretch: '112%' }}>{title}</h2>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto hide-scroll overscroll-contain border-t border-hair" data-testid="sheet-list">
+          <PlaceList rows={rows} empty={empty} activeId={selId} />
+        </div>
+      </section>
+      <div className="relative flex-1 min-w-0">
+        <ShopMap pins={rows} selected={selId} recenter={recenter} inset={{ top: 24, bottom: 24 }} className="!absolute inset-0"
+          onPin={id => setSel(x => (x === id ? null : id))} onBackground={() => setSel(null)}
+          onOpenPlace={id => openPlace(id)} onGoThere={id => nav(`/go/${id}`)} />
+        <button type="button" aria-label="Show my location" onClick={() => { setSel(null); setRecenter(n => n + 1) }} className="absolute right-4 top-4 z-30 w-11 h-11 rounded-md bg-bg border border-line grid place-items-center hover:bg-surface"><Icon.Locate size={22} /></button>
+      </div>
+    </div>)
   return (
     <div ref={box} className="relative overflow-hidden bg-bg" style={{ height: 'calc(100dvh - var(--navfull))' }} data-testid="map-screen">
       <ShopMap pins={rows} selected={selId} recenter={recenter} inset={{ top: FREE_TOP, bottom: mapBottom }} className="!absolute inset-0"

@@ -1,12 +1,9 @@
 // App.jsx — the SHELL only (FOUNDATION-OWNED): routing -> screens, tab bar, pages, sheets host, toast, splash.
 // Screens live in their own files; nothing screen-specific belongs here.
 //
-// Layout today = phone (max 480px wide, centred on Window Black).
-// FUTURE TABLET / DESKTOP (>= 768px), not built yet. The plan, so nobody has to re-architect:
-//   1. useLayout() below returns 'wide' from 768px. In wide mode render <NavRail/> (left, 88px) instead of <TabBar/>,
-//      the tab screen in a centred column (max ~560px), and route pages (place, go there) in a right side panel
-//      (~420px) instead of covering the tab screen. The slots are marked WIDE-SLOT below.
-//   2. Pages already render inside <PageLayer> wrappers, so moving them into the side panel is a container change only.
+// Layouts (layout.js): phone column (max 480px) with a bottom tab bar · land (phone sideways): slim left rail ·
+// wide (768px up): left navigation rail, the screens in the content area next to it. The shell sets data-layout on its
+// root and screens adapt with the `wide:` / `land:` variants. Pages (place, go there, check in) cover the content area.
 import { useEffect, useState } from 'react'
 import Feed from './Feed'
 import MapScreen from './MapScreen'
@@ -25,15 +22,9 @@ import Sheets from './Sheets'
 import EdgeBack from './Edge'
 import { Provider, useApp } from './store'
 import { byId } from './api'
-import { Logo, Toast, TabBar } from './ui'
+import { Logo, Toast, TabBar, NavRail } from './ui'
+import { useLayout } from './layout'
 import { reduced } from './fx'
-
-export function useLayout() {
-  const q = '(min-width: 768px)'
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches)
-  useEffect(() => { const m = matchMedia(q), h = () => setWide(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h) }, [])
-  return wide ? 'wide' : 'phone'
-}
 
 function Splash() {
   const [phase, setPhase] = useState(() => (reduced() ? 'gone' : 'in'))
@@ -51,7 +42,9 @@ function Splash() {
 }
 
 // A pushed page: full-screen scroll layer over the tabs. data-page = its path (page transitions + edge-swipe use it).
-const PageLayer = ({ path, z = 30, children }) => <div data-page={path} className="layer" style={{ zIndex: z }}>{children}</div>
+// Narrow pages (check in, counter card, post a clip...) sit in a centred column on tablet / desktop: --col is its width.
+const COLS = { checkin: 560, checkedin: 520, counter: 600, create: 640, plate: 560, notfound: 520 }
+const PageLayer = ({ path, page, z = 30, under, children }) => <div data-page={path} inert={under || undefined} data-col={COLS[page] ? '' : undefined} className="layer" style={{ zIndex: z, '--col': COLS[page] + 'px' }}>{children}</div>
 
 // Which page components a route shows (a plate sits on top of its place page).
 function pagesFor(route) {
@@ -73,30 +66,39 @@ function pagesFor(route) {
 }
 
 function Shell() {
-  const { s, tab, go, nav, route, sheet } = useApp()
+  const { s, tab, go, nav, back, route, sheet } = useApp()
   const { unread } = useActivityFeed()
+  const layout = useLayout(), rail = layout !== 'phone'
   const pages = pagesFor(route)
   const covered = pages.length > 0
-  if (!s.onboarded) return <div className="relative mx-auto max-w-[480px] h-full overflow-hidden bg-bg"><div className="h-full" inert={sheet ? true : undefined}><Onboarding /></div><Sheets /><Toast /></div>
+  // Keyboard: Escape closes the page on top (sheets handle their own Escape first and stop it).
+  useEffect(() => {
+    if (!covered || sheet) return
+    const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) back() }
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
+  const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`
+  if (!s.onboarded) return <div className={frame} data-layout={layout}><div className="relative flex-1 min-w-0 h-full overflow-hidden wide:max-w-[540px] wide:w-full wide:mx-auto wide:self-center wide:h-[min(720px,calc(100%-48px))] wide:rounded-2xl wide:border wide:border-hair wide:bg-surface"><div className="h-full" inert={sheet ? true : undefined}><Onboarding /></div><Sheets /><Toast /></div></div>
   return (
-    <div className="relative mx-auto max-w-[480px] h-full overflow-hidden bg-bg" data-layout="phone">
-      {/* everything behind an open sheet is inert (focus + taps stay in the sheet) */}
-      <div className="absolute inset-0" inert={sheet ? true : undefined}>
-        {/* WIDE-SLOT: <NavRail tab={tab} go={go} /> goes here in the wide layout */}
-        <div data-page={tab === 'watch' ? '/' : '/' + tab} data-tab={tab} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={covered || undefined}>
-          {tab === 'watch' && <Feed />}
-          {tab === 'map' && <MapScreen />}
-          {tab === 'saved' && <Saved />}
-          {tab === 'you' && <Profile />}
-          {tab === 'activity' && <Activity />}
+    <div className={frame} data-layout={layout}>
+      {rail && <NavRail tab={tab} go={go} unread={unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={sheet ? true : undefined} />}
+      <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
+        {/* everything behind an open sheet is inert (focus + taps stay in the sheet) */}
+        <div className="absolute inset-0" inert={sheet ? true : undefined}>
+          <div data-page={tab === 'watch' ? '/' : '/' + tab} data-tab={tab} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={covered || undefined}>
+            {tab === 'watch' && <Feed />}
+            {tab === 'map' && <MapScreen />}
+            {tab === 'saved' && <Saved />}
+            {tab === 'you' && <Profile />}
+            {tab === 'activity' && <Activity />}
+          </div>
+          {!rail && <TabBar tab={tab} go={go} unread={unread} onCheckIn={() => nav('/checkin')} inert={covered || undefined} />}
+          {pages.map(([p, el], i) => <PageLayer key={p} path={p} page={i === pages.length - 1 ? route.page : 'place'} z={30 + i * 10} under={i < pages.length - 1}>{el}</PageLayer>)}
+          {covered && layout !== 'wide' && <EdgeBack />}
         </div>
-        <TabBar tab={tab} go={go} unread={unread} onCheckIn={() => nav('/checkin')} />
-        {/* WIDE-SLOT: in the wide layout these pages render in a right side panel instead of covering the tabs */}
-        {pages.map(([p, el], i) => <PageLayer key={p} path={p} z={30 + i * 10}>{el}</PageLayer>)}
-        {covered && <EdgeBack />}
+        <Sheets />
+        <Toast top={!!sheet && !rail} />
       </div>
-      <Sheets />
-      <Toast top={!!sheet} />
     </div>)
 }
 

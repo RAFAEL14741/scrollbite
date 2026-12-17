@@ -11,6 +11,7 @@ import { useApp } from './store'
 import { reduced, springTo, rubber, velocity, impact } from './fx'
 import { run, turn, EASE, Swap, useDone } from './motion'
 import * as router from './router'
+import { useLayout } from './layout'
 
 // ============================================================ icons (exact mockup strokes, 24px grid)
 const Svg = ({ size = 24, color = 'currentColor', sw = 2, children, fill = 'none', ...p }) => (
@@ -69,7 +70,7 @@ export function Button({ variant = 'primary', size = 'lg', icon, children, href,
 // Square icon button, 44px minimum. variant: 'glass' (over photos) | 'plain' | 'gold' (gold outline, save) | 'dark' (rail).
 export function IconButton({ label, children, variant = 'glass', size = 44, pressed, className = '', ...p }) {
   const V = { glass: 'bg-[rgb(18_17_16/.62)] text-ink', plain: 'text-ink', gold: 'border-[1.5px] border-gold text-gold bg-bg', dark: 'bg-[rgb(18_17_16/.5)] text-ink' }
-  return <button type="button" aria-label={label} aria-pressed={pressed} className={`grid place-items-center shrink-0 rounded-md ${V[variant] || V.glass} ${className}`} style={{ width: Math.max(44, size), height: Math.max(44, size) }} {...p}>{children}</button>
+  return <button type="button" aria-label={label} aria-pressed={pressed} className={`grid place-items-center shrink-0 rounded-md disabled:opacity-40 ${V[variant] || V.glass} ${className}`} style={{ width: Math.max(44, size), height: Math.max(44, size) }} {...p}>{children}</button>
 }
 // Filter chip (C-Map). on = pressed. icon = any node (Chip.Dot / Chip.Box helpers below).
 export function Chip({ on, children, icon, className = '', ...p }) {
@@ -250,13 +251,16 @@ export const personColor = id => PEOPLE.find(p => p.id === id)?.color
 // it is inert (the shell sets `inert` while a sheet is open). Open one with setSheet({ type, ...props }).
 export function Sheet({ title, onClose, children, label }) {
   const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null)
+  const dlg = useLayout() === 'wide' // tablet / desktop: a centred dialog that fades and lifts 36px instead of a bottom sheet
+  const OFF = () => (dlg ? 36 : box.current?.offsetHeight || 600)
   const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
   useLayoutEffect(() => { closeRef.current = onClose })
   const H = () => box.current?.offsetHeight || 600
   const draw = y => {
     yRef.current = y
-    const h = H(), el = box.current; if (!el) return
+    const h = OFF(), el = box.current; if (!el) return
     el.style.transform = `translate3d(0,${y}px,0)`
+    if (dlg) el.style.opacity = String(Math.max(0, Math.min(1, 1 - y / h)))
     if (dim.current) dim.current.style.opacity = String(Math.max(0, Math.min(1, 1 - y / h)))
   }
   const go = (to, v0, bounce, done) => { anim.current?.cancel(); anim.current = springTo(yRef.current, to, { v0, duration: 0.45, bounce }, (x, end) => { draw(x); if (end) done?.() }) }
@@ -265,10 +269,10 @@ export function Sheet({ title, onClose, children, label }) {
     anim.current?.cancel()
     const el = box.current, d = dim.current; if (!el) return
     if (reduced()) { draw(to); done?.(); return }
-    const from = yRef.current, h = H(), op = y => String(Math.max(0, Math.min(1, 1 - y / h)))
+    const from = yRef.current, h = OFF(), op = y => String(Math.max(0, Math.min(1, 1 - y / h)))
     const o = { duration: to === 0 ? 420 : 240, easing: to === 0 ? EASE.drawer : 'cubic-bezier(.3,0,.8,.15)' }
     draw(to)
-    const a = el.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], o)
+    const a = el.animate([{ transform: `translate3d(0,${from}px,0)`, ...(dlg ? { opacity: op(from) } : {}) }, { transform: `translate3d(0,${to}px,0)`, ...(dlg ? { opacity: op(to) } : {}) }], o)
     const b = d?.animate([{ opacity: op(from) }, { opacity: op(to) }], o)
     a.onfinish = () => done?.()
     anim.current = { cancel() { if (a.playState !== 'running') return; let y = to; try { y = new DOMMatrix(getComputedStyle(el).transform).m42 } catch { /* detached */ } a.cancel(); b?.cancel(); draw(y) } }
@@ -277,11 +281,11 @@ export function Sheet({ title, onClose, children, label }) {
     if (closing.current) return; closing.current = true
     turn(xb.current?.firstElementChild, 90, 280)
     if (reduced()) { closeRef.current(); return }
-    if (v0) go(H() + 8, v0, 0, () => closeRef.current())
-    else glide(H() + 8, () => closeRef.current())
+    if (v0 && !dlg) go(H() + 8, v0, 0, () => closeRef.current())
+    else glide(dlg ? OFF() : H() + 8, () => closeRef.current())
   }
   useLayoutEffect(() => {
-    draw(H()); glide(0); document.documentElement.dataset.sheet = '1'
+    draw(OFF()); glide(0); document.documentElement.dataset.sheet = '1'
     ;[...(box.current?.children || [])].slice(1, 5).forEach((el, i) => run(el, [{ translate: '0 12px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, delay: 100 + i * 40, easing: EASE.out, fill: 'backwards', id: 'sheet-row' }))
     return () => { delete document.documentElement.dataset.sheet }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -302,7 +306,7 @@ export function Sheet({ title, onClose, children, label }) {
     return () => { window.removeEventListener('keydown', h); off(); anim.current?.cancel(); prev?.focus?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const down = e => {
-    if (e.target.closest('button,a,input,textarea')) return
+    if (dlg || e.target.closest('button,a,input,textarea')) return
     anim.current?.cancel()
     st.current = { y0: e.clientY, base: yRef.current, s: [[performance.now(), e.clientY]] }
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -327,11 +331,11 @@ export function Sheet({ title, onClose, children, label }) {
     go(to, v, 0.05)
   }
   return (
-    <div className="absolute inset-0 z-50 flex items-end" onClick={() => close()}>
+    <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" onClick={() => close()}>
       <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(0 0 0 / .5)', opacity: 0 }} />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative w-full max-h-[88%] overflow-y-auto hide-scroll rounded-t-xl bg-surface px-5 pb-[max(28px,env(safe-area-inset-bottom))] outline-none" style={{ transform: 'translate3d(0,100%,0)', willChange: 'transform' }}>
-        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 pb-2 bg-surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line" aria-hidden />
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full overflow-y-auto hide-scroll rounded-t-xl wide:rounded-xl wide:border wide:border-hair wide:shadow-lift bg-surface px-5 pb-[max(28px,env(safe-area-inset-bottom))] wide:pb-7 outline-none" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
+        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 wide:pt-5 pb-2 bg-surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line wide:hidden" aria-hidden />
           <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t4 semiwide !tracking-normal" style={{ fontStretch: '112%' }}>{title}</h3><button ref={xb} onClick={() => close()} aria-label="Close" className="w-11 h-11 -mr-2 grid place-items-center shrink-0 text-ink"><Icon.Close size={20} /></button></div>
         </div>
         {children}
@@ -379,7 +383,7 @@ export function Toast({ top }) {
     if (Math.max(Math.abs(st.dx || 0), top ? -(st.dy || 0) : st.dy || 0) > 44) { last.current = null; setToast(null) }
   }
   return (
-    <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: 'calc(var(--navfull) + 12px)' }}>
+    <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: 'calc(var(--navfull) + 16px)' }}>
       {show && <div ref={card} key={show.k} data-testid="toast" inert={leaving || undefined} aria-hidden={leaving || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release}
         className={`max-w-full flex items-center gap-3 rounded-md bg-cream text-bg text-[14px] font-semibold min-h-11 pointer-events-auto ${show.undo ? 'pl-4 pr-1.5 py-1.5' : 'px-4 py-2.5 text-center'}`} style={{ touchAction: 'none' }}>
         <span>{show.m}</span>
@@ -391,10 +395,10 @@ export function Toast({ top }) {
 // ============================================================ tab bar (C-Feed / C-Map)
 // Watch · Map · Check in (raised gold centre action, pushes /checkin) · Saved · You. Active = cream + bold.
 export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['map', 'Map', Icon.Map], ['checkin', 'Check in', Icon.Scan], ['saved', 'Saved', Icon.Save], ['you', 'You', Icon.You]]
-export function TabBar({ tab, go, onCheckIn, unread = 0 }) {
+export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
   const active = tab === 'activity' ? 'you' : tab
   return (
-    <nav data-navbar aria-label="Main" style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 flex items-start ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
+    <nav data-navbar aria-label="Main" inert={inert} style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 flex items-start ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
       {TAB_ITEMS.map(([id, label, Ic]) => {
         if (id === 'checkin') return (
           <button key={id} onClick={onCheckIn} aria-label="Check in: scan the QR code at the counter" className="flex-[1.2] h-14 flex flex-col items-center justify-center gap-1 text-mini font-bold text-ink">
@@ -404,6 +408,41 @@ export function TabBar({ tab, go, onCheckIn, unread = 0 }) {
           <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 h-14 flex flex-col items-center justify-center gap-1 text-mini ${on ? 'text-ink font-bold' : 'text-muted font-medium'}`}>
             <span data-ic className="h-10 flex items-center relative"><Ic size={24} on={on} />{id === 'you' && unread > 0 && !on && <span className="absolute top-1.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
       })}
+    </nav>)
+}
+
+// ============================================================ navigation rail (tablet / desktop / phone sideways)
+// wide: wordmark, Watch / Map / Saved / You as rows with labels, the gold Check in action under them.
+// land: a slim rail of the same five items as the tab bar (icon over label), Check in as the gold tile in the middle.
+export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert }) {
+  const active = tab === 'activity' ? 'you' : tab
+  const land = layout === 'land'
+  const Dot = ({ id, on }) => id === 'you' && unread > 0 && !on ? <span className="absolute top-2 left-[26px] w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} /> : null
+  if (land) return (
+    <nav data-rail aria-label="Main" inert={inert} className="shrink-0 h-full w-[calc(72px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-bg border-r border-hair flex flex-col items-center justify-center gap-1">
+      {TAB_ITEMS.map(([id, label, Ic]) => {
+        if (id === 'checkin') return (
+          <button key={id} onClick={onCheckIn} aria-label="Check in: scan the QR code at the counter" className="rail-btn w-14 h-[56px] rounded-md bg-gold text-on-gold flex flex-col items-center justify-center gap-0.5 text-mini font-extrabold"><span><Ic size={22} /></span>Check in</button>)
+        const on = active === id
+        return (
+          <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn relative w-14 h-[56px] rounded-md flex flex-col items-center justify-center gap-0.5 text-mini hover:bg-surface ${on ? 'text-ink font-bold bg-surface' : 'text-muted font-medium hover:text-ink'}`}><span><Ic size={22} on={on} /></span>{label}<Dot id={id} on={on} /></button>)
+      })}
+    </nav>)
+  return (
+    <nav data-rail aria-label="Main" inert={inert} className="shrink-0 h-full w-[200px] min-[1280px]:w-[240px] bg-bg border-r border-hair flex flex-col px-4 pt-7 pb-6">
+      <div className="flex items-center gap-2.5 px-2 mb-9"><Logo size={34} /><span className="display text-[15px] leading-5" style={{ fontStretch: '112%' }}>ScrollBite</span></div>
+      <div className="flex flex-col gap-1">
+        {TAB_ITEMS.filter(i => i[0] !== 'checkin').map(([id, label, Ic]) => {
+          const on = active === id
+          return (
+            <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn relative h-12 rounded-md flex items-center gap-3.5 pl-4 pr-3 text-[15px] text-left hover:bg-surface ${on ? 'text-ink font-bold bg-surface' : 'text-soft font-semibold hover:text-ink'}`}>
+              {on && <span aria-hidden className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-gold" />}
+              <span className="relative"><Ic size={22} on={on} />{id === 'you' && unread > 0 && !on && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
+        })}
+      </div>
+      <Button full className="mt-5" icon={<Icon.Scan size={22} />} onClick={onCheckIn} aria-label="Check in: scan the QR code at the counter">Check in</Button>
+      <p className="mt-3 px-1 text-mini text-muted">Scan the code at the shop counter.</p>
+      <p className="mt-auto px-1 text-mini text-muted">Family-run places near you</p>
     </nav>)
 }
 

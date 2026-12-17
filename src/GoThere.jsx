@@ -3,28 +3,29 @@
 // "8 min walk · 0.4 mi", open status + address, Walk / Drive switch, first-visit reminder, Open in Maps, Check in when you arrive.
 import { useMemo, useState } from 'react'
 import { useApp } from './store'
+import { hoursText } from './hours'
 import { MILES, walkMins, driveMins, mapsUrl } from './api'
 import ShopMap from './ShopMap'
 import { Icon, Button, Segmented, OpenStatus, DealLine, PlaceName } from './ui'
 
 export default function GoThere({ place: p }) {
-  const { back, nav, visited } = useApp()
+  const { back, nav, visited, openPlace } = useApp()
   const [mode, setMode] = useState('walk')
   const mi = MILES[p.id], w = walkMins(mi), d = driveMins(mi), been = visited(p.id)
   const pins = useMemo(() => [{ place: p, visited: been }], [p, been])
   const inset = useMemo(() => ({ bottom: 22 }), [])
   return (
-    <div className="min-h-full flex flex-col" data-testid="go-there">
-      <div className="h-[72px] shrink-0 border-b border-hair flex items-center gap-1.5 pl-2 pr-5 bg-bg relative z-10">
+    <div className="min-h-full flex flex-col wide:h-full wide:grid wide:grid-cols-[400px_minmax(0,1fr)] wide:grid-rows-[auto_minmax(0,1fr)]" data-testid="go-there">
+      <div className="h-[72px] shrink-0 border-b border-hair flex items-center gap-1.5 pl-2 pr-5 bg-bg relative z-10 wide:col-start-1 wide:row-start-1 wide:border-r">
         <button type="button" onClick={back} aria-label="Back" className="w-11 h-11 grid place-items-center shrink-0"><Icon.Back size={22} /></button>
         <div className="flex items-baseline gap-2 min-w-0 flex-1">
           <PlaceName place={p} as="h1" size="sm" className="truncate min-w-0 shrink" />
           <span className="text-[14px] font-medium text-muted whitespace-nowrap shrink-[3] min-w-0 truncate max-[359px]:hidden">· {p.street}</span>
         </div>
       </div>
-      <ShopMap pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="flex-1 min-h-[210px]" />
-      <div className="shrink-0 rounded-t-xl bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] -mt-5 relative z-10 sheet-up">
-        <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-line" />
+      <ShopMap pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="flex-1 min-h-[210px] wide:col-start-2 wide:row-start-1 wide:row-span-2 wide:min-h-0" />
+      <div className="shrink-0 rounded-t-xl bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] -mt-5 relative z-10 sheet-up wide:col-start-1 wide:row-start-2 wide:mt-0 wide:rounded-none wide:bg-bg wide:border-r wide:border-hair wide:overflow-y-auto wide:px-7 wide:pt-2 wide:animate-none">
+        <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-line wide:hidden" />
         <div className="mt-4 flex items-baseline gap-2.5">
           <span className="display text-t2" aria-live="polite">{mode === 'walk' ? `${w} min walk` : `${d} min drive`}</span>
           <span className="text-[16px] font-semibold text-soft">{mi} mi</span>
@@ -36,7 +37,12 @@ export default function GoThere({ place: p }) {
           <Segmented label="How you get there" value={mode} onChange={setMode} options={[['walk', `Walk · ${w} min`, <Icon.Walk key="w" size={18} />], ['drive', `Drive · ${d} min`, <Icon.Car key="c" size={18} />]]} />
         </div>
         {!been && <DealLine place={p} className="mt-4" />}
-        <div className="mt-[18px] flex flex-col gap-2.5">
+        <div className="hidden wide:block mt-6 pt-5 border-t border-hair text-[14px] leading-5" data-testid="go-info">
+          <div className="eyebrow mb-1.5">The place</div>
+          <div className="font-semibold">{p.street}, {p.hood}</div><div className="text-muted">{hoursText(p.id)}</div>
+          <Button size="md" variant="outline" className="mt-3 !border-cream" onClick={() => openPlace(p.id)}>See the place page</Button>
+        </div>
+        <div className="mt-[18px] flex flex-col gap-2.5 wide:mt-6">
           <Button full href={mapsUrl(p, mode)} icon={<Icon.External size={20} />}>Open in Maps</Button>
           <Button full variant="outline" icon={<Icon.Scan size={20} />} onClick={() => nav('/checkin')}>Check in when you arrive</Button>
         </div>
