@@ -4,10 +4,11 @@
 import { useState } from 'react'
 import { Star, Camera, X } from 'lucide-react'
 import { useApp } from './store'
-import { byId, MILES } from './api'
+import { byId, MILES, item } from './api'
 import { hoursText } from './hours'
 import { buzz } from './fx'
-import { Sheet, Button, OpenStatus } from './ui'
+import { Sheet, Button, OpenStatus, Icon } from './ui'
+import DishArt from './DishArt'
 
 const STAR_WORDS = ['', 'Bad', 'Not great', 'Good', 'Great', 'Loved it']
 // Shrinks a picked photo to max 640px JPEG so it fits in local storage.
@@ -59,8 +60,23 @@ function HoursSheet({ sheet, onClose }) {
       <div className="text-ui">{r.street}, {r.hood} · {MILES[r.id]} mi</div>
       <div className="text-ui text-soft mt-1">{hoursText(r.id)}</div>
       <OpenStatus placeId={r.id} className="mt-2 text-ui" />
-      <Button full className="mt-4" onClick={() => { onClose(); nav(`/go/${r.id}`) }}>Directions</Button>
+      <Button full className="mt-4" onClick={() => { onClose(); nav(`/go/${r.id}`) }}>Go there</Button>
     </Sheet>)
 }
 
-export const PLACE_SHEETS = { review: ReviewSheet, hours: HoursSheet }
+// A clip from the place page, closer up. Still a photo until real video exists. Information only.
+function ClipSheet({ sheet, onClose }) {
+  const { wants, toggleWant, say } = useApp()
+  const r = byId[sheet.placeId], m = item(sheet.placeId, sheet.itemId)
+  if (!r || !m) return null
+  const on = wants(r.id, m.id), service = r.category === 'salons'
+  return (
+    <Sheet title={m.name} onClose={onClose}>
+      <div className="relative h-[220px] rounded-md overflow-hidden bg-media"><DishArt mini iid={m.id} /></div>
+      <div className="mt-3 flex items-baseline justify-between gap-3"><span className="text-cap text-muted min-w-0">{sheet.by ? `Clip by ${sheet.by}` : r.name}</span><span className="tabular font-bold">${m.price}</span></div>
+      <p className="text-ui text-soft mt-1">{m.desc}</p>
+      {!service && <Button full variant={on ? 'outline' : 'primary'} className="mt-4" icon={on ? <Icon.Check size={20} /> : <Icon.Save size={20} />} onClick={() => { toggleWant(r.id, m.id); buzz(5); say(on ? `${m.name} removed from Want to try` : `${m.name} saved to Want to try`) }}>{on ? 'In Want to try' : 'Want to try'}</Button>}
+    </Sheet>)
+}
+
+export const PLACE_SHEETS = { review: ReviewSheet, hours: HoursSheet, clip: ClipSheet }
