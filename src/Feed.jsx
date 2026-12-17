@@ -71,7 +71,7 @@ function CardBody({ f, active }) {
         {f.image
           ? <img src={f.image} alt={`Photo of ${it.name}`} className="absolute inset-0 w-full h-full object-cover" />
           : vsrc
-          ? <video ref={vref} src={vsrc} poster={PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
+          ? <video ref={vref} src={vsrc} poster={clip?.poster || PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
           : <DishArt iid={it.id} active={active} />}
         <div className="absolute inset-x-0 top-0 h-[110px]" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0))' }} />
         <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 230 : 260, background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.35) 35%, rgba(0,0,0,.72) 100%)' }} />

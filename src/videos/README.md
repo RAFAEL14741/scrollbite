@@ -32,5 +32,5 @@ The script crops to 9:16, scales to 540x960, keeps 3 to 6 seconds, encodes H.264
 
 ## Sample clips in this folder (Dec 17 2026)
 
-The 8 clips here are free stock video from Mixkit (mixkit.co, Mixkit Stock Video Free License), standing in until real places film their own.
-s1 44001, g1 47191, a1 32518, t1 43925, v1 45718, b1 43264, r1 4295, f1 43242.
+Free stock video from Pexels (pexels.com, Pexels License: free to use, no attribution needed), filmed vertically, standing in until real places film their own. `<id>.jpg` is each clip's cover frame.
+s1 17512966, g1 8879540, a1 19387193, t1 4593679, v1 11571695, b1 10907636, r1 7219892, f1 7697084.

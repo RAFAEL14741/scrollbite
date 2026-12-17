@@ -7,3 +7,6 @@ for (const [path, url] of Object.entries(mods)) {
   const base = path.split('/').pop()
   CLIPS[base.split('.')[0]] = { url, audio: base.includes('.audio.') }
 }
+// Cover frame for each clip (<dishId>.jpg), shown while the clip loads so nothing flashes a different picture.
+const posters = import.meta.glob('./videos/*.jpg', { eager: true, query: '?url', import: 'default' })
+for (const [path, url] of Object.entries(posters)) { const id = path.split('/').pop().split('.')[0]; if (CLIPS[id]) CLIPS[id].poster = url }
