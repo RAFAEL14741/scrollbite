@@ -202,7 +202,9 @@ export function shade(hex, f) {
 export const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})` }
 
 // ============================================================ people
-export const Avatar = ({ name, color, size = 40, ring, className = '' }) => name
+export const Avatar = ({ name, color, size = 40, ring, className = '', src }) => src
+  ? <img src={src} alt="" aria-hidden draggable={false} className={`rounded-full object-cover shrink-0 ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size }} />
+  : name
   ? <span aria-hidden className={`rounded-full grid place-items-center font-bold shrink-0 text-ink ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.48) }}>{name[0]}</span>
   : <span aria-hidden className={`rounded-full grid place-items-center shrink-0 bg-raised text-muted ${className}`} style={{ width: size, height: size }}><User className="w-1/2 h-1/2" strokeWidth={1.8} /></span>
 // Overlapping avatars. people = [{ id, name, color }].

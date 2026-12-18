@@ -43,12 +43,12 @@ JS_OVER = '''(()=>{const o=[];if(document.documentElement.scrollWidth>innerWidth
 JS_TEXT = '''(()=>{const items=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
  const clipped=(el,r)=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;for(let p=el;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);
    if(s.overflowX!=='visible'||s.overflowY!=='visible'||s.contentVisibility==='hidden'){const q=p.getBoundingClientRect();if(cx<q.left||cx>q.right||cy<q.top||cy>q.bottom)return true}}return false};
- while(n=w.nextNode()){const tx=n.textContent.trim();if(!tx)continue;const el=n.parentElement;if(!el||el.closest('[aria-hidden=true],svg,[inert],script,style,.sr-only,video,canvas'))continue;
+ while(n=w.nextNode()){const tx=n.textContent.trim();if(!tx)continue;const el=n.parentElement;if(!el||el.closest('[aria-hidden=true],svg,[inert],script,style,.sr-only,video,canvas,[data-float]'))continue;
   const s=getComputedStyle(el);if(s.visibility==='hidden'||s.opacity==='0')continue;
   const rg=document.createRange();rg.selectNodeContents(n);const rs=[...rg.getClientRects()].filter(r=>r.width>1&&r.height>1&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth);
   if(!rs.length||clipped(el,rs[0]))continue;items.push({el,tx:tx.slice(0,24),r:rs[0]})}
  const out=[];
- const stuck=e=>{for(let p=e;p&&p!==document.body;p=p.parentElement){const q=getComputedStyle(p).position;if(q==='sticky'||q==='fixed')return true}return false};
+ const stuck=e=>{for(let p=e;p&&p!==document.body;p=p.parentElement){const q=getComputedStyle(p).position;if(q==='sticky'||q==='fixed'||p.hasAttribute('data-float'))return true}return false};
  for(const it of items){const r=it.r,h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
   if(h&&!(it.el.contains(h)||h.contains(it.el))&&!stuck(h)&&!stuck(it.el))out.push('covered "'+it.tx+'" by '+(h.getAttribute('aria-label')||h.className.toString().slice(0,24)||h.tagName))}
  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i],b=items[j];if(a.el===b.el||a.el.contains(b.el)||b.el.contains(a.el)||stuck(a.el)||stuck(b.el))continue;
@@ -197,7 +197,7 @@ def flows():
         pg.goto(BASE + '/saved'); pg.wait_for_timeout(600); pg.get_by_role('tab', name='Want to try').click(); pg.wait_for_timeout(400)
         step('Meat lovers' in pg.evaluate('document.body.innerText') or 'Margherita' in pg.evaluate('document.body.innerText'), 'Want to try shows in Saved'); shot('saved_want')
         # poll between two places from the place page
-        pg.goto(BASE + '/place/brew'); pg.wait_for_timeout(700)
+        pg.goto(BASE + '/place/brew'); pg.wait_for_timeout(700); pg.get_by_role('tab', name='About').click(); pg.wait_for_timeout(300)
         pg.get_by_role('button', name='Ask friends where to go').click(); pg.wait_for_timeout(700)
         step(pg.locator('[data-testid=poll-pick][aria-pressed=true]').count() == 1, 'poll sheet has this place pre-picked')
         pg.locator('[data-testid=poll-pick]').nth(1).click(); pg.get_by_test_id('poll-post').click(); pg.wait_for_timeout(1500)

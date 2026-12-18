@@ -10,6 +10,7 @@ import { success, tick } from './fx'
 import { Sheet, Avatar, Button, useCopy, CopyBtn, ShopFront, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine } from './ui'
 
 const LINK = () => location.href
+const personColorByName = n => PEOPLE.find(p => p.name === n)?.color || '#3A3631'
 
 function CommentsSheet({ sheet, onClose }) {
   const { s, set, toggle, say, openPlace, visited } = useApp()
@@ -22,7 +23,7 @@ function CommentsSheet({ sheet, onClose }) {
       {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-bg p-3"><span className="text-ui"><span className="text-muted">Clip by </span><b>{f.by}</b></span><Button size="md" variant={s.follows[f.by] ? 'outline' : 'primary'} onClick={() => { toggle('follows', f.by); if (!s.follows[f.by]) success(); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }}>{s.follows[f.by] ? 'Following' : 'Follow'}</Button></div>}
       {all.length === 0 && <p className="text-cap text-muted py-4 text-center">No comments yet. Say what you thought of {r.name}.</p>}
       <div className="space-y-3">
-        {all.map((c, i) => <div key={i} className="flex gap-3"><Avatar name={c.who} color="#3A3631" size={32} /><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="inline-flex items-center gap-1 h-5 px-1.5 ml-1.5 rounded-xs bg-cream text-bg text-mini font-bold align-middle">Been here</span>}</div><div className="text-ui text-soft [overflow-wrap:anywhere]">{c.text}</div></div></div>)}
+        {all.map((c, i) => <div key={i} className="flex gap-3"><Avatar name={c.who} color={personColorByName(c.who)} size={32} src={c.who === 'You' ? s.photo : undefined} /><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="inline-flex items-center gap-1 h-5 px-1.5 ml-1.5 rounded-xs bg-cream text-bg text-mini font-bold align-middle">Been here</span>}</div><div className="text-ui text-soft [overflow-wrap:anywhere]">{c.text}</div></div></div>)}
       </div>
       <div className="flex gap-2 mt-4">
         <input value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && post()} aria-label="write a comment" placeholder="Add a comment" className="field flex-1 min-w-0 rounded-md px-4 h-11 text-ui outline-none" />

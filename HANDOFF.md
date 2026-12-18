@@ -58,6 +58,12 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Glitch fixes: GitHub Pages now gets a normal build (`npm run build:pages` -> dist-pages/, base /scrollbite/): first load ~300 KB instead of 5.5 MB, clips stream as files (the inline clips could stutter or not play on iPhone), MapLibre loads only when a map shows. Watch remembers which clip you were on when you switch tabs (it used to jump back to the first). Share notes are words now (no emoji).
 - Deploy: `npm run build:pages`, then copy dist-pages/ to the gh-pages branch. `npm run build` is still the one offline file.
 
+## DONE (Dec 17 2026, night)
+- Discover: a cream "Map" bubble floats at the bottom (Airbnb pattern), always visible. tour.py skips `[data-float]` in its overlap check on purpose.
+- Place page (Uber Eats store + Instagram pattern): bigger hero, ★ rating in the meta line, "Swipe the menu" card first (3 stacked dish photos) + "Swipe it with a friend", deal, then tabs Menu / Clips / Reviews / About. Menu = photo rows (photo on the right, + = Want to try), section chips, Owner's pick as a big photo card. Clips = 3-wide 9:16 grid. Story, hours and "Ask friends" are under About.
+- Watch: Comments button back on the right rail (comments sheet was already built).
+- You (Instagram pattern): photo, name, @username, Edit profile + Share profile, icon tabs (your clips grid with a Post tile / Saved / Places you've been). Edit profile sheet: pick a photo (cropped to a 320px square, kept in state `photo`), name, username (`handle`). Settings opens with an Account row.
+
 ## NEXT
 - Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).
 - Still game-like, his call: Swipe the menu plate, Pick for me.

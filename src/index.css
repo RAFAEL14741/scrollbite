@@ -271,3 +271,8 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 
 .shop-in { animation: shop-in .5s cubic-bezier(.23,1,.32,1) both; }
 @keyframes shop-in { from { opacity: 0; transform: scale(.96) } }
+
+/* Discover's map bubble rises in once */
+@keyframes bubble-in { from { scale: .85; opacity: 0 } to { scale: 1; opacity: 1 } }
+.bubble-in { animation: bubble-in .45s var(--ease-out) .25s backwards; }
+@media (prefers-reduced-motion: reduce) { .bubble-in { animation: none; } }

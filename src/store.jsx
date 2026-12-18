@@ -33,7 +33,7 @@ function seed() {
     savedPlaces: { bowls: true, sushilane: true, grill: true }, liked: { 1: true, 5: true, 6: true }, reactions: {}, // a liked clip lands in Saved > Clips
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
     comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [], answers: {},
-    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '',
+    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '', handle: '', photo: null,
   }
 }
 
@@ -67,7 +67,8 @@ function load() {
       savedPlaces: keepPlaces(s.savedPlaces),
       friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: ['friends', 'following'].includes(s.feedMode) ? s.feedMode : 'foryou', openOnly: !!s.openOnly, sound: s.sound !== false, wxMode: ['auto', 'on', 'off'].includes(s.wxMode) ? s.wxMode : 'auto',
       liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments), answers: Object.fromEntries(Object.entries(obj(s.answers)).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.slice(0, 20)])),
-      name: str(s.name, 30), notif: !!s.notif,
+      name: str(s.name, 30), notif: !!s.notif, handle: str(s.handle, 24).toLowerCase().replace(/[^a-z0-9._]/g, ''),
+      photo: typeof s.photo === 'string' && s.photo.startsWith('data:image/') && s.photo.length < 400000 ? s.photo : null,
       reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
       outbox: arr(s.outbox).filter(o => o && person(o.to) && byId[o.placeId]).slice(0, 30).map(o => ({ id: str(o.id, 40), to: o.to, note: str(o.note, 20), placeId: o.placeId, itemId: item(o.placeId, o.itemId) ? o.itemId : null, ts: Number(o.ts) || Date.now() })),
       polls: arr(s.polls).filter(x => x && byId[x.a] && byId[x.b] && x.a !== x.b).slice(0, 10).map(x => ({ id: str(x.id, 40), a: x.a, b: x.b, ts: Number(x.ts) || Date.now(), votes: obj(x.votes), hidden: !!x.hidden })),

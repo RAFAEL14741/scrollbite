@@ -3,7 +3,7 @@
 // Clips are tilted cream polaroids, like the clips row on the place page. Swipe a place or dish left to remove (Undo).
 import { useRef, useState } from 'react'
 import { useApp } from './store'
-import { Thumb, Seg, Empty, StatusTag, ClosedNote, PlaceName, Button, Icon } from './ui'
+import { Thumb, Seg, Chip, Empty, StatusTag, ClosedNote, PlaceName, Button, Icon } from './ui'
 import { byId, item, MILES, nearby } from './api'
 import { SwipeRow } from './interact'
 import DishArt from './DishArt'
@@ -65,7 +65,7 @@ function ClipCard({ f, onOpen, onRemove }) {
     </li>)
 }
 
-export default function Saved() {
+export default function Saved({ embedded = false }) {
   const { s, feedAll, openPlace, go, removeWithUndo, toggle, say, now } = useApp()
   const [t, setT] = useState('places')
   const vids = feedAll.filter(f => s.liked[f.id])
@@ -76,10 +76,12 @@ export default function Saved() {
   const ideas = places.length < 2 ? nearby({ filter: 'new', checkins: s.checkins, now, radius: s.radius }).map(x => x.place.id).filter(id => !s.savedPlaces[id]).slice(0, 3) : []
   const toMap = <Button className="mt-5" onClick={() => go('discover')}>Discover places</Button>
   return (
-    <div className="screen pb-10">
-      <div className="px-3 pt-[max(8px,env(safe-area-inset-top))]"><button type="button" onClick={() => go('you')} aria-label="back to You" className="inline-flex items-center gap-1 h-11 px-2 text-cap font-bold text-muted"><Icon.Back size={16} />You</button></div>
-      <h1 className="px-5 display text-t2 pb-3">Saved</h1>
-      <Seg tabs={[['places', 'Places'], ['clips', 'Clips'], ['dishes', 'Want to try']]} value={t} onChange={setT} />
+    <div className={embedded ? 'pt-3 pb-4' : 'screen pb-10'}>
+      {!embedded && <><div className="px-3 pt-[max(8px,env(safe-area-inset-top))]"><button type="button" onClick={() => go('you')} aria-label="back to You" className="inline-flex items-center gap-1 h-11 px-2 text-cap font-bold text-muted"><Icon.Back size={16} />You</button></div>
+      <h1 className="px-5 display text-t2 pb-3">Saved</h1></>}
+      {embedded
+        ? <div className="flex gap-2 px-5" role="tablist" aria-label="Saved">{[['places', 'Places'], ['clips', 'Clips'], ['dishes', 'Want to try']].map(([k, l]) => <Chip key={k} role="tab" aria-selected={t === k} on={t === k} onClick={() => setT(k)}>{l}</Chip>)}</div>
+        : <Seg tabs={[['places', 'Places'], ['clips', 'Clips'], ['dishes', 'Want to try']]} value={t} onChange={setT} />}
       <div key={t} className="fade-up">
         {t === 'places' && (places.length === 0
           ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on Discover." action={toMap} />

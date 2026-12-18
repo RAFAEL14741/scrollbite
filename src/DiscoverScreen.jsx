@@ -145,7 +145,8 @@ export default function DiscoverScreen() {
   const title = kind ? `${CUISINES.find(c => c.id === kind)?.label || kind} near you` : q.trim() ? `"${q.trim()}"` : CHIPS.filter(c => chips.includes(c[0])).map(c => c[1]).join(' · ')
 
   return (
-    <div className="screen pb-14" data-testid="discover">
+    <div className="relative">
+    <div className="screen pb-28" data-testid="discover">
       <header className="sticky top-0 z-10 bg-bg/95 backdrop-blur-md pt-[max(8px,env(safe-area-inset-top))] pb-3">
         <div className="pl-3 pr-4 h-12 flex items-center justify-between gap-2">
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 min-w-0 flex items-center gap-1.5 px-2 text-ui font-bold" aria-label={`Change area: ${s.hood}, ${radiusText(s.radius)}`}>
@@ -208,5 +209,11 @@ export default function DiscoverScreen() {
           </section>
           {friends.length === 0 && <button type="button" onClick={() => go('friends')} className="mx-5 mt-8 w-[calc(100%-2.5rem)] rounded-lg bg-surface p-4 text-left flex items-center gap-3"><Icon.Friends size={22} className="text-gold shrink-0" /><span className="flex-1 text-ui text-soft">Follow friends to see their go-to spots here.</span><Icon.ChevronRight size={18} className="text-muted" /></button>}
         </div>)}
+    </div>
+    {/* Map bubble, Airbnb style: always there at the bottom, so nobody misses the live map */}
+    <button type="button" onClick={() => go('map')} data-testid="map-bubble" data-float aria-label="Show the map"
+      className="absolute left-1/2 -translate-x-1/2 bottom-4 z-20 h-12 pl-4 pr-5 rounded-full bg-cream text-bg flex items-center gap-2 text-ui font-extrabold shadow-[0_10px_30px_rgb(0_0_0/.55)] active:scale-95 transition-transform bubble-in">
+      <span className="relative grid place-items-center"><Icon.Map size={20} /><span aria-hidden className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold ring-2 ring-cream" /></span>Map
+    </button>
     </div>)
 }

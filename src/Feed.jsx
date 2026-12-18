@@ -1,7 +1,7 @@
 // Feed.jsx — the Watch tab (owner: feed builder). Moved out of App.jsx; first port of C-Feed.
 // Full-screen clips framed as a shop window; one place per slot, nearest first. Pull to refresh.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { VolumeX, Volume2, Gem, CloudRain } from 'lucide-react'
+import { VolumeX, Volume2, Gem, CloudRain, MessageCircle } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
@@ -88,6 +88,7 @@ function CardBody({ f, active, audible }) {
           <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
         </button>
         <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={like} className={rail}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} size={32} /></span></button>
+        <button type="button" aria-label="Comments" onClick={() => setSheet({ type: 'comments', f })} className={rail}><MessageCircle size={30} strokeWidth={2} className="[transform:scaleX(-1)]" /></button>
         <button type="button" aria-label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} aria-pressed={saved} onClick={save} className={rail}><span ref={saveIc} className={saved ? 'text-gold' : ''}><Icon.Save on={saved} size={30} /></span></button>
         <button type="button" aria-label="Share" onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })} className={rail}><Icon.Share size={30} /></button>
         {vsrc && !f.image && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={setMuted} className={rail}>{muted ? <VolumeX size={28} /> : <Volume2 size={28} />}</button>}
