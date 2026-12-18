@@ -1,6 +1,6 @@
-# ScrollBite handoff (Dec 16 2026)
+# ScrollBite handoff (Dec 17 2026)
 
-Branch `front-window`. See README.md for how to run it. This file is the state of the work.
+Branch `less-on-screen` (newest; live on https://rafael14741.github.io/scrollbite/). `main` is OLD (Dec 14), do not start there. See README.md for how to run it. This file is the state of the work.
 
 ## DECISIONS (from Rafael)
 - Pilot: 3 real restaurants, 5-8 clips each, 30-50 friends, ~4 weeks.
@@ -42,3 +42,15 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Place page has no side panel at 768-1023 (one wide column); Watch side panel shows from 1024.
 - scripts/perf is older measuring tooling, not updated.
 - Not tested on a real phone.
+
+## DONE ON less-on-screen (Dec 17 2026)
+- Watch = TikTok layout: full-screen clip, right rail (shop photo, like, save, share), small text bottom left, one reason to go, small Go there tag. Top: pin (area) · Following / Friends / For you · Open.
+- 8 tall Pexels clips (free license) in src/videos/<dishId>.mp4 + .jpg cover frames. Stock, not the real shops.
+- Live map: src/LiveMap.jsx (MapLibre + OpenFreeMap dark tiles, no key), photo pins, real walk/drive routes (src/live.js, routing.openstreetmap.de), "Use my location" (only inside the sample area). ShopMap.jsx falls back to the drawn map offline; ?drawnmap forces it.
+- Features: mini map sheet on Watch (TripSheets.jsx type 'go'), Open now toggle, swipe left on a clip = shop page, sound on after first tap (s.sound), Following tab (saved places), Walk tonight (TripSheets 'walk'), Hidden gem (store isGem: <120 ratings, 4.7+), Owner's pick (data.js PICKS), bad weather mode (Open-Meteo; Settings Automatic / Always on / Off).
+- Less cartoon: ShopFront is now a real photo, no handwriting font, no emoji reactions, no tilted cards or stamps, sentence-case labels, no codes on screen.
+- Tests: tour.py (fit + --flows) pass at 9 sizes; it ignores network errors from the live services.
+
+## NEXT
+- Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).
+- Still game-like, his call: Swipe the menu plate, Pick for me.
