@@ -64,8 +64,8 @@ function Sent({ m }) {
         <span className="flex-1 min-w-0"><span className="block text-ui font-bold truncate">{it.name}</span><span className="block text-cap text-muted truncate">{r.name} · {MILES[r.id]} mi</span></span>
         <span role="button" tabIndex={0} aria-label={`Go there: ${r.name}`} onClick={e => { e.stopPropagation(); nav(`/go/${r.id}`) }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); nav(`/go/${r.id}`) } }} className="w-11 h-11 rounded-full border-[1.5px] border-gold text-gold grid place-items-center shrink-0"><Icon.Go size={17} /></span>
       </button>
-      <div className="px-3.5 pt-3 pb-3.5 flex flex-wrap gap-2" role="group" aria-label={`Answer ${p.name}`}>
-        {REPLIES.map(a => <button key={a} type="button" aria-pressed={ans === a} onClick={() => answer(a)} className={`h-11 px-3.5 rounded-full text-cap font-bold border ${ans === a ? 'bg-gold border-gold text-on-gold' : 'border-line text-ink'}`}>{a}</button>)}
+      <div className="px-3.5 pt-3 pb-3.5 grid grid-cols-4 gap-1.5" role="group" aria-label={`Answer ${p.name}`}>
+        {REPLIES.map(a => <button key={a} type="button" aria-pressed={ans === a} onClick={() => answer(a)} className={`h-11 px-1 rounded-full text-mini font-bold border whitespace-nowrap ${ans === a ? 'bg-gold border-gold text-on-gold' : 'border-line text-ink'}`}>{a}</button>)}
       </div>
     </li>)
 }
@@ -85,7 +85,7 @@ function Moment({ g }) {
           <span ref={ref} className="relative block aspect-[4/5] rounded-xl overflow-hidden"><DishArt mini iid={it.id} />
             <span aria-hidden className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[rgb(12_11_10/.75)] to-transparent" />
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[rgb(12_11_10/.9)] to-transparent" />
-            <span className="absolute left-3 right-3 top-3 flex items-center gap-2"><Avatar name={p.name} color={p.color} size={30} /><span className="min-w-0 text-cap leading-tight"><b className="block font-bold truncate">{p.name}{unread && <span className="inline-block ml-1.5 w-2 h-2 rounded-full bg-gold align-middle" aria-label="new" />}</b><span className="block text-soft truncate">{verb}</span></span><span className="ml-auto text-mini text-soft shrink-0">{ago(g.mins)}</span></span>
+            <span className="absolute left-3 right-3 top-3 flex items-center gap-2"><Avatar name={p.name} color={p.color} size={30} /><span className="min-w-0 text-cap leading-tight"><b className="block font-bold truncate">{p.name}</b><span className="block text-soft truncate">{verb}</span></span><span className="ml-auto text-mini text-soft shrink-0 inline-flex items-center gap-1.5">{unread && <span className="w-2 h-2 rounded-full bg-gold" aria-label="new" />}{ago(g.mins)}</span></span>
             <span className="absolute left-3 right-16 bottom-3"><span className="block text-t4 font-extrabold leading-tight line-clamp-2" style={wide}>{r.name}</span><span className="block text-cap text-soft mt-0.5 truncate">{it.name}</span></span>
           </span>
         </button>

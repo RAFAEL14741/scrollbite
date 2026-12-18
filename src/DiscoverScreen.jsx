@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Gem } from 'lucide-react'
 import { useApp } from './store'
-import { nearby, MILES, CUISINES, byId, item, walkMins } from './api'
+import { nearby, MILES, CUISINES, byId, item, walkMins, ALL_DISHES, matches } from './api'
 import { priceTag } from './hours'
 import { placePhoto } from './photos'
 import { radiusText } from './MapSheets'
@@ -135,6 +135,8 @@ export default function DiscoverScreen() {
   const filtering = !!q.trim() || !!kind || chips.length > 0
   const results = filtering ? nearby({ ...base, query: q, filter: chips.filter(c => c !== 'gem') }).filter(x => (!kind || x.place.cuisine === kind) && (!chips.includes('gem') || isGem(x.place.id))) : []
 
+  // Dishes that match the search (Uber Eats shows dishes next to stores), only from places in range.
+  const dishHits = q.trim().length > 1 ? ALL_DISHES.filter(d => MILES[d.placeId] <= s.radius && (!kind || byId[d.placeId].cuisine === kind) && matches(d.name + ' ' + d.desc, q)).slice(0, 10) : []
   const open = all.filter(x => x.open), heroes = (open.length ? open : all).slice(0, 5)
   const gems = all.filter(x => isGem(x.place.id))
   const fresh = all.filter(x => !x.visited)
@@ -172,6 +174,7 @@ export default function DiscoverScreen() {
             <h2 className="text-t3 font-extrabold truncate" style={wide}>{title}</h2>
             <button type="button" onClick={clear} className="h-11 px-1 text-cap font-bold text-gold shrink-0">Clear</button>
           </div>
+          {dishHits.length > 0 && <div className="mt-3" data-testid="dish-hits"><p className="px-5 eyebrow">Dishes</p><div className="mt-2 flex gap-3 overflow-x-auto hide-scroll snap-x scroll-px-5 px-5 pb-1">{dishHits.map(d => <DishCard key={d.placeId + d.id} placeId={d.placeId} itemId={d.id} />)}</div><p className="px-5 mt-5 eyebrow">Places</p></div>}
           {results.length === 0 ? (
             <div className="px-5 mt-3">
               <p className="text-ui text-soft">Nothing {radiusText(s.radius)} matches that.</p>
@@ -191,7 +194,7 @@ export default function DiscoverScreen() {
             {gotos.map(g => <DishCard key={g.who.id} placeId={g.placeId} itemId={g.itemId} who={g.who} />)}
           </Row>
           <Row title="Hidden gems" sub="Loved by the few who've been" testid="row-gems">
-            {gems.map(r => <StoreCard key={r.place.id} row={r} />)}
+            {gems.map(r => <StoreCard key={r.place.id} row={r} w={gems.length === 1 ? 'w-full max-w-[520px]' : undefined} />)}
           </Row>
           <Row title="Owner's picks" sub="What each owner is proudest of" testid="row-picks">
             {picks.map(p => <DishCard key={p.placeId} placeId={p.placeId} itemId={p.itemId} quote={p.note} />)}

@@ -4,7 +4,6 @@ import { useRef } from 'react'
 import { useApp } from './store'
 import { Thumb, Avatar, Title, Section, Icon, Empty, DealLine, useQuery, Button } from './ui'
 import { byId, item, person, getActivity } from './api'
-import { Requests } from './Friends'
 import { buzz } from './fx'
 
 const on = o => Object.keys(o).filter(k => o[k]).sort()
@@ -98,7 +97,6 @@ export default function Activity() {
   return (
     <div className="screen pb-12">
       <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}><button onClick={() => go('friends')} aria-label="back to Friends" className="inline-flex items-center gap-1 min-h-11 min-w-11 -ml-1 px-1 text-cap font-bold text-muted"><Icon.Back size={16} />Friends</button><br />Activity</Title>
-      <Requests />
       {deals.length > 0 && <Group title="Deals at places you saved" testid="group-deals">{deals.map(id => <DealRow key={id} id={id} />)}</Group>}
       {fresh.length > 0 && <Group title="New" testid="group-new">{fresh.map(g => <Row key={g.key} g={g} />)}</Group>}
       {earlier.length > 0 && <Group title="Earlier" testid="group-earlier">{earlier.map(g => <Row key={g.key} g={g} />)}</Group>}

@@ -69,6 +69,11 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Watch is TikTok: photo posts (swipe sideways, dots, 1/4, move on by themselves) from sample people next to the clips (data.js FEED ids 11-17), creator avatar with + (follow = save the shop), counts under like / comments / save / share (likes from data; saves and shares are sample numbers), @who + caption + place tag. Several posts per place now; a place never shows twice in a row and the first post of each place stays nearest first.
 - Comments sheet is TikTok: "N comments", heart + count per comment, Reply, quick comments, input with your photo.
 
+## DONE (Dec 17 2026, review pass)
+- Discover search also shows matching dishes (photo cards) above places. A single Hidden gem shows as one wide card.
+- Place menu opens with "Most picked here" (big photo cards with +).
+- Friends: answer buttons fit on one row; follow requests only on Friends (removed from Activity); the new dot on Lately sits by the time.
+
 ## NEXT
 - People photos: avatars are still letters. Need real (stock) face photos: allow an image host in Settings > Capabilities, drop photos in, or make them with ComfyUI on the PC.
 - Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).

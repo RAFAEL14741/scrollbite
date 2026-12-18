@@ -112,6 +112,11 @@ export default function Restaurant({ r }) {
             </span>
             <span className="block px-3.5 py-3 text-cap text-soft leading-[18px]">"{r.ownerPick.note}" <Signoff place={r} prefix="– " className="inline !text-cap" /></span>
           </button>}
+          {r.menu.length > 3 && <section className="mt-5" aria-label="Most picked">
+            <h3 className="px-5 text-t4 font-extrabold" style={{ fontStretch: '112%' }}>Most picked here</h3>
+            <p className="px-5 text-cap text-muted">What people get after they check in</p>
+            <ul className="mt-3 flex gap-3 overflow-x-auto hide-scroll snap-x scroll-px-5 px-5 pb-1">{[...r.menu].sort((a, b) => b.picks - a.picks).slice(0, 5).map(m => <PickCard key={m.id} r={r} m={m} service={service} />)}</ul>
+          </section>}
           {cats.length > 1 && <div className="mt-4 flex gap-2 overflow-x-auto hide-scroll px-4" role="group" aria-label="Menu sections">{cats.map(c => <button key={c} type="button" onClick={() => jump(c)} className="chip shrink-0">{c}</button>)}</div>}
           {cats.map(c => (
             <section key={c} id={`cat-${r.id}-${c}`} className="mt-5 px-5 scroll-mt-14" aria-label={c}>
@@ -184,6 +189,23 @@ function MenuRow({ r, m, service }) {
           <span className={`w-8 h-8 rounded-full grid place-items-center shadow-lift ${on ? 'bg-gold text-on-gold' : 'bg-cream text-bg'}`}>{on ? <Check size={17} strokeWidth={3} /> : <Plus size={18} strokeWidth={2.8} />}</span>
         </button>}
       </div>
+    </li>)
+}
+
+// Big photo card for the "Most picked here" row (Uber Eats "Featured items").
+function PickCard({ r, m, service }) {
+  const { wants, toggleWant, say, setSheet } = useApp()
+  const on = wants(r.id, m.id)
+  return (
+    <li className="relative shrink-0 snap-start w-[150px]">
+      <button type="button" onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: m.id })} className="block w-full text-left" aria-label={`See ${m.name}`}>
+        <span className="block w-[150px] h-[150px] rounded-lg overflow-hidden"><DishArt mini iid={m.id} /></span>
+        <span className="block mt-2 text-ui font-bold leading-tight line-clamp-2">{m.name}</span>
+        <span className="block text-cap text-soft tabular mt-0.5">${m.price}</span>
+      </button>
+      {!service && <button type="button" onClick={() => { toggleWant(r.id, m.id); buzz(5); say(on ? `${m.name} removed from Want to try` : `${m.name} saved to Want to try`) }} aria-pressed={on} aria-label={on ? `Remove ${m.name} from Want to try` : `Want to try ${m.name}`} className="absolute right-0 top-[106px] w-11 h-11 grid place-items-center">
+        <span className={`w-8 h-8 rounded-full grid place-items-center shadow-lift ${on ? 'bg-gold text-on-gold' : 'bg-cream text-bg'}`}>{on ? <Check size={17} strokeWidth={3} /> : <Plus size={18} strokeWidth={2.8} />}</span>
+      </button>}
     </li>)
 }
 
