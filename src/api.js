@@ -102,6 +102,18 @@ export function getActivity({ friends = {}, savedPlaces = {}, posts = [], now = 
   return later(out.sort((a, b) => a.mins - b.mins))
 }
 
+// ---- sent to you: places and dishes friends sent you (SIMULATED until messages live in Supabase) ----
+// Only from people you follow. mins = minutes ago.
+const INBOX = [
+  { id: 'in1', from: 'keisha', placeId: 'bowls', itemId: 't2', note: 'You would love this one. Eat it there.', mins: 50 },
+  { id: 'in2', from: 'tony', placeId: 'grill', itemId: 'v1', note: 'Friday after work?', mins: 310 },
+  { id: 'in3', from: 'maria', placeId: 'slice', itemId: 's2', note: 'Better than the meat one, honestly.', mins: 1500 },
+  { id: 'in4', from: 'dev', placeId: 'griddle', itemId: 'g1', note: 'Extra pickles. Trust me.', mins: 2900 },
+]
+export const getInbox = (friends = {}) => later(INBOX.filter(m => friends[m.from] && byId[m.placeId]))
+// The quick answers to something a friend sent. No chat: a tap says it.
+export const REPLIES = ['I\'m in', 'Saved it', 'Been there', 'Not for me']
+
 // ---- check-in ----
 const DAY = 864e5
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()

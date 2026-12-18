@@ -39,6 +39,8 @@ export const Icon = {
   Video: p => <Svg {...p}><path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14z" /><rect x="3" y="6" width="12" height="12" rx="2" /></Svg>,
   Check: p => <Svg sw={3.5} {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>,
   Search: p => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></Svg>,
+  Discover: ({ on, ...p }) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" fill={on ? 'currentColor' : 'none'} /></Svg>,
+  FriendsTab: ({ on, ...p }) => <Svg {...p}><circle cx="9" cy="8" r="3.5" fill={on ? 'rgba(243,239,230,.18)' : 'none'} /><path d="M2.5 20v-1.5A4 4 0 0 1 6.5 14.5h5a4 4 0 0 1 4 4V20" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20v-1.5a4 4 0 0 0-3-3.9" /></Svg>,
   Friends: p => <Svg {...p}><circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85" /></Svg>,
   Play: p => <Svg {...p} fill="currentColor" stroke="none"><path d="M7 4v16l13-8z" /></Svg>,
 }
@@ -359,9 +361,11 @@ export function Toast({ top }) {
 
 // ============================================================ tab bar (C-Feed / C-Map)
 // Watch · Map · Check in (raised gold centre action, pushes /checkin) · Saved · You. Active = cream + bold.
-export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['map', 'Map', Icon.Map], ['checkin', 'Check in', Icon.Scan], ['saved', 'Saved', Icon.Save], ['you', 'You', Icon.You]]
+export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['checkin', 'Check in', Icon.Scan], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
+// Screens that live under a tab: the Map under Discover, Activity under Friends, Saved under You.
+export const tabOf = t => ({ map: 'discover', activity: 'friends', saved: 'you' })[t] || t
 export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
-  const active = tab === 'activity' ? 'you' : tab
+  const active = tabOf(tab)
   return (
     <nav data-navbar aria-label="Main" inert={inert} style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 flex items-start ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
       {TAB_ITEMS.map(([id, label, Ic]) => {
@@ -371,7 +375,7 @@ export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
         const on = active === id
         return (
           <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 h-14 flex flex-col items-center justify-center gap-1 text-mini ${on ? 'text-ink font-bold' : 'text-muted font-medium'}`}>
-            <span data-ic className="h-10 flex items-center relative"><Ic size={24} on={on} />{id === 'you' && unread > 0 && !on && <span className="absolute top-1.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
+            <span data-ic className="h-10 flex items-center relative"><Ic size={24} on={on} />{id === 'friends' && unread > 0 && !on && <span className="absolute top-1.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
       })}
     </nav>)
 }
@@ -380,9 +384,9 @@ export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
 // wide: wordmark, Watch / Map / Saved / You as rows with labels, the gold Check in action under them.
 // land: a slim rail of the same five items as the tab bar (icon over label), Check in as the gold tile in the middle.
 export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert }) {
-  const active = tab === 'activity' ? 'you' : tab
+  const active = tabOf(tab)
   const land = layout === 'land'
-  const Dot = ({ id, on }) => id === 'you' && unread > 0 && !on ? <span className="absolute top-2 left-[26px] w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} /> : null
+  const Dot = ({ id, on }) => id === 'friends' && unread > 0 && !on ? <span className="absolute top-2 left-[26px] w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} /> : null
   if (land) return (
     <nav data-rail aria-label="Main" inert={inert} className="shrink-0 h-full w-[calc(72px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-bg border-r border-hair flex flex-col items-center justify-center gap-1">
       {TAB_ITEMS.map(([id, label, Ic]) => {
@@ -402,7 +406,7 @@ export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert }) {
           return (
             <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn relative h-12 rounded-md flex items-center gap-3.5 pl-4 pr-3 text-[15px] text-left hover:bg-surface ${on ? 'text-ink font-bold bg-surface' : 'text-soft font-semibold hover:text-ink'}`}>
               {on && <span aria-hidden className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-gold" />}
-              <span className="relative"><Ic size={22} on={on} />{id === 'you' && unread > 0 && !on && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
+              <span className="relative"><Ic size={22} on={on} />{id === 'friends' && unread > 0 && !on && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
         })}
       </div>
       <Button full className="mt-5" icon={<Icon.Scan size={22} />} onClick={onCheckIn} aria-label="Check in: scan the QR code at the counter">Check in</Button>

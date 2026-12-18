@@ -3,7 +3,7 @@
 // Clips are tilted cream polaroids, like the clips row on the place page. Swipe a place or dish left to remove (Undo).
 import { useRef, useState } from 'react'
 import { useApp } from './store'
-import { Thumb, Seg, Title, Empty, StatusTag, ClosedNote, PlaceName, Button, Icon } from './ui'
+import { Thumb, Seg, Empty, StatusTag, ClosedNote, PlaceName, Button, Icon } from './ui'
 import { byId, item, MILES, nearby } from './api'
 import { SwipeRow } from './interact'
 import DishArt from './DishArt'
@@ -74,14 +74,15 @@ export default function Saved() {
   const unplace = id => removeWithUndo('savedPlaces', o => ({ ...o, [id]: false }), `${byId[id].name} removed`)
   // An almost empty list gets the nearest places you have not saved or been to, so the screen is useful from day one.
   const ideas = places.length < 2 ? nearby({ filter: 'new', checkins: s.checkins, now, radius: s.radius }).map(x => x.place.id).filter(id => !s.savedPlaces[id]).slice(0, 3) : []
-  const toMap = <Button className="mt-5" onClick={() => go('map')}>Open the map</Button>
+  const toMap = <Button className="mt-5" onClick={() => go('discover')}>Discover places</Button>
   return (
     <div className="screen pb-10">
-      <Title>Saved</Title>
+      <div className="px-3 pt-[max(8px,env(safe-area-inset-top))]"><button type="button" onClick={() => go('you')} aria-label="back to You" className="inline-flex items-center gap-1 h-11 px-2 text-cap font-bold text-muted"><Icon.Back size={16} />You</button></div>
+      <h1 className="px-5 display text-t2 pb-3">Saved</h1>
       <Seg tabs={[['places', 'Places'], ['clips', 'Clips'], ['dishes', 'Want to try']]} value={t} onChange={setT} />
       <div key={t} className="fade-up">
         {t === 'places' && (places.length === 0
-          ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on the Map." action={toMap} />
+          ? <Empty icon={Icon.Save} title="No saved places yet" text="Tap the bookmark on a place and it waits here. Find one on Discover." action={toMap} />
           : <><ul className="mt-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:items-start">{places.map(id => <PlaceCard key={id} id={id} onOpen={el => openPlace(id, { from: el })} onRemove={() => unplace(id)} />)}</ul></>)}
         {t === 'places' && ideas.length > 0 && <section className="mt-6" data-testid="saved-ideas">
           <h2 className="px-5 text-t4 font-bold" style={{ fontStretch: '112%' }}>Close by and new to you</h2>

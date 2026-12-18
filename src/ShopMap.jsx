@@ -16,13 +16,14 @@
 //   recenter    number                  change it to fit the view again (the locate button)
 //   className / style                   size comes from the container (fills it)
 // Drag to pan, pinch / wheel / double tap to zoom, arrow keys + and - on the keyboard. Pins stay one size.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HOME, MILES } from './api'
 import { openState } from './hours'
 import { useApp } from './store'
 import { Icon } from './ui'
 import { placePhoto } from './photos'
-import LiveMap from './LiveMap'
+// MapLibre is big (1 MB): loaded only when a map is shown, so the app opens fast.
+const LiveMap = lazy(() => import('./LiveMap'))
 
 // The real map when it can load (WebGL + the free tiles), the drawn map otherwise. ?drawnmap forces the drawn one.
 const canLive = () => { try { if (/[?&]drawnmap/.test(location.search)) return false; const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
@@ -30,7 +31,7 @@ let liveFailed = false
 export default function ShopMap(props) {
   const [live, setLive] = useState(() => !liveFailed && canLive())
   if (!live) return <DrawnMap {...props} />
-  return <LiveMap {...props} user={props.user || HOME} onFail={() => { liveFailed = true; setLive(false) }} />
+  return <Suspense fallback={<div className="absolute inset-0 bg-[#16150f]" />}><LiveMap {...props} user={props.user || HOME} onFail={() => { liveFailed = true; setLive(false) }} /></Suspense>
 }
 
 // ------------------------------------------------------------------ projection (the one place lat/lng become pixels)

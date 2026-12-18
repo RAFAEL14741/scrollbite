@@ -1,6 +1,7 @@
 // Tiny router.
 // Routes:
-//   /                       Watch tab (feed)          /map  /saved  /you  /activity   (tab screens, depth 0)
+//   /                       Watch tab (feed)          /discover /friends /you   (tabs in the bar)
+//   /map /saved /activity   screens reached from Discover (map) and You (saved, activity), also depth 0
 //   /place/:id              place page (depth 1)      /place/:id/plate  build-a-plate swipe (depth 2)
 //   /go/:id                 Go there (depth 1)
 //   /checkin                scanner (depth 1)         /checkin/done/:id  Checked in (depth 1, replaces /checkin)
@@ -13,7 +14,7 @@
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
 // Layers: an open sheet pushes one extra history entry (pushLayer) so the phone's Back button closes the sheet, not the page.
-export const TABS = ['watch', 'map', 'saved', 'you', 'activity']
+export const TABS = ['watch', 'discover', 'map', 'friends', 'activity', 'you', 'saved']
 export const tabPath = t => (t === 'watch' ? '/' : '/' + t)
 
 // -> { tab?, page?, placeId?, depth }

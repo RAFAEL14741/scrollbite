@@ -7,6 +7,8 @@
 import { useEffect, useState } from 'react'
 import Feed from './Feed'
 import MapScreen from './MapScreen'
+import DiscoverScreen from './DiscoverScreen'
+import FriendsScreen from './FriendsScreen'
 import GoThere from './GoThere'
 import Restaurant from './Restaurant'
 import Swipe from './Swipe'
@@ -87,7 +89,9 @@ function Shell() {
         <div className="absolute inset-0" inert={sheet ? true : undefined}>
           <div data-page={tab === 'watch' ? '/' : '/' + tab} data-tab={tab} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={covered || undefined}>
             {tab === 'watch' && <Feed />}
+            {tab === 'discover' && <DiscoverScreen />}
             {tab === 'map' && <MapScreen />}
+            {tab === 'friends' && <FriendsScreen />}
             {tab === 'saved' && <Saved />}
             {tab === 'you' && <Profile />}
             {tab === 'activity' && <Activity />}

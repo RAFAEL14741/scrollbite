@@ -33,7 +33,7 @@ function CommentsSheet({ sheet, onClose }) {
 }
 
 // Share: send the place/dish straight to a friend (simulated outbox, store sendTo) with a note, or copy the link.
-const NOTES = [['😋', 'yum'], ['🔥', 'fire'], ['👀', 'eyes'], ['go here!', 'go']]
+const NOTES = [['Try this', 'try'], ['Friday?', 'fri'], ['Go here', 'go'], ['You would love it', 'love']]
 function ShareSheet({ sheet, onClose }) {
   const { s, sendTo } = useApp()
   const copy = useCopy()

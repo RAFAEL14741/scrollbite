@@ -32,7 +32,7 @@ function seed() {
     wantToTry: { slice: ['s1'], sushilane: ['a1'] }, // { placeId: [itemId] } dishes you swiped right on
     savedPlaces: { bowls: true, sushilane: true, grill: true }, liked: { 1: true, 5: true, 6: true }, reactions: {}, // a liked clip lands in Saved > Clips
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
-    comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [],
+    comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [], answers: {},
     hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '',
   }
 }
@@ -66,7 +66,7 @@ function load() {
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       savedPlaces: keepPlaces(s.savedPlaces),
       friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: ['friends', 'following'].includes(s.feedMode) ? s.feedMode : 'foryou', openOnly: !!s.openOnly, sound: s.sound !== false, wxMode: ['auto', 'on', 'off'].includes(s.wxMode) ? s.wxMode : 'auto',
-      liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments),
+      liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments), answers: Object.fromEntries(Object.entries(obj(s.answers)).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.slice(0, 20)])),
       name: str(s.name, 30), notif: !!s.notif,
       reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
       outbox: arr(s.outbox).filter(o => o && person(o.to) && byId[o.placeId]).slice(0, 30).map(o => ({ id: str(o.id, 40), to: o.to, note: str(o.note, 20), placeId: o.placeId, itemId: item(o.placeId, o.itemId) ? o.itemId : null, ts: Number(o.ts) || Date.now() })),

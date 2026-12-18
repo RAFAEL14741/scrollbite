@@ -97,13 +97,13 @@ export default function Activity() {
   const deals = on(s.savedPlaces).filter(id => byId[id]?.firstVisit && !visited(id))
   return (
     <div className="screen pb-12">
-      <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}><button onClick={() => go('you')} aria-label="back to You" className="inline-flex items-center gap-1 min-h-11 min-w-11 -ml-1 px-1 text-cap font-bold text-muted">‹ You</button><br />Activity</Title>
+      <Title right={<button disabled={!unread} onClick={() => { markRead(items.map(a => a.id)); buzz(5) }} className="btn-tertiary disabled:opacity-40 disabled:no-underline">Mark all read</button>}><button onClick={() => go('friends')} aria-label="back to Friends" className="inline-flex items-center gap-1 min-h-11 min-w-11 -ml-1 px-1 text-cap font-bold text-muted"><Icon.Back size={16} />Friends</button><br />Activity</Title>
       <Requests />
       {deals.length > 0 && <Group title="Deals at places you saved" testid="group-deals">{deals.map(id => <DealRow key={id} id={id} />)}</Group>}
       {fresh.length > 0 && <Group title="New" testid="group-new">{fresh.map(g => <Row key={g.key} g={g} />)}</Group>}
       {earlier.length > 0 && <Group title="Earlier" testid="group-earlier">{earlier.map(g => <Row key={g.key} g={g} />)}</Group>}
-      {loaded && friends > 0 && items.length === 0 && deals.length === 0 && <Empty title="Nothing new yet" text="When your friends check in or post a clip, it shows up here." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('map')}>Open the Map</Button>} />}
-      {friends === 0 && items.length === 0 && deals.length === 0 && <Empty title="No one to follow along with yet" text="Follow friends on You and you will see where they check in." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('you')}>Go to You</Button>} />}
+      {loaded && friends > 0 && items.length === 0 && deals.length === 0 && <Empty title="Nothing new yet" text="When your friends check in or post a clip, it shows up here." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('discover')}>Discover places</Button>} />}
+      {friends === 0 && items.length === 0 && deals.length === 0 && <Empty title="No one to follow along with yet" text="Follow friends and you will see where they check in." action={<Button variant="outline" size="md" className="mt-5" onClick={() => go('friends')}>Find friends</Button>} />}
     </div>
   )
 }

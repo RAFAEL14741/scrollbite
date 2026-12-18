@@ -10,6 +10,7 @@ This is a front-end prototype. Everything you see runs on sample data in the bro
 npm i
 npm run dev                         # dev server
 npm run build                       # one offline file: dist/index.html
+npm run build:pages                 # GitHub Pages build (dist-pages/, base /scrollbite/)
 npx vite preview --port 4173        # serve the built file
 npx oxlint                          # lint (0 errors)
 python3 tour.py                     # screenshot + check tour, needs Playwright and Pillow
@@ -20,7 +21,7 @@ Without `--flows` it opens every route at nine screen sizes (320x568 up to 1440x
 
 ## Screens
 
-Watch (clips), Map, Check in (scan or type the counter code), Saved, You (friends, activity, settings), place page, Go there, Swipe the menu ("the plate"), Post a clip, Counter card, Pick for me, polls between two places.
+Watch (clips), Discover (with the Map), Friends, Check in (scan or type the counter code), Saved, You (friends, activity, settings), place page, Go there, Swipe the menu ("the plate"), Post a clip, Counter card, Pick for me, polls between two places.
 
 Layouts: phone (tab bar), phone sideways (slim left rail, Watch card side by side), tablet and desktop (left rail with Check in, phone-shaped Watch card with a side panel, Map with a list panel, two-column place page, sheets as centred dialogs). The layout is chosen in `src/layout.js`.
 

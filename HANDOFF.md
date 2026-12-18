@@ -51,6 +51,13 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Less cartoon: ShopFront is now a real photo, no handwriting font, no emoji reactions, no tilted cards or stamps, sentence-case labels, no codes on screen.
 - Tests: tour.py (fit + --flows) pass at 9 sizes; it ignores network errors from the live services.
 
+## DONE ON less-on-screen (Dec 17 2026, evening)
+- Tabs: Watch · Discover · Check in · Friends · You. Map moved under Discover (Map button, back arrow), Activity under Friends (bell), Saved under You (row at the top). Old /map /saved /activity links still work.
+- Discover (src/DiscoverScreen.jsx): DoorDash-style home. Search, food circles, filter chips (Walk tonight, Open now, Friends went, New to you, Hidden gems), "Tonight near you" big cards, friends' go-tos, Hidden gems, Owner's picks, New to you, every place near you. Rating shows as ★ 4.8 with no count. Every row nearest first.
+- Friends (src/FriendsScreen.jsx): friend circles + Add, follow requests, Plans (Where should we go? vote, Walk tonight), Sent to you with one-tap answers (I'm in / Saved it / Been there / Not for me), Lately (friends' check-ins as photo cards), their go-tos, friends' spots, You sent, Send a spot. No chat on purpose. Inbox is sample data (api.js INBOX), answers in state key `answers`.
+- Glitch fixes: GitHub Pages now gets a normal build (`npm run build:pages` -> dist-pages/, base /scrollbite/): first load ~300 KB instead of 5.5 MB, clips stream as files (the inline clips could stutter or not play on iPhone), MapLibre loads only when a map shows. Watch remembers which clip you were on when you switch tabs (it used to jump back to the first). Share notes are words now (no emoji).
+- Deploy: `npm run build:pages`, then copy dist-pages/ to the gh-pages branch. `npm run build` is still the one offline file.
+
 ## NEXT
 - Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).
 - Still game-like, his call: Swipe the menu plate, Pick for me.

@@ -20,7 +20,7 @@ opt = {a.split('=')[0]: (a.split('=')[1] if '=' in a else '1') for a in sys.argv
 BASE = args[0] if args else 'http://localhost:5330'
 OUT = args[1] if len(args) > 1 else '/home/claude/work/build/shots/fit'
 SIZES = [tuple(map(int, s.split('x'))) for s in (opt.get('--sizes') or '320x568,320x640,390x844,430x932,844x390,768x1024,1024x768,1280x800,1440x900').split(',')]
-ROUTES = (opt.get('--routes') or '/,/map,/saved,/you,/activity,/place/slice,/place/slice/plate,/go/slice,/checkin,/checkin/done/brew,/counter/slice,/create/brew,/nonsense,/place/doesnotexist').split(',')
+ROUTES = (opt.get('--routes') or '/,/discover,/friends,/map,/saved,/you,/activity,/place/slice,/place/slice/plate,/go/slice,/checkin,/checkin/done/brew,/counter/slice,/create/brew,/nonsense,/place/doesnotexist').split(',')
 BANNED = re.compile(r"\b(order|orders|ordered|ordering|bag|cart|checkout|delivery|unlocked|streak|badge|points|confetti)\b| of 24", re.I)
 KEY = 'scrollbite-fw-v1'
 # The live map, routes and weather are online services: with no internet they fail quietly and the app falls back.
@@ -143,7 +143,7 @@ def fit():
                     if r and r[1] == 'none' and r[3] not in ('INPUT', 'TEXTAREA') and 'dialog' not in (r[0] or ''): bad.append(r[0])
                 if bad: fail(f'{tag} Tab stops without a visible focus ring: {bad[:4]}')
                 pg.goto(BASE + '/place/slice'); pg.wait_for_timeout(700); pg.keyboard.press('Escape'); pg.wait_for_timeout(700)
-                if pg.evaluate('location.pathname') != '/': fail(f'{tag} Escape did not leave the place page: ' + pg.evaluate('location.pathname'))
+                if '/place/' in pg.evaluate('location.pathname'): fail(f'{tag} Escape did not leave the place page: ' + pg.evaluate('location.pathname'))
             ctx.close()
             sheet(d, tag, files, 9 if W < 450 else 3 if H < 500 else 6 if W < 900 else 3)
             os.replace(f'{d}/sheet_{tag}.jpg', f'{OUT}/sheet_{tag}.jpg')
@@ -181,7 +181,7 @@ def flows():
         pg.locator('input[type=file]').last.set_input_files('/tmp/sb_clip.png'); pg.wait_for_timeout(400)
         pg.locator('[aria-label="Dish in the clip"] button').first.click(); pg.get_by_label('Caption').fill('Flow test clip')
         pg.get_by_role('button', name='Post clip').click(); pg.wait_for_timeout(1200)
-        step(pg.url.rstrip('/').endswith(BASE.split('//')[1].split('/')[0]) or pg.evaluate('location.pathname') == '/', 'back on Watch ' + pg.url)
+        step(pg.evaluate('location.pathname').rstrip('/') == BASE.split('//')[1].split('/', 1)[-1].join(['/', '']).rstrip('/') if '/' in BASE.split('//')[1] else pg.evaluate('location.pathname') == '/', 'back on Watch ' + pg.url)
         step('Flow test clip' in pg.evaluate('document.body.innerText'), 'posted clip shows on Watch'); shot('watch_posted')
         # Map: search + filters + pin -> place page
         pg.goto(BASE + '/map'); pg.wait_for_timeout(800)

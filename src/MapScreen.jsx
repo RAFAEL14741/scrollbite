@@ -24,7 +24,7 @@ function Empty({ filtered, onClear, onWider, radius }) {
 }
 
 export default function MapScreen() {
-  const { s, setSheet, openPlace, nav, now, spot, here, findMe } = useApp()
+  const { s, setSheet, openPlace, nav, now, spot, here, findMe, go: goTab } = useApp()
   const locateMe = async () => { setSel(null); if (!here) await findMe(); setRecenter(n => n + 1) }
   const [q, setQ] = useState(''), [filter, setFilter] = useState([]), [snap, setSnap] = useState(() => (typeof window !== 'undefined' && layoutNow() === 'land' ? 'low' : 'peek')), [sel, setSel] = useState(null), [recenter, setRecenter] = useState(0)
   const box = useRef(null), sheet = useRef(null), cards = useRef(null), drag = useRef(null), swallow = useRef(false)
@@ -85,7 +85,8 @@ export default function MapScreen() {
   if (wide) return (
     <div className="h-full flex bg-bg" data-testid="map-screen">
       <section aria-label="Places near you" className="w-[328px] min-[1024px]:w-[380px] shrink-0 h-full flex flex-col bg-bg border-r border-hair">
-        <div className="px-5 pt-5 shrink-0">
+        <div className="px-5 pt-3 shrink-0">
+          <button type="button" onClick={() => goTab('discover')} className="h-11 -ml-2 px-2 inline-flex items-center gap-1 text-cap font-bold text-muted hover:text-ink"><Icon.Back size={16} />Discover</button>
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 -ml-2 max-w-full flex items-center gap-1.5 px-2 rounded-md text-ui font-bold hover:bg-surface">
             <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
           </button>
@@ -119,7 +120,8 @@ export default function MapScreen() {
 
       <div className="absolute left-0 right-0 top-0 z-30 bg-bg border-b border-hair" style={{ height: HEADER }}>
         <div className="absolute left-3 right-3 top-3 h-11 flex items-center justify-between">
-          <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 min-w-0 flex items-center gap-1.5 px-2 text-ui font-bold">
+          <button type="button" aria-label="Back to Discover" onClick={() => goTab('discover')} className="w-11 h-11 -ml-1 grid place-items-center shrink-0"><Icon.Back size={22} /></button>
+          <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 min-w-0 flex-1 flex items-center gap-1.5 px-1 text-ui font-bold">
             <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
           </button>
           <button type="button" aria-label="Show my location" onClick={locateMe} className="w-11 h-11 grid place-items-center shrink-0"><Icon.Locate size={22} /></button>

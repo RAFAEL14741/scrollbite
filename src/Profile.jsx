@@ -1,11 +1,9 @@
 // Profile.jsx — the You tab (owner: you builder). A calm page, not a profile: name and area, a plain dated list of places
 // you have been, friends and where-should-we-go polls, your clips, settings. No stats, no totals, no map that fills in.
 import { useState } from 'react'
-import { Bell, Settings as Gear } from 'lucide-react'
+import { Settings as Gear } from 'lucide-react'
 import { useApp } from './store'
-import { useActivityFeed } from './Activity'
-import { PollCard, livePolls } from './Polls'
-import { myFriends, PersonRow, FindPeople } from './Friends'
+import { myFriends } from './Friends'
 import { Thumb, Avatar, Button, Icon, Section } from './ui'
 import { byId, item } from './api'
 
@@ -13,17 +11,15 @@ const dateLong = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short'
 
 export default function Profile() {
   const { s, set, go, say, setSheet, openPlace, removePost, nav } = useApp()
-  const { unread } = useActivityFeed()
   const [editing, setEditing] = useState(false), [draft, setDraft] = useState('')
-  const [finding, setFinding] = useState(false)
-  const name = s.name.trim(), polls = livePolls(s), friends = myFriends(s)
+  const name = s.name.trim(), friends = myFriends(s)
+  const nSaved = Object.values(s.savedPlaces).filter(Boolean).length + Object.values(s.liked).filter(Boolean).length + Object.values(s.wantToTry).flat().length
   const saveName = () => { set('name', draft.trim().slice(0, 30)); setEditing(false) }
   return (
     <div className="screen pb-12">
       <div className="px-5 pt-[max(12px,env(safe-area-inset-top))] flex justify-between items-center">
         <h1 className="display text-t3">You</h1>
         <span className="flex gap-1 -mr-2">
-          <button onClick={() => go('activity')} aria-label="Activity" className="icon-btn-flat relative"><Bell size={22} />{unread > 0 && <span className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" />}</button>
           <button onClick={() => setSheet({ type: 'settings' })} aria-label="Settings" className="icon-btn-flat"><Gear size={22} /></button>
         </span>
       </div>
@@ -48,13 +44,19 @@ export default function Profile() {
         <Button variant="outline" size="md" className="flex-1" onClick={() => setSheet({ type: 'pick' })}>Pick for me</Button>
       </div>
 
+      <button type="button" onClick={() => go('saved')} className="mt-5 mx-5 w-[calc(100%-2.5rem)] rounded-lg bg-surface px-4 py-3 flex items-center gap-3.5 text-left min-h-[64px]" data-testid="you-saved">
+        <span className="w-10 h-10 rounded-full bg-bg grid place-items-center text-gold shrink-0"><Icon.Save size={20} on /></span>
+        <span className="flex-1 min-w-0"><span className="block text-ui font-bold">Saved</span><span className="block text-cap text-muted truncate">{nSaved ? 'Places, clips and dishes you want to try' : 'Nothing saved yet'}</span></span>
+        <Icon.ChevronRight size={16} color="var(--color-muted)" />
+      </button>
+
       <div className="min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:grid-rows-[auto_1fr] min-[1024px]:gap-x-3 min-[1024px]:items-start">
       <section className="mt-9 min-[1024px]:col-start-1 min-[1024px]:row-start-1" aria-label="Places you've been">
         <Section title="Places you've been" />
         {s.checkins.length === 0 ? (
           <div className="mx-5 mt-3 rounded-lg bg-surface p-4" data-testid="been-empty">
             <p className="text-ui text-soft">Nothing here yet. When you check in at a counter, the shop shows up here with the date.</p>
-            <Button variant="outline" size="md" className="mt-3" icon={<Icon.Map size={18} />} onClick={() => go('map')}>Find a place on the Map</Button>
+            <Button variant="outline" size="md" className="mt-3" icon={<Icon.Discover size={18} />} onClick={() => go('discover')}>Find a place</Button>
           </div>) : (
           <ul className="mt-3 mx-5 rounded-lg bg-surface divide-y divide-hair" data-testid="been-list">{s.checkins.map(c => { const r = byId[c.placeId]; return (
             <li key={c.placeId + c.at}><button onClick={() => openPlace(c.placeId)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left min-h-[68px]">
@@ -67,11 +69,11 @@ export default function Profile() {
 
       <section className="mt-9 min-[1024px]:col-start-2 min-[1024px]:row-start-1 min-[1024px]:row-span-2" aria-label="Friends">
         <Section title="Friends" />
-        {polls.length > 0 && <div className="mt-3 space-y-3">{polls.slice(0, 2).map(p => <PollCard key={p.id} poll={p} cls="mx-5" />)}</div>}
-        {friends.length === 0 ? <p className="px-5 mt-3 text-cap text-muted">You are not following anyone yet. Find people below.</p> : (
-          <ul className="mt-2" data-testid="friends-list">{friends.map(p => <PersonRow key={p.id} p={p} right={<Icon.ChevronRight size={16} color="var(--color-muted)" />} />)}</ul>)}
-        <Button variant="outline" size="md" className="mx-5 mt-3 w-[calc(100%-2.5rem)]" onClick={() => setSheet({ type: 'poll' })}>Ask friends where to go</Button>
-        {finding || friends.length === 0 ? <div className="mt-5"><FindPeople /></div> : <button type="button" onClick={() => setFinding(true)} className="btn btn-tertiary mx-5 mt-1 !px-0">Find people</button>}
+        <button type="button" onClick={() => go('friends')} className="mt-3 mx-5 w-[calc(100%-2.5rem)] rounded-lg bg-surface px-3 py-3 flex items-center gap-3 text-left min-h-[64px]" data-testid="you-friends">
+          <span className="flex">{friends.slice(0, 4).map((p, k) => <span key={p.id} style={{ marginLeft: k ? -10 : 0 }}><Avatar name={p.name} color={p.color} size={36} ring /></span>)}</span>
+          <span className="flex-1 min-w-0 text-ui font-semibold truncate">{friends.length ? friends.map(p => p.name).join(', ') : 'Find your friends'}</span>
+          <Icon.ChevronRight size={16} color="var(--color-muted)" />
+        </button>
       </section>
 
       <section className="mt-9 min-[1024px]:col-start-1 min-[1024px]:row-start-2" aria-label="Your clips">

@@ -14,6 +14,7 @@ import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
 import { radiusText } from './MapSheets'
+let KEEP = { key: null, i: 0 } // where you were in the feed, kept while Watch is closed
 import { Icon, Button, IconButton, OpenStatus, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
@@ -129,8 +130,15 @@ export default function Feed() {
   }, [key])
   const mode = s.feedMode || 'foryou'
   const miles = s.radius
-  // A different list starts at the top (the old scroll position would land on a random card).
-  useLayoutEffect(() => { if (feedRef.current) feedRef.current.scrollTop = 0; setIdx(0) }, [mode, miles, s.hood])
+  // A different list starts at the top (the old scroll position would land on a random card). Coming back to Watch
+  // from another tab lands on the clip you left, like TikTok (Watch unmounts while another tab is open).
+  const listKey = `${mode}|${miles}|${s.hood}|${s.openOnly}`
+  useLayoutEffect(() => {
+    const el = feedRef.current; if (!el) return
+    const i = KEEP.key === listKey ? Math.max(0, Math.min(KEEP.i, feed.length - 1)) : 0
+    el.scrollTop = i * el.clientHeight; setIdx(i)
+  }, [listKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { KEEP = { key: listKey, i: idx } }, [listKey, idx])
   const hasFriends = Object.values(s.friends).some(Boolean)
   const wide = useLayout() === 'wide'
   const cur = feed[Math.min(idx, feed.length - 1)]

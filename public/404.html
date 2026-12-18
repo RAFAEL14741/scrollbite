@@ -7,7 +7,7 @@
   // Send it to the app's index keeping the path as ?sb=..., the router puts the real URL back.
   (function () {
     var l = location, parts = l.pathname.split('/'), project = /\.github\.io$/.test(l.hostname)
-    var roots = ' map saved you activity place r go checkin counter create '
+    var roots = ' discover friends map saved you activity place r go checkin counter create '
     var base = project && parts[1] && roots.indexOf(' ' + parts[1] + ' ') < 0 ? '/' + parts[1] : ''
     var rest = l.pathname.slice(base.length) || '/'
     l.replace(base + '/?sb=' + encodeURIComponent(rest + l.search) + l.hash)

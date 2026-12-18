@@ -11,7 +11,7 @@ export default function NotFound({ what }) {
         <h1 className="display text-t2 mt-2">{what === 'place' ? 'We could not find that place' : 'This page does not exist'}</h1>
         <p className="text-ui text-soft mt-2">The link may be old or typed wrong.</p>
         <div className="mt-6 flex gap-2.5 justify-center">
-          <Button onClick={() => go('map')}>Open the map</Button>
+          <Button onClick={() => go('discover')}>Discover places</Button>
           <Button variant="outline" onClick={() => go('watch')}>Watch</Button>
         </div>
       </div>
