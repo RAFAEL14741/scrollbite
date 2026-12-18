@@ -101,7 +101,7 @@ export function Scanner() {
   const showTyping = typing || off
   const frame = 'min(100%, 42dvh, 330px)'
   let line = null
-  if (busy) line = { t: `Checking you are at ${busy.name}`, s: 'Prototype mode: your location is not checked yet, so this always passes.', busy: true }
+  if (busy) line = { t: `Checking you are at ${busy.name}`, s: 'One second.', busy: true }
   else if (note?.kind === 'bad') line = { t: 'That is not a ScrollBite code', s: 'Look for the card with the ScrollBite name on the counter.', warn: true }
   else if (note?.kind === 'unknown') line = { t: 'We do not know this place yet', s: note.code ? `Code ${note.code} is not on ScrollBite yet.` : 'That code is not on ScrollBite yet.', warn: true }
   else if (cam === 'asking') line = { t: 'Asking to use your camera' }
@@ -153,13 +153,13 @@ export function Scanner() {
         {!off && <button type="button" onClick={() => setTyping(t => !t)} aria-expanded={typing} className="w-full min-h-[44px] flex items-center justify-between text-[15px] font-semibold text-soft border-t border-hair">
           Type the code instead<span className={`transition-transform duration-150 ${typing ? 'rotate-180' : ''}`}><Icon.ChevronDown size={20} /></span></button>}
         {showTyping && <form className="mt-2 flex gap-2 fade-up" onSubmit={submit}>
-          <input value={code} onChange={e => setCode(e.target.value)} placeholder="SB-SLICE-7F3K" aria-label="Counter code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="field flex-1 min-w-0 h-11 rounded-md px-3.5 text-ui outline-none tracking-wide" />
+          <input value={code} onChange={e => setCode(e.target.value)} placeholder="Code on the card" aria-label="Counter code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="field flex-1 min-w-0 h-11 rounded-md px-3.5 text-ui outline-none tracking-wide" />
           <Button size="md" type="submit">Check in</Button>
         </form>}
       </div>
 
-      <div className="mt-7 eyebrow">Prototype: pick a place</div>
-      <p className="text-cap text-muted mt-1">No shop has a real code yet, so you can check in here to test.</p>
+      <div className="mt-7 eyebrow">Testing? Pick a place</div>
+      <p className="text-cap text-muted mt-1">Until real shops have their cards, check in from this list.</p>
       <ul className="mt-1.5 divide-y divide-hair">{RESTAURANTS.map(p => (
         <li key={p.id}><button onClick={() => arrive.current(p)} className="w-full min-h-[56px] flex items-center gap-3 text-left">
           <span className="w-9 h-9 rounded-md bg-raised grid place-items-center text-soft shrink-0"><PlaceIcon kind={p.icon} size={20} /></span>
@@ -223,7 +223,7 @@ export function CheckedIn({ place: p }) {
       <div className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-soft fade-up" style={delay(d[0])}><span aria-hidden className="w-[18px] h-[18px] rounded-full bg-gold grid place-items-center text-on-gold"><Icon.Check size={12} /></span>You&#8217;re checked in</div>
       <div className="mt-2.5 max-w-full fade-up" style={delay(d[0] + 40)}><PlaceName place={p} size="md" className={`text-center [overflow-wrap:anywhere] ${nameSize(p.name)}`} /></div>
       <div className="mt-1.5 text-[14px] leading-5 text-muted text-center fade-up" style={delay(d[0] + 80)}>{stamp(at)} · {p.street}</div>
-      <div className="mt-2 fade-up" style={delay(d[0] + 120)}><Signoff place={p} text={p.welcome} size={24} className="text-center" /></div>
+      <div className="mt-2 fade-up" style={delay(d[0] + 120)}><Signoff place={p} text={p.welcome} tone="cream" className="text-center !not-italic !text-[16px]" /></div>
       <div className={`${short ? 'mt-3.5' : 'mt-5'} w-full fade-up`} style={delay(d[1])}>
         {hasDeal && <Deal place={p} endsAt={started + DEAL_MS} />}
         {repeat && (

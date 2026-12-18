@@ -50,12 +50,12 @@ function DishRow({ placeId, it, onOpen, onRemove }) {
 }
 
 // Cream polaroid for a saved clip. Alternating tilt, no counts, no play numbers.
-function ClipCard({ f, k, onOpen, onRemove }) {
+function ClipCard({ f, onOpen, onRemove }) {
   const ref = useRef(null), r = byId[f.placeId], it = item(f.placeId, f.itemId)
   return (
-    <li className="relative" style={{ transform: `rotate(${k % 2 ? 1.4 : -1.4}deg)` }}>
-      <button onClick={() => onOpen(ref.current)} className="block w-full text-left rounded-[10px] bg-cream p-2 pb-2.5 text-bg" aria-label={`${it.name} at ${r.name}`}>
-        <span ref={ref} className="relative block aspect-[4/5] rounded-[6px] overflow-hidden"><DishArt thumb iid={it.id} />
+    <li className="relative">
+      <button onClick={() => onOpen(ref.current)} className="block w-full text-left text-ink" aria-label={`${it.name} at ${r.name}`}>
+        <span ref={ref} className="relative block aspect-[9/16] rounded-[12px] overflow-hidden"><DishArt thumb iid={it.id} />
           <span className="absolute left-1.5 bottom-1.5 w-7 h-7 rounded-full bg-[rgb(18_17_16/.7)] grid place-items-center text-ink"><Icon.Play size={12} /></span>
         </span>
         <span className="block mt-2 text-cap font-bold leading-tight line-clamp-2">{it.name}</span>

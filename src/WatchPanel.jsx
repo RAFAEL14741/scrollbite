@@ -21,7 +21,7 @@ export default function WatchPanel({ place: r }) {
   return (
     <aside aria-label={`About ${r.name}`} className="h-full overflow-y-auto hide-scroll rounded-[20px] bg-surface border border-hair">
       <div key={r.id} className="fadein p-5 min-[1200px]:p-6">
-        <div className="flex items-center gap-2.5"><StatusTag visited={been} size="sm" />{r.familyRun && <span className="h-6 px-2 rounded-sm text-mini font-extrabold tracking-[.06em] text-cream grid place-items-center" style={{ background: r.accent }}>FAMILY-RUN</span>}</div>
+        <div className="flex items-center gap-2.5"><StatusTag visited={been} size="sm" />{r.familyRun && <span className="h-6 px-2.5 rounded-full bg-surface text-mini font-bold text-ink inline-flex items-center">Family-run</span>}</div>
         <PlaceName place={r} as="h2" size="md" tone="accent" className="mt-3 break-words" />
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-[14px] leading-5 font-semibold"><span>{r.cuisine} · {MILES[r.id]} mi · {r.hood}</span><OpenStatus placeId={r.id} /></div>
         <div className="mt-4 flex gap-2.5">
@@ -31,17 +31,17 @@ export default function WatchPanel({ place: r }) {
 
         <div className="mt-6 eyebrow">Our story</div>
         <div className="mt-3 flex gap-4 items-start">
-          <div className="shrink-0 rounded-sm overflow-hidden bg-[#1B1A18] p-1.5"><ShopFront place={r} lit={false} width={112} /></div>
+          <ShopFront place={r} width={112} />
           <div className="min-w-0">
             <p className="text-[15px] leading-[22px] font-medium break-words">{r.story}</p>
-            <Signoff place={r} size={24} tilt={-3} className="mt-1" />
+            <Signoff place={r} prefix="– " className="mt-1" />
           </div>
         </div>
 
         {r.firstVisit && <div className="mt-5">
           {!been ? <DealTicket place={r} />
             : deal ? <DealTicket place={r} variant="live" endsAt={deal.endsAt} />
-            : <div className="rounded-lg bg-bg px-4 py-3.5 text-cap text-muted"><span className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>First-visit deal</span><div className="mt-1 text-[15px] leading-5 text-soft">{r.firstVisit.text}</div><div className="mt-0.5">Used when you first checked in here</div></div>}
+            : <div className="rounded-lg bg-bg px-4 py-3.5 text-cap text-muted"><span className="eyebrow" style={{ color: r.accentText }}>First-visit deal</span><div className="mt-1 text-[15px] leading-5 text-soft">{r.firstVisit.text}</div><div className="mt-0.5">Used when you first checked in here</div></div>}
         </div>}
 
         <div className="mt-6 eyebrow">On the menu</div>

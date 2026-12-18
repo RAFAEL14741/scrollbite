@@ -26,7 +26,7 @@ export default function Onboarding() {
       <div className="flex-1 overflow-y-auto px-6 pt-2 hide-scroll" key={step}>
         <div className="fadein min-h-full flex flex-col">
           {step === 0 && (<>
-            <div className="flex justify-center mt-2 mb-6 land:mb-3"><ShopFront place={slice} lit={false} width={Math.max(120, Math.min(236, typeof innerWidth === 'number' ? innerWidth - 100 : 236, typeof innerHeight === 'number' ? Math.round(innerHeight * (innerHeight < 500 ? 0.22 : 0.32)) : 236))} /></div>
+            <div className="flex justify-center mt-2 mb-6 land:mb-3"><ShopFront place={slice} animate width={Math.max(120, Math.min(236, typeof innerWidth === 'number' ? innerWidth - 100 : 236, typeof innerHeight === 'number' ? Math.round(innerHeight * (innerHeight < 500 ? 0.22 : 0.32)) : 236))} /></div>
             <h1 className="display text-t1 max-[360px]:text-t2">The good spots near your house</h1>
             <p className="text-body text-soft mt-3">Short clips from small, family-run places close to you. Nearest first. Nobody pays to move up.</p>
           </>)}

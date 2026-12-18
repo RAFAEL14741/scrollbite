@@ -9,10 +9,10 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { MILES, byId } from './api'
 import { openState } from './hours'
 import { useApp } from './store'
-import { Icon, PlaceIcon } from './ui'
+import { Icon } from './ui'
+import { placePhoto } from './photos'
 import { MAP_STYLE, getRoute } from './live'
 
-const PIN_PATH = 'M16 3h14a12 12 0 0 1 12 12v14a12 12 0 0 1 -12 12H29L23 47L17 41H16a12 12 0 0 1 -12 -12v-14a12 12 0 0 1 12 -12z'
 const GOLD = '#D2A93A', BG = '#121110'
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -31,17 +31,15 @@ function tint(map) {
 }
 
 function PinBody({ row, on, dest, n }) {
-  const { place: p, visited, friends } = row
-  const f = friends?.[0]?.person, gold = on || dest
+  const { place: p, visited } = row, gold = on || dest
+  // A round photo of the place on a short stem: reads as a real place, not a game token.
   return (
-    <span className="block w-[46px] h-[50px] relative origin-[50%_94%] transition-transform duration-[220ms] ease-out" style={{ transform: gold ? 'translateY(-3px) scale(1.17)' : 'none' }}>
-      <svg aria-hidden width="46" height="50" viewBox="0 0 46 50" className="absolute left-0 top-0">
-        <path d={PIN_PATH} strokeLinejoin="round" strokeWidth={gold ? 2.5 : 2}
-          style={{ fill: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : 'var(--color-surface)', stroke: gold || visited ? 'var(--color-bg)' : 'var(--color-gold)' }} />
-      </svg>
-      {n ? <span className="absolute left-0 top-[9px] w-[46px] text-center display text-[18px] leading-6 text-on-gold">{n}</span>
-        : <span className="absolute left-[13px] top-[12px] flex"><PlaceIcon kind={p.icon} size={20} color={gold || visited ? 'var(--color-bg)' : 'var(--color-gold)'} sw={gold ? 2.2 : 2.4} /></span>}
-      {f && !n && <span aria-hidden className="absolute -left-1 -top-[5px] w-[22px] h-[22px] rounded-full border-2 border-bg grid place-items-center text-mini font-bold text-ink" style={{ background: f.color || '#5C4E7A' }}>{f.name[0]}</span>}
+    <span className="block w-[48px] h-[58px] relative origin-[50%_100%] transition-transform duration-[220ms] ease-out" style={{ transform: gold ? 'scale(1.15)' : 'none' }}>
+      <span className="absolute left-0 top-0 w-12 h-12 rounded-full p-[3px] shadow-[0_3px_10px_rgb(0_0_0/.55)]" style={{ background: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : '#2A2825' }}>
+        <img src={placePhoto(p.id, true)} alt="" className="w-full h-full rounded-full object-cover" draggable={false} />
+      </span>
+      <span aria-hidden className="absolute left-1/2 top-[46px] -translate-x-1/2 w-0.5 h-[10px] rounded-full" style={{ background: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : '#2A2825' }} />
+      {n ? <span className="absolute -right-1 -top-1 w-6 h-6 rounded-full bg-gold text-on-gold text-[13px] font-extrabold grid place-items-center border-2 border-bg">{n}</span> : null}
     </span>)
 }
 
@@ -88,7 +86,7 @@ export default function LiveMap({ still = false, pins = [], user, routeTo = null
       const el = document.createElement('button'); el.type = 'button'; el.className = 'sb-mk'
       el.setAttribute('aria-label', `${r.place.name}${r.visited ? ', been here' : ''}`)
       el.addEventListener('click', e => { e.stopPropagation(); cbs.current.onPin?.(r.place.id) })
-      const mk = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 3] }).setLngLat([r.place.lng, r.place.lat]).addTo(m)
+      const mk = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 0] }).setLngLat([r.place.lng, r.place.lat]).addTo(m)
       markers.current[r.place.id] = { mk, el }
     }
     if (!userMk.current) {

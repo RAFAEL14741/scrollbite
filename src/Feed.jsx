@@ -94,7 +94,7 @@ function CardBody({ f, active, audible }) {
 
       {/* bottom left text */}
       <div data-over className="absolute left-4 right-[76px] bottom-4 z-10 flex flex-col items-start min-w-0 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:justify-center [text-shadow:0_1px_3px_rgb(0_0_0/.6)]">
-        {isGem(r.id) && <span className="mb-1 h-6 px-2 rounded-xs bg-[rgb(18_17_16/.6)] border border-gold text-gold text-mini font-extrabold tracking-[.04em] inline-flex items-center gap-1 [text-shadow:none]" data-testid="gem"><Gem size={12} />HIDDEN GEM</span>}
+        {isGem(r.id) && <span className="mb-1 h-6 px-2 rounded-full bg-[rgb(18_17_16/.6)] border border-gold text-gold text-mini font-bold inline-flex items-center gap-1 [text-shadow:none]" data-testid="gem"><Gem size={12} />Hidden gem</span>}
         <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center max-w-full"><h2 className="display m-0 text-[20px] leading-6 text-ink truncate" style={{ fontStretch: '112%' }}>{r.name}</h2></button>
         <div className="-mt-1 flex items-center gap-2 flex-wrap text-[14px] font-semibold text-ink"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-ink !text-ink" /></div>
         {f.caption && <div className="mt-1 text-[14px] text-ink line-clamp-2">{f.caption}</div>}

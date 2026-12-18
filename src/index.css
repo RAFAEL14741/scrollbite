@@ -98,7 +98,7 @@ button, input, textarea, select { font-family: inherit; }
 .wide { font-stretch: 125%; }
 .semiwide { font-stretch: 112%; }   /* small names on cards, map labels, eyebrow tags */
 .signoff { font-family: var(--font-script); font-weight: 400; letter-spacing: 0; line-height: 1.2; }  /* owner sign-off ONLY */
-.eyebrow { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-muted); }
+.eyebrow { font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--color-soft); }
 .tabular { font-variant-numeric: tabular-nums; }
 
 .hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
@@ -261,10 +261,13 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 .knob { transition: translate var(--dur-snap) var(--spring-snap); }
 
 /* Live map (LiveMap.jsx): pins are plain buttons, the you-dot matches the drawn map, attribution stays quiet. */
-.sb-mk { all: unset; display: block; width: 46px; height: 50px; cursor: pointer; }
+.sb-mk { all: unset; display: block; width: 48px; height: 58px; cursor: pointer; }
 .sb-mk:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 12px; }
 .sb-you { width: 40px; height: 40px; border-radius: 999px; background: rgb(243 239 230 / .14); display: grid; place-items: center; pointer-events: none; }
 .sb-you::after { content: ''; width: 18px; height: 18px; border-radius: 999px; background: var(--color-cream); border: 3px solid var(--color-bg); }
 .maplibregl-ctrl-attrib { background: rgb(18 17 16 / .7) !important; color: #8E8A80; font-size: 10px; }
 .maplibregl-ctrl-attrib a { color: #A8A397 !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); }
+
+.shop-in { animation: shop-in .5s cubic-bezier(.23,1,.32,1) both; }
+@keyframes shop-in { from { opacity: 0; transform: scale(.96) } }

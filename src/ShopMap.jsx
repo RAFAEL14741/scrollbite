@@ -20,7 +20,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { HOME, MILES } from './api'
 import { openState } from './hours'
 import { useApp } from './store'
-import { Icon, PlaceIcon } from './ui'
+import { Icon } from './ui'
+import { placePhoto } from './photos'
 import LiveMap from './LiveMap'
 
 // The real map when it can load (WebGL + the free tiles), the drawn map otherwise. ?drawnmap forces the drawn one.
@@ -79,7 +80,6 @@ function routeGrid(from, to, mode) {
 const KMIN = 0.45, KMAX = 3.5, FIT_MIN = 0.7, FIT_MAX = 1.8, LIMIT = 700
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const PIN_PATH = 'M16 3h14a12 12 0 0 1 12 12v14a12 12 0 0 1 -12 12H29L23 47L17 41H16a12 12 0 0 1 -12 -12v-14a12 12 0 0 1 12 -12z'
 
 // ------------------------------------------------------------------ pin
 function Pin({ row, on, dest, isOpen, x, y, onPin, z }) {
@@ -94,13 +94,11 @@ function Pin({ row, on, dest, isOpen, x, y, onPin, z }) {
   const label = `${p.name}${dest ? ', destination' : visited ? ', been here' : ', new to you'}${f ? `, ${f.name} went` : ''}${isOpen ? ', open now' : ''}`
   const body = (
     <span ref={ref} className="absolute inset-0 block">
-      <span className="absolute left-0 top-0 block w-[46px] h-[50px] origin-[50%_94%] transition-transform duration-[220ms] ease-out" style={{ transform: gold ? 'translateY(-3px) scale(1.17)' : 'none' }}>
-        <svg aria-hidden width="46" height="50" viewBox="0 0 46 50" className="absolute left-0 top-0">
-          <path d={PIN_PATH} strokeLinejoin="round" strokeWidth={gold ? 2.5 : 2}
-            style={{ fill: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : 'var(--color-surface)', stroke: gold || visited ? 'var(--color-bg)' : 'var(--color-gold)' }} />
-        </svg>
-        <span className="absolute left-[13px] top-[12px] flex"><PlaceIcon kind={p.icon} size={20} color={gold || visited ? 'var(--color-bg)' : 'var(--color-gold)'} sw={gold ? 2.2 : 2.4} /></span>
-        {f && <span aria-hidden className="absolute -left-1 -top-[5px] w-[22px] h-[22px] rounded-full border-2 border-bg grid place-items-center text-mini font-bold text-ink" style={{ background: f.color || '#5C4E7A' }}>{f.name[0]}</span>}
+      <span className="absolute left-0 top-0 block w-[46px] h-[50px] origin-[50%_100%] transition-transform duration-[220ms] ease-out" style={{ transform: gold ? 'scale(1.15)' : 'none' }}>
+        <span className="absolute left-[1px] top-0 w-11 h-11 rounded-full p-[3px] shadow-[0_3px_10px_rgb(0_0_0/.55)]" style={{ background: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : '#2A2825' }}>
+          <img src={placePhoto(p.id, true)} alt="" className="w-full h-full rounded-full object-cover" draggable={false} />
+        </span>
+        <span aria-hidden className="absolute left-[22px] top-[42px] w-0.5 h-2 rounded-full" style={{ background: gold ? 'var(--color-gold)' : visited ? 'var(--color-cream)' : '#2A2825' }} />
       </span>
     </span>)
   const style = { transform: `translate3d(${x - 23}px, ${y - 47}px, 0)`, zIndex: z }

@@ -8,7 +8,7 @@ import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP, MILES, dietOk, reviewsSync, friendsWhoWent, daysAgoText } from './api'
 import { hoursText } from './hours'
-import { ago, stamp, Stars, Icon, Button, IconButton, PlaceName, Signoff, OpenStatus, DealTicket, ShopFront, AvatarStack, StatusTag } from './ui'
+import { ago, stamp, Stars, Icon, Button, IconButton, PlaceName, Signoff, OpenStatus, DealTicket, AvatarStack, StatusTag } from './ui'
 import { buzz } from './fx'
 import { PollCard } from './Polls'
 import { Roll, useOnChange, drop } from './motion'
@@ -34,7 +34,7 @@ export default function Restaurant({ r }) {
   const long = r.menu.length > 4
   const [full, setFull] = useState(!long)
   const short = [...r.menu].sort((a, b) => b.picks - a.picks).slice(0, 3)
-  const tilts = [-4, 2.5, -1.5, 3, -2.5, 1.5]
+  
 
   return (
     <div className="min-h-full">
@@ -54,8 +54,8 @@ export default function Restaurant({ r }) {
           <IconButton label={`Share ${r.name}`} onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend`, placeId: r.id, itemId: lead.id })}><Icon.Share size={22} /></IconButton>
         </div>
         <div className="absolute inset-x-[22px] bottom-4 flex items-end justify-between gap-2">
-          {r.familyRun ? <span className="h-7 px-3 rounded-sm border-2 border-cream text-[13px] font-extrabold tracking-[.06em] text-cream grid place-items-center -rotate-3" style={{ background: r.accent, fontStretch: '112%' }}>FAMILY-RUN</span> : <span />}
-          <span className="flex gap-2">{isGem(r.id) && <span className="h-7 px-2.5 rounded-xs bg-bg border border-gold text-gold text-mini font-extrabold tracking-[.04em] inline-flex items-center gap-1" data-testid="gem"><Gem size={12} />HIDDEN GEM</span>}{been && <StatusTag visited />}</span>
+          {r.familyRun ? <span className="h-7 px-3 rounded-full bg-[rgb(18_17_16/.7)] text-[13px] font-bold text-ink inline-flex items-center">Family-run</span> : <span />}
+          <span className="flex gap-2">{isGem(r.id) && <span className="h-7 px-2.5 rounded-full bg-bg border border-gold text-gold text-mini font-bold inline-flex items-center gap-1" data-testid="gem"><Gem size={12} />Hidden gem</span>}{been && <StatusTag visited />}</span>
         </div>
       </div>
 
@@ -70,35 +70,28 @@ export default function Restaurant({ r }) {
         <button type="button" onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: op.id })} className="mx-4 mt-4 w-[calc(100%-2rem)] flex gap-3.5 items-center rounded-lg p-2.5 pr-3.5 text-left border-[1.5px]" style={{ borderColor: r.accent, background: 'rgb(255 255 255 / .03)' }} data-testid="owner-pick">
           <span className="w-[76px] h-[76px] rounded-md overflow-hidden shrink-0"><DishArt mini iid={op.id} /></span>
           <span className="min-w-0 flex-1">
-            <span className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>Owner's pick</span>
+            <span className="eyebrow" style={{ color: r.accentText }}>Owner's pick</span>
             <span className="block mt-0.5 text-[16px] font-bold leading-5">{op.name} <span className="text-soft font-semibold">${op.price}</span></span>
             <span className="block mt-1 text-cap text-soft leading-[17px]">"{r.ownerPick.note}"</span>
-            <Signoff place={r} prefix="– " size={18} className="mt-0.5" />
+            <Signoff place={r} prefix="– " className="mt-0.5" />
           </span>
         </button>) })()}
 
-      {/* Our story: the drawn shop front stands in for the owner photo */}
-      <div className="mx-4 mt-[18px] flex gap-5 items-start">
-        <div className="relative w-[124px] shrink-0 mt-1.5 ml-1.5 -rotate-3 rounded-xs bg-cream px-1 pt-1 pb-[22px]">
-          <div className="rounded-[3px] overflow-hidden bg-[#1B1A18] pt-1.5 pb-1 grid place-items-center"><ShopFront place={r} lit={false} width={108} /></div>
-          <div className="absolute inset-x-0 bottom-1 text-center text-[12px] font-bold text-bg truncate px-1">{r.signoff.charAt(0).toUpperCase() + r.signoff.slice(1)}</div>
-          <span aria-hidden className="absolute left-[52px] -top-1.5 w-3.5 h-3.5 rounded-full border-2 border-bg" style={{ background: r.accent }} />
-        </div>
-        <div className="min-w-0 pt-1 flex-1">
-          <div className="eyebrow">Our story</div>
-          <p className="mt-2 text-[17px] leading-6 font-medium break-words">{r.story}</p>
-          <Signoff place={r} size={26} tilt={-4} className="mt-1" />
-        </div>
+      {/* Our story, in the owner's words */}
+      <div className="mx-6 mt-6">
+        <div className="eyebrow">Our story</div>
+        <p className="mt-1.5 text-[17px] leading-6 font-medium break-words">{r.story}</p>
+        <Signoff place={r} prefix="– " className="mt-1.5" />
       </div>
 
-      {/* clips: tilted photo cards, tap for a closer look */}
+      {/* clips: tall photo tiles, tap for a closer look */}
       <div className="mt-3 overflow-x-auto hide-scroll snap-x scroll-px-5" aria-label="Clips">
         <ul className="flex gap-3.5 px-5 pt-3 pb-3 w-max">
-          {clips.map((c, k) => { const m = r.menu.find(x => x.id === c.itemId); return (
+          {clips.map(c => { const m = r.menu.find(x => x.id === c.itemId); return (
             <li key={c.key} className="snap-start">
-              <button type="button" aria-label={`Clip: ${m.name}`} onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: m.id, by: c.by })} className="block w-[104px] rounded-xs bg-cream px-1 pt-1 text-left" style={{ transform: `rotate(${tilts[k % tilts.length]}deg)` }}>
-                <span className="block w-[96px] h-[84px] rounded-[3px] overflow-hidden"><DishArt mini iid={m.id} /></span>
-                <span className="min-h-[34px] py-1 flex items-start gap-1 text-[12px] leading-[14px] font-bold text-bg min-w-0"><svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill={r.accent} className="shrink-0 mt-[2px]"><path d="M7 4v16l13-8z" /></svg><span className="line-clamp-2 min-w-0">{m.name}</span></span>
+              <button type="button" aria-label={`Clip: ${m.name}`} onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: m.id, by: c.by })} className="block w-[112px] text-left">
+                <span className="block w-[112px] h-[150px] rounded-[12px] overflow-hidden"><DishArt mini iid={m.id} /></span>
+                <span className="min-h-[34px] pt-1.5 flex items-start gap-1 text-[13px] leading-4 font-semibold text-ink min-w-0"><svg aria-hidden width="10" height="10" viewBox="0 0 24 24" fill={r.accent} className="shrink-0 mt-[2px]"><path d="M7 4v16l13-8z" /></svg><span className="line-clamp-2 min-w-0">{m.name}</span></span>
               </button>
             </li>) })}
         </ul>
@@ -108,7 +101,7 @@ export default function Restaurant({ r }) {
       {r.firstVisit && (!been
         ? <DealTicket place={r} className="mx-4 mt-2" />
         : deal ? <DealTicket place={r} variant="live" endsAt={deal.endsAt} className="mx-4 mt-2" />
-        : <div className="mx-4 mt-2 rounded-lg bg-surface px-4 py-3.5 text-cap text-muted"><span className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>First-visit deal</span><div className="mt-1 text-[15px] leading-5 text-soft">{r.firstVisit.text}</div><div className="mt-0.5">Used when you first checked in here</div></div>)}
+        : <div className="mx-4 mt-2 rounded-lg bg-surface px-4 py-3.5 text-cap text-muted"><span className="eyebrow" style={{ color: r.accentText }}>First-visit deal</span><div className="mt-1 text-[15px] leading-5 text-soft">{r.firstVisit.text}</div><div className="mt-0.5">Used when you first checked in here</div></div>)}
 
       </div>
       <div className="min-w-0 wide:pt-3">
