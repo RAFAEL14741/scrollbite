@@ -1,7 +1,7 @@
 // Feed.jsx — the Watch tab (owner: feed builder). Moved out of App.jsx; first port of C-Feed.
 // Full-screen clips framed as a shop window; one place per slot, nearest first. Pull to refresh.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { VolumeX, Volume2 } from 'lucide-react'
+import { VolumeX, Volume2, Gem, CloudRain } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
@@ -26,14 +26,14 @@ function useCompact() {
 
 // Feed cards do not subscribe to the app context: they re-render only when their own props change
 // (ver = every piece of app state a card shows, built by cardVer). Scrolling re-renders 2 cards, not all.
-const Card = memo(CardBody, (a, b) => a.f === b.f && a.active === b.active && a.ver === b.ver)
-function CardBody({ f, active }) {
-  const A = useAct(), { s, dishesFor, visited, lastVisit } = A.get()
-  const { toggle, say, setSheet, openPlace, nav } = A
+const Card = memo(CardBody, (a, b) => a.f === b.f && a.active === b.active && a.ver === b.ver && a.audible === b.audible)
+function CardBody({ f, active, audible }) {
+  const A = useAct(), { s, dishesFor, visited, lastVisit, isGem } = A.get()
+  const { toggle, say, setSheet, openPlace } = A
   const r = byId[f.placeId]
   const it = dishesFor(f)[0]
   const vref = useRef(null), media = useRef(null), lastTap = useRef(null), down = useRef(null), heartIc = useRef(null), saveIc = useRef(null)
-  const [muted, setMuted] = useState(true)
+  const muted = !audible
   const compact = useCompact()
   const liked = !!s.liked[f.id], saved = !!s.savedPlaces[r.id], been = visited(r.id)
   const fr = friendsWhoWent(r.id, s.friends)[0]
@@ -42,13 +42,17 @@ function CardBody({ f, active }) {
   // iOS only autoplays inline video that is muted before play() is called. Only the on-screen card plays.
   useEffect(() => { const v = vref.current; if (!v) return; if (active) { v.muted = muted; v.play().catch(() => {}) } else v.pause() }, [active, vsrc]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (vref.current) vref.current.muted = muted }, [muted])
+  const setMuted = () => { A.set('sound', !A.get().s.sound); buzz(5) }
   useOnChange(liked, (p, v) => pop(heartIc.current, v ? 1.25 : 0.85))
   useOnChange(saved, (p, v) => { if (v) drop(saveIc.current) })
   const like = () => { if (!liked) buzz(8); toggle('liked', f.id) }
   const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
   const onUp = e => {
     const d = down.current; down.current = null; if (!d) return
-    if (Math.abs(e.clientX - d[0]) > 12 || Math.abs(e.clientY - d[1]) > 12) return
+    const dx = e.clientX - d[0], dy = e.clientY - d[1]
+    // Swipe left = open the shop (TikTok's swipe to the profile).
+    if (dx < -70 && Math.abs(dy) < 60) { buzz(6); openPlace(r.id, { dish: it.id, from: media.current }); return }
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return
     // Double tap = like (timed by hand: dblclick is unreliable on iOS Safari).
     const t = performance.now(), prev = lastTap.current
     if (prev && t - prev.t < 300 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) { lastTap.current = null; heartAt(e.currentTarget, e.clientX, e.clientY); success(); if (!liked) toggle('liked', f.id) }
@@ -85,24 +89,28 @@ function CardBody({ f, active }) {
         <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={like} className={rail}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} size={32} /></span></button>
         <button type="button" aria-label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} aria-pressed={saved} onClick={save} className={rail}><span ref={saveIc} className={saved ? 'text-gold' : ''}><Icon.Save on={saved} size={30} /></span></button>
         <button type="button" aria-label="Share" onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })} className={rail}><Icon.Share size={30} /></button>
-        {vsrc && !f.image && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted(m => !m)} className={rail}>{muted ? <VolumeX size={28} /> : <Volume2 size={28} />}</button>}
+        {vsrc && !f.image && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={setMuted} className={rail}>{muted ? <VolumeX size={28} /> : <Volume2 size={28} />}</button>}
       </div>
 
       {/* bottom left text */}
       <div data-over className="absolute left-4 right-[76px] bottom-4 z-10 flex flex-col items-start min-w-0 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:justify-center [text-shadow:0_1px_3px_rgb(0_0_0/.6)]">
+        {isGem(r.id) && <span className="mb-1 h-6 px-2 rounded-xs bg-[rgb(18_17_16/.6)] border border-gold text-gold text-mini font-extrabold tracking-[.04em] inline-flex items-center gap-1 [text-shadow:none]" data-testid="gem"><Gem size={12} />HIDDEN GEM</span>}
         <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center max-w-full"><h2 className="display m-0 text-[20px] leading-6 text-ink truncate" style={{ fontStretch: '112%' }}>{r.name}</h2></button>
         <div className="-mt-1 flex items-center gap-2 flex-wrap text-[14px] font-semibold text-ink"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-ink !text-ink" /></div>
         {f.caption && <div className="mt-1 text-[14px] text-ink line-clamp-2">{f.caption}</div>}
         <div className="mt-2">{reason}</div>
-        <button onClick={() => nav(`/go/${r.id}`)} className="mt-3 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={16} />Go there</button>
+        <button onClick={() => setSheet({ type: 'go', placeId: r.id })} className="mt-3 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={16} />Go there</button>
       </div>
     </section>)
 }
 
 export default function Feed() {
-  const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited } = useApp()
+  const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited, cozy, weather } = useApp()
+  // Sound turns on with your first tap (browsers block sound before that), and stays the way you set it.
+  const [tapped, setTapped] = useState(false)
+  const audible = s.sound && tapped
   const covered = route.depth > 0
-  const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood].join('|')
+  const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood, s.openOnly, cozy].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null)
   const key = feed.map(f => f.id).join(',')
@@ -129,30 +137,35 @@ export default function Feed() {
   const step = d => feedRef.current?.scrollBy({ top: d * feedRef.current.clientHeight, behavior: reduced() ? 'auto' : 'smooth' })
   return (<div className="relative h-full wide:flex wide:justify-center wide:gap-4 wide:p-4">
     <div className="relative h-full wide:w-[420px] wide:shrink-0 wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
-    <div className="absolute top-4 left-3 right-3 max-[360px]:left-3 land:left-[calc(50%+16px)] land:top-2 z-20 flex items-center justify-between pointer-events-none">
-      <button onClick={() => setSheet({ type: 'area' })} aria-label={`Change area, now ${s.hood}`} className="pointer-events-auto h-11 flex items-center gap-1.5 px-1 text-ui font-bold text-ink whitespace-nowrap min-w-0">
-        <Icon.Pin size={20} className="max-[340px]:hidden" /><span className="truncate max-w-[34vw] min-[400px]:max-w-[44vw] -mr-1">{s.hood}</span><span>· {miles} mi</span><Icon.ChevronDown size={16} />
-      </button>
-      <div className="flex items-center pointer-events-auto" role="group" aria-label="Feed">
-        {[['foryou', 'For you'], ['friends', 'Friends']].map(([k, l]) => { const on = mode === k; return (
-          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`relative h-11 px-2.5 max-[360px]:px-2 flex items-center justify-center text-ui whitespace-nowrap ${on ? 'font-bold text-ink' : 'font-medium text-ink'}`}>
-            {l}<span aria-hidden className={`absolute bottom-[7px] left-1/2 -translate-x-1/2 w-[18px] h-0.5 rounded-[1px] ${on ? 'bg-gold' : ''}`} /></button>) })}
+    <div className="absolute top-3 left-0 right-1 min-[350px]:left-1 min-[350px]:right-2 land:left-[calc(50%+8px)] land:top-1 z-20 flex items-center justify-between pointer-events-none">
+      <button onClick={() => setSheet({ type: 'area' })} aria-label={`Change area, now ${s.hood}, ${miles} mile${miles === 1 ? '' : 's'}`} className="pointer-events-auto w-11 h-11 grid place-items-center text-ink shrink-0 [filter:drop-shadow(0_1px_3px_rgb(0_0_0/.6))]"><Icon.Pin size={22} /></button>
+      <div className="flex items-center pointer-events-auto [text-shadow:0_1px_3px_rgb(0_0_0/.6)]" role="group" aria-label="Feed">
+        {[['following', 'Following'], ['friends', 'Friends'], ['foryou', 'For you']].map(([k, l]) => { const on = mode === k; return (
+          <button key={k} onClick={() => { if (!on) { set('feedMode', k); buzz(5) } }} aria-pressed={on} className={`relative h-11 px-[5px] min-[350px]:px-[7px] min-[380px]:px-2.5 flex items-center justify-center text-[14px] min-[350px]:text-[15px] whitespace-nowrap ${on ? 'font-bold text-ink' : 'font-semibold text-[rgb(243_239_230/.66)]'}`}>
+            {l}<span aria-hidden className={`absolute bottom-[7px] left-1/2 -translate-x-1/2 w-[18px] h-0.5 rounded-[1px] ${on ? 'bg-ink' : ''}`} /></button>) })}
       </div>
+      <button onClick={() => { set('openOnly', !s.openOnly); buzz(5) }} aria-pressed={s.openOnly} aria-label="Open now only" className={`pointer-events-auto h-11 px-1.5 min-[350px]:px-2 shrink-0 inline-flex items-center gap-1.5 text-[14px] font-bold whitespace-nowrap ${s.openOnly ? 'text-neon' : 'text-ink'} [text-shadow:0_1px_3px_rgb(0_0_0/.6)]`}>
+        <span aria-hidden className={`w-2 h-2 rounded-full ${s.openOnly ? 'bg-neon' : 'border-[1.5px] border-ink'}`} />Open</button>
     </div>
+    {cozy && feed.length > 0 && <div className="absolute top-[58px] left-1/2 -translate-x-1/2 z-20 h-8 px-3 rounded-full bg-[rgb(18_17_16/.7)] text-cap font-semibold text-ink inline-flex items-center gap-1.5 whitespace-nowrap pointer-events-none land:left-[75%]" data-testid="cozy"><CloudRain size={14} />{weather.why || 'Bad weather'} · closest spots first</div>}
     <PullIndicator pull={pull} busy={busy} drag={drag} top={84} />
     {feed.length === 0 ? (
       <div className="h-full grid place-items-center text-center px-8 pt-16">
         <div className="max-w-[320px]">
           {widerTo
             ? <Empty icon={Icon.Pin} title={`Nothing ${radiusText(miles)}`} text={mode === 'friends' ? 'Your friends checked in a bit farther out.' : 'There are places a bit farther out.'} action={<Button className="mt-5" onClick={() => set('radius', widerTo)}>Look {radiusText(widerTo)}</Button>} />
+            : mode === 'following'
+            ? <Empty icon={Icon.Save} title="Nothing from places you saved" text={s.openOnly ? 'None of your saved places are open right now.' : 'Save a place and its clips show up here, like following someone.'} action={<Button className="mt-5" onClick={() => s.openOnly ? set('openOnly', false) : set('feedMode', 'foryou')}>{s.openOnly ? 'Show closed places too' : 'Show For you'}</Button>} />
+            : s.openOnly
+            ? <Empty icon={Icon.Pin} title="Nothing open nearby right now" text="Every place near you is closed at this hour." action={<Button className="mt-5" onClick={() => set('openOnly', false)}>Show closed places too</Button>} />
             : mode === 'friends'
             ? <Empty icon={Icon.Friends} title={hasFriends ? 'No friend check-ins yet' : 'Follow a few people first'} text={hasFriends ? 'When a friend checks in at a place near you, their spot shows up here. Until then, For you has the whole area.' : 'Friends show up here once you follow them in You. Until then, For you has the whole area.'} action={<Button className="mt-5" onClick={() => set('feedMode', 'foryou')}>Show For you</Button>} />
             : <Empty icon={Icon.Pin} title="Nothing matches right now" text={s.diet.length ? 'Your diet filters hide every place near you.' : 'No places to show for this area yet. Try a different area.'} action={<Button className="mt-5" onClick={() => s.diet.length ? set('diet', []) : setSheet({ type: 'area' })}>{s.diet.length ? 'Clear filters' : 'Change area'}</Button>} />}
         </div>
       </div>
     ) : (
-      <main ref={feedRef} className="feed wide:!h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
-        {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} ver={cardVer(f)} active={i === idx && !covered} /></div>)}
+      <main ref={feedRef} onPointerDown={() => tapped || setTapped(true)} className="feed wide:!h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
+        {feed.map((f, i) => <div key={f.id} data-i={i}><Card f={f} ver={cardVer(f)} audible={audible} active={i === idx && !covered} /></div>)}
       </main>)}
     </div>
     {wide && feed.length > 0 && <>

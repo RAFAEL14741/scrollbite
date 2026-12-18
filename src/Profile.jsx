@@ -44,6 +44,7 @@ export default function Profile() {
       </div>
 
       <div className="flex gap-2.5 px-5 mt-3">
+        <Button size="md" className="flex-1" icon={<Icon.Walk size={18} />} onClick={() => setSheet({ type: 'walk' })}>Walk tonight</Button>
         <Button variant="outline" size="md" className="flex-1" onClick={() => setSheet({ type: 'pick' })}>Pick for me</Button>
       </div>
 

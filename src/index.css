@@ -259,3 +259,12 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 .dot.on { scale: 2.4 1; opacity: 1; }
 .dot-step { transition: scale var(--dur-snap) var(--spring-snap), background-color var(--dur-fast); }
 .knob { transition: translate var(--dur-snap) var(--spring-snap); }
+
+/* Live map (LiveMap.jsx): pins are plain buttons, the you-dot matches the drawn map, attribution stays quiet. */
+.sb-mk { all: unset; display: block; width: 46px; height: 50px; cursor: pointer; }
+.sb-mk:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 12px; }
+.sb-you { width: 40px; height: 40px; border-radius: 999px; background: rgb(243 239 230 / .14); display: grid; place-items: center; pointer-events: none; }
+.sb-you::after { content: ''; width: 18px; height: 18px; border-radius: 999px; background: var(--color-cream); border: 3px solid var(--color-bg); }
+.maplibregl-ctrl-attrib { background: rgb(18 17 16 / .7) !important; color: #8E8A80; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #A8A397 !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); }

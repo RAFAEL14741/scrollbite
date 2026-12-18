@@ -18,12 +18,12 @@
 //  friendsWhoWent(placeId, friends)-> [{ person, placeId, daysAgo }] newest first
 //  walkMins(miles) / driveMins(miles) / mapsUrl(place, mode)
 import { RESTAURANTS, byId, FEED, FRIENDS, SUGGESTED, COMMENTS, COMMENTS_FALLBACK, CATEGORIES, HOODS, TOP, item, FRIEND_CHECKINS } from './data'
-import { MILES, HOME, homeOf, setHood, ALL_DISHES, CUISINES, DIETS, HEALTHY, dietOk, milesBetween } from './meta'
+import { MILES, HOME, homeOf, setHood, spotNow, ALL_DISHES, CUISINES, DIETS, HEALTHY, dietOk, milesBetween } from './meta'
 import { REVIEWS, ratingStats } from './reviews'
 import { HOURS, openState, nowMins } from './hours'
 
 // Catalog (sync after boot). When this moves to Supabase, boot() fills these from the server.
-export { RESTAURANTS, byId, item, TOP, CATEGORIES, HOODS, ALL_DISHES, CUISINES, DIETS, HEALTHY, MILES, HOME, homeOf, setHood, dietOk, ratingStats, milesBetween }
+export { RESTAURANTS, byId, item, TOP, CATEGORIES, HOODS, ALL_DISHES, CUISINES, DIETS, HEALTHY, MILES, HOME, homeOf, setHood, spotNow, dietOk, ratingStats, milesBetween }
 export const place = id => byId[id] || null
 export const dish = (placeId, id) => item(placeId, id) || null
 

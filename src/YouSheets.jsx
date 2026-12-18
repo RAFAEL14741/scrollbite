@@ -13,7 +13,7 @@ import { Sheet, Button, Chip, useCopy, CopyBtn } from './ui'
 const Label = ({ children, cls = 'mt-6' }) => <div className={`eyebrow mb-2 ${cls}`}>{children}</div>
 
 function Settings() {
-  const { s, set, say, reset } = useApp()
+  const { s, set, say, reset, weather } = useApp()
   const [sure, setSure] = useState(''), t = useRef()
   useEffect(() => () => clearTimeout(t.current), [])
   const arm = k => { setSure(k); clearTimeout(t.current); t.current = setTimeout(() => setSure(''), 3000) }
@@ -33,6 +33,9 @@ function Settings() {
     <p className="text-cap text-muted mt-2">Places within this distance of the area you pick.</p>
     <Label>Food you avoid</Label>
     <div className="flex flex-wrap gap-2">{DIETS.map(d => { const on = s.diet.includes(d.id); return <Chip key={d.id} on={on} onClick={() => set('diet', a => on ? a.filter(x => x !== d.id) : [...a, d.id])}>{d.label}</Chip> })}</div>
+    <Label>Bad weather</Label>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Bad weather mode">{[['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']].map(([k, l]) => <Chip key={k} on={s.wxMode === k} onClick={() => set('wxMode', k)}>{l}</Chip>)}</div>
+    <p className="text-cap text-muted mt-2">When it rains, snows or drops under 40°F, places a 5 minute walk away come first.{weather.temp != null ? ` Now: ${weather.why || `${weather.temp}°F and dry`}.` : ''}</p>
     <Label>Notifications</Label>
     <button role="switch" aria-checked={s.notif} aria-label="notifications" onClick={() => set('notif', v => !v)} className="w-full flex items-center gap-3 rounded-lg bg-bg px-4 py-3 text-left min-h-[64px]">
       <Bell size={20} className="shrink-0" /><span className="flex-1 min-w-0"><span className="block font-semibold text-ui">Friends' check-ins and new places</span><span className="block text-cap text-muted">Nothing is sent yet</span></span>

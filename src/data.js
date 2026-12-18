@@ -81,7 +81,18 @@ const EXTRA = [
     menu: [m('f1', 'Scissor cut', 30, 'Cuts', 130, 'Shaped by hand on top, clean neckline'), m('f2', 'Long top trim', 35, 'Cuts', 99, 'Keeps the length on top, tidies the sides'), m('f4', 'Beard trim', 15, 'Beard', 60, 'Shaped with scissors and lined up')] },
 ]
 
-export const RESTAURANTS = [...PLACES, ...EXTRA].map(r => ({ category: 'food', ...r }))
+// Owner's pick: the one thing each owner is proudest of, in their own words (shown at the top of their page).
+const PICKS = {
+  slice: ['s2', 'Our dad made it this way in 1994. Fresh mozzarella, basil from our mom\'s garden in summer.'],
+  griddle: ['g1', 'Two thin patties, smashed hard so the edges go lacy. Get it with extra pickles.'],
+  sushilane: ['a1', 'Ken cuts the salmon every morning. Sit at the counter if you can.'],
+  bowls: ['t1', 'I make the acai base thick, not a smoothie. Eat it here so the granola stays crunchy.'],
+  grill: ['v1', 'Grandpa Kowalski\'s rub, the same since day one. Medium rare is how we like it.'],
+  brew: ['b1', 'Brown sugar we cook ourselves, never syrup from a bottle.'],
+  rowhome: ['r1', 'One big clear ice cube, stirred, not shaken. Ask Mike to show you.'],
+  barber: ['f1', 'No clippers on top, all scissors. Book an hour, I do not rush.'],
+}
+export const RESTAURANTS = [...PLACES, ...EXTRA].map(r => ({ category: 'food', ...r, ownerPick: PICKS[r.id] ? { itemId: PICKS[r.id][0], note: PICKS[r.id][1] } : null }))
 export const PLACES_LIST = RESTAURANTS
 export const byId = Object.fromEntries(RESTAURANTS.map(r => [r.id, r]))
 export const HOODS = ['Mayfair', 'Tacony', 'Holmesburg', 'Rhawnhurst', 'Lawncrest']

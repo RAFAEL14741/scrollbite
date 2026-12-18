@@ -21,6 +21,16 @@ import { HOME, MILES } from './api'
 import { openState } from './hours'
 import { useApp } from './store'
 import { Icon, PlaceIcon } from './ui'
+import LiveMap from './LiveMap'
+
+// The real map when it can load (WebGL + the free tiles), the drawn map otherwise. ?drawnmap forces the drawn one.
+const canLive = () => { try { if (/[?&]drawnmap/.test(location.search)) return false; const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
+let liveFailed = false
+export default function ShopMap(props) {
+  const [live, setLive] = useState(() => !liveFailed && canLive())
+  if (!live) return <DrawnMap {...props} />
+  return <LiveMap {...props} user={props.user || HOME} onFail={() => { liveFailed = true; setLive(false) }} />
+}
 
 // ------------------------------------------------------------------ projection (the one place lat/lng become pixels)
 const PPM = 280                                  // world px per mile at zoom 1
@@ -100,7 +110,7 @@ function Pin({ row, on, dest, isOpen, x, y, onPin, z }) {
 }
 
 // ------------------------------------------------------------------ the map
-export default function ShopMap({ pins = [], user = HOME, routeTo = null, routeMode = 'walk', selected = null, onPin, onBackground, onOpenPlace, onGoThere, inset, recenter = 0, className = '', style }) {
+function DrawnMap({ pins = [], user = HOME, routeTo = null, routeMode = 'walk', selected = null, onPin, onBackground, onOpenPlace, onGoThere, inset, recenter = 0, className = '', style }) {
   const { now } = useApp()
   const box = useRef(null), callRef = useRef(null)
   const [size, setSize] = useState({ w: 0, h: 0 })

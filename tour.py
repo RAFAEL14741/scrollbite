@@ -23,6 +23,8 @@ SIZES = [tuple(map(int, s.split('x'))) for s in (opt.get('--sizes') or '320x568,
 ROUTES = (opt.get('--routes') or '/,/map,/saved,/you,/activity,/place/slice,/place/slice/plate,/go/slice,/checkin,/checkin/done/brew,/counter/slice,/create/brew,/nonsense,/place/doesnotexist').split(',')
 BANNED = re.compile(r"\b(order|orders|ordered|ordering|bag|cart|checkout|delivery|unlocked|streak|badge|points|confetti)\b| of 24", re.I)
 KEY = 'scrollbite-fw-v1'
+# The live map, routes and weather are online services: with no internet they fail quietly and the app falls back.
+NET = re.compile(r'Failed to load resource|openfreemap|open-meteo|routing\.openstreetmap|ERR_|net::', re.I)
 fails, errs = [], []
 def fail(m): fails.append(m); print('  FAIL', m)
 
@@ -101,7 +103,7 @@ def fit():
             files = []
             # onboarding on a fresh profile
             ctx = new_ctx(b, W, H, seeded=False); pg = ctx.new_page()
-            pg.on('console', lambda m, t=tag: m.type == 'error' and errs.append(f'{t}: {m.text}'))
+            pg.on('console', lambda m, t=tag: m.type == 'error' and not NET.search(m.text) and errs.append(f'{t}: {m.text}'))
             pg.on('pageerror', lambda e, t=tag: errs.append(f'{t}: PAGEERROR {e}'))
             pg.goto(BASE + '/'); pg.wait_for_timeout(900)
             pg.screenshot(path=f'{d}/00_onboarding.png'); files.append(f'{d}/00_onboarding.png'); check(pg, f'{tag} onboarding 1', W, H, touch)
@@ -109,7 +111,7 @@ def fit():
             pg.screenshot(path=f'{d}/01_onboarding3.png'); check(pg, f'{tag} onboarding 3', W, H, touch)
             ctx.close()
             ctx = new_ctx(b, W, H); pg = ctx.new_page()
-            pg.on('console', lambda m, t=tag: m.type == 'error' and errs.append(f'{t}: {m.text}'))
+            pg.on('console', lambda m, t=tag: m.type == 'error' and not NET.search(m.text) and errs.append(f'{t}: {m.text}'))
             pg.on('pageerror', lambda e, t=tag: errs.append(f'{t}: PAGEERROR {e}'))
             for i, r in enumerate(ROUTES):
                 pg.goto(BASE + r); pg.wait_for_timeout(1000)
@@ -157,7 +159,7 @@ def flows():
             N['n'] += 1
             if not ok: fail('flow: ' + msg)
         ctx = new_ctx(b, 390, 844, seeded=False); pg = ctx.new_page()
-        pg.on('console', lambda m: m.type == 'error' and errs.append(f'flow: {m.text}'))
+        pg.on('console', lambda m: m.type == 'error' and not NET.search(m.text) and errs.append(f'flow: {m.text}'))
         pg.on('pageerror', lambda e: errs.append(f'flow: PAGEERROR {e}'))
         os.makedirs(OUT + '/flows', exist_ok=True)
         shot = lambda n: pg.screenshot(path=f'{OUT}/flows/{n}.png')
@@ -165,7 +167,7 @@ def flows():
         for _ in range(2): pg.get_by_role('button', name=re.compile('Continue|Start watching')).click(); pg.wait_for_timeout(250)
         pg.wait_for_timeout(500); step(pg.query_selector('.reel') is not None, 'Watch after onboarding')
         # Watch -> Go there
-        pg.locator('.reel [data-active] >> text=Go there').first.click() if False else pg.get_by_role('button', name='Go there').first.click(); pg.wait_for_timeout(700)
+        pg.get_by_role('button', name='Go there').first.click(); pg.wait_for_timeout(700); step(pg.get_by_test_id('go-mini').count() == 1, 'Go there opens the mini map on Watch'); pg.get_by_role('button', name='Full directions').click(); pg.wait_for_timeout(800)
         step('/go/' in pg.url, 'Go there from Watch ' + pg.url); shot('go')
         # Check in (prototype pick) from Go there
         pg.get_by_role('button', name=re.compile('Check in when you arrive')).click() if pg.get_by_role('button', name=re.compile('Check in when you arrive')).count() else pg.get_by_role('link', name=re.compile('Check in when')).click()

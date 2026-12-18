@@ -4,7 +4,7 @@
 import { useApp } from './store'
 import { HOODS, DIETS } from './api'
 import { RADII as VALID } from './store'
-import { Sheet, Button, Chip } from './ui'
+import { Sheet, Button, Chip, Icon } from './ui'
 
 const LABEL = { 0.5: 'Half a mile', 1: 'A mile', 2: '2 miles' }
 export const RADII = VALID.map(r => [r, LABEL[r]])
@@ -22,13 +22,14 @@ function Distance() {
 }
 
 function AreaSheet({ onClose }) {
-  const { s, set, say } = useApp()
+  const { s, set, say, here, findMe, clearLocation } = useApp()
   return (
     <Sheet title="Where are you?" onClose={onClose}>
       <p className="text-ui text-soft mb-3">The feed, the map and every distance start from here.</p>
-      <div className="eyebrow mb-2">Neighborhood</div>
+      <Button full variant="gold" icon={<Icon.Locate size={18} />} onClick={async () => { if (here) { clearLocation(); say(`Showing ${s.hood}`) } else if (await findMe()) onClose() }}>{here ? 'Stop using my location' : 'Use my location'}</Button>
+      <div className="eyebrow mt-5 mb-2">Or pick a neighborhood</div>
       <div className="flex flex-wrap gap-2">
-        {HOODS.map(h => <Chip key={h} on={s.hood === h} onClick={() => { set('hood', h); say(`Showing ${h}`) }}>{h}</Chip>)}
+        {HOODS.map(h => <Chip key={h} on={!here && s.hood === h} onClick={() => { clearLocation(); set('hood', h); say(`Showing ${h}`) }}>{h}</Chip>)}
       </div>
       <Distance />
       <Button full className="mt-5" onClick={onClose}>Done</Button>

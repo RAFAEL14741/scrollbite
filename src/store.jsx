@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { feedSeed as FEED, HOODS, byId, item, dietOk, ratingStats, TOP, PEOPLE, person, MILES, setHood, checkIn as apiCheckIn, DEAL_MS, friendsWhoWent } from './api'
-import { nowMins } from './hours'
+import { feedSeed as FEED, HOODS, homeOf, RESTAURANTS, milesBetween, byId, item, dietOk, ratingStats, TOP, PEOPLE, person, MILES, setHood, checkIn as apiCheckIn, DEAL_MS, friendsWhoWent } from './api'
+import { nowMins, openState } from './hours'
+import { useWeather, locate } from './live'
 import { buzz, vt, tick, success } from './fx'
 import * as router from './router'
 
@@ -32,7 +33,7 @@ function seed() {
     savedPlaces: { bowls: true, sushilane: true, grill: true }, liked: { 1: true, 5: true, 6: true }, reactions: {}, // a liked clip lands in Saved > Clips
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
     comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [],
-    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', onboarded: false, coachSeen: false, notif: false, name: '',
+    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '',
   }
 }
 
@@ -64,7 +65,7 @@ function load() {
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       savedPlaces: keepPlaces(s.savedPlaces),
-      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: s.feedMode === 'friends' ? 'friends' : 'foryou',
+      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: ['friends', 'following'].includes(s.feedMode) ? s.feedMode : 'foryou', openOnly: !!s.openOnly, sound: s.sound !== false, wxMode: ['auto', 'on', 'off'].includes(s.wxMode) ? s.wxMode : 'auto',
       liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments),
       name: str(s.name, 30), notif: !!s.notif,
       reactions: Object.fromEntries(Object.entries(obj(s.reactions)).filter(([, e]) => REACTIONS.includes(e))),
@@ -84,7 +85,13 @@ function shuffled(list, seedN) {
 
 export function Provider({ children }) {
   const [s, setS] = useState(load)
-  setHood(s.hood)
+  // Your real spot (only for this visit, never saved): set by "Use my location". Otherwise the neighborhood spot.
+  const [here, setHere] = useState(null)
+  setHood(s.hood, here)
+  const spot = here || homeOf(s.hood)
+  // Bad weather (rain, snow, under 40F) puts the places a short walk away first. Settings can force it on or off.
+  const weather = useWeather(spot)
+  const cozy = s.wxMode === 'on' || (s.wxMode === 'auto' && weather.bad)
   const [toast, setToast] = useState(null)
   const [sheet, setSheetRaw] = useState(null)
   // Route lives in the URL (router.js). tab = the tab under any pushed page.
@@ -121,6 +128,8 @@ export function Provider({ children }) {
 
   // ---- places, ratings, check-ins ----
   const ratingOf = id => ratingStats(id, s.reviews[id])
+  // Hidden gem: loved by the people who checked in (4.7+) but still few of them (under 120 ratings).
+  const isGem = id => { const r = ratingOf(id); return r.n > 0 && r.n < 120 && r.avg >= 4.7 }
   const rating = id => ratingOf(id).avg
   const visited = id => s.checkins.some(c => c.placeId === id)
   const lastVisit = id => s.checkins.find(c => c.placeId === id)?.at || null
@@ -153,10 +162,13 @@ export function Provider({ children }) {
   const base = feedAll.filter((f, i, all) => dishesFor(f).length > 0 && all.findIndex(g => g.placeId === f.placeId) === i).sort((a, b) => (b.by === '@you') - (a.by === '@you') || MILES[a.placeId] - MILES[b.placeId])
   const friendPlaces = new Set(Object.keys(byId).filter(id => friendsWhoWent(id, s.friends).length))
   // "How far" holds here too, same as the Map. Your own clips always show to you.
-  const pool = s.feedMode === 'friends' ? base.filter(f => friendPlaces.has(f.placeId)) : base
+  // Following = the places you saved (TikTok's Following, for shops).
+  const pool0 = s.feedMode === 'friends' ? base.filter(f => friendPlaces.has(f.placeId)) : s.feedMode === 'following' ? base.filter(f => s.savedPlaces[f.placeId]) : base
+  const pool = s.openOnly ? pool0.filter(f => f.by === '@you' || openState(f.placeId, now).open) : pool0
   const inRange = pool.filter(f => f.by === '@you' || MILES[f.placeId] <= s.radius)
   // Refresh never puts a farther ring (each half mile) above a nearer one: near first is the promise of the app.
-  const ring = f => (f.by === '@you' ? -1 : Math.ceil(MILES[f.placeId] / 0.5))
+  // In bad weather the first ring is a 5 minute walk (a quarter mile), so the closest spots lead.
+  const ring = f => (f.by === '@you' ? -1 : cozy && MILES[f.placeId] <= 0.25 ? 0 : Math.ceil(MILES[f.placeId] / 0.5))
   const feed = shuffled(inRange, seedN).sort((a, b) => ring(a) - ring(b))
   // The next distance that would show something, or null (used by the empty feed).
   const widerTo = inRange.length ? null : RADII.find(r => r > s.radius && pool.some(f => MILES[f.placeId] <= r)) || null
@@ -215,6 +227,17 @@ export function Provider({ children }) {
   const heroFor = id => heroDish.current[id] || TOP[id]
   const reset = () => { s.posts.forEach(p => { if (p.video) URL.revokeObjectURL(p.video); if (p.image) URL.revokeObjectURL(p.image) }); setS(seed()); setSheet(null); setSeed(0); router.replace('/'); setRoute({ path: '/', tab: 'watch' }) }
 
+  // ---- your real location ----
+  // The sample places are all in NE Philly: from farther than 3 miles, keep the neighborhood spot and say so.
+  const findMe = async () => {
+    try {
+      const p = await locate()
+      const near = Math.min(...RESTAURANTS.map(r => milesBetween(p, r)))
+      if (near > 3) { say('You are outside the sample area, so distances still start from ' + s.hood); return false }
+      setHere(p); say('Distances now start from where you are'); return true
+    } catch (e) { say(e.message); return false }
+  }
+
   // ---- activity / friends ----
   const markRead = ids => set('read', o => { const n = { ...o }; ids.forEach(i => { n[i] = true }); return n })
   const addFriend = id => set('friends', o => ({ ...o, [id]: true }))
@@ -248,6 +271,7 @@ export function Provider({ children }) {
     route: { ...R, path: route.path, tab }, tab, path: route.path, go, nav, back, openPlace, heroFor, setPlate, plateWith,
     feed, feedAll, widerTo, refresh, seed: seedN, dishesFor, removePost,
     rating, ratingOf, visited, lastVisit, activeDeal, checkIn, wants, toggleWant,
+    here, spot, weather, cozy, isGem, findMe, clearLocation: () => setHere(null),
     markRead, addFriend, react, sendTo, newPoll, votePoll, patchPoll, reset,
   }
   const latest = useRef(value); latest.current = value

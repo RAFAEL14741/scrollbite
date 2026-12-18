@@ -1,17 +1,22 @@
 // GoThere.jsx — /go/:placeId (owner: map builder), the C-GoThere screen.
 // Header (name + street), the route drawn along the streets from you to the place (draws in once), the route card:
 // "8 min walk · 0.4 mi", open status + address, Walk / Drive switch, first-visit reminder, Open in Maps, Check in when you arrive.
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useApp } from './store'
 import { hoursText } from './hours'
-import { MILES, homeOf, walkMins, driveMins, mapsUrl } from './api'
+import { MILES, walkMins, driveMins, mapsUrl } from './api'
 import ShopMap from './ShopMap'
 import { Icon, Button, Segmented, OpenStatus, DealLine, PlaceName } from './ui'
 
 export default function GoThere({ place: p }) {
-  const { s, back, nav, visited, openPlace } = useApp()
+  const { back, nav, visited, openPlace, spot } = useApp()
   const [mode, setMode] = useState('walk')
-  const mi = MILES[p.id], w = walkMins(mi), d = driveMins(mi), been = visited(p.id)
+  const [live, setLive] = useState({})
+  const mi = live[mode]?.miles ?? MILES[p.id], been = visited(p.id)
+  // Minutes from the real street route once it arrives (OpenStreetMap routing), estimates until then.
+  const w = live.walk?.mins ?? walkMins(MILES[p.id]), d = live.drive?.mins ?? driveMins(MILES[p.id])
+  const onRoute = useMemo(() => legs => { if (legs[0]?.live) setLive(o => ({ ...o, [modeRef.current]: legs[0] })) }, [])
+  const modeRef = useRef(mode); modeRef.current = mode
   const pins = useMemo(() => [{ place: p, visited: been }], [p, been])
   const inset = useMemo(() => ({ bottom: 22 }), [])
   return (
@@ -23,7 +28,7 @@ export default function GoThere({ place: p }) {
           <span className="text-[14px] font-medium text-muted whitespace-nowrap shrink-[3] min-w-0 truncate max-[359px]:hidden">· {p.street}</span>
         </div>
       </div>
-      <ShopMap user={homeOf(s.hood)} pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="flex-1 min-h-[210px] wide:col-start-2 wide:row-start-1 wide:row-span-2 wide:min-h-0" />
+      <ShopMap user={spot} pins={pins} routeTo={p.id} routeMode={mode} inset={inset} onRoute={onRoute} className="flex-1 min-h-[210px] wide:col-start-2 wide:row-start-1 wide:row-span-2 wide:min-h-0" />
       <div className="shrink-0 rounded-t-xl bg-surface px-5 pb-[max(20px,env(safe-area-inset-bottom))] -mt-5 relative z-10 sheet-up wide:col-start-1 wide:row-start-2 wide:mt-0 wide:rounded-none wide:bg-bg wide:border-r wide:border-hair wide:overflow-y-auto wide:px-7 wide:pt-2 wide:animate-none">
         <div aria-hidden className="mx-auto mt-2 w-9 h-1 rounded-full bg-line wide:hidden" />
         <div className="mt-4 flex items-baseline gap-2.5">

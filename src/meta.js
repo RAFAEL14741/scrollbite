@@ -48,10 +48,12 @@ export function milesBetween(a, b) {
 export const MILES = {}
 let at = null
 // Called by the store on every render: refills MILES in place when the neighborhood changes (a no-op otherwise).
-export function setHood(hood) {
-  const h = homeOf(hood); if (h === at) return
+export function setHood(hood, here = null) {
+  const h = here || homeOf(hood); if (h === at) return
   at = h; RESTAURANTS.forEach(r => { MILES[r.id] = Math.max(0.1, Math.round(milesBetween(h, r) * 10) / 10) })
 }
+/** The spot every distance counts from right now (your real location if you shared it, else the neighborhood). */
+export const spotNow = () => at || HOME
 setHood('Mayfair')
 
 export const CUISINES = [

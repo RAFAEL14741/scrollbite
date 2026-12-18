@@ -3,7 +3,7 @@
 // "Near you" sheet that drags between peek / half / full. Search and the chips really filter the pins AND the list.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from './store'
-import { nearby, MILES, homeOf } from './api'
+import { nearby, MILES } from './api'
 import { placePhoto } from './photos'
 import ShopMap from './ShopMap'
 import { PlaceList } from './Discover'
@@ -24,7 +24,8 @@ function Empty({ filtered, onClear, onWider, radius }) {
 }
 
 export default function MapScreen() {
-  const { s, setSheet, openPlace, nav, now } = useApp()
+  const { s, setSheet, openPlace, nav, now, spot, here, findMe } = useApp()
+  const locateMe = async () => { setSel(null); if (!here) await findMe(); setRecenter(n => n + 1) }
   const [q, setQ] = useState(''), [filter, setFilter] = useState([]), [snap, setSnap] = useState(() => (typeof window !== 'undefined' && layoutNow() === 'land' ? 'low' : 'peek')), [sel, setSel] = useState(null), [recenter, setRecenter] = useState(0)
   const box = useRef(null), sheet = useRef(null), cards = useRef(null), drag = useRef(null), swallow = useRef(false)
   const [H, setH] = useState(() => (typeof window === 'undefined' ? 700 : window.innerHeight - 106))
@@ -94,6 +95,7 @@ export default function MapScreen() {
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="w-11 h-11 grid place-items-center text-soft shrink-0"><Icon.Close size={18} /></button>}
           </label>
           <div className="mt-3 flex gap-1.5 flex-wrap" role="group" aria-label="Filters">
+            <Chip onClick={() => setSheet({ type: 'walk' })} icon={<Icon.Walk size={16} />} className="!px-2.5 !gap-1.5 !border-gold !text-gold">Walk tonight</Chip>
             {chips.map(([id, label]) => <Chip key={id} on={filter.includes(id)} className="!px-2.5 !gap-1.5" onClick={() => flip(id)}>{label}</Chip>)}
           </div>
           <h2 className="mt-4 h-11 flex items-center text-t4 font-bold" style={{ fontStretch: '112%' }}>{title}</h2>
@@ -103,15 +105,15 @@ export default function MapScreen() {
         </div>
       </section>
       <div className="relative flex-1 min-w-0">
-        <ShopMap user={homeOf(s.hood)} pins={rows} selected={selId} recenter={recenter} inset={{ top: 24, bottom: 24 }} className="!absolute inset-0"
+        <ShopMap user={spot} pins={rows} selected={selId} recenter={recenter} inset={{ top: 24, bottom: 24 }} className="!absolute inset-0"
           onPin={id => setSel(x => (x === id ? null : id))} onBackground={() => setSel(null)}
           onOpenPlace={id => openPlace(id)} onGoThere={id => nav(`/go/${id}`)} />
-        <button type="button" aria-label="Show my location" onClick={() => { setSel(null); setRecenter(n => n + 1) }} className="absolute right-4 top-4 z-30 w-11 h-11 rounded-md bg-bg border border-line grid place-items-center hover:bg-surface"><Icon.Locate size={22} /></button>
+        <button type="button" aria-label="Show my location" onClick={locateMe} className="absolute right-4 top-4 z-30 w-11 h-11 rounded-md bg-bg border border-line grid place-items-center hover:bg-surface"><Icon.Locate size={22} /></button>
       </div>
     </div>)
   return (
     <div ref={box} className="relative overflow-hidden bg-bg" style={{ height: 'calc(100dvh - var(--navfull))' }} data-testid="map-screen">
-      <ShopMap user={homeOf(s.hood)} pins={rows} selected={selId} recenter={recenter} inset={{ top: FREE_TOP, bottom: mapBottom }} className="!absolute inset-0"
+      <ShopMap user={spot} pins={rows} selected={selId} recenter={recenter} inset={{ top: FREE_TOP, bottom: mapBottom }} className="!absolute inset-0"
         onPin={id => setSel(x => (x === id ? null : id))} onBackground={() => setSel(null)}
         onOpenPlace={id => openPlace(id)} onGoThere={id => nav(`/go/${id}`)} />
 
@@ -120,7 +122,7 @@ export default function MapScreen() {
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 min-w-0 flex items-center gap-1.5 px-2 text-ui font-bold">
             <Icon.Pin size={20} /><span className="truncate">{s.hood} · {radiusText(radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Show my location" onClick={() => { setSel(null); setRecenter(n => n + 1) }} className="w-11 h-11 grid place-items-center shrink-0"><Icon.Locate size={22} /></button>
+          <button type="button" aria-label="Show my location" onClick={locateMe} className="w-11 h-11 grid place-items-center shrink-0"><Icon.Locate size={22} /></button>
         </div>
         <label className="absolute left-5 right-5 top-[62px] h-12 rounded-md bg-raised border border-line flex items-center gap-2.5 pl-3.5 pr-1 focus-within:border-soft">
           <Icon.Search size={20} className="text-soft shrink-0" />
@@ -130,6 +132,7 @@ export default function MapScreen() {
       </div>
 
       <div className="absolute left-0 right-0 z-20 flex gap-2 px-5 overflow-x-auto hide-scroll pointer-events-none" style={{ top: HEADER + 12 }} role="group" aria-label="Filters">
+        <Chip onClick={() => setSheet({ type: 'walk' })} icon={<Icon.Walk size={16} />} className="pointer-events-auto !border-gold !text-gold">Walk tonight</Chip>
         {chips.map(([id, label]) => <Chip key={id} on={filter.includes(id)} onClick={() => flip(id)} className="pointer-events-auto">{label}</Chip>)}
       </div>
 

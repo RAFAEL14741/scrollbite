@@ -3,7 +3,7 @@
 // friends, hours + address, sticky bar (save + check in). The owner accent only colours name, tag, sign-off,
 // shop front, deal frame and the window frame. Buttons stay gold. No ordering anywhere.
 import { useState, useRef } from 'react'
-import { Check, Plus, ThumbsUp, PenLine, Leaf, Layers, Vote } from 'lucide-react'
+import { Check, Plus, ThumbsUp, PenLine, Leaf, Layers, Vote, Gem } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP, MILES, dietOk, reviewsSync, friendsWhoWent, daysAgoText } from './api'
@@ -16,7 +16,7 @@ import { Roll, useOnChange, drop } from './motion'
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 
 export default function Restaurant({ r }) {
-  const { s, back, setPlate, setSheet, toggle: flip, say, heroFor, visited, lastVisit, activeDeal, nav } = useApp()
+  const { s, back, setPlate, setSheet, toggle: flip, say, heroFor, visited, lastVisit, activeDeal, nav, isGem } = useApp()
   const service = r.category === 'salons'
   const cats = [...new Set(r.menu.map(m => m.cat))]
   const lead = r.menu.find(m => m.id === heroFor(r.id)) || r.menu[0]
@@ -55,7 +55,7 @@ export default function Restaurant({ r }) {
         </div>
         <div className="absolute inset-x-[22px] bottom-4 flex items-end justify-between gap-2">
           {r.familyRun ? <span className="h-7 px-3 rounded-sm border-2 border-cream text-[13px] font-extrabold tracking-[.06em] text-cream grid place-items-center -rotate-3" style={{ background: r.accent, fontStretch: '112%' }}>FAMILY-RUN</span> : <span />}
-          {been && <StatusTag visited />}
+          <span className="flex gap-2">{isGem(r.id) && <span className="h-7 px-2.5 rounded-xs bg-bg border border-gold text-gold text-mini font-extrabold tracking-[.04em] inline-flex items-center gap-1" data-testid="gem"><Gem size={12} />HIDDEN GEM</span>}{been && <StatusTag visited />}</span>
         </div>
       </div>
 
@@ -64,6 +64,18 @@ export default function Restaurant({ r }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-[14px] leading-5 font-semibold"><span>{r.cuisine} · {MILES[r.id]} mi · {r.hood}</span><OpenStatus placeId={r.id} /></div>
         {been && last && <div className="mt-1 text-cap text-muted">You were here {stamp(last).split(',')[0]}</div>}
       </div>
+
+      {/* Owner's pick: the one dish the owner is proudest of, in their words */}
+      {r.ownerPick && (() => { const op = r.menu.find(m => m.id === r.ownerPick.itemId); return op && (
+        <button type="button" onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: op.id })} className="mx-4 mt-4 w-[calc(100%-2rem)] flex gap-3.5 items-center rounded-lg p-2.5 pr-3.5 text-left border-[1.5px]" style={{ borderColor: r.accent, background: 'rgb(255 255 255 / .03)' }} data-testid="owner-pick">
+          <span className="w-[76px] h-[76px] rounded-md overflow-hidden shrink-0"><DishArt mini iid={op.id} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="eyebrow !tracking-[.12em]" style={{ color: r.accentText }}>Owner's pick</span>
+            <span className="block mt-0.5 text-[16px] font-bold leading-5">{op.name} <span className="text-soft font-semibold">${op.price}</span></span>
+            <span className="block mt-1 text-cap text-soft leading-[17px]">"{r.ownerPick.note}"</span>
+            <Signoff place={r} prefix="– " size={18} className="mt-0.5" />
+          </span>
+        </button>) })()}
 
       {/* Our story: the drawn shop front stands in for the owner photo */}
       <div className="mx-4 mt-[18px] flex gap-5 items-start">
