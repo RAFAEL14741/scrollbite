@@ -1,7 +1,7 @@
 // Feed.jsx — the Watch tab (owner: feed builder). Moved out of App.jsx; first port of C-Feed.
 // Full-screen clips framed as a shop window; one place per slot, nearest first. Pull to refresh.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { VolumeX, Volume2, Gem, CloudRain, MessageCircle } from 'lucide-react'
+import { VolumeX, Volume2, Gem, CloudRain, MessageCircle, MapPin, Plus, Check } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp, useAct } from './store'
 import { byId, MILES, friendsWhoWent, daysAgoText } from './api'
@@ -14,8 +14,9 @@ import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
 import WatchPanel from './WatchPanel'
 import { radiusText } from './MapSheets'
+import { Icon, Button, IconButton, OpenStatus, DealLine, FriendLine, Empty, Avatar } from './ui'
+import { person, commentsSync } from './api'
 let KEEP = { key: null, i: 0 } // where you were in the feed, kept while Watch is closed
-import { Icon, Button, IconButton, OpenStatus, DealLine, FriendLine, Empty } from './ui'
 
 // Short phones (iPhone SE, 320x640): the like / share buttons move into the button row so nothing covers the text.
 const compactQ = typeof matchMedia === 'function' ? matchMedia('(max-height: 719px)') : null
@@ -23,6 +24,29 @@ function useCompact() {
   const [c, setC] = useState(!!compactQ?.matches)
   useEffect(() => { if (!compactQ) return; const h = () => setC(compactQ.matches); compactQ.addEventListener('change', h); return () => compactQ.removeEventListener('change', h) }, [])
   return c
+}
+
+// TikTok-style numbers under the rail icons: 248, 1.2K.
+const num = n => (n >= 10000 ? Math.round(n / 1000) + 'K' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n))
+const hashN = (k, lo, hi) => { let h = 7; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return lo + (h % (hi - lo)) }
+
+// Photo mode (TikTok): swipe sideways through the photos, they also move on by themselves every 3.5s while on screen.
+function Photos({ ids, active }) {
+  const box = useRef(null), [i, setI] = useState(0), touched = useRef(false)
+  useEffect(() => {
+    if (!active || reduced()) return
+    const t = setInterval(() => { if (touched.current) return; const el = box.current; if (!el) return; const n = (Math.round(el.scrollLeft / el.clientWidth) + 1) % ids.length; el.scrollTo({ left: n * el.clientWidth, behavior: n ? 'smooth' : 'auto' }) }, 3500)
+    return () => clearInterval(t)
+  }, [active, ids.length])
+  return (
+    <div className="absolute inset-0" data-carousel>
+      <div ref={box} onScroll={e => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} onPointerDown={() => { touched.current = true }}
+        className="absolute inset-0 flex overflow-x-auto hide-scroll snap-x snap-mandatory overscroll-x-contain" style={{ touchAction: 'pan-x pan-y' }}>
+        {ids.map((id, k) => <div key={id} className="relative shrink-0 w-full h-full snap-center"><DishArt iid={id} active={active && k === i} /></div>)}
+      </div>
+      <div className="absolute left-0 right-0 bottom-[6px] z-10 flex justify-center gap-1.5 pointer-events-none" aria-hidden>{ids.map((id, k) => <span key={id} className={`h-1.5 rounded-full transition-all ${k === i ? 'w-4 bg-ink' : 'w-1.5 bg-[rgb(243_239_230/.45)]'}`} />)}</div>
+      <span className="absolute top-[58px] right-3 z-10 h-6 px-2 rounded-full bg-[rgb(18_17_16/.55)] text-mini font-bold tabular">{i + 1}/{ids.length}</span>
+    </div>)
 }
 
 // Feed cards do not subscribe to the app context: they re-render only when their own props change
@@ -47,12 +71,12 @@ function CardBody({ f, active, audible }) {
   useOnChange(liked, (p, v) => pop(heartIc.current, v ? 1.25 : 0.85))
   useOnChange(saved, (p, v) => { if (v) drop(saveIc.current) })
   const like = () => { if (!liked) buzz(8); toggle('liked', f.id) }
-  const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY] }
+  const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY, !!e.target.closest('[data-carousel]')] }
   const onUp = e => {
     const d = down.current; down.current = null; if (!d) return
     const dx = e.clientX - d[0], dy = e.clientY - d[1]
     // Swipe left = open the shop (TikTok's swipe to the profile).
-    if (dx < -70 && Math.abs(dy) < 60) { buzz(6); openPlace(r.id, { dish: it.id, from: media.current }); return }
+    if (!d[2] && dx < -70 && Math.abs(dy) < 60) { buzz(6); openPlace(r.id, { dish: it.id, from: media.current }); return }
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return
     // Double tap = like (timed by hand: dblclick is unreliable on iOS Safari).
     const t = performance.now(), prev = lastTap.current
@@ -66,14 +90,19 @@ function CardBody({ f, active, audible }) {
   const last = been ? lastVisit(r.id) : null
   const lastDays = last ? Math.max(0, Math.round((Date.now() - last) / 864e5)) : 0
   // TikTok layout: the clip fills the screen, actions stack on the right, small text bottom left.
-  const rail = 'w-12 h-12 grid place-items-center text-ink [filter:drop-shadow(0_1px_3px_rgb(0_0_0/.6))]'
+  const rail = 'w-12 min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-ink [filter:drop-shadow(0_1px_3px_rgb(0_0_0/.6))]'
+  const cnt = 'text-[12px] leading-[14px] font-bold tabular'
+  const poster = f.who ? person(f.who) : null
+  const nComments = (s.comments[f.id] || []).length + commentsSync(f.itemId).length
   const reason = !been && fr ? <FriendLine who={fr.person} text={`checked in here · ${daysAgoText(fr.daysAgo)}`} />
     : !been ? <DealLine place={r} className="!text-[14px]" />
     : <div className="text-cap text-soft">You checked in {lastDays < 1 ? 'today' : lastDays === 1 ? 'yesterday' : `${lastDays} days ago`}</div>
   return (
     <section className="reel" data-active={active || undefined} style={{ touchAction: 'pan-y' }} onPointerDown={down2} onPointerUp={e => { lp.onPointerUp(e); onUp(e) }} onPointerMove={lp.onPointerMove} onPointerCancel={e => { lp.onPointerCancel(e); down.current = null }} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}>
       <div ref={media} data-media className="absolute inset-0 land:right-1/2 overflow-hidden bg-media">
-        {f.image
+        {f.photos
+          ? <Photos ids={f.photos} active={active} />
+          : f.image
           ? <img src={f.image} alt={`Photo of ${it.name}`} className="absolute inset-0 w-full h-full object-cover" />
           : vsrc
           ? <video ref={vref} src={vsrc} poster={clip?.poster || PHOTO[it.id]} className="absolute inset-0 w-full h-full object-cover" loop muted playsInline preload={active ? 'auto' : 'metadata'} />
@@ -82,26 +111,33 @@ function CardBody({ f, active, audible }) {
         <div className="absolute inset-x-0 bottom-0 land:hidden" style={{ height: compact ? 230 : 260, background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.35) 35%, rgba(0,0,0,.72) 100%)' }} />
       </div>
 
-      {/* right rail */}
-      <div className="absolute right-2 bottom-4 z-10 flex flex-col items-center gap-2 land:right-[calc(50%+8px)]">
-        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="relative w-12 h-12 mb-2 rounded-full border-2 border-ink p-0">
-          <img src={placePhoto(r.id, true)} alt="" className="w-full h-full rounded-full object-cover" />
-        </button>
-        <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={like} className={rail}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} size={32} /></span></button>
-        <button type="button" aria-label="Comments" onClick={() => setSheet({ type: 'comments', f })} className={rail}><MessageCircle size={30} strokeWidth={2} className="[transform:scaleX(-1)]" /></button>
-        <button type="button" aria-label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} aria-pressed={saved} onClick={save} className={rail}><span ref={saveIc} className={saved ? 'text-gold' : ''}><Icon.Save on={saved} size={30} /></span></button>
-        <button type="button" aria-label="Share" onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })} className={rail}><Icon.Share size={30} /></button>
-        {vsrc && !f.image && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={setMuted} className={rail}>{muted ? <VolumeX size={28} /> : <Volume2 size={28} />}</button>}
+      {/* right rail, TikTok order: who posted (+ follow the shop), like, comments, save, share */}
+      <div className="absolute right-1.5 bottom-3 z-10 flex flex-col items-center gap-1 land:right-[calc(50%+8px)]">
+        <div className="relative mb-5">
+          <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} aria-label={`Open ${r.name}`} className="block w-12 h-12 rounded-full border-2 border-ink overflow-hidden">
+            {poster ? <Avatar name={poster.name} color={poster.color} size={44} /> : <img src={placePhoto(r.id, true)} alt="" className="w-full h-full object-cover" />}
+          </button>
+          <button type="button" onClick={save} aria-label={saved ? `Unfollow ${r.name}` : `Follow ${r.name}`} aria-pressed={saved} className="absolute left-1/2 -translate-x-1/2 -bottom-[30px] w-11 h-11 grid place-items-start justify-items-center pt-1.5">
+            <span className={`w-6 h-6 rounded-full grid place-items-center ${saved ? 'bg-ink text-bg' : 'bg-gold text-on-gold'}`}>{saved ? <Check size={14} strokeWidth={3} /> : <Plus size={15} strokeWidth={3} />}</span>
+          </button>
+        </div>
+        <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={like} className={rail}><span ref={heartIc} className={liked ? 'text-gold' : ''}><Icon.Heart on={liked} size={30} /></span><span className={cnt}>{num(f.likes + (liked ? 1 : 0))}</span></button>
+        <button type="button" aria-label="Comments" onClick={() => setSheet({ type: 'comments', f })} className={rail}><MessageCircle size={28} strokeWidth={2} fill="currentColor" className="[transform:scaleX(-1)]" /><span className={cnt}>{num(nComments)}</span></button>
+        <button type="button" aria-label={saved ? `Unsave ${r.name}` : `Save ${r.name}`} aria-pressed={saved} onClick={save} className={rail}><span ref={saveIc} className={saved ? 'text-gold' : ''}><Icon.Save on size={28} /></span><span className={cnt}>{num(hashN('s' + f.id, 12, 90) + (saved ? 1 : 0))}</span></button>
+        <button type="button" aria-label="Share" onClick={() => setSheet({ type: 'share', text: `Send ${r.name} to a friend`, placeId: r.id, itemId: it.id })} className={rail}><Icon.Share size={28} /><span className={cnt}>{num(hashN('h' + f.id, 4, 40))}</span></button>
+        {vsrc && !f.image && !f.photos && hasAudio && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={setMuted} className={rail}>{muted ? <VolumeX size={26} /> : <Volume2 size={26} />}</button>}
       </div>
 
-      {/* bottom left text */}
-      <div data-over className="absolute left-4 right-[76px] bottom-4 z-10 flex flex-col items-start min-w-0 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:justify-center [text-shadow:0_1px_3px_rgb(0_0_0/.6)]">
-        {isGem(r.id) && <span className="mb-1 h-6 px-2 rounded-full bg-[rgb(18_17_16/.6)] border border-gold text-gold text-mini font-bold inline-flex items-center gap-1 [text-shadow:none]" data-testid="gem"><Gem size={12} />Hidden gem</span>}
-        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="text-left min-h-11 flex items-center max-w-full"><h2 className="display m-0 text-[20px] leading-6 text-ink truncate" style={{ fontStretch: '112%' }}>{r.name}</h2></button>
-        <div className="-mt-1 flex items-center gap-2 flex-wrap text-[14px] font-semibold text-ink"><span>{r.cuisine} · {MILES[r.id]} mi</span><OpenStatus placeId={r.id} className="text-[14px] [&_*]:!text-ink !text-ink" /></div>
-        {f.caption && <div className="mt-1 text-[14px] text-ink line-clamp-2">{f.caption}</div>}
-        <div className="mt-2">{reason}</div>
-        <button onClick={() => setSheet({ type: 'go', placeId: r.id })} className="mt-3 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={16} />Go there</button>
+      {/* bottom left text, TikTok: @who, caption, then the place tag */}
+      <div data-over className="absolute left-3 right-[72px] bottom-4 z-10 flex flex-col items-start min-w-0 land:left-[calc(50%+22px)] land:right-5 land:top-[58px] land:justify-center [text-shadow:0_1px_3px_rgb(0_0_0/.6)]">
+        {isGem(r.id) && <span className="mb-1.5 h-6 px-2 rounded-full bg-[rgb(18_17_16/.6)] border border-gold text-gold text-mini font-bold inline-flex items-center gap-1 [text-shadow:none]" data-testid="gem"><Gem size={12} />Hidden gem</span>}
+        <div className="text-[15px] font-bold text-ink">{f.by === '@you' ? 'You' : f.by}{f.photos && <span className="ml-2 text-mini font-semibold text-soft">Photos</span>}</div>
+        {f.caption && <p className="mt-0.5 text-[14px] leading-[19px] text-ink line-clamp-2">{f.caption}</p>}
+        <button onClick={() => openPlace(r.id, { dish: it.id, from: media.current })} className="mt-2 max-w-full min-h-11 -my-1 flex items-center" aria-label={`${r.name}, ${r.cuisine}, ${MILES[r.id]} miles`}>
+          <span className="h-8 pl-2 pr-3 rounded-md bg-[rgb(18_17_16/.55)] backdrop-blur-sm inline-flex items-center gap-1.5 text-[13px] font-bold text-ink min-w-0 [text-shadow:none]"><MapPin size={14} className="text-gold shrink-0" /><span className="truncate" data-place-name>{r.name}</span><span className="text-soft font-semibold shrink-0">· {MILES[r.id]} mi</span><OpenStatus placeId={r.id} short className="!text-[12px] shrink-0" /></span>
+        </button>
+        <div className="mt-1.5 text-[13px]">{reason}</div>
+        <button onClick={() => setSheet({ type: 'go', placeId: r.id })} className="mt-2.5 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={15} />Go there</button>
       </div>
     </section>)
 }
@@ -112,7 +148,7 @@ export default function Feed() {
   const [tapped, setTapped] = useState(false)
   const audible = s.sound && tapped
   const covered = route.depth > 0
-  const cardVer = f => [!!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood, s.openOnly, cozy].join('|')
+  const cardVer = f => [(s.comments[f.id] || []).length, !!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood, s.openOnly, cozy].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null)
   const key = feed.map(f => f.id).join(',')

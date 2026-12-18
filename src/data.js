@@ -14,7 +14,6 @@ export const CATEGORIES = [
   { id: 'food', label: 'Food' },
   { id: 'cafes', label: 'Cafes' },
   { id: 'bars', label: 'Bars' },
-  { id: 'salons', label: 'Salons' },
 ]
 
 const m = (id, name, price, cat, picks, desc) => ({ id, name, price, cat, picks, desc })
@@ -71,14 +70,7 @@ const EXTRA = [
     story: 'Mike and Jen turned the first floor of their rowhome into a bar. Twelve seats, good drinks, no TVs.',
     signoff: 'Mike & Jen', welcome: 'Pull up a stool, from Mike & Jen',
     firstVisit: { text: 'Free soft pretzels with your first drink', itemId: 'r5' }, qr: 'SB-ROWHOME-6D1V',
-    menu: [m('r1', 'Old fashioned', 12, 'Cocktails', 77, 'Bourbon, demerara, bitters, dried orange'), m('r2', 'Grapefruit paloma', 11, 'Cocktails', 64, 'Tequila, grapefruit, lime, rosemary'), m('r3', 'Blood orange margarita', 11, 'Cocktails', 52, 'Tequila, blood orange, salted rim'), m('r4', 'Buffalo wings (10)', 12, 'Bites', 90, 'Hot sauce, ranch, celery'), m('r5', 'Soft pretzels (2)', 8, 'Bites', 39, 'Coarse salt, house mustard')] },
-  { id: 'barber', name: 'Steady Hand Barbers', hood: 'Mayfair', cuisine: 'Barber', icon: 'scissors', category: 'salons', tags: ['scissor cuts', 'walk-ins'],
-    familyRun: true, locations: 1, street: 'Unruh Ave', lat: 40.0290, lng: -75.0465,
-    accent: '#8C2F39', accentText: '#EBA0A8',
-    story: 'Luis has cut hair in Mayfair for 22 years. Walk-ins welcome, scissors over clippers.',
-    signoff: 'Luis', welcome: 'Have a seat, from Luis',
-    firstVisit: { text: 'Free beard trim with any cut', itemId: 'f4' }, qr: 'SB-BARBER-4K9S',
-    menu: [m('f1', 'Scissor cut', 30, 'Cuts', 130, 'Shaped by hand on top, clean neckline'), m('f2', 'Long top trim', 35, 'Cuts', 99, 'Keeps the length on top, tidies the sides'), m('f4', 'Beard trim', 15, 'Beard', 60, 'Shaped with scissors and lined up')] },
+    menu: [m('r1', 'Old fashioned', 12, 'Cocktails', 77, 'Bourbon, demerara, bitters, dried orange'), m('r2', 'Grapefruit paloma', 11, 'Cocktails', 64, 'Tequila, grapefruit, lime, rosemary'), m('r3', 'Blood orange margarita', 11, 'Cocktails', 52, 'Tequila, blood orange, salted rim'), m('r4', 'Buffalo wings (10)', 12, 'Bites', 90, 'Hot sauce, ranch, celery'), m('r5', 'Soft pretzels (2)', 8, 'Bites', 39, 'Coarse salt, house mustard')] }
 ]
 
 // Owner's pick: the one thing each owner is proudest of, in their own words (shown at the top of their page).
@@ -90,7 +82,6 @@ const PICKS = {
   grill: ['v1', 'Grandpa Kowalski\'s rub, the same since day one. Medium rare is how we like it.'],
   brew: ['b1', 'Brown sugar we cook ourselves, never syrup from a bottle.'],
   rowhome: ['r1', 'One big clear ice cube, stirred, not shaken. Ask Mike to show you.'],
-  barber: ['f1', 'No clippers on top, all scissors. Book an hour, I do not rush.'],
 }
 export const RESTAURANTS = [...PLACES, ...EXTRA].map(r => ({ category: 'food', ...r, ownerPick: PICKS[r.id] ? { itemId: PICKS[r.id][0], note: PICKS[r.id][1] } : null }))
 export const PLACES_LIST = RESTAURANTS
@@ -101,15 +92,23 @@ export const item = (placeId, itemId) => byId[placeId]?.menu.find(i => i.id === 
 export const TOP = Object.fromEntries(RESTAURANTS.map(r => [r.id, [...r.menu].sort((a, b) => b.picks - a.picks)[0].id]))
 
 // Feed = one clip per place (one place, one slot). `likes` = hearts. `video` null = photo for now.
+// Feed = clips (video) and photo posts (TikTok photo mode: swipe through photos). `likes` = hearts, `video` null =
+// the dish photo or the clip file in src/videos. `photos` = itemIds shown one by one; `who` = a sample person.
 export const FEED = [
-  { id: 1, placeId: 'slice', itemId: 's1', by: '@phillyeats', likes: 248, video: null },
-  { id: 2, placeId: 'griddle', itemId: 'g1', by: '@mukbangmaria', likes: 191, video: null },
-  { id: 3, placeId: 'sushilane', itemId: 'a1', by: '@sushisundays', likes: 87, video: null },
-  { id: 4, placeId: 'bowls', itemId: 't1', by: '@bowlsofphl', likes: 133, video: null },
-  { id: 5, placeId: 'grill', itemId: 'v1', by: '@phillyeats', likes: 176, video: null },
-  { id: 6, placeId: 'brew', itemId: 'b1', by: '@caffeinated.phl', likes: 64, video: null },
-  { id: 7, placeId: 'rowhome', itemId: 'r1', by: '@nightoutphilly', likes: 52, video: null },
-  { id: 8, placeId: 'barber', itemId: 'f1', by: '@steadyhandbarbers', likes: 41, video: null },
+  { id: 1, placeId: 'slice', itemId: 's1', by: '@phillyeats', likes: 248, video: null, caption: 'Meat lovers straight out of the brick oven. Ask for it well done.' },
+  { id: 2, placeId: 'griddle', itemId: 'g1', by: '@mukbangmaria', likes: 191, video: null, caption: 'Two patties, lacy edges, extra pickles. Every time.' },
+  { id: 3, placeId: 'sushilane', itemId: 'a1', by: '@sushisundays', likes: 87, video: null, caption: 'Ken cuts the salmon every morning. You can taste it.' },
+  { id: 4, placeId: 'bowls', itemId: 't1', by: '@bowlsofphl', likes: 133, video: null, caption: 'Thickest acai base in the Northeast. Not a smoothie.' },
+  { id: 5, placeId: 'grill', itemId: 'v1', by: '@phillyeats', likes: 176, video: null, caption: 'Medium rare means medium rare here.' },
+  { id: 6, placeId: 'brew', itemId: 'b1', by: '@caffeinated.phl', likes: 64, video: null, caption: 'Brown sugar latte, cooked in house. Go before 7:30.' },
+  { id: 7, placeId: 'rowhome', itemId: 'r1', by: '@nightoutphilly', likes: 52, video: null, caption: 'Twelve seats, one big clear ice cube, no TVs.' },
+  { id: 11, placeId: 'slice', itemId: 's2', by: '@mariaeats', who: 'maria', likes: 96, video: null, photos: ['s2', 's3', 's4', 's6'], caption: 'Full table at Slice Brothers. The margherita is the sleeper.' },
+  { id: 12, placeId: 'griddle', itemId: 'g2', by: '@devdoesfood', who: 'dev', likes: 74, video: null, photos: ['g2', 'g4', 'g6', 'g3'], caption: 'Burger, fries, cookies & cream shake. No regrets.' },
+  { id: 13, placeId: 'sushilane', itemId: 'a3', by: '@samsushi', who: 'sam', likes: 58, video: null, photos: ['a3', 'a2', 'a5', 'a4'], caption: 'Platter for two (I ate it alone). Gyoza are crispy on the bottom.' },
+  { id: 14, placeId: 'bowls', itemId: 't2', by: '@keishabowls', who: 'keisha', likes: 112, video: null, photos: ['t2', 't3', 't1'], caption: 'Ranking every bowl at Good Day. Granola crunch wins.' },
+  { id: 15, placeId: 'grill', itemId: 'v2', by: '@tonygrills', who: 'tony', likes: 81, video: null, photos: ['v2', 'v4', 'v7', 'v3', 'v5'], caption: 'Everything but the steak at Copper Pan. Croquettes are a must.' },
+  { id: 16, placeId: 'brew', itemId: 'b4', by: '@ninabrews', who: 'nina', likes: 47, video: null, photos: ['b4', 'b3', 'b5', 'b2'], caption: 'Croissant + oat latte. Cheese bread bites came out warm.' },
+  { id: 17, placeId: 'rowhome', itemId: 'r2', by: '@marcus.phl', who: 'marcus', likes: 39, video: null, photos: ['r2', 'r3', 'r4', 'r5'], caption: 'Friday at the Rowhome. Paloma, margarita, wings, pretzels.' },
 ]
 
 // People. goTo = the dish they always get. recent = [placeId, itemId, when] of recent check-ins.
@@ -149,6 +148,14 @@ export const COMMENTS = {
   v1: [['Tony', 'Asked for medium rare and got medium rare.'], ['Marcus', 'The potatoes are the sleeper hit.'], ['Keisha', 'Big portion. Half of it was my lunch the next day.']],
   b1: [['Nina', 'Not too sweet. Oat milk is no extra charge.'], ['Sam', 'Line gets long around 8, go before 7:30.'], ['Dev', 'Pair it with the croissant, trust me.']],
   r1: [['Marcus', 'Strong pour. They use a big clear ice cube.'], ['Maria', 'Quiet on weeknights, packed on Fridays.'], ['Sam', 'Ask for it with rye if you like it drier.']],
-  f1: [['Dev', 'He took his time on the top, no rush job.'], ['Sam', 'Saturdays fill up, walk-ins wait an hour.'], ['Marcus', 'Neckline still looked clean two weeks later.']],
 }
+Object.assign(COMMENTS, {
+  s2: [['Keisha', 'Basil from their mom\'s garden in summer. Go in July.'], ['Tony', 'Better than the meat one, I said it.'], ['Sam', 'Pretzel on the side is mandatory.']],
+  g2: [['Maria', 'That shake is the size of my head.'], ['Keisha', 'House sauce is the move.'], ['Tony', 'Fries were crispy this time, finally.']],
+  a3: [['Nina', 'Alone?? Respect.'], ['Dev', 'Rice was warm when I went, good sign.'], ['Maria', 'Saving this for date night.']],
+  t2: [['Nina', 'Granola crunch over berry, every time.'], ['Maria', 'Honey on top. Trust.'], ['Sam', 'Line at noon is long, go at 11.']],
+  v2: [['Marcus', 'Croquettes are the sleeper hit.'], ['Keisha', 'Chili on a cold day is perfect.'], ['Dev', 'Wings could be hotter but still good.']],
+  b4: [['Sam', 'Cheese bites come out warm if you ask.'], ['Dev', 'Croissant is flaky for real.'], ['Maria', 'Seating is tight, take it to go.']],
+  r2: [['Maria', 'Paloma with rosemary is so good.'], ['Sam', 'Quiet on Tuesdays if you want a seat.'], ['Tony', 'Wings are better than they need to be.']],
+})
 export const COMMENTS_FALLBACK = [['Maria', 'Saving this for Friday.'], ['Dev', 'How big is the portion?'], ['Keisha', 'Went last week, the photo is accurate.']]

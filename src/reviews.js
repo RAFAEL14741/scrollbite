@@ -4,7 +4,7 @@
 // Show it as: `4.8 · 214 ratings from people who checked in`. Never mix in the written-review count.
 export const DIST = {
   slice: [181, 26, 4, 1, 2], griddle: [128, 24, 6, 2, 3], sushilane: [97, 22, 6, 3, 3], bowls: [87, 7, 1, 0, 1],
-  grill: [158, 22, 4, 2, 2], brew: [129, 10, 2, 0, 1], rowhome: [69, 12, 3, 1, 2], barber: [108, 8, 2, 0, 1],
+  grill: [158, 22, 4, 2, 2], brew: [129, 10, 2, 0, 1], rowhome: [69, 12, 3, 1, 2],
 }
 const R = (id, who, stars, days, helpful, text) => ({ id, who, stars, days, helpful, text })
 export const REVIEWS = {
@@ -15,7 +15,6 @@ export const REVIEWS = {
   grill: [R('cp1', 'Tony', 5, 1, 15, 'Asked for medium rare, got medium rare. The potatoes are the sleeper hit.'), R('cp2', 'Marcus', 4, 7, 4, 'Wings are sticky and sweet. Could use more heat.'), R('cp3', 'Keisha', 5, 13, 8, 'Big portion. Half the steak plate was my lunch the next day.'), R('cp4', 'Owen', 3, 25, 1, 'Food was good, a little pricey for a weeknight.')],
   brew: [R('br1', 'Nina', 5, 1, 9, 'Brown sugar latte is not too sweet. Oat milk is no extra charge.'), R('br2', 'Sam', 5, 4, 7, 'Line gets long around 8. Go before 7:30.'), R('br3', 'Dev', 4, 10, 2, 'Croissant is flaky. Seating is tight.')],
   rowhome: [R('rw1', 'Marcus', 5, 2, 10, 'Strong old fashioned with one big clear ice cube.'), R('rw2', 'Maria', 4, 6, 3, 'Quiet on weeknights, packed on Fridays. Wings are solid.'), R('rw3', 'Jordan', 2, 14, 4, 'Waited 20 minutes for a drink on a Saturday.')],
-  barber: [R('ba1', 'Dev', 5, 3, 13, 'He took his time on the top, no rush job.'), R('ba2', 'Sam', 5, 8, 6, 'Saturdays fill up. Walk-ins wait about an hour.'), R('ba3', 'Marcus', 4, 19, 2, 'Clean neckline that still looked good two weeks later.')],
 }
 
 // { dist: [n5..n1], n: number of ratings, avg: 4.8 } for a place, counting your own reviews too.

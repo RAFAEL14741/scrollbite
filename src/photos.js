@@ -75,13 +75,7 @@ import r4 from './photos/wings_buffalo.webp'
 import r4t from './photos/t/wings_buffalo.webp'
 import r5 from './photos/pretzels_bar.webp'
 import r5t from './photos/t/pretzels_bar.webp'
-import f1 from './photos/cut_scissor.webp'
-import f1t from './photos/t/cut_scissor.webp'
-import f2 from './photos/cut_longtop.webp'
-import f2t from './photos/t/cut_longtop.webp'
-import f4 from './photos/beard_trim.webp'
-import f4t from './photos/t/beard_trim.webp'
-export const PHOTO = { s1, s2, s3, s4, s5, s6, g1, g2, g3, g4, g6, a1, a2, a3, a4, a5, a6, t1, t2, t3, v1, v2, v3, v4, v7, v5, v6, b1, b2, b3, b4, b5, r1, r2, r3, r4, r5, f1, f2, f4 }
-export const THUMB = { s1: s1t, s2: s2t, s3: s3t, s4: s4t, s5: s5t, s6: s6t, g1: g1t, g2: g2t, g3: g3t, g4: g4t, g6: g6t, a1: a1t, a2: a2t, a3: a3t, a4: a4t, a5: a5t, a6: a6t, t1: t1t, t2: t2t, t3: t3t, v1: v1t, v2: v2t, v3: v3t, v4: v4t, v7: v7t, v5: v5t, v6: v6t, b1: b1t, b2: b2t, b3: b3t, b4: b4t, b5: b5t, r1: r1t, r2: r2t, r3: r3t, r4: r4t, r5: r5t, f1: f1t, f2: f2t, f4: f4t }
+export const PHOTO = { s1, s2, s3, s4, s5, s6, g1, g2, g3, g4, g6, a1, a2, a3, a4, a5, a6, t1, t2, t3, v1, v2, v3, v4, v7, v5, v6, b1, b2, b3, b4, b5, r1, r2, r3, r4, r5 }
+export const THUMB = { s1: s1t, s2: s2t, s3: s3t, s4: s4t, s5: s5t, s6: s6t, g1: g1t, g2: g2t, g3: g3t, g4: g4t, g6: g6t, a1: a1t, a2: a2t, a3: a3t, a4: a4t, a5: a5t, a6: a6t, t1: t1t, t2: t2t, t3: t3t, v1: v1t, v2: v2t, v3: v3t, v4: v4t, v7: v7t, v5: v5t, v6: v6t, b1: b1t, b2: b2t, b3: b3t, b4: b4t, b5: b5t, r1: r1t, r2: r2t, r3: r3t, r4: r4t, r5: r5t }
 // A place's lead photo = its most-picked dish (data.js TOP). Used by cards, the shop window circle and the map list.
 export const placePhoto = (placeId, thumb = false) => (thumb ? THUMB : PHOTO)[TOP[placeId]]

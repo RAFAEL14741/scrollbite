@@ -64,6 +64,12 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Watch: Comments button back on the right rail (comments sheet was already built).
 - You (Instagram pattern): photo, name, @username, Edit profile + Share profile, icon tabs (your clips grid with a Post tile / Saved / Places you've been). Edit profile sheet: pick a photo (cropped to a 320px square, kept in state `photo`), name, username (`handle`). Settings opens with an Account row.
 
+## DONE (Dec 17 2026, late)
+- Barber removed everywhere (place, photos, clip, reviews, hours, Barber circle). Discover's top Map button removed; the bubble is the one way in.
+- Watch is TikTok: photo posts (swipe sideways, dots, 1/4, move on by themselves) from sample people next to the clips (data.js FEED ids 11-17), creator avatar with + (follow = save the shop), counts under like / comments / save / share (likes from data; saves and shares are sample numbers), @who + caption + place tag. Several posts per place now; a place never shows twice in a row and the first post of each place stays nearest first.
+- Comments sheet is TikTok: "N comments", heart + count per comment, Reply, quick comments, input with your photo.
+
 ## NEXT
+- People photos: avatars are still letters. Need real (stock) face photos: allow an image host in Settings > Capabilities, drop photos in, or make them with ComfyUI on the PC.
 - Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).
 - Still game-like, his call: Swipe the menu plate, Pick for me.

@@ -10,26 +10,47 @@ import { success, tick } from './fx'
 import { Sheet, Avatar, Button, useCopy, CopyBtn, ShopFront, StatusTag, OpenStatus, PlaceName, Signoff, DealLine, FriendLine } from './ui'
 
 const LINK = () => location.href
-const personColorByName = n => PEOPLE.find(p => p.name === n)?.color || '#3A3631'
 
+// Comments, TikTok pattern: "N comments", avatar + name + text, "2d · Reply", a small heart with its count on the
+// right, quick replies and the input pinned at the bottom with your photo.
+const QUICK = ['Going this week', 'Saving this', 'How big is it?', 'Best in the area']
 function CommentsSheet({ sheet, onClose }) {
-  const { s, set, toggle, say, openPlace, visited } = useApp()
-  const [txt, setTxt] = useState('')
+  const { s, set, visited } = useApp()
+  const [txt, setTxt] = useState(''), input = useRef(null)
   const f = sheet.f, r = byId[f.placeId]
-  const all = [...(s.comments[f.id] || []), ...commentsSync(f.itemId)]
-  const post = () => { if (!txt.trim()) return; set('comments', c => ({ ...c, [f.id]: [{ who: 'You', text: txt.trim(), verified: visited(r.id) }, ...(c[f.id] || [])] })); setTxt('') }
+  const ages = ['2h', '5h', '1d', '2d', '3d', '5d']
+  const all = [...(s.comments[f.id] || []).map(c => ({ ...c, age: 'now' })), ...commentsSync(f.itemId).map((c, i) => ({ ...c, age: ages[i % ages.length] }))]
+  const post = t => { const v = (t ?? txt).trim(); if (!v) return; set('comments', c => ({ ...c, [f.id]: [{ who: 'You', text: v.slice(0, 300), verified: visited(r.id) }, ...(c[f.id] || [])] })); setTxt(''); success() }
+  const key = (c, i) => `c:${f.id}:${c.who}:${i}`
+  const base = (c, i) => { let h = 7; for (const ch of c.who + c.text) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return c.who === 'You' ? 0 : 2 + (h % 60) - i * 3 }
   return (
-    <Sheet title={`Comments (${all.length})`} onClose={onClose}>
-      {f.by !== '@you' && <div className="flex items-center justify-between gap-3 mb-3 rounded-md bg-bg p-3"><span className="text-ui"><span className="text-muted">Clip by </span><b>{f.by}</b></span><Button size="md" variant={s.follows[f.by] ? 'outline' : 'primary'} onClick={() => { toggle('follows', f.by); if (!s.follows[f.by]) success(); say(s.follows[f.by] ? 'Unfollowed' : `Following ${f.by}`) }}>{s.follows[f.by] ? 'Following' : 'Follow'}</Button></div>}
-      {all.length === 0 && <p className="text-cap text-muted py-4 text-center">No comments yet. Say what you thought of {r.name}.</p>}
-      <div className="space-y-3">
-        {all.map((c, i) => <div key={i} className="flex gap-3"><Avatar name={c.who} color={personColorByName(c.who)} size={32} src={c.who === 'You' ? s.photo : undefined} /><div><div className="text-ui"><b>{c.who}</b> {c.verified && <span className="inline-flex items-center gap-1 h-5 px-1.5 ml-1.5 rounded-xs bg-cream text-bg text-mini font-bold align-middle">Been here</span>}</div><div className="text-ui text-soft [overflow-wrap:anywhere]">{c.text}</div></div></div>)}
+    <Sheet title={`${all.length} comment${all.length === 1 ? '' : 's'}`} onClose={onClose}>
+      {all.length === 0 && <p className="text-cap text-muted py-6 text-center">No comments yet. Say what you thought of {r.name}.</p>}
+      <ul className="space-y-4 pb-2" data-testid="comments">
+        {all.map((c, i) => { const k = key(c, i), on = !!s.helpful[k], n = Math.max(0, base(c, i)) + (on ? 1 : 0), p = PEOPLE.find(x => x.name === c.who); return (
+          <li key={k} className="flex gap-3">
+            <Avatar name={c.who} color={p?.color || '#3A3631'} size={36} src={c.who === 'You' ? s.photo : undefined} />
+            <div className="flex-1 min-w-0">
+              <div className="text-cap text-muted font-semibold flex items-center gap-1.5">{c.who === 'You' ? (s.name || 'You') : c.who}{c.verified && <span className="h-[18px] px-1.5 rounded-[5px] bg-cream text-bg text-[11px] leading-[18px] font-bold">Been here</span>}</div>
+              <p className="text-ui text-ink mt-0.5 [overflow-wrap:anywhere]">{c.text}</p>
+              <div className="mt-1 flex items-center gap-3 text-mini text-muted font-semibold"><span>{c.age}</span><button type="button" onClick={() => { setTxt(`@${c.who} `); input.current?.focus() }} className="min-h-8 px-0.5">Reply</button></div>
+            </div>
+            <button type="button" onClick={() => { set('helpful', o => ({ ...o, [k]: !o[k] })); tick() }} aria-pressed={on} aria-label={`Like comment from ${c.who}`} className={`w-11 shrink-0 flex flex-col items-center pt-1 ${on ? 'text-gold' : 'text-muted'}`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden><path d="M19.5 12.57L12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57" /></svg>
+              {n > 0 && <span className="text-mini tabular mt-0.5">{n}</span>}
+            </button>
+          </li>) })}
+      </ul>
+      <div className="sticky bottom-0 -mx-5 px-4 pt-2 pb-1 bg-surface border-t border-hair">
+        <div className="flex gap-2 overflow-x-auto hide-scroll pb-2" role="group" aria-label="Quick comments">{QUICK.map(q => <button key={q} type="button" onClick={() => post(q)} className="shrink-0 h-9 px-3 rounded-full bg-bg text-cap font-semibold text-soft">{q}</button>)}</div>
+        <div className="flex items-center gap-2.5">
+          <Avatar name={s.name || null} color="#3A3631" size={34} src={s.photo} />
+          <label className="flex-1 min-w-0 h-11 rounded-full bg-bg flex items-center pl-4 pr-1">
+            <input ref={input} value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && post()} aria-label="write a comment" placeholder="Add comment..." className="flex-1 min-w-0 bg-transparent outline-none text-ui" />
+            <button type="button" onClick={() => post()} disabled={!txt.trim()} aria-label="Post comment" className={`w-9 h-9 rounded-full grid place-items-center ${txt.trim() ? 'bg-gold text-on-gold' : 'text-muted'}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>
+          </label>
+        </div>
       </div>
-      <div className="flex gap-2 mt-4">
-        <input value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && post()} aria-label="write a comment" placeholder="Add a comment" className="field flex-1 min-w-0 rounded-md px-4 h-11 text-ui outline-none" />
-        <Button size="md" onClick={post}>Post</Button>
-      </div>
-      <button onClick={() => { onClose(); openPlace(r.id) }} className="mt-4 w-full min-h-11 rounded-md border-[1.5px] border-line font-semibold text-ui px-3">See {r.name}</button>
     </Sheet>)
 }
 

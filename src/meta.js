@@ -59,7 +59,7 @@ setHood('Mayfair')
 export const CUISINES = [
   { id: 'all', label: 'All', iid: null },
   { id: 'Pizza', label: 'Pizza', iid: 's2' }, { id: 'Burgers', label: 'Burgers', iid: 'g1' }, { id: 'Sushi', label: 'Sushi', iid: 'a2' },
-  { id: 'Bowls', label: 'Bowls', iid: 't1' }, { id: 'American grill', label: 'Grill', iid: 'v1' }, { id: 'Coffee', label: 'Coffee', iid: 'b1' }, { id: 'Cocktails', label: 'Cocktails', iid: 'r1' }, { id: 'Barber', label: 'Barber', iid: 'f1' },
+  { id: 'Bowls', label: 'Bowls', iid: 't1' }, { id: 'American grill', label: 'Grill', iid: 'v1' }, { id: 'Coffee', label: 'Coffee', iid: 'b1' }, { id: 'Cocktails', label: 'Cocktails', iid: 'r1' },
 ]
 // Every dish as a flat list for search.
 export const ALL_DISHES = RESTAURANTS.flatMap(r => r.menu.map(it => ({ ...it, placeId: r.id })))

@@ -152,7 +152,6 @@ export default function DiscoverScreen() {
           <button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 min-w-0 flex items-center gap-1.5 px-2 text-ui font-bold" aria-label={`Change area: ${s.hood}, ${radiusText(s.radius)}`}>
             <Icon.Pin size={20} className="text-gold shrink-0" /><span className="truncate">{s.hood} · {radiusText(s.radius)}</span><Icon.ChevronDown size={16} className="shrink-0" />
           </button>
-          <button type="button" onClick={() => go('map')} className="h-11 px-3.5 rounded-full border border-line flex items-center gap-1.5 text-cap font-bold shrink-0 hover:bg-surface" data-testid="open-map"><Icon.Map size={17} />Map</button>
         </div>
         <label className="mx-5 mt-1 h-12 rounded-full bg-raised border border-line flex items-center gap-2.5 pl-4 pr-1 focus-within:border-soft">
           <Icon.Search size={19} className="text-soft shrink-0" />

@@ -200,7 +200,7 @@ def flows():
         pg.goto(BASE + '/place/brew'); pg.wait_for_timeout(700); pg.get_by_role('tab', name='About').click(); pg.wait_for_timeout(300)
         pg.get_by_role('button', name='Ask friends where to go').click(); pg.wait_for_timeout(700)
         step(pg.locator('[data-testid=poll-pick][aria-pressed=true]').count() == 1, 'poll sheet has this place pre-picked')
-        pg.locator('[data-testid=poll-pick]').nth(1).click(); pg.get_by_test_id('poll-post').click(); pg.wait_for_timeout(1500)
+        pg.locator('[data-testid=poll-pick][aria-pressed=false]').first.click(); pg.get_by_test_id('poll-post').click(); pg.wait_for_timeout(1500)
         step(pg.query_selector('[role=dialog]') is None, 'poll sheet closed'); step(pg.get_by_test_id('poll-card').count() >= 1, 'poll card on place page'); shot('poll')
         # Pick for me
         pg.goto(BASE + '/you'); pg.wait_for_timeout(600); pg.get_by_role('button', name='Pick for me').click(); pg.wait_for_timeout(700)
@@ -214,13 +214,13 @@ def flows():
         for name, r in (('Half a mile', .5), ('2 miles', 2), ('A mile', 1)):
             p2.get_by_role('button', name=re.compile('Change area')).click(); p2.wait_for_timeout(500)
             p2.get_by_role('button', name=name, exact=True).click(); p2.get_by_role('button', name='Done').click(); p2.wait_for_timeout(600)
-            ms = miles(); counts[r] = len(ms); step(ms and max(ms) <= r, f'feed within {r} mi, got {ms}'); step(ms == sorted(ms), f'feed nearest first {ms}')
+            ms = miles(); counts[r] = len(ms); step(ms and max(ms) <= r, f'feed within {r} mi, got {ms}'); first = [m for k, m in enumerate(ms) if m not in ms[:k]]; step(first == sorted(first), f'feed nearest first (first post of each distance) {ms}')
         step(counts[.5] < counts[1] < counts[2], f'a wider area shows more {counts}')
         first = miles()
         p2.evaluate("""async()=>{const el=document.querySelector('.feed'),f=(t,y)=>{const o=new Touch({identifier:1,target:el,clientX:200,clientY:y});el.dispatchEvent(new TouchEvent(t,{bubbles:true,cancelable:true,touches:t==='touchend'?[]:[o],changedTouches:[o]}))};
           f('touchstart',150);for(let y=160;y<=520;y+=20){f('touchmove',y);await new Promise(r=>setTimeout(r,16))}f('touchend',520)}"""); p2.wait_for_timeout(1500)
         after = miles(); rings = [-(-m // .5) for m in after]
-        step(after != first, f'pull to refresh reorders {after}'); step(rings == sorted(rings), f'refresh keeps near first {after}')
+        step(after != first, f'pull to refresh reorders {after}'); fr = [x for k, x in enumerate(rings) if x not in rings[:k]]; step(fr == sorted(fr), f'refresh keeps near first {after}')
         n0 = p2.evaluate(f"Object.values(JSON.parse(localStorage.getItem('{KEY}')).liked).filter(Boolean).length")
         p2.get_by_role('button', name='Like', exact=True).first.click(); p2.wait_for_timeout(300)
         p2.goto(BASE + '/saved'); p2.wait_for_timeout(500); p2.get_by_role('tab', name='Clips').click(); p2.wait_for_timeout(400)
@@ -228,13 +228,13 @@ def flows():
         # feed with nothing in range offers the next distance
         p2.evaluate(f"(()=>{{const k='{KEY}',s=JSON.parse(localStorage.getItem(k));s.radius=.5;s.feedMode='friends';s.friends={{tony:true}};localStorage.setItem(k,JSON.stringify(s))}})()")
         p2.goto(BASE + '/'); p2.wait_for_timeout(900); p2.screenshot(path=f'{OUT}/flows/feed_wider.png')
-        p2.get_by_role('button', name='Look within a mile').click(); p2.wait_for_timeout(500); step(len(miles()) == 1, 'empty feed widens'); c2.close()
+        p2.get_by_role('button', name='Look within a mile').click(); p2.wait_for_timeout(500); step(len(set(miles())) == 1, 'empty feed widens'); c2.close()
         # the neighborhood moves you: other distances, other order, and every area has something close
         c3 = new_ctx(b, 390, 844); p3 = c3.new_page(); firsts = {}
         for hood in ('Mayfair', 'Tacony', 'Holmesburg', 'Rhawnhurst', 'Lawncrest'):
             p3.goto(BASE + '/'); p3.wait_for_timeout(500); p3.get_by_role('button', name=re.compile('Change area')).click(); p3.wait_for_timeout(400)
             p3.get_by_role('dialog').get_by_role('button', name=hood, exact=True).click(); p3.get_by_role('button', name='Done').click(); p3.wait_for_timeout(500)
-            rows = p3.evaluate("[...document.querySelectorAll('.reel')].map(e=>e.querySelector('h2').textContent+' '+/([0-9.]+) mi/.exec(e.innerText.replace(/\\n/g,' '))[1])"); firsts[hood] = rows[0] if rows else None
+            rows = p3.evaluate("[...document.querySelectorAll('.reel')].map(e=>e.querySelector('[data-place-name]').textContent+' '+/([0-9.]+) mi/.exec(e.innerText.replace(/\\n/g,' '))[1])"); firsts[hood] = rows[0] if rows else None
             print('   ', hood, rows); step(len(rows) >= 3, f'{hood} has places close by')
         step(len(set(firsts.values())) >= 4, f'neighborhood changes what is nearest {firsts}'); c3.close()
         # place page: going there is the main action, checking in is right next to it

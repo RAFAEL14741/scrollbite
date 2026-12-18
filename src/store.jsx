@@ -160,7 +160,7 @@ export function Provider({ children }) {
   // ---- feed: one clip per place, nearest first. Friends mode = places your friends checked in at ----
   const feedAll = [...s.posts, ...FEED]
   const dishesFor = f => { const r = byId[f.placeId]; const ok = r.menu.filter(i => dietOk(i.id, s.diet)); const first = ok.find(i => i.id === f.itemId); return first ? [first, ...ok.filter(i => i !== first)] : ok }
-  const base = feedAll.filter((f, i, all) => dishesFor(f).length > 0 && all.findIndex(g => g.placeId === f.placeId) === i).sort((a, b) => (b.by === '@you') - (a.by === '@you') || MILES[a.placeId] - MILES[b.placeId])
+  const base = feedAll.filter((f, i, all) => dishesFor(f).length > 0 && all.findIndex(g => g.id === f.id) === i).sort((a, b) => (b.by === '@you') - (a.by === '@you') || MILES[a.placeId] - MILES[b.placeId])
   const friendPlaces = new Set(Object.keys(byId).filter(id => friendsWhoWent(id, s.friends).length))
   // "How far" holds here too, same as the Map. Your own clips always show to you.
   // Following = the places you saved (TikTok's Following, for shops).
@@ -170,7 +170,13 @@ export function Provider({ children }) {
   // Refresh never puts a farther ring (each half mile) above a nearer one: near first is the promise of the app.
   // In bad weather the first ring is a 5 minute walk (a quarter mile), so the closest spots lead.
   const ring = f => (f.by === '@you' ? -1 : cozy && MILES[f.placeId] <= 0.25 ? 0 : Math.ceil(MILES[f.placeId] / 0.5))
-  const feed = shuffled(inRange, seedN).sort((a, b) => ring(a) - ring(b))
+  // Several posts per place: inside each ring, take turns between places so one shop never fills the screen twice in a row.
+  const spread = list => { const out = []; let ringNow = null, group = []
+    const flush = () => { const by = {}; group.forEach(f => (by[f.placeId] ||= []).push(f)); const qs = Object.values(by); while (qs.some(q => q.length)) qs.forEach(q => q.length && out.push(q.shift())); group = [] }
+    list.forEach(f => { const k = ring(f); if (k !== ringNow) { flush(); ringNow = k } group.push(f) }); flush(); return out }
+  // Then if a shop still lands twice in a row (a ring with one shop), pull the next different shop up one slot.
+  const noRepeat = list => { const a = [...list]; for (let i = 1; i < a.length; i++) if (a[i].placeId === a[i - 1].placeId) { const j = a.findIndex((x, k) => k > i && x.placeId !== a[i - 1].placeId); if (j > 0) a.splice(i, 0, a.splice(j, 1)[0]) } return a }
+  const feed = noRepeat(spread(shuffled(inRange, seedN).sort((a, b) => ring(a) - ring(b))))
   // The next distance that would show something, or null (used by the empty feed).
   const widerTo = inRange.length ? null : RADII.find(r => r > s.radius && pool.some(f => MILES[f.placeId] <= r)) || null
   const refresh = () => setSeed(x => { let n = x + 1; const first = feed[0]?.id; while (n < x + 20 && inRange.length > 1 && shuffled(inRange, n).sort((a, b) => ring(a) - ring(b))[0]?.id === first) n++; return n })

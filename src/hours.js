@@ -1,7 +1,7 @@
 // Opening hours (sample data) and price level per place. Hours are [open, close] in decimal 24h time;
 // a close past 24 means after midnight (26 = 2am). All times are Philadelphia time (America/New_York).
-export const HOURS = { slice: [11, 23], griddle: [11, 22], sushilane: [12, 21.5], bowls: [8, 18], grill: [12, 22], brew: [7, 18], rowhome: [16, 26], barber: [9, 19] }
-export const PRICE = { slice: 1, griddle: 1, sushilane: 2, bowls: 1, grill: 3, brew: 1, rowhome: 2, barber: 2 }
+export const HOURS = { slice: [11, 23], griddle: [11, 22], sushilane: [12, 21.5], bowls: [8, 18], grill: [12, 22], brew: [7, 18], rowhome: [16, 26] }
+export const PRICE = { slice: 1, griddle: 1, sushilane: 2, bowls: 1, grill: 3, brew: 1, rowhome: 2 }
 export const priceTag = id => '$'.repeat(PRICE[id] || 1)
 
 // "Now" in minutes after midnight, New York time. `#now=14:00` in the URL overrides it (for demos and tests).
