@@ -1,7 +1,9 @@
 // places.js — every place the app knows right now, from two sources joined by OpenStreetMap id:
-//   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you (Overpass, free).
+//   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you
+//   (names and spots from the map tiles, hours / street / phone from Overpass when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
 import { arrival } from './hours'
+import { tileElements } from './tiles'
 
 export const PLACES = new Map()
 export const keyOf = p => (p.osm_id ? p.osm_id.replace('/', '-') : p.id)
@@ -93,16 +95,25 @@ function keep(k, list) {
   } catch { /* storage full: memory still has it */ }
 }
 const once = (k, fn) => { const c = cached(k); if (c) return Promise.resolve(c); if (wait.has(k)) return wait.get(k); const p = fn().then(l => { keep(k, l); return l }).finally(() => wait.delete(k)); wait.set(k, p); return p }
-/** Real places within `meters` of spot. Resolves [place], throws when no server answers. */
-export async function findNear(spot, meters) {
-  const at = `(around:${meters + 80},${r3(spot.lat)},${r3(spot.lng)})`
-  const list = await once(`n${meters}_${r3(spot.lat)}_${r3(spot.lng)}`, async () => (await overpass(`(${TYPES(at)});out center 600;`)).map(fromOsm).filter(Boolean))
-  return list.map(put)
+const parse = els => els.map(fromOsm).filter(Boolean)
+const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))])
+// Tiles give the list, Overpass the details. We never wait long for Overpass: late details are filled in when they land.
+async function gather(k, tiles, detail) {
+  const c = cached(k); if (c) return c.map(put)
+  const more = detail().then(l => { keep(k, l); return l.map(put) })
+  more.catch(() => {})
+  let base
+  try { base = parse(await tiles()).map(put) } catch { return more } // no tiles: Overpass alone, and its error if that fails too
+  try { const full = await quick(more, 2500), have = new Set(full.map(p => p.key)); return [...full, ...base.filter(p => !have.has(p.key))] } catch { return base }
 }
+/** Real places within `meters` of spot. Resolves [place], throws when no source answers. */
+export const findNear = (spot, meters) => gather(`n${meters}_${r3(spot.lat)}_${r3(spot.lng)}`, () => tileElements(spot, meters + 80),
+  async () => parse(await overpass(`(${TYPES(`(around:${meters + 80},${r3(spot.lat)},${r3(spot.lng)})`)});out center 600;`)))
+const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f'\u2019.]/g, '').toLowerCase()
 export async function searchOsm(text, spot, signal) {
   const q = text.trim().slice(0, 40), rx = q.replace(/[^\p{L}\p{N} ]/gu, '.').replace(/\s+/g, '.*'); if (q.length < 3) return []
-  const list = await once(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)});out center 40;`, signal)).map(fromOsm).filter(Boolean))
-  return list.map(put)
+  return gather(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await tileElements(spot, 4000)).filter(e => plain(e.tags.name).includes(plain(q))),
+    async () => parse(await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)});out center 40;`, signal)))
 }
 export async function loadOsm(key) {
   const o = osmOf(key); if (!o) return null

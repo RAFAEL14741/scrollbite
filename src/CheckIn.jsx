@@ -58,7 +58,7 @@ export function CheckIn() {
         {near.state === 'error' && <Failed text="The map service did not answer, so the list may be missing places." onRetry={near.retry} />}
         {near.state === 'ok' && list.length === 0 && <p className="px-5 py-3 text-ui text-soft">{q ? 'No match close to you.' : 'No food places right around you.'}</p>}
         {(all.length > 6 || q) && <label className="mx-5 mt-2 h-12 rounded-md bg-raised flex items-center gap-2.5 px-4"><Icon.Search size={18} className="text-soft" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search close to you" aria-label="Search close to you" className="flex-1 min-w-0 bg-transparent outline-none" /></label>}
-        <button type="button" onClick={() => setSheet({ type: 'feedback', start: 'A place is missing: ', screen: 'checkin' })} className="mx-5 mt-2 h-11 text-cap font-bold text-gold">My place is not here</button>
+        <button type="button" onClick={() => setSheet({ type: 'addplace', onAdd: pick })} className="mx-5 mt-2 h-11 text-cap font-bold text-gold">Not listed? Add it</button>
         <OsmCredit className="px-5 mt-1" />
       </>}
     </div>)

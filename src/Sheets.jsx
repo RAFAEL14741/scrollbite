@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Star, Flag, Trash2, Ban, Link2 } from 'lucide-react'
 import { useApp } from './store'
 import * as db from './db'
-import { AREAS, byDbId } from './places'
+import { AREAS, byDbId, put } from './places'
 import { mediaUrl, coverUrl } from './feed'
 import { photoBlob } from './media'
 import { wipe } from './uploads'
@@ -84,6 +84,30 @@ function ReportSheet({ sheet, onClose }) {
   return <Sheet title={`Report this ${sheet.what}`} onClose={onClose}><p className="text-ui text-soft">They will not know it was you.</p><div className="mt-2">{REASONS.map(r => <button key={r} type="button" disabled={!!busy} onClick={() => send(r)} className="row-press w-full min-h-[52px] flex items-center justify-between text-left text-ui font-semibold border-b border-hair last:border-0">{r}{busy === r ? <Dots /> : <Icon.ChevronRight size={18} className="text-muted" />}</button>)}</div></Sheet>
 }
 
+const KINDS = [['food', 'Food'], ['cafes', 'Coffee or sweets'], ['bars', 'Bar']]
+// A real place the map does not know yet. You are standing in it, so the phone's position is the place's position.
+function AddPlaceSheet({ sheet, onClose }) {
+  const { uid, findMe, touch, oops, say } = useApp(), [name, setName] = useState(''), [kind, setKind] = useState('food'), [street, setStreet] = useState(''), [busy, setBusy] = useState(false)
+  const ok = name.trim().length > 1
+  const add = async () => {
+    if (!ok || busy) return
+    setBusy(true)
+    try {
+      const g = await findMe({ fresh: true }).catch(() => null)
+      if (!g || g.accuracy > 100) { say('Your phone is not sure where you are. Step outside or near a window and try again.'); return }
+      const p = put(await db.addPlace(uid, { name: name.trim(), kind, cuisine: KINDS.find(k => k[0] === kind)[1], ...(street.trim() && { street: street.trim() }), lat: g.lat, lng: g.lng })); touch(); onClose(); sheet.onAdd(p)
+    } catch (e) { oops(e, 'The place was not added.') } finally { setBusy(false) }
+  }
+  return (
+    <Sheet title="Add this place" onClose={onClose}>
+      <p className="text-ui text-soft">Only add it if you are there right now. We put it where you are standing.</p>
+      <input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="Name on the sign" aria-label="Name on the sign" autoCapitalize="words" className="field mt-4 w-full h-12 rounded-md px-4 outline-none" />
+      <input value={street} onChange={e => setStreet(e.target.value)} maxLength={80} placeholder="Street (optional)" aria-label="Street" autoCapitalize="words" className="field mt-2.5 w-full h-12 rounded-md px-4 outline-none" />
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="What kind of place">{KINDS.map(([k, t]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`h-11 px-4 rounded-full border-[1.5px] text-[14px] font-bold ${kind === k ? 'border-gold text-gold' : 'border-line text-soft'}`}>{t}</button>)}</div>
+      <Button full className="mt-5" disabled={!ok || busy} onClick={add}>{busy ? <Dots /> : 'Add it and check in'}</Button>
+    </Sheet>)
+}
+
 function ShareSheet({ sheet, onClose }) {
   const { uid, follows, people, isFriend, blocks, say, oops, go } = useApp(), p = sheet.place, [note, setNote] = useState(sheet.note || ''), [st, setSt] = useState({}), { ensure, refresh } = useApp()
   const friends = follows.filter(f => f.follower === uid && isFriend(f.followee) && !blocks[f.followee]).map(f => people[f.followee]).filter(Boolean)
@@ -160,7 +184,7 @@ function FeedbackSheet({ sheet, onClose }) {
 }
 const PostPlaceSheet = ({ sheet, onClose }) => <Sheet title="Which place?" onClose={onClose}>{sheet.places.map(p => <button key={p.key} type="button" onClick={() => { dispatchEvent(new CustomEvent('sb:postplace', { detail: p.key })); onClose() }} className="row-press w-full min-h-[64px] flex items-center gap-3.5 text-left"><PlaceArt place={p} className="w-11 h-11 rounded-md" glyph={20} /><span className="flex-1 min-w-0 text-ui font-bold truncate">{p.name}</span>{sheet.at === p.key && <Icon.Check size={18} className="text-gold" />}</button>)}</Sheet>
 
-const ALL = { area: AreaSheet, comments: CommentsSheet, clip: ClipSheet, person: PersonSheet, report: ReportSheet, share: ShareSheet, review: ReviewSheet, editprofile: EditProfileSheet, settings: SettingsSheet, feedback: FeedbackSheet, postplace: PostPlaceSheet, install: InstallSheet }
+const ALL = { area: AreaSheet, comments: CommentsSheet, clip: ClipSheet, person: PersonSheet, report: ReportSheet, share: ShareSheet, review: ReviewSheet, editprofile: EditProfileSheet, settings: SettingsSheet, feedback: FeedbackSheet, addplace: AddPlaceSheet, postplace: PostPlaceSheet, install: InstallSheet }
 export default function Sheets() {
   const { sheet, setSheet } = useApp(); if (!sheet) return null; const C = ALL[sheet.type]
   return C ? <C key={sheet.type} sheet={sheet} onClose={() => setSheet(null)} /> : null

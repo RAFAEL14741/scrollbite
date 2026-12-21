@@ -56,7 +56,7 @@ def post(path, body): return urllib.request.urlopen(urllib.request.Request(FAKE 
 def data(): return json.loads(urllib.request.urlopen(FAKE + '/__db').read())
 def reset(scene): post('/__reset', {'scene': scene})
 def start():
-    env = {**os.environ, 'VITE_SB_URL': FAKE, 'VITE_OVERPASS': f'{FAKE}/overpass-down,{FAKE}/overpass', 'VITE_MAP_STYLE': FAKE + '/style', 'VITE_ROUTER': FAKE}
+    env = {**os.environ, 'VITE_SB_URL': FAKE, 'VITE_OVERPASS': f'{FAKE}/overpass-down,{FAKE}/overpass', 'VITE_TILES': FAKE + '/tiles-down', 'VITE_MAP_STYLE': FAKE + '/style', 'VITE_ROUTER': FAKE}
     if '--nobuild' not in opt: subprocess.run(['npx', 'vite', 'build', '--mode', 'fake', '--logLevel', 'error'], check=True, env=env)
     ps = [subprocess.Popen(['node', 'test/fake-supabase.mjs', str(PF)], stdout=subprocess.DEVNULL), subprocess.Popen(['npx', 'vite', 'preview', '--outDir', 'dist-fake', '--port', str(PA), '--strictPort'], stdout=subprocess.DEVNULL, start_new_session=True)]
     atexit.register(lambda: (ps[0].terminate(), os.killpg(ps[1].pid, 15)))
@@ -212,6 +212,8 @@ def flows():
         B(pg, 'Friends', True).last.click(); pg.wait_for_timeout(500); pg.get_by_test_id('friends').evaluate('e=>e.scrollTo(0,300)'); pg.wait_for_timeout(250); step(pg.get_by_test_id('friends').evaluate("e=>+getComputedStyle(e.querySelector('header [aria-hidden]')).opacity") > .9, 'the large title shrinks into the bar'); c.close()
 
         # ---- location refused
+        reset('full'); c = ctx_of(b); pg = page_of(c, 'addplace'); login(pg); n0 = len(data()['places']); pg.goto(BASE + '/checkin'); B(pg, 'Not listed? Add it').click(); pg.get_by_label('Name on the sign').fill('Brand New Test Deli'); shot(pg, 'add_place'); B(pg, 'Add it and check in').click(); pg.wait_for_selector('[data-testid=checked-in]')
+        row = data()['places'][-1]; step(len(data()['places']) == n0 + 1 and row['name'] == 'Brand New Test Deli' and not row.get('osm_id') and any(x['place_id'] == row['id'] for x in data()['checkins']), 'a place the map does not know can be added and checked in at'); pg.reload(); pg.wait_for_selector('[data-testid=checked-in]'); step('Brand New Test Deli' in pg.inner_text('body'), 'an added place survives a reload'); c.close()
         reset('full'); c = ctx_of(b, geo=None); pg = page_of(c, 'nogps'); login(pg); pg.goto(BASE + '/checkin'); pg.wait_for_selector('[data-testid=gps-off]'); step(True, 'no location: says how to turn it on'); shot(pg, 'gps_off'); pg.goto(BASE + '/discover#now=18:30'); pg.wait_for_selector('[data-testid=place-row]'); step('min' not in pg.locator('[data-testid=place-row]').first.inner_text(), 'no walking times without a real location'); c.close()
 
         # ---- the Home Screen app: manifest, offline shell, a new version

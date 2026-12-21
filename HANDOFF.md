@@ -29,3 +29,9 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Overpass is a free shared service: it can be slow. Our own copy of Philly places would fix that.
 - iPhone HEVC clips may not play on some Androids: the cover shows with a plain message. Fix later = convert on the server.
 - `places` is loaded whole (1000 rows) and the feed is the newest 200 clips. Fine for a test, not for a city.
+
+
+## Dec 21 2026, evening: places and deploy
+- Overpass was down on every public server during testing, so places now come from the map tiles (src/tiles.js, OpenFreeMap poi layer, zoom 14). Overpass only adds hours, street and phone when it answers within 2.5 s or later. Checked live from github.io: works.
+- Check in has "Not listed? Add it" (AddPlaceSheet in src/Sheets.jsx): puts a place where the person stands.
+- Live: gh-pages. Backend: Supabase project oawndumyoobvmcrxldpj. Invite codes live only in the database (private.invites).
