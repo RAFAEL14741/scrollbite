@@ -3,6 +3,8 @@ import { X, Minus, Plus } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
 import { TOP } from './api'
+import { tock } from './sound'
+import { useLeg } from './Trip'
 import { buzz, reduced, springTo, velocity, impact } from './fx'
 import { person } from './api'
 import { Avatar, Icon, IconButton, Button, Chip, PlaceName } from './ui'
@@ -31,13 +33,12 @@ const DishChip = ({ m, size = 36, z, overlap, setRef }) => (
 )
 
 // What this would cost: total, and a per-person split. Information only (you pay at the counter).
-function CostCard({ total, n, r }) {
+function CostCard({ total, n }) {
   const [who, setWho] = useState(1)
   const each = Math.ceil((total / who) * 100) / 100
   const fmt = v => '$' + (Number.isInteger(v) ? v : v.toFixed(2))
   return (
     <div className="mt-5 relative rounded-lg bg-surface px-5 py-4">
-      <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px] pointer-events-none" style={{ borderColor: r.accent }} />
       <div className="relative">
         <div className="eyebrow">What this would cost</div>
         <div className="mt-1 flex items-baseline justify-between gap-3"><div className="display text-[44px] leading-[48px] tabular" data-testid="plate-total">{fmt(total)}</div><div className="text-cap text-muted">{n} dish{n === 1 ? '' : 'es'}, before tax</div></div>
@@ -87,7 +88,7 @@ function Together({ fr, mine, fpick, reveal, setReveal, onAgain }) {
 }
 
 export default function Swipe({ r }) {
-  const { s, set, back, plateWith } = useApp()
+  const { s, set, back, plateWith, nav } = useApp(), leg = useLeg(r.id)
   const fr = plateWith ? person(plateWith) : null
   const fpick = fr ? friendPicks(fr, r) : []
   const [reveal, setReveal] = useState(false)
@@ -126,12 +127,13 @@ export default function Swipe({ r }) {
     const mw = w * 0.4, mh = mw * 1.12, mx = cx + (tx - cx) * 0.42 + 26, my = cy + (ty - cy) * 0.3 - 18
     const el = document.createElement('div')
     el.className = 'plate-ghost'
+    Object.assign(el.style, { width: `${w}px`, height: `${h}px`, borderRadius: '24px', transformOrigin: '0 0' })
     el.appendChild(card.firstElementChild.cloneNode(true))
     root.appendChild(el)
     const anim = el.animate([
-      { width: `${w}px`, height: `${h}px`, borderRadius: '24px', transform: `translate(${cx - w / 2}px,${cy - h / 2}px) rotate(${rot}deg)` },
-      { width: `${mw}px`, height: `${mh}px`, borderRadius: '40%', transform: `translate(${mx - mw / 2}px,${my - mh / 2}px) rotate(-8deg)`, offset: 0.5 },
-      { width: `${ts}px`, height: `${ts}px`, borderRadius: '50%', transform: `translate(${tx - ts / 2}px,${ty - ts / 2}px) rotate(0deg)` },
+      { transform: `translate(${cx - w / 2}px,${cy - h / 2}px) rotate(${rot}deg)`, opacity: 1 },
+      { transform: `translate(${mx - mw / 2}px,${my - mh / 2}px) rotate(-8deg) scale(${mw / w},${mh / h})`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${tx - ts / 2}px,${ty - ts / 2}px) rotate(0deg) scale(${ts / w},${ts / h})`, opacity: 0.2 },
     ], { duration: 230, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' })
     ghost.current = { el, anim }
     return true
@@ -140,7 +142,7 @@ export default function Swipe({ r }) {
   const decide = dir => {
     if (busy.current || done) return
     busy.current = true
-    if (dir > 0) buzz(8)
+    if (dir > 0) { buzz(8); tock() }
     const it = items[i], already = mine.some(m => m.id === it.id)
     lastDir.current = dir
     setGhosting(dir > 0 && !reduced() && launch(it, dxRef.current / 18))
@@ -209,10 +211,9 @@ export default function Swipe({ r }) {
 
   return (
     <div ref={rootRef} className="absolute inset-0 wide:inset-x-[max(0px,calc((100%-560px)/2))] wide:border-x wide:border-hair bg-bg flex flex-col overflow-hidden land:grid land:grid-cols-[minmax(0,1fr)_minmax(0,340px)] land:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
-      <div aria-hidden className="absolute inset-x-1.5 top-1.5 bottom-1.5 rounded-[16px] border-[1.5px] pointer-events-none z-10" style={{ borderColor: r.accent }} />
       <div className="px-5 pt-[max(20px,env(safe-area-inset-top))] flex items-center gap-3 land:col-start-1 land:row-start-1 land:pt-3">
         <IconButton label="Back to menu" onClick={onClose} data-fx="back"><Icon.Back size={22} /></IconButton>
-        <div className="min-w-0 flex-1"><PlaceName place={r} as="div" size="sm" tone="accent" className="truncate" /><div className="text-cap text-muted truncate">{fr ? `With ${fr.name}` : done ? 'What this would cost' : 'Swipe right to want to try'}</div></div>
+        <div className="min-w-0 flex-1"><PlaceName place={r} as="div" size="sm" className="truncate" /><div className="text-cap text-muted truncate">{fr ? `With ${fr.name}` : done ? 'Your plate' : 'Swipe right to keep it, left to skip'}</div></div>
       </div>
       <div className="flex gap-2 px-5 mt-3 py-1 overflow-x-auto hide-scroll shrink-0 land:col-start-2 land:row-start-1 land:mt-3 land:pr-6">
         {cats.map(c => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}
@@ -227,8 +228,8 @@ export default function Swipe({ r }) {
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <DishArt mini iid={items[i].id} />
               <div className="absolute inset-0 scrim" />
-              <div className="absolute top-5 left-5 text-[17px] display text-on-gold bg-gold rounded-sm px-3 py-1 -rotate-6 border-2 border-cream" ref={yumRef} style={{ opacity: 0 }}>WANT TO TRY</div>
-              <div className="absolute top-5 right-5 text-[17px] display text-bg bg-cream rounded-sm px-3 py-1 rotate-6" ref={nopeRef} style={{ opacity: 0 }}>SKIP</div>
+              <div className="absolute top-5 left-5 text-[17px] display text-on-gold bg-gold rounded-md px-3.5 py-1.5" ref={yumRef} style={{ opacity: 0 }}>Want to try</div>
+              <div className="absolute top-5 right-5 text-[17px] display text-bg bg-cream rounded-md px-3.5 py-1.5" ref={nopeRef} style={{ opacity: 0 }}>Skip</div>
               <div className="absolute bottom-0 inset-x-0 p-5">
                 <div className="flex items-end justify-between gap-3">
                   <h3 className="display text-t2 text-ink min-w-0 break-words">{items[i].name}</h3>
@@ -260,8 +261,8 @@ export default function Swipe({ r }) {
         fr ? <Together fr={fr} mine={mine} fpick={fpick} reveal={reveal} setReveal={setReveal} onAgain={() => { setI(0); setCat('All'); setReveal(false) }} /> :
         <div className="flex-1 overflow-y-auto hide-scroll px-5 pt-4 pb-8 land:col-span-2 land:row-start-2 land:row-span-3">
           <h3 className="display text-t3">Your plate</h3>
-          <p className="text-cap text-muted mt-1">{n ? 'Dishes you want to try here. Remove anything you are not feeling.' : 'Nothing here yet. Swipe right on a dish you want to try.'}</p>
-          {n > 0 && <CostCard total={total} n={n} r={r} />}
+          <p className="text-cap text-muted mt-1">{n ? 'Show this list at the counter so you do not forget.' : 'Nothing here yet. Swipe right on a dish you want to try.'}</p>
+          {n > 0 && <CostCard total={total} n={n} />}
           <div className="mt-4 space-y-2">
             {mine.map(m => (
               <div key={m.id} className="flex items-center gap-3 rounded-lg p-2 bg-surface">
@@ -273,7 +274,8 @@ export default function Swipe({ r }) {
             ))}
           </div>
           {n > 0 && <p className="mt-4 text-cap text-muted">A preview from the menu prices. You pay at the counter.</p>}
-          <Button full variant="outline" className="mt-4" onClick={() => { setI(0); setCat('All') }}>Swipe again</Button>
+          {n > 0 && <Button full className="mt-4" icon={<Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there · {leg.text}</Button>}
+          <Button full variant="outline" className="mt-2.5" onClick={() => { setI(0); setCat('All') }}>Swipe again</Button>
         </div>
       )}
     </div>

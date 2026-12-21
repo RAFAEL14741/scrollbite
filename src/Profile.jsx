@@ -5,15 +5,15 @@ import { Settings as Gear, Grid3x3, Bookmark, MapPinCheck, Plus } from 'lucide-r
 import { useApp } from './store'
 import Saved from './Saved'
 import DishArt from './DishArt'
-import { Thumb, Avatar, Button, Icon } from './ui'
-import { byId, item } from './api'
+import { Avatar, Button, Icon } from './ui'
+import { byId, item, TOP } from './api'
 
 const dateLong = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
-const TABS = [['clips', 'Your clips', Grid3x3], ['saved', 'Saved', Bookmark], ['been', "Places you've been", MapPinCheck]]
+const TABS = [['saved', 'Saved', Bookmark], ['been', "Places you've been", MapPinCheck], ['clips', 'Your clips', Grid3x3]]
 
 export default function Profile() {
   const { s, setSheet, openPlace, removePost, nav, say, go } = useApp()
-  const [t, setT] = useState('clips')
+  const [t, setT] = useState(() => (s.posts.length ? 'clips' : 'saved')) // nothing posted yet: open on the places you want to go, not on an empty grid
   const name = s.name.trim()
   return (
     <div className="screen pb-14">
@@ -38,12 +38,12 @@ export default function Profile() {
         <Button size="md" variant="outline" onClick={() => setSheet({ type: 'invite' })}>Share profile</Button>
       </div>
       <div className="px-5 mt-2 grid grid-cols-2 gap-2">
-        <Button size="md" icon={<Icon.Walk size={18} />} onClick={() => setSheet({ type: 'walk' })}>Walk tonight</Button>
-        <Button size="md" variant="outline" onClick={() => setSheet({ type: 'pick' })}>Pick for me</Button>
+        <button type="button" onClick={() => setSheet({ type: 'walk' })} className="btn-tertiary inline-flex items-center justify-center gap-2"><Icon.Walk size={18} className="text-gold" />Walk tonight</button>
+        <button type="button" onClick={() => setSheet({ type: 'pick' })} className="btn-tertiary inline-flex items-center justify-center gap-2"><Icon.Discover size={18} className="text-gold" />Pick for me</button>
       </div>
 
       {/* icon tabs, like Instagram's grid / saved / tagged */}
-      <div className="mt-6 sticky top-0 z-10 bg-bg flex border-b border-hair" role="tablist" aria-label="Your profile">
+      <div className="mt-3 sticky top-0 z-10 bg-bg flex border-b border-hair" role="tablist" aria-label="Your profile">
         {TABS.map(([k, label, Ic]) => (
           <button key={k} role="tab" aria-selected={t === k} aria-label={label} onClick={() => setT(k)} className={`relative flex-1 h-12 grid place-items-center ${t === k ? 'text-ink' : 'text-muted'}`}>
             <Ic size={22} strokeWidth={t === k ? 2.4 : 1.8} />
@@ -75,12 +75,10 @@ export default function Profile() {
             <p className="text-ui text-soft">Nothing here yet. When you check in at a counter, the shop shows up here with the date.</p>
             <Button variant="outline" size="md" className="mt-3" icon={<Icon.Discover size={18} />} onClick={() => go('discover')}>Find a place</Button>
           </div>) : (
-          <ul className="mt-3 mx-5 rounded-lg bg-surface divide-y divide-hair" data-testid="been-list">{s.checkins.map(c => { const r = byId[c.placeId]; return (
-            <li key={c.placeId + c.at}><button onClick={() => openPlace(c.placeId)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left min-h-[68px]">
-              <Thumb placeId={c.placeId} cls="w-12 h-12" round="rounded-md" />
-              <span className="flex-1 min-w-0"><span className="block text-ui font-bold truncate">{r.name}</span><span className="block text-cap text-muted truncate">{r.street}</span></span>
-              <span className="text-cap text-soft shrink-0 tabular">{dateLong(c.at)}</span>
-              <Icon.ChevronRight size={16} color="var(--color-muted)" />
+          <ul className="mt-4 mx-5 grid grid-cols-2 min-[640px]:grid-cols-3 gap-3" data-testid="been-list">{s.checkins.map(c => { const r = byId[c.placeId]; return (
+            <li key={c.placeId + c.at}><button onClick={e => openPlace(c.placeId, { from: e.currentTarget.firstElementChild })} className="block w-full text-left" aria-label={`${r.name}, ${dateLong(c.at)}`}>
+              <span className="relative block aspect-[4/5] rounded-lg overflow-hidden"><DishArt mini iid={TOP[c.placeId]} /></span>
+              <span className="block mt-2 text-[14px] leading-[18px] font-extrabold semiwide truncate">{r.name}</span><span className="block text-cap text-muted">{dateLong(c.at)}</span>
             </button></li>) })}</ul>))}
       </div>
       <p data-testid="sample-data" className="px-5 mt-6 text-mini text-muted">Prototype with sample places, people and ratings. Photos: Unsplash.</p>

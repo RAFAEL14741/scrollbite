@@ -4,10 +4,11 @@
 import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
 import { useApp } from './store'
-import { useLayout } from './layout'
-import { RESTAURANTS, placeByQr, DEAL_MS } from './api'
-import { THUMB, PHOTO } from './photos'
-import { Icon, Button, ShopFront, DealTicket, useCountdown, Signoff, PlaceName, PlaceIcon, StatusTag, stamp, possessive } from './ui'
+import { RESTAURANTS, placeByQr, DEAL_MS, byId, TOP, friendsWhoWent } from './api'
+import { PHOTO } from './photos'
+import { reduced, impact } from './fx'
+import { chime } from './sound'
+import { Icon, Button, Avatar, DealTicket, useCountdown, Signoff, PlaceName, PlaceIcon, StatusTag, stamp, possessive } from './ui'
 
 const dayText = ts => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const CODE_SHAPE = /SB-[A-Z]+-[A-Z0-9]{4}/i
@@ -20,7 +21,7 @@ function CameraOff({ size = 28 }) {
 
 // ======================================================================= Scanner
 export function Scanner() {
-  const { back, checkIn, nav, lastVisit, visited } = useApp()
+  const { back, checkIn, nav, lastVisit, visited, trip } = useApp()
   const videoRef = useRef(null), canvasRef = useRef(null)
   const lock = useRef(false), noteTimer = useRef(0), arriveTimer = useRef(0)
   const [cam, setCam] = useState(() => (navigator.mediaDevices?.getUserMedia ? 'asking' : 'none')) // asking | live | denied | none
@@ -111,7 +112,7 @@ export function Scanner() {
     <div className="min-h-full flex flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))] wide:min-h-0 wide:my-10 wide:rounded-xl wide:border wide:border-hair wide:bg-surface wide:px-8 wide:pb-8" data-testid="scanner">
       <div className="h-[60px] flex items-center -ml-3 shrink-0 wide:h-[68px]"><button onClick={back} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={22} /></button></div>
       <h1 className="display text-t2">Check in</h1>
-      <p className="text-ui text-soft mt-1">Scan the QR code on the counter card.</p>
+      <p className="text-ui text-soft mt-1">{trip ? `Scan the card on the counter at ${byId[trip.placeId].name}.` : 'Scan the QR code on the counter card.'}</p>
       <p className="hidden wide:block text-cap text-muted mt-1" data-testid="phone-note">Checking in is meant for your phone, at the shop.</p>
 
       <div className={`mt-4 mx-auto rounded-xl overflow-hidden relative bg-media ${off ? 'min-h-[212px]' : 'aspect-square'}`} style={{ width: frame }} data-testid="viewfinder" data-cam={cam}>
@@ -160,45 +161,32 @@ export function Scanner() {
 
       <div className="mt-7 eyebrow">Testing? Pick a place</div>
       <p className="text-cap text-muted mt-1">Until real shops have their cards, check in from this list.</p>
-      <ul className="mt-1.5 divide-y divide-hair">{RESTAURANTS.map(p => (
+      <ul className="mt-1.5 divide-y divide-hair">{[...RESTAURANTS].sort((a, b) => (b.id === trip?.placeId) - (a.id === trip?.placeId)).map(p => (
         <li key={p.id}><button onClick={() => arrive.current(p)} className="w-full min-h-[56px] flex items-center gap-3 text-left">
           <span className="w-9 h-9 rounded-md bg-raised grid place-items-center text-soft shrink-0"><PlaceIcon kind={p.icon} size={20} /></span>
-          <span className="flex-1 min-w-0"><span className="block text-ui font-semibold truncate">{p.name}</span><span className="block text-cap text-muted truncate">{p.street}</span></span>
+          <span className="flex-1 min-w-0"><span className="block text-ui font-semibold truncate">{p.name}</span><span className="block text-cap text-muted truncate">{p.id === trip?.placeId ? 'You are on your way here' : p.street}</span></span>
           <StatusTag visited={visited(p.id)} size="sm" />
         </button></li>))}</ul>
     </div>)
 }
 
 // ======================================================================= Checked in
-function DealEnded({ place }) {
-  const fv = place.firstVisit
-  return (
-    <div className="w-full rounded-lg bg-surface border border-hair p-4 flex items-center gap-3.5" data-testid="deal-ended">
-      <img src={THUMB[fv.itemId] || PHOTO[fv.itemId]} alt="" className="w-14 h-14 rounded-sm object-cover shrink-0 opacity-50" />
-      <div className="min-w-0">
-        <div className="eyebrow">First-visit deal</div>
-        <div className="mt-0.5 text-[17px] leading-[22px] font-bold">Deal time ended</div>
-        <div className="text-cap text-muted mt-0.5">The 15 minutes after your first check-in are over.</div>
-      </div>
-    </div>)
-}
+// After the 15 minutes: one quiet line, never a card that says you missed out.
+const DealEnded = ({ place }) => <p className="text-center text-cap text-muted" data-testid="deal-ended">Your first-visit deal here was: {place.firstVisit.text}</p>
 function Deal({ place, endsAt }) {
   const { left } = useCountdown(endsAt)
   return left > 0 ? <DealTicket place={place} variant="live" endsAt={endsAt} className="w-full" /> : <DealEnded place={place} />
 }
-// Short window = small phones and landscape: draw the shop smaller so the actions stay in reach.
-function useShort() {
-  const q = '(max-height: 720px)'
-  const [m, setM] = useState(() => matchMedia(q).matches)
-  useEffect(() => { const l = matchMedia(q), f = () => setM(l.matches); l.addEventListener('change', f); return () => l.removeEventListener('change', f) }, [])
-  return m
-}
 const nameSize = n => (n.length > 34 ? '!text-[20px] !leading-[25px]' : n.length > 20 ? '!text-[24px] !leading-[29px]' : '!text-[30px] !leading-[34px]')
 
 export function CheckedIn({ place: p }) {
-  const { s, go, nav, openPlace, lastVisit } = useApp()
-  const short = useShort(), wide = useLayout() === 'wide', k = short ? 0.56 : wide ? 1 : 0.88
+  const { s, go, nav, openPlace, lastVisit, sendTo } = useApp()
   const at = lastVisit(p.id)
+  // The lights only come on when you have just walked in, not when you come back to this screen later.
+  const [fresh] = useState(() => !!at && Date.now() - at < 6000)
+  const [told, setTold] = useState(false)
+  const hour = Date.now() - (at || 0) < DEAL_MS
+  useEffect(() => { if (!fresh) return undefined; const t = setTimeout(chime, reduced() ? 0 : 430), u = setTimeout(impact, reduced() ? 0 : 1320); return () => { clearTimeout(t); clearTimeout(u) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!at) return (
     <div className="min-h-full grid place-items-center text-center px-8"><div>
       <h1 className="display text-t3">Not checked in yet</h1><p className="text-ui text-soft mt-2">Scan the code at {possessive(p.name)} counter to check in.</p>
@@ -207,37 +195,36 @@ export function CheckedIn({ place: p }) {
   const repeat = here.length > 1, prev = here[1]?.at
   const started = s.deals[p.id]?.startedAt
   const hasDeal = !repeat && !!p.firstVisit && !!started
-  // Staggered entrance: lights first, then text, then the deal and buttons. A repeat visit is the short version.
-  const d = repeat ? [60, 120, 180, 240] : [480, 600, 700, 780]
-  const delay = ms => ({ animationDelay: `${ms}ms` })
+  const top = TOP[p.id], src = PHOTO[top]
+  const friend = hour ? friendsWhoWent(p.id, s.friends)[0]?.person : null
   return (
-    <div className={`min-h-full flex flex-col items-center px-5 pb-[max(24px,env(safe-area-inset-bottom))] ${repeat ? 'ci-repeat' : ''}`} data-testid="checked-in" data-repeat={repeat ? 'yes' : 'no'}>
-      <style>{`.ci-repeat .win-in{animation-duration:180ms}.ci-repeat .light-rise{animation-duration:240ms;animation-delay:30ms}.ci-repeat .win-inside{animation-delay:160ms}
-.ci-glow{animation:fadein 500ms var(--ease-out) 260ms both}.ci-repeat .ci-glow{animation-delay:60ms;animation-duration:260ms}
-@media (prefers-reduced-motion: reduce){.ci-glow{animation:none!important}}`}</style>
-      <div className={`h-[60px] flex items-center shrink-0 ${short ? 'absolute left-2 top-0 z-10' : 'self-start -ml-3'}`}><button onClick={() => go('watch')} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={22} /></button></div>
-      <div className={`relative ${short ? 'mt-3' : ''}`}>
-        <div aria-hidden className="ci-glow absolute -inset-x-12 -inset-y-6 pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(243,239,230,.09), rgba(243,239,230,0))' }} />
-        <ShopFront place={p} lit animate width={Math.round(290 * k)} />
-      </div>
-      <div className="mt-4 flex items-center gap-2 text-[14px] font-semibold text-soft fade-up" style={delay(d[0])}><span aria-hidden className="w-[18px] h-[18px] rounded-full bg-gold grid place-items-center text-on-gold"><Icon.Check size={12} /></span>You&#8217;re checked in</div>
-      <div className="mt-2.5 max-w-full fade-up" style={delay(d[0] + 40)}><PlaceName place={p} size="md" className={`text-center [overflow-wrap:anywhere] ${nameSize(p.name)}`} /></div>
-      <div className="mt-1.5 text-[14px] leading-5 text-muted text-center fade-up" style={delay(d[0] + 80)}>{stamp(at)} · {p.street}</div>
-      <div className="mt-2 fade-up" style={delay(d[0] + 120)}><Signoff place={p} text={p.welcome} tone="cream" className="text-center !not-italic !text-[16px]" /></div>
-      <div className={`${short ? 'mt-3.5' : 'mt-5'} w-full fade-up`} style={delay(d[1])}>
-        {hasDeal && <Deal place={p} endsAt={started + DEAL_MS} />}
-        {repeat && (
-          <div className="w-full rounded-lg border border-hair px-4 py-3.5 flex items-center gap-3" data-testid="repeat-note">
-            <span aria-hidden className="w-[18px] h-[18px] rounded-full bg-cream text-bg grid place-items-center shrink-0"><Icon.Check size={12} /></span>
-            <div className="text-[14px] leading-5"><span className="font-semibold">Welcome back.</span> <span className="text-muted">You were last here on {dayText(prev)}.</span></div>
-          </div>)}
-      </div>
-      <div className={`mt-auto ${short ? 'pt-3' : 'pt-6'} w-full fade-up sticky bottom-0 bg-bg`} style={delay(d[3])}>
-        <div className="text-center text-cap text-muted">Your clip shows up on {possessive(p.name)} page</div>
-        <div className="mt-3 flex gap-2.5">
-          <Button className="flex-1" icon={<Icon.Video size={22} />} onClick={() => nav(`/create/${p.id}`)}>Post a clip</Button>
-          <Button variant="outline" className="w-28" onClick={() => openPlace(p.id)}>Done</Button>
+    <div className={`relative min-h-full flex flex-col ${fresh ? 'lo' : ''}`} data-testid="checked-in" data-repeat={repeat ? 'yes' : 'no'}>
+      <div className={`relative ${hasDeal && hour ? 'h-[50dvh]' : 'h-[60dvh]'} min-h-[210px] max-h-[560px] shrink-0 overflow-hidden bg-media wide:rounded-xl wide:mt-6`}>
+        <img src={src} alt={p.name} className="lo-photo absolute inset-0 w-full h-full object-cover" />
+        <span aria-hidden className="lo-glow absolute inset-x-0 -bottom-[45%] h-[145%] pointer-events-none" style={{ background: 'radial-gradient(90% 60% at 50% 100%, rgba(255,214,130,.6), rgba(255,214,130,0))' }} />
+        <span aria-hidden className="lo-dark absolute inset-0 pointer-events-none bg-[#0A0908]" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[62%] pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.72) 58%, #121110)' }} />
+        <button onClick={() => go('watch')} aria-label="Close" className="icon-btn absolute left-4 top-[max(16px,env(safe-area-inset-top))]"><Icon.Close size={22} /></button>
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-1 text-center">
+          <div className="lo-late flex items-center justify-center gap-2 text-[14px] font-semibold text-ink"><span aria-hidden className="w-[18px] h-[18px] rounded-full bg-gold grid place-items-center text-on-gold"><Icon.Check size={12} /></span>You&#8217;re checked in</div>
+          <div className="lo-name mt-2"><PlaceName place={p} size="md" className={`[overflow-wrap:anywhere] ${nameSize(p.name)}`} /></div>
         </div>
+      </div>
+      <div className="lo-late relative z-10 px-5 pt-1.5 pb-2 text-center bg-bg">
+        <Signoff place={p} text={p.welcome} tone="cream" className="!not-italic !text-[16px] !text-ink" />
+        <div className="mt-1 text-cap text-muted">{stamp(at)} · {p.street}</div>
+      </div>
+      <div className="px-5 mt-3">
+        {hasDeal && <div className="lo-ticket relative overflow-hidden rounded-lg p-[2px]"><Deal place={p} endsAt={started + DEAL_MS} /><span aria-hidden className="lo-shine absolute inset-y-0 left-0 w-1/4 pointer-events-none" style={{ background: 'linear-gradient(90deg, rgba(243,239,230,0), rgba(243,239,230,.16), rgba(243,239,230,0))' }} /></div>}
+        {repeat && (
+          <div className="lo-ticket text-center text-ui text-soft" data-testid="repeat-note">
+            <span className="font-semibold text-ink">Welcome back.</span> You were last here on {dayText(prev)}.</div>)}
+        {friend && <button type="button" disabled={told} onClick={() => { setTold(true); sendTo(friend.id, { placeId: p.id, itemId: top, note: 'I made it here' }) }} data-testid="tell-friend" className="lo-end mt-3 w-full min-h-[56px] rounded-lg bg-surface px-3.5 flex items-center gap-3 text-left">
+          <Avatar name={friend.name} color={friend.color} size={34} /><span className="flex-1 min-w-0 text-[14px] leading-5">{told ? <>Sent to <b className="font-bold">{friend.name}</b></> : <><b className="font-bold">{friend.name}</b> has been here too</>}</span><span className="text-[14px] font-bold text-gold shrink-0">{told ? <Icon.Check size={18} className="check-pop" /> : `Tell ${friend.name}`}</span></button>}
+      </div>
+      <div className="lo-end mt-auto pt-5 px-5 pb-[max(24px,env(safe-area-inset-bottom))] w-full sticky bottom-0 bg-bg flex gap-2.5">
+        <Button className="flex-1" icon={<Icon.Video size={22} />} onClick={() => nav(`/create/${p.id}`)}>Post a clip</Button>
+        <Button variant="outline" className="w-28" onClick={() => openPlace(p.id)}>Done</Button>
       </div>
     </div>)
 }

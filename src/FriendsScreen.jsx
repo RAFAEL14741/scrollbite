@@ -14,6 +14,7 @@ import { DishCard } from './DiscoverScreen'
 import { Avatar, Button, Icon, Sheet, Thumb, useQuery } from './ui'
 import { byId, item, person, getInbox, REPLIES, nearby, MILES, friendsWhoWent } from './api'
 import DishArt from './DishArt'
+import { GoPill, legOf } from './Trip'
 import { tick, success } from './fx'
 
 const wide = { fontStretch: '112%' }
@@ -43,7 +44,7 @@ function Circles({ friends, onAdd }) {
 
 // Something a friend sent you: their note, the dish, one-tap answers.
 function Sent({ m }) {
-  const { s, set, toggle, say, openPlace, nav } = useApp()
+  const { s, set, toggle, say, openPlace, now } = useApp()
   const p = person(m.from), r = byId[m.placeId], it = item(m.placeId, m.itemId), ref = useRef(null)
   const ans = s.answers[m.id]
   const answer = a => {
@@ -61,18 +62,19 @@ function Sent({ m }) {
       {m.note && <p className="px-3.5 mt-2 text-body leading-6">{m.note}</p>}
       <button type="button" onClick={() => openPlace(r.id, { dish: it.id, from: ref.current })} className="mt-3 mx-3.5 w-[calc(100%-1.75rem)] flex items-center gap-3 rounded-lg bg-bg p-2 text-left">
         <span ref={ref} className="w-16 h-16 rounded-md overflow-hidden shrink-0"><DishArt mini iid={it.id} /></span>
-        <span className="flex-1 min-w-0"><span className="block text-ui font-bold truncate">{it.name}</span><span className="block text-cap text-muted truncate">{r.name} · {MILES[r.id]} mi</span></span>
-        <span role="button" tabIndex={0} aria-label={`Go there: ${r.name}`} onClick={e => { e.stopPropagation(); nav(`/go/${r.id}`) }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); nav(`/go/${r.id}`) } }} className="w-11 h-11 rounded-full border-[1.5px] border-gold text-gold grid place-items-center shrink-0"><Icon.Go size={17} /></span>
+        <span className="flex-1 min-w-0"><span className="block text-ui font-bold truncate">{it.name}</span><span className="block text-cap text-muted truncate">{r.name} · {legOf(r.id, now).text}</span></span>
+        <Icon.ChevronRight size={18} className="text-muted shrink-0 mr-1" />
       </button>
       <div className="px-3.5 pt-3 pb-3.5 grid grid-cols-4 gap-1.5" role="group" aria-label={`Answer ${p.name}`}>
         {REPLIES.map(a => <button key={a} type="button" aria-pressed={ans === a} onClick={() => answer(a)} className={`h-11 px-1 rounded-full text-mini font-bold border whitespace-nowrap ${ans === a ? 'bg-gold border-gold text-on-gold' : 'border-line text-ink'}`}>{a}</button>)}
       </div>
+      {ans === 'I\'m in' && <div className="mx-3.5 mb-3.5 pt-3 border-t border-hair flex items-center justify-between gap-3 fade-up"><span className="text-[14px] text-soft">{legOf(r.id, now).ok ? 'Going tonight? ' : ''}{legOf(r.id, now).arrive}</span><GoPill id={r.id} /></div>}
     </li>)
 }
 
 // A friend's check-in or clip as a photo card.
 function Moment({ g }) {
-  const { openPlace, nav, markRead, s } = useApp()
+  const { openPlace, markRead, s } = useApp()
   const p = person(g.who), r = byId[g.placeId], it = item(g.placeId, g.itemId), ref = useRef(null)
   if (!p || !r || !it) return null
   const unread = !s.read[g.id]
@@ -86,10 +88,10 @@ function Moment({ g }) {
             <span aria-hidden className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[rgb(12_11_10/.75)] to-transparent" />
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[rgb(12_11_10/.9)] to-transparent" />
             <span className="absolute left-3 right-3 top-3 flex items-center gap-2"><Avatar name={p.name} color={p.color} size={30} /><span className="min-w-0 text-cap leading-tight"><b className="block font-bold truncate">{p.name}</b><span className="block text-soft truncate">{verb}</span></span><span className="ml-auto text-mini text-soft shrink-0 inline-flex items-center gap-1.5">{unread && <span className="w-2 h-2 rounded-full bg-gold" aria-label="new" />}{ago(g.mins)}</span></span>
-            <span className="absolute left-3 right-16 bottom-3"><span className="block text-t4 font-extrabold leading-tight line-clamp-2" style={wide}>{r.name}</span><span className="block text-cap text-soft mt-0.5 truncate">{it.name}</span></span>
+            <span className="absolute left-3 right-[104px] bottom-3"><span className="block text-t4 font-extrabold leading-tight line-clamp-2" style={wide}>{r.name}</span><span className="block text-cap text-soft mt-0.5 truncate">{it.name}</span></span>
           </span>
         </button>
-        <button type="button" onClick={() => nav(`/go/${r.id}`)} aria-label={`Go there: ${r.name}`} className="absolute right-3 bottom-3 w-11 h-11 rounded-full bg-gold text-on-gold grid place-items-center shadow-lift"><Icon.Go size={18} /></button>
+        <GoPill id={r.id} className="absolute right-3 bottom-3 shadow-lift" />
       </div>
       {g.text && <p className="mt-2 text-cap text-soft leading-[17px] line-clamp-2">"{g.text}"</p>}
     </li>)
@@ -133,33 +135,30 @@ export default function FriendsScreen() {
 
       <Circles friends={friends} onAdd={() => setFinding(f => !f)} />
       {(finding || friends.length === 0) && <div className="mt-5 fade-up"><FindPeople /></div>}
-      <Requests />
 
-      <section className="mt-8" data-testid="plans">
-        <H2 sub="Pick spots, friends vote, go together">Plans</H2>
-        <div className="mt-3 px-5 grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setSheet({ type: 'poll' })} className="rounded-xl bg-surface p-4 text-left min-h-[112px] flex flex-col justify-between border border-hair hover:border-line" data-testid="plan-vote">
-            <span className="w-10 h-10 rounded-full bg-gold text-on-gold grid place-items-center"><Icon.Friends size={20} /></span>
-            <span><span className="block text-ui font-extrabold" style={wide}>Where should we go?</span><span className="block text-cap text-muted mt-0.5">Friends vote between 2 spots</span></span>
-          </button>
-          <button type="button" onClick={() => setSheet({ type: 'walk' })} className="rounded-xl bg-surface p-4 text-left min-h-[112px] flex flex-col justify-between border border-hair hover:border-line" data-testid="plan-walk">
-            <span className="w-10 h-10 rounded-full border-[1.5px] border-gold text-gold grid place-items-center"><Icon.Walk size={20} /></span>
-            <span><span className="block text-ui font-extrabold" style={wide}>Walk tonight</span><span className="block text-cap text-muted mt-0.5">2-3 spots, one easy walk</span></span>
-          </button>
+      {inbox.length > 0 && <section className="mt-8" data-testid="inbox">
+        <H2 sub="Answer with one tap">Sent to you</H2>
+        <ul className="mt-3 px-5 space-y-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:gap-3 min-[1024px]:space-y-0">{(allIn ? inbox : inbox.slice(0, 1)).map(m => <Sent key={m.id} m={m} />)}</ul>
+        {inbox.length > 1 && <button type="button" onClick={() => setAllIn(x => !x)} className="mx-5 mt-2 h-11 px-1 text-cap font-bold text-gold">{allIn ? 'Show less' : `Show ${inbox.length - 1} more`}</button>}
+      </section>}
+
+      <section className="mt-9" data-testid="plans">
+        <H2>Go together</H2>
+        <div className="mt-3 mx-5 rounded-lg bg-surface divide-y divide-hair">
+          {[['poll', 'plan-vote', <Icon.Friends key="i" size={20} />, 'Where should we go?', 'Friends vote between 2 spots'], ['walk', 'plan-walk', <Icon.Walk key="i" size={20} />, 'Walk tonight', '2 or 3 spots, one easy walk']].map(([type, id, ic, l, h]) => (
+            <button key={id} type="button" onClick={() => setSheet({ type })} className="w-full min-h-[64px] px-4 flex items-center gap-3.5 text-left" data-testid={id}>
+              <span className="text-gold shrink-0">{ic}</span><span className="flex-1 min-w-0"><span className="block text-ui font-bold">{l}</span><span className="block text-cap text-muted">{h}</span></span><Icon.ChevronRight size={18} className="text-muted shrink-0" />
+            </button>))}
         </div>
         {polls.length > 0 && <div className="mt-3 space-y-3">{polls.slice(0, 3).map(p => <PollCard key={p.id} poll={p} cls="mx-5" />)}</div>}
       </section>
-
-      {inbox.length > 0 && <section className="mt-9" data-testid="inbox">
-        <H2 sub="Answer with one tap">Sent to you</H2>
-        <ul className="mt-3 px-5 space-y-3 min-[1024px]:grid min-[1024px]:grid-cols-2 min-[1024px]:gap-3 min-[1024px]:space-y-0">{(allIn ? inbox : inbox.slice(0, 2)).map(m => <Sent key={m.id} m={m} />)}</ul>
-        {inbox.length > 2 && <button type="button" onClick={() => setAllIn(x => !x)} className="mx-5 mt-2 h-11 px-1 text-cap font-bold text-gold">{allIn ? 'Show less' : `Show ${inbox.length - 2} more`}</button>}
-      </section>}
 
       {moments.length > 0 && <section className="mt-9" data-testid="lately">
         <H2 action={<button type="button" onClick={() => go('activity')} className="h-11 px-1 text-cap font-bold text-gold shrink-0">See all</button>}>Lately</H2>
         <ul className="mt-3 flex gap-3 overflow-x-auto hide-scroll snap-x snap-mandatory scroll-px-5 px-5 pb-1 overscroll-x-contain">{moments.map(g => <Moment key={g.id} g={g} />)}</ul>
       </section>}
+
+      <Requests />
 
       {gotos.length > 0 && <section className="mt-9" data-testid="gotos">
         <H2 sub="What each of them always gets">Their go-tos</H2>

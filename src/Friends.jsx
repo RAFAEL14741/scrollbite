@@ -107,7 +107,7 @@ export function Requests() {
   if (!list.length) return null
   const decide = (id, yes) => { set('reqs', o => ({ ...o, [id]: yes ? 'accepted' : 'declined' })); if (yes) { addFriend(id); say(`You and ${person(id).name} follow each other now`) } buzz(6) }
   return (
-    <section className="mt-5" data-testid="requests">
+    <section className="mt-9" data-testid="requests">
       <Section title="Asking to follow you" />
       <ul className="mt-2 mx-5 rounded-lg bg-surface py-1 divide-y divide-hair">{list.map(id => { const p = person(id); return (
         <li key={id} className="flex items-center gap-2 pl-3 pr-2 min-h-[64px]">

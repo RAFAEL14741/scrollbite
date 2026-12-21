@@ -242,6 +242,15 @@ def flows():
         pg.get_by_role('button', name='Pick for me').click(); pg.wait_for_timeout(600)
         # Back closes sheets, not the page
         pg.go_back(); pg.wait_for_timeout(600); step(pg.query_selector('[role=dialog]') is None and '/you' in pg.url, 'Back closes the sheet ' + pg.url)
+        # a trip: starts from the route page, shows above the tabs, closes with Undo, ends at the check-in
+        c4 = new_ctx(b, 390, 844); p4 = c4.new_page(); p4.on('pageerror', lambda e: errs.append(f'flow: PAGEERROR {e}'))
+        p4.goto(BASE + '/go/slice#now=18:30'); p4.wait_for_timeout(700); step('There by 6:38pm' in p4.get_by_test_id('eta').inner_text(), 'arrival time shows')
+        p4.get_by_role('button', name='I know the way').click(); p4.wait_for_timeout(600); step(p4.get_by_test_id('trip-bar').count() == 1, 'trip bar shows on Watch')
+        p4.get_by_role('button', name=re.compile('Close the trip')).click(); p4.wait_for_timeout(300); step(p4.get_by_test_id('trip-bar').count() == 0, 'trip closes')
+        p4.get_by_role('button', name='Undo').click(); p4.wait_for_timeout(300); p4.get_by_test_id('trip-bar').get_by_role('button', name=re.compile('here')).click(); p4.wait_for_timeout(600)
+        p4.locator('[data-testid=scanner] li button').first.click(); p4.wait_for_timeout(1800); step('/checkin/done/slice' in p4.url, 'trip place is first in the check-in list ' + p4.url)
+        step(p4.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).trip") is None, 'checking in ends the trip')
+        p4.goto(BASE + '/map'); p4.goto(BASE + '/go/slice#now=22:50'); p4.wait_for_timeout(700); step('too tight' in p4.get_by_test_id('eta-warn').inner_text(), 'says so when there is no time before closing'); c4.close()
         # unknown URL + deep links
         for path, sel in [('/nonsense', 'not-found'), ('/place/nope', 'not-found')]:
             pg.goto(BASE + path); pg.wait_for_timeout(600); step(pg.query_selector(f'[data-testid={sel}]') is not None, f'{path} shows NotFound')

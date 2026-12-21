@@ -153,7 +153,10 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
   .icon-btn-flat { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: transparent; color: var(--color-ink); }
   .hairline { border-color: var(--color-hair); }
   /* Legibility scrims over photos (functional, not decoration). */
-  .scrim { background: linear-gradient(180deg, rgb(18 17 16 / 0) 0%, rgb(18 17 16 / .78) 60%, rgb(18 17 16 / .92) 100%); pointer-events: none; }
+  .scrim { background: linear-gradient(0deg, rgb(18 17 16 / .95) 0, rgb(18 17 16 / .8) 120px, rgb(18 17 16 / 0) 270px); pointer-events: none; }
+  /* First-visit ticket: two bites on the tear line. */
+  .ticket::before, .ticket::after { content: ''; position: absolute; left: 77px; width: 16px; height: 16px; border-radius: 999px; background: var(--color-bg); }
+  .ticket::before { top: -8px; } .ticket::after { bottom: -8px; }
   .scrim-top { background: linear-gradient(180deg, rgb(18 17 16 / .62), rgb(18 17 16 / 0)); pointer-events: none; }
   .scrim-soft { background: linear-gradient(to top, rgb(18 17 16 / .85), rgb(18 17 16 / 0) 70%); pointer-events: none; }
   .card-shadow { border: 1px solid var(--color-hair); }
@@ -276,3 +279,23 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 @keyframes bubble-in { from { scale: .85; opacity: 0 } to { scale: 1; opacity: 1 } }
 .bubble-in { animation: bubble-in .45s var(--ease-out) .25s backwards; }
 @media (prefers-reduced-motion: reduce) { .bubble-in { animation: none; } }
+
+/* ================= LIGHTS ON (CheckedIn): the one big moment =================
+   The shop photo starts dark, the lights catch (a short, uneven warm-up like a real tube), light rises from the sill,
+   the name settles, then the ticket slides out of the photo's edge. Opacity + transform only, under 2 seconds, once. */
+@keyframes lo-dark { 0% { opacity: .94 } 16% { opacity: .94 } 21% { opacity: .5 } 27% { opacity: .86 } 36% { opacity: .38 } 43% { opacity: .6 } 100% { opacity: 0 } }
+@keyframes lo-photo { from { transform: scale(1.1) } to { transform: scale(1) } }
+@keyframes lo-glow { 0% { opacity: 0; transform: translateY(40%) } 40% { opacity: 0; transform: translateY(40%) } 70% { opacity: 1 } 100% { opacity: .0; transform: translateY(-30%) } }
+@keyframes lo-name { from { opacity: 0; transform: translateY(18px) scale(.97) } to { opacity: 1; transform: none } }
+@keyframes lo-ticket { from { opacity: 0; transform: translateY(-72px) scale(.97) } 40% { opacity: 1 } to { opacity: 1; transform: none } }
+@keyframes lo-shine { from { transform: translateX(-120%) skewX(-18deg) } to { transform: translateX(420%) skewX(-18deg) } }
+.lo-dark { opacity: 0; } .lo-glow { opacity: 0; } .lo-shine { transform: translateX(-120%); }
+.lo .lo-dark { animation: lo-dark 1150ms linear both; }
+.lo .lo-photo { animation: lo-photo 1700ms var(--ease-out) both; }
+.lo .lo-glow { animation: lo-glow 1700ms var(--ease-out) both; }
+.lo .lo-name { animation: lo-name var(--dur-reward) var(--spring-reward) 520ms both; }
+.lo .lo-late { animation: rise var(--dur-slow) var(--ease-out) 760ms both; }
+.lo .lo-ticket { animation: lo-ticket var(--dur-reward) var(--spring-reward) 1150ms both; }
+.lo .lo-shine { animation: lo-shine 900ms var(--ease-out) 1750ms both; }
+.lo .lo-end { animation: rise var(--dur-slow) var(--ease-out) 1500ms both; }
+@media (prefers-reduced-motion: reduce) { .lo .lo-dark, .lo .lo-glow, .lo .lo-shine, .lo .lo-photo { animation: none !important; } .lo .lo-name, .lo .lo-late, .lo .lo-ticket, .lo .lo-end { animation: fade-only .15s ease-out both !important; } }

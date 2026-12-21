@@ -3,6 +3,7 @@ import { feedSeed as FEED, HOODS, homeOf, RESTAURANTS, milesBetween, byId, item,
 import { nowMins, openState } from './hours'
 import { useWeather, locate } from './live'
 import { buzz, vt, tick, success } from './fx'
+import { setSounds, tock } from './sound'
 import * as router from './router'
 
 export const RADII = [0.5, 1, 2]
@@ -19,6 +20,7 @@ const VERSION = 1
 const KEY = 'scrollbite-fw-v1'
 const OLD_KEYS = ['scrollbite-v1', 'scrollbite-v2', 'scrollbite-v3', 'scrollbite-v4', 'scrollbite-v5', 'scrollbite-v6']
 const DAY = 864e5
+const TRIP_MS = 6 * 36e5 // a trip you started quietly ends after 6 hours
 
 // A believable starting point so nothing looks empty: you have been to Brew Brothers and Griddle & Co,
 // you follow Maria, Tony and Keisha, and you want to try two dishes.
@@ -33,7 +35,7 @@ function seed() {
     savedPlaces: { bowls: true, sushilane: true, grill: true }, liked: { 1: true, 5: true, 6: true }, reactions: {}, // a liked clip lands in Saved > Clips
     friends: { maria: true, tony: true, keisha: true }, follows: {}, reqs: {}, read: {},
     comments: {}, posts: [], reviews: {}, helpful: {}, recent: [], outbox: [], polls: [], answers: {},
-    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '', handle: '', photo: null,
+    hood: 'Mayfair', radius: 1, diet: [], feedMode: 'foryou', openOnly: false, sound: true, fxSound: true, trip: null, wxMode: 'auto', onboarded: false, coachSeen: false, notif: false, name: '', handle: '', photo: null,
   }
 }
 
@@ -65,7 +67,7 @@ function load() {
       reviews: Object.fromEntries(Object.entries(keepPlaces(s.reviews)).map(([p, l]) => [p, arr(l).map(cleanReview).filter(Boolean)])),
       helpful: obj(s.helpful), recent: arr(s.recent).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 40)),
       savedPlaces: keepPlaces(s.savedPlaces),
-      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: ['friends', 'following'].includes(s.feedMode) ? s.feedMode : 'foryou', openOnly: !!s.openOnly, sound: s.sound !== false, wxMode: ['auto', 'on', 'off'].includes(s.wxMode) ? s.wxMode : 'auto',
+      friends: obj(s.friends), reqs: obj(s.reqs), read: obj(s.read), feedMode: ['friends', 'following'].includes(s.feedMode) ? s.feedMode : 'foryou', openOnly: !!s.openOnly, fxSound: s.fxSound !== false, trip: s.trip && byId[s.trip.placeId] && Date.now() - Number(s.trip.at) < TRIP_MS ? { placeId: s.trip.placeId, at: Number(s.trip.at) } : null, sound: s.sound !== false, wxMode: ['auto', 'on', 'off'].includes(s.wxMode) ? s.wxMode : 'auto',
       liked: obj(s.liked), follows: obj(s.follows), comments: obj(s.comments), answers: Object.fromEntries(Object.entries(obj(s.answers)).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.slice(0, 20)])),
       name: str(s.name, 30), notif: !!s.notif, handle: str(s.handle, 24).toLowerCase().replace(/[^a-z0-9._]/g, ''),
       photo: typeof s.photo === 'string' && s.photo.startsWith('data:image/') && s.photo.length < 400000 ? s.photo : null,
@@ -89,6 +91,7 @@ export function Provider({ children }) {
   // Your real spot (only for this visit, never saved): set by "Use my location". Otherwise the neighborhood spot.
   const [here, setHere] = useState(null)
   setHood(s.hood, here)
+  setSounds(s.fxSound)
   const spot = here || homeOf(s.hood)
   // Bad weather (rain, snow, under 40F) puts the places a short walk away first. Settings can force it on or off.
   const weather = useWeather(spot)
@@ -146,13 +149,19 @@ export function Provider({ children }) {
     const res = await apiCheckIn(placeId, { checkins: s.checkins })
     if (!res.ok) return res
     const c = res.checkin
-    setS(o => ({ ...o, checkins: [c, ...o.checkins], deals: res.first && byId[placeId].firstVisit ? { ...o.deals, [placeId]: { startedAt: c.at } } : o.deals }))
+    setS(o => ({ ...o, checkins: [c, ...o.checkins], trip: null, deals: res.first && byId[placeId].firstVisit ? { ...o.deals, [placeId]: { startedAt: c.at } } : o.deals }))
     success()
     return res
   }
+  // The place you are on your way to: { placeId, at } or null. Starts when you open directions (or say "I'm in"),
+  // shows as one bar above the tabs, ends when you check in, when you close it, or by itself after 6 hours.
+  const trip = s.trip && Date.now() - s.trip.at < TRIP_MS ? s.trip : null
+  const startTrip = placeId => { if (byId[placeId] && s.trip?.placeId !== placeId) set('trip', { placeId, at: Date.now() }) }
+  const endTrip = () => removeWithUndo('trip', () => null, 'Trip closed')
   // "Want to try" dishes (menu swipe right, double-tap a dish).
   const wants = (placeId, itemId) => (s.wantToTry[placeId] || []).includes(itemId)
-  const toggleWant = (placeId, itemId, on) => set('wantToTry', w => {
+  const toggleWant = (placeId, itemId, on) => { if (on ?? !wants(placeId, itemId)) tock(); setWant(placeId, itemId, on) }
+  const setWant = (placeId, itemId, on) => set('wantToTry', w => {
     const cur = w[placeId] || [], has = cur.includes(itemId), next = on ?? !has
     return { ...w, [placeId]: next ? [...new Set([...cur, itemId])] : cur.filter(x => x !== itemId) }
   })
@@ -253,7 +262,7 @@ export function Provider({ children }) {
   const sendTo = (to, { placeId, itemId, note }) => {
     const p = person(to); if (!p || !byId[placeId]) return
     set('outbox', o => [{ id: 'o' + Date.now(), to, note: note || '', placeId, itemId: itemId || TOP[placeId], ts: Date.now() }, ...o].slice(0, 30))
-    success(); say(`Sent to ${p.name}${note ? ' ' + note : ''}`)
+    success(); say(`Sent to ${p.name}`)
   }
   // Friend polls: a poll is between two PLACES, { a: placeId, b: placeId }. Friends' votes are SIMULATED (a timer per friend) until polls live in Supabase.
   const newPoll = (a, b) => { const id = 'p' + Date.now(); setS(o => ({ ...o, polls: [{ id, a, b, ts: Date.now(), votes: {}, hidden: false }, ...o.polls].slice(0, 10) })); success(); say('Poll sent to your friends'); return id }
@@ -277,7 +286,7 @@ export function Provider({ children }) {
     s, set, toggle, say, toast, setToast, sheet, setSheet, removeWithUndo, now,
     route: { ...R, path: route.path, tab }, tab, path: route.path, go, nav, back, openPlace, heroFor, setPlate, plateWith,
     feed, feedAll, widerTo, refresh, seed: seedN, dishesFor, removePost,
-    rating, ratingOf, visited, lastVisit, activeDeal, checkIn, wants, toggleWant,
+    rating, ratingOf, visited, lastVisit, activeDeal, checkIn, trip, startTrip, endTrip, wants, toggleWant,
     here, spot, weather, cozy, isGem, findMe, clearLocation: () => setHere(null),
     markRead, addFriend, react, sendTo, newPoll, votePoll, patchPoll, reset,
   }

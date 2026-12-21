@@ -25,6 +25,7 @@ import EdgeBack from './Edge'
 import { Provider, useApp } from './store'
 import { byId } from './api'
 import { Logo, Toast, TabBar, NavRail } from './ui'
+import { TripBar, TRIP_H } from './Trip'
 import { useLayout } from './layout'
 import { reduced } from './fx'
 
@@ -68,7 +69,7 @@ function pagesFor(route) {
 }
 
 function Shell() {
-  const { s, tab, go, nav, back, route, sheet } = useApp()
+  const { s, tab, go, nav, back, route, sheet, trip } = useApp()
   const { unread } = useActivityFeed()
   const layout = useLayout(), rail = layout !== 'phone'
   const pages = pagesFor(route)
@@ -80,9 +81,10 @@ function Shell() {
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`
+  const room = trip ? { '--navfull': rail ? `${TRIP_H + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${TRIP_H}px)` } : undefined
   if (!s.onboarded) return <div className={frame} data-layout={layout}><div className="relative flex-1 min-w-0 h-full overflow-hidden wide:max-w-[540px] wide:w-full wide:mx-auto wide:self-center wide:h-[min(720px,calc(100%-48px))] wide:rounded-2xl wide:border wide:border-hair wide:bg-surface"><div className="h-full" inert={sheet ? true : undefined}><Onboarding /></div><Sheets /><Toast /></div></div>
   return (
-    <div className={frame} data-layout={layout}>
+    <div className={frame} data-layout={layout} style={room}>
       {rail && <NavRail tab={tab} go={go} unread={unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={sheet ? true : undefined} />}
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         {/* everything behind an open sheet is inert (focus + taps stay in the sheet) */}
@@ -96,7 +98,8 @@ function Shell() {
             {tab === 'you' && <Profile />}
             {tab === 'activity' && <Activity />}
           </div>
-          {!rail && <TabBar tab={tab} go={go} unread={unread} onCheckIn={() => nav('/checkin')} inert={covered || undefined} />}
+          {!rail && <TabBar tab={tab} go={go} unread={unread} onCheckIn={() => nav('/checkin')} inert={covered || undefined} trip={trip && <TripBar className="mx-1" />} />}
+          {rail && trip && <div inert={covered || undefined} className="absolute bottom-2 inset-x-3 flex justify-center"><TripBar className="w-full max-w-[560px]" /></div>}
           {pages.map(([p, el], i) => <PageLayer key={p} path={p} page={i === pages.length - 1 ? route.page : 'place'} z={30 + i * 10} under={i < pages.length - 1}>{el}</PageLayer>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>

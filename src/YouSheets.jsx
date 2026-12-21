@@ -94,6 +94,11 @@ function Settings() {
       <Bell size={20} className="shrink-0" /><span className="flex-1 min-w-0"><span className="block font-semibold text-ui">Friends' check-ins and new places</span><span className="block text-cap text-muted">Nothing is sent yet</span></span>
       <span className={`relative shrink-0 w-12 h-7 rounded-full ${s.notif ? 'bg-gold' : 'bg-line'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-cream" style={{ translate: s.notif ? '20px 0' : '0 0' }} /></span>
     </button>
+    <Label>App sounds</Label>
+    <button role="switch" aria-checked={s.fxSound} aria-label="app sounds" onClick={() => set('fxSound', v => !v)} className="w-full flex items-center gap-3 rounded-lg bg-bg px-4 py-3 text-left min-h-[64px]">
+      <span className="flex-1 min-w-0"><span className="block font-semibold text-ui">Check-in chime and taps</span><span className="block text-cap text-muted">Two small sounds. Clips have their own sound button.</span></span>
+      <span className={`relative shrink-0 w-12 h-7 rounded-full ${s.fxSound ? 'bg-gold' : 'bg-line'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-cream" style={{ translate: s.fxSound ? '20px 0' : '0 0' }} /></span>
+    </button>
     <Label>Motion</Label>
     <p className="text-cap text-soft">ScrollBite follows your phone's Reduce Motion setting. Turn it on in your phone's settings and the app switches to simple fades.</p>
     <Label>This is a prototype</Label>

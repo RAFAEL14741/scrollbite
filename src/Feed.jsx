@@ -10,8 +10,10 @@ import { PHOTO, placePhoto } from './photos'
 import { buzz, heartAt, success, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
+import { tock } from './sound'
 import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
+import { legOf } from './Trip'
 import WatchPanel from './WatchPanel'
 import { radiusText } from './MapSheets'
 import { Icon, Button, IconButton, OpenStatus, DealLine, FriendLine, Empty, Avatar } from './ui'
@@ -70,6 +72,7 @@ function CardBody({ f, active, audible }) {
   const setMuted = () => { A.set('sound', !A.get().s.sound); buzz(5) }
   useOnChange(liked, (p, v) => pop(heartIc.current, v ? 1.25 : 0.85))
   useOnChange(saved, (p, v) => { if (v) drop(saveIc.current) })
+  const leg = legOf(r.id, A.get().now)
   const like = () => { if (!liked) buzz(8); toggle('liked', f.id) }
   const onDown = e => { if (e.target.closest('button,a,input')) { down.current = null; return } down.current = [e.clientX, e.clientY, !!e.target.closest('[data-carousel]')] }
   const onUp = e => {
@@ -83,7 +86,7 @@ function CardBody({ f, active, audible }) {
     if (prev && t - prev.t < 300 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) { lastTap.current = null; heartAt(e.currentTarget, e.clientX, e.clientY); success(); if (!liked) toggle('liked', f.id) }
     else lastTap.current = { t, x: e.clientX, y: e.clientY }
   }
-  const save = () => { toggle('savedPlaces', r.id); buzz(6); say(saved ? `${r.name} removed from Saved` : `${r.name} saved`) }
+  const save = () => { toggle('savedPlaces', r.id); buzz(6); if (!saved) tock(); say(saved ? `${r.name} removed from Saved` : `${r.name} saved`) }
   // Press and hold on the clip = quick look at the place (no actions that add anything).
   const lp = useLongPress(() => { buzz(10); setSheet({ type: 'quicklook', f }) }, 450)
   const down2 = e => { onDown(e); if (!e.target.closest('button,a,input')) lp.onPointerDown(e) }
@@ -137,18 +140,18 @@ function CardBody({ f, active, audible }) {
           <span className="h-8 pl-2 pr-3 rounded-md bg-[rgb(18_17_16/.55)] backdrop-blur-sm inline-flex items-center gap-1.5 text-[13px] font-bold text-ink min-w-0 [text-shadow:none]"><MapPin size={14} className="text-gold shrink-0" /><span className="truncate" data-place-name>{r.name}</span><span className="text-soft font-semibold shrink-0">· {MILES[r.id]} mi</span><OpenStatus placeId={r.id} short className="!text-[12px] shrink-0" /></span>
         </button>
         <div className="mt-1.5 text-[13px]">{reason}</div>
-        <button onClick={() => setSheet({ type: 'go', placeId: r.id })} className="mt-2.5 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={15} />Go there</button>
+        <button onClick={() => setSheet({ type: 'go', placeId: r.id })} className="mt-2.5 h-11 pl-3 pr-3.5 rounded-md bg-gold text-on-gold text-[14px] font-extrabold inline-flex items-center gap-1.5 [text-shadow:none]"><Icon.Go size={15} />Go there<span className="font-semibold opacity-75">{leg.text}</span></button>
       </div>
     </section>)
 }
 
 export default function Feed() {
-  const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited, cozy, weather } = useApp()
+  const { s, set, feed, widerTo, refresh, say, setSheet, route, sheet, visited, cozy, weather, now } = useApp()
   // Sound turns on with your first tap (browsers block sound before that), and stays the way you set it.
   const [tapped, setTapped] = useState(false)
   const audible = s.sound && tapped
   const covered = route.depth > 0
-  const cardVer = f => [(s.comments[f.id] || []).length, !!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood, s.openOnly, cozy].join('|')
+  const cardVer = f => [(s.comments[f.id] || []).length, !!s.liked[f.id], !!s.savedPlaces[f.placeId], visited(f.placeId), Object.keys(s.friends).filter(k => s.friends[k]).join(), s.diet.join(), s.hood, s.openOnly, cozy, legOf(f.placeId, now).ok].join('|')
   const [idx, setIdx] = useState(0)
   const feedRef = useRef(null)
   const key = feed.map(f => f.id).join(',')

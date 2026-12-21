@@ -1,6 +1,6 @@
 # ScrollBite handoff (Dec 17 2026)
 
-Branch `less-on-screen` (newest; live on https://rafael14741.github.io/scrollbite/). `main` is OLD (Dec 14), do not start there. See README.md for how to run it. This file is the state of the work.
+Branch `feel-good` (newest, local only, Dec 21) starts from `less-on-screen` (live on https://rafael14741.github.io/scrollbite/). `main` is OLD (Dec 14), do not start there. See README.md for how to run it. This file is the state of the work.
 
 ## DECISIONS (from Rafael)
 - Pilot: 3 real restaurants, 5-8 clips each, 30-50 friends, ~4 weeks.
@@ -74,7 +74,16 @@ Owner side, night-out planner, accounts and sign-in, backend, live map, real not
 - Place menu opens with "Most picked here" (big photo cards with +).
 - Friends: answer buttons fit on one row; follow requests only on Friends (removed from Activity); the new dot on Lately sits by the time.
 
+## DONE ON feel-good (Dec 21 2026) - goal: "go eat there tonight"
+- Trip (src/Trip.jsx, store `trip`): opening Maps or "I know the way" puts the place in one bar above the tabs ("I'm here" = check in). Ends at check-in, with X (Undo), or by itself after 6 hours. Never sends reminders. The bar makes room by growing --navfull.
+- Arrival time everywhere (hours.js arrival()): "There by 6:38pm", or it says it is closed or too tight (under 20 minutes before closing). GoPill = the one gold minutes button.
+- Discover: one pick for tonight with one true reason (rankTonight / whyTonight), two others, then rows. New to you and Hidden gems rows are now only the chips over "Every place near you".
+- Check-in: "lights on" (index.css .lo), chime (src/sound.js, made in code, off in Settings > App sounds), ticket slides out, one-tap "Tell Maria". Plays only on a fresh check-in.
+- Place page: name on a taller photo, deal, then one-row Swipe the menu. Names are cream everywhere; the accent colour is only on small text.
+- Saved: "You could go now" / "Closed right now"; swipe left to remove. You opens on Saved until you post. Been = photo grid. Friends: Sent to you first, follow requests lower.
+
 ## NEXT
+- Before real users: save and share counts under the Watch icons are made up (hashN in Feed.jsx). Use real ones or hide them.
 - People photos: avatars are still letters. Need real (stock) face photos: allow an image host in Settings > Capabilities, drop photos in, or make them with ComfyUI on the PC.
 - Real phone test (QR camera, swipe, location prompt). Real shops + real clips. Then accounts/Supabase (needs his yes).
 - Still game-like, his call: Swipe the menu plate, Pick for me.

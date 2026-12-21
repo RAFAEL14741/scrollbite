@@ -3,37 +3,35 @@
 // friends, hours + address, sticky bar (save + check in). The owner accent only colours name, tag, sign-off,
 // shop front, deal frame and the window frame. Buttons stay gold. No ordering anywhere.
 import { useState, useRef } from 'react'
-import { Check, Plus, ThumbsUp, PenLine, Leaf, Layers, Vote, Gem } from 'lucide-react'
+import { Check, Plus, ThumbsUp, PenLine, Leaf, Vote, Gem } from 'lucide-react'
 import DishArt from './DishArt'
 import { useApp } from './store'
-import { TOP, MILES, dietOk, reviewsSync, friendsWhoWent, daysAgoText } from './api'
+import { TOP, dietOk, reviewsSync, friendsWhoWent, daysAgoText } from './api'
 import { CLIPS } from './videos'
 import { hoursText } from './hours'
 import { ago, stamp, Stars, Icon, Button, IconButton, PlaceName, Signoff, OpenStatus, DealTicket, AvatarStack, StatusTag } from './ui'
 import { buzz } from './fx'
+import { tock } from './sound'
+import { useLeg } from './Trip'
 import { PollCard } from './Polls'
 import { Roll, useOnChange, drop } from './motion'
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 
-// Swipe the menu, Tinder style: three dish photos stacked like cards. The first thing on the page for food places.
+// Swipe the menu: one row, three real dishes fanned out. The second button swipes it with a friend.
 function SwipeCard({ r }) {
   const { setPlate, setSheet } = useApp()
   const three = [...r.menu].sort((a, b) => b.picks - a.picks).slice(0, 3)
   return (
-    <div className="mx-4 mt-4 rounded-xl bg-surface border border-[rgb(210_169_58/.35)] overflow-hidden" data-testid="swipe-card">
-      <button type="button" onClick={() => setPlate(true)} className="w-full flex items-center gap-4 p-3.5 text-left" aria-label="Swipe the menu">
-        <span aria-hidden className="relative w-[104px] h-[104px] shrink-0">
+    <div className="mx-5 mt-3 h-[84px] rounded-lg bg-surface flex items-center pr-2" data-testid="swipe-card">
+      <button type="button" onClick={() => setPlate(true)} className="flex-1 min-w-0 h-full flex items-center gap-3 pl-3 text-left" aria-label="Swipe the menu">
+        <span aria-hidden className="relative w-[84px] h-[62px] shrink-0">
           {three.slice().reverse().map((m, k, arr) => { const d = arr.length - 1 - k; return (
-            <span key={m.id} className="absolute top-0 left-0 w-[76px] h-[100px] rounded-[10px] overflow-hidden border-2 border-surface shadow-lift" style={{ transform: `translateX(${d * 14}px) scale(${1 - d * 0.1})`, transformOrigin: 'right center', zIndex: 3 - d, filter: d ? `brightness(${1 - d * 0.25})` : undefined }}><DishArt mini iid={m.id} /></span>) })}
+            <span key={m.id} className="absolute top-0 left-0 w-[46px] h-[62px] rounded-[8px] overflow-hidden ring-2 ring-surface" style={{ transform: `translateX(${d * 17}px) rotate(${d * 5}deg) scale(${1 - d * 0.07})`, transformOrigin: '50% 100%', zIndex: 3 - d }}><DishArt mini iid={m.id} /></span>) })}
         </span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-t4 font-extrabold" style={{ fontStretch: '112%' }}>Swipe the menu</span>
-          <span className="block mt-1 text-cap text-soft leading-[17px]">Right = want to try. Left = skip. See what your plate would cost before you go.</span>
-        </span>
-        <span className="w-11 h-11 rounded-full bg-gold text-on-gold grid place-items-center shrink-0"><Layers size={20} /></span>
+        <span className="flex-1 min-w-0"><span className="block text-ui font-extrabold semiwide">Swipe the menu</span><span className="block mt-0.5 text-cap text-soft">Pick before you go</span></span>
       </button>
-      <button type="button" onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} className="w-full min-h-11 px-4 border-t border-hair flex items-center gap-2 text-cap font-bold text-gold"><Icon.Friends size={16} />Swipe it with a friend</button>
+      <button type="button" onClick={() => setSheet({ type: 'pickfriend', placeId: r.id })} aria-label="Swipe it with a friend" className="w-12 h-12 rounded-md grid place-items-center text-soft shrink-0"><Icon.Friends size={20} /></button>
     </div>)
 }
 
@@ -41,6 +39,7 @@ const PTABS = [['menu', 'Menu'], ['clips', 'Clips'], ['reviews', 'Reviews'], ['a
 
 export default function Restaurant({ r }) {
   const { s, back, setSheet, toggle: flip, say, heroFor, visited, lastVisit, activeDeal, nav, isGem, ratingOf } = useApp()
+  const leg = useLeg(r.id)
   const service = r.category === 'salons'
   const cats = [...new Set(r.menu.map(m => m.cat))]
   const lead = r.menu.find(m => m.id === heroFor(r.id)) || r.menu[0]
@@ -63,36 +62,34 @@ export default function Restaurant({ r }) {
   return (
     <div className="min-h-full">
       <div className="max-w-[720px] mx-auto wide:px-6">
-      <div className="relative h-[240px] wide:h-[320px] wide:mt-6 wide:rounded-xl wide:overflow-hidden">
+      <div className="relative h-[min(46dvh,380px)] min-h-[230px] wide:h-[360px] wide:mt-6 wide:rounded-xl wide:overflow-hidden">
         <div data-hero={r.id} className="absolute inset-0 overflow-hidden bg-media"><DishArt mini iid={lead.id} /></div>
         <div className="absolute inset-x-0 top-0 h-24 scrim-top" />
-        <div className="absolute inset-x-0 bottom-0 h-[90px]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.85))' }} />
+        <div className="absolute inset-x-0 bottom-0 h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.7) 60%, #121110)' }} />
         <div className="absolute top-[max(20px,env(safe-area-inset-top))] inset-x-5 flex justify-between">
           <IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={22} /></IconButton>
           <IconButton label={`Share ${r.name}`} onClick={() => setSheet({ type: 'share', text: `Share ${r.name} with a friend`, placeId: r.id, itemId: lead.id })}><Icon.Share size={22} /></IconButton>
         </div>
-        <div className="absolute inset-x-[22px] bottom-4 flex items-end justify-between gap-2">
-          {r.familyRun ? <span className="h-7 px-3 rounded-full bg-[rgb(18_17_16/.7)] text-[13px] font-bold text-ink inline-flex items-center">Family-run</span> : <span />}
-          <span className="flex gap-2">{isGem(r.id) && <span className="h-7 px-2.5 rounded-full bg-bg border border-gold text-gold text-mini font-bold inline-flex items-center gap-1" data-testid="gem"><Gem size={12} />Hidden gem</span>}{been && <StatusTag visited />}</span>
+        <div className="absolute inset-x-5 bottom-1" data-over>
+          <div className="flex gap-2 mb-2 empty:hidden">{isGem(r.id) && <span className="h-7 px-2.5 rounded-full bg-bg border border-gold text-gold text-mini font-bold inline-flex items-center gap-1" data-testid="gem"><Gem size={12} />Hidden gem</span>}{been && <StatusTag visited />}</div>
+          <PlaceName place={r} size="xl" className="break-words" />
         </div>
       </div>
 
-      <div className="px-5 pt-4">
-        <PlaceName place={r} size="xl" tone="accent" className="break-words" />
+      <div className="px-5">
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-5 font-semibold">
           {rating.n > 0 && <span className="inline-flex items-center gap-1"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden className="text-gold"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" /></svg>{rating.avg.toFixed(1)}</span>}
-          <span>{r.cuisine} · {MILES[r.id]} mi · {r.hood}</span><OpenStatus placeId={r.id} />
+          <span>{r.familyRun ? 'Family-run ' : ''}{r.familyRun ? r.cuisine.toLowerCase() : r.cuisine} · {r.hood}</span><OpenStatus placeId={r.id} />
         </div>
-        {went.length > 0 && <div className="mt-2 flex items-center gap-2 text-cap text-soft"><AvatarStack people={went.map(w => w.person)} size={22} /><span className="min-w-0 truncate">{list(went.map(w => w.person.name))} {went.length === 1 ? 'has' : 'have'} been here</span></div>}
+        {went.length > 0 && <div className="mt-3 flex items-center gap-2 text-cap text-soft"><AvatarStack people={went.map(w => w.person)} size={22} /><span className="min-w-0 truncate">{list(went.map(w => w.person.name))} {went.length === 1 ? 'has' : 'have'} been here</span></div>}
         {been && last && <div className="mt-1 text-cap text-muted">You were here {stamp(last).split(',')[0]}</div>}
       </div>
 
-      {!service && <SwipeCard r={r} />}
-
       {r.firstVisit && (!been
-        ? <DealTicket place={r} className="mx-4 mt-3" />
-        : deal ? <DealTicket place={r} variant="live" endsAt={deal.endsAt} className="mx-4 mt-3" />
+        ? <DealTicket place={r} className="mx-5 mt-4" />
+        : deal ? <DealTicket place={r} variant="live" endsAt={deal.endsAt} className="mx-5 mt-4" />
         : null)}
+      {!service && <SwipeCard r={r} />}
 
       {/* tabs, like a store page on Uber Eats / a profile on Instagram */}
       <div ref={tabsRef} className="sticky top-0 z-20 mt-5 bg-bg border-b border-hair flex px-2" role="tablist" aria-label={`${r.name} sections`}>
@@ -105,10 +102,10 @@ export default function Restaurant({ r }) {
 
       <div key={tab} className="fade-up pb-4">
         {tab === 'menu' && <>
-          {op && <button type="button" onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: op.id })} className="mx-4 mt-4 w-[calc(100%-2rem)] block rounded-xl overflow-hidden text-left border-[1.5px]" style={{ borderColor: r.accent }} data-testid="owner-pick">
+          {op && <button type="button" onClick={() => setSheet({ type: 'clip', placeId: r.id, itemId: op.id })} className="mx-5 mt-4 w-[calc(100%-2.5rem)] block rounded-lg overflow-hidden text-left bg-surface" data-testid="owner-pick">
             <span className="relative block aspect-[16/9]"><DishArt mini iid={op.id} />
               <span aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[rgb(12_11_10/.9)] to-transparent" />
-              <span className="absolute left-3.5 bottom-3 right-3.5 flex items-end justify-between gap-2"><span><span className="eyebrow" style={{ color: r.accentText }}>Owner's pick</span><span className="block text-t4 font-extrabold" style={{ fontStretch: '112%' }}>{op.name}</span></span><span className="tabular font-bold shrink-0">${op.price}</span></span>
+              <span className="absolute left-3.5 bottom-3 right-3.5 flex items-end justify-between gap-2"><span><span className="block text-mini font-bold text-gold">Owner's pick</span><span className="block text-t4 font-extrabold" style={{ fontStretch: '112%' }}>{op.name}</span></span><span className="tabular font-bold shrink-0">${op.price}</span></span>
             </span>
             <span className="block px-3.5 py-3 text-cap text-soft leading-[18px]">"{r.ownerPick.note}" <Signoff place={r} prefix="– " className="inline !text-cap" /></span>
           </button>}
@@ -151,9 +148,9 @@ export default function Restaurant({ r }) {
       </div>
 
       <div className="sticky bottom-0 inset-x-0 z-30 mt-4 px-5 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))] bg-bg border-t border-hair flex gap-2.5 wide:justify-center">
-        <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" className={savedPlace ? '' : '!border-line !text-ink'} size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
+        <IconButton label={savedPlace ? `Unsave ${r.name}` : `Save ${r.name}`} pressed={savedPlace} variant="gold" className={savedPlace ? '' : '!border-line !text-ink'} size={52} onClick={() => { flip('savedPlaces', r.id); buzz(6); if (!savedPlace) tock(); say(savedPlace ? 'Removed from Saved' : 'Place saved') }}><span ref={bm}><Icon.Save on={savedPlace} size={22} /></span></IconButton>
         <Button variant="outline" className="shrink-0 !px-3.5 !text-[15px] max-[359px]:!px-2.5 max-[359px]:!text-[14px]" disabled={today} icon={today ? <Icon.Check size={20} /> : <Icon.Scan size={20} className="max-[359px]:hidden" />} aria-label={today ? 'Checked in today' : 'Check in: scan at the counter'} onClick={() => nav('/checkin')}>{today ? 'Checked in' : 'Check in'}</Button>
-        <Button className="flex-1 wide:flex-none wide:w-[320px] min-w-0" icon={<Icon.Go size={20} className="shrink-0 max-[359px]:hidden" />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>
+        <Button className="flex-1 wide:flex-none wide:w-[320px] min-w-0" icon={<Icon.Go size={20} className="shrink-0 max-[359px]:hidden" />} onClick={() => nav(`/go/${r.id}`)}><span className="flex flex-col items-start leading-none gap-[3px]"><span>Go there</span><span className="text-mini font-bold opacity-75">{leg.text}{leg.ok && <span className="max-[389px]:hidden"> · {leg.at}</span>}</span></span></Button>
       </div>
     </div>)
 }

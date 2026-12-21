@@ -152,19 +152,17 @@ export function DealTicket({ place, variant = 'offer', endsAt, className = '' })
   const fv = place.firstVisit; if (!fv) return null
   const photo = THUMB[fv.itemId] || PHOTO[fv.itemId]
   if (variant === 'offer') return (
-    <div className={`relative min-h-[84px] rounded-lg bg-surface flex items-center gap-3.5 py-3.5 pl-3.5 pr-[18px] ${className}`}>
-      <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px]" style={{ borderColor: place.accent }} />
-      <span aria-hidden className="absolute -left-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" /><span aria-hidden className="absolute -right-[9px] top-1/2 -mt-[9px] w-[18px] h-[18px] rounded-full bg-bg" />
-      <img src={photo} alt={item(place.id, fv.itemId)?.name || ''} className="relative w-14 h-14 rounded-sm object-cover shrink-0" />
-      <div className="relative flex-1 min-w-0">
-        <div className="eyebrow" style={{ color: place.accentText }}>First-visit deal</div>
+    <div className={`ticket relative min-h-[84px] rounded-lg bg-surface flex items-stretch ${className}`}>
+      <span className="relative w-[84px] shrink-0"><img src={photo} alt={item(place.id, fv.itemId)?.name || ''} className="absolute inset-0 w-full h-full object-cover rounded-l-lg" /></span>
+      <span aria-hidden className="my-3 border-l-[1.5px] border-dashed border-line" />
+      <div className="flex-1 min-w-0 py-3.5 pl-4 pr-[18px]">
+        <div className="text-mini font-bold text-gold">First-visit deal</div>
         <div className="mt-[3px] text-[15px] leading-5 font-bold [text-wrap:balance] break-words">{fv.text}</div>
         <div className="mt-0.5 text-mini text-muted">Yours when you check in here</div>
       </div>
     </div>)
   return (
-    <div className={`relative rounded-lg bg-surface pt-4 pr-[18px] pb-1 pl-4 ${className}`}>
-      <div aria-hidden className="absolute inset-[5px] rounded-[10px] border-[1.5px] border-gold" />
+    <div className={`relative rounded-lg bg-surface pt-4 pr-[18px] pb-1 pl-4 ring-[1.5px] ring-gold ${className}`}>
       <div className="relative flex gap-3.5 items-center">
         <img src={photo} alt={item(place.id, fv.itemId)?.name || ''} className="w-16 h-16 rounded-sm object-cover shrink-0" />
         <div className="min-w-0"><div className="eyebrow !text-gold !font-extrabold">First-visit deal</div><div className="mt-1 text-[18px] leading-[23px] font-bold [text-wrap:balance] break-words">{fv.text}</div></div>
@@ -366,11 +364,12 @@ export function Toast({ top }) {
 export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['checkin', 'Check in', Icon.Scan], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
 // Screens that live under a tab: the Map under Discover, Activity under Friends, Saved under You.
 export const tabOf = t => ({ map: 'discover', activity: 'friends', saved: 'you' })[t] || t
-export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
+export function TabBar({ tab, go, onCheckIn, unread = 0, inert, trip }) {
   const active = tabOf(tab)
   return (
-    <nav data-navbar aria-label="Main" inert={inert} style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 flex items-start ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
-      {TAB_ITEMS.map(([id, label, Ic]) => {
+    <nav data-navbar aria-label="Main" inert={inert} style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
+      {trip && <div className="h-16">{trip}</div>}
+      <div className="flex items-start">{TAB_ITEMS.map(([id, label, Ic]) => {
         if (id === 'checkin') return (
           <button key={id} onClick={onCheckIn} aria-label="Check in: scan the QR code at the counter" className="flex-[1.2] h-14 flex flex-col items-center justify-center gap-1 text-mini font-bold text-ink">
             <span data-ic className="w-[60px] h-10 rounded-md bg-gold items-center justify-center text-on-gold"><Ic size={24} /></span>Check in</button>)
@@ -378,7 +377,7 @@ export function TabBar({ tab, go, onCheckIn, unread = 0, inert }) {
         return (
           <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 h-14 flex flex-col items-center justify-center gap-1 text-mini ${on ? 'text-ink font-bold' : 'text-muted font-medium'}`}>
             <span data-ic className="h-10 flex items-center relative"><Ic size={24} on={on} />{id === 'friends' && unread > 0 && !on && <span className="absolute top-1.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
-      })}
+      })}</div>
     </nav>)
 }
 

@@ -22,7 +22,7 @@ export default function WatchPanel({ place: r }) {
     <aside aria-label={`About ${r.name}`} className="h-full overflow-y-auto hide-scroll rounded-[20px] bg-surface border border-hair">
       <div key={r.id} className="fadein p-5 min-[1200px]:p-6">
         <div className="flex items-center gap-2.5"><StatusTag visited={been} size="sm" />{r.familyRun && <span className="h-6 px-2.5 rounded-full bg-surface text-mini font-bold text-ink inline-flex items-center">Family-run</span>}</div>
-        <PlaceName place={r} as="h2" size="md" tone="accent" className="mt-3 break-words" />
+        <PlaceName place={r} as="h2" size="md" tone="cream" className="mt-3 break-words" />
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-[14px] leading-5 font-semibold"><span>{r.cuisine} · {MILES[r.id]} mi · {r.hood}</span><OpenStatus placeId={r.id} /></div>
         <div className="mt-4 flex gap-2.5">
           <Button className="flex-1 min-w-0" icon={<Icon.Go size={20} />} onClick={() => nav(`/go/${r.id}`)}>Go there</Button>

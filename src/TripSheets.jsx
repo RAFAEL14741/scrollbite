@@ -4,13 +4,13 @@
 import { useMemo, useState } from 'react'
 import { useApp } from './store'
 import { byId, MILES, TOP, item, walkMins, driveMins, mapsUrl, milesBetween } from './api'
-import { openState } from './hours'
+import { openState, arrival } from './hours'
 import ShopMap from './ShopMap'
 import { Sheet, Button, Segmented, Icon, OpenStatus, PlaceName, DealLine } from './ui'
 
 // ---------------------------------------------------------------- Go (mini map over the feed)
 function GoSheet({ sheet, onClose }) {
-  const { spot, nav, visited } = useApp()
+  const { spot, nav, visited, startTrip, now } = useApp()
   const p = byId[sheet.placeId]
   const [mode, setMode] = useState('walk'), [live, setLive] = useState({})
   const pins = useMemo(() => [{ place: p, visited: visited(p.id) }], [p]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -23,11 +23,11 @@ function GoSheet({ sheet, onClose }) {
         <ShopMap still user={spot} pins={pins} routeTo={p.id} routeMode={mode} inset={inset} className="h-full"
           onRoute={legs => legs[0]?.live && setLive(o => ({ ...o, [mode]: legs[0] }))} />
       </div>
-      <div className="mt-3 flex items-baseline gap-2.5"><span className="display text-t3" aria-live="polite">{mode === 'walk' ? `${w} min walk` : `${d} min drive`}</span><span className="text-[15px] font-semibold text-soft">{live[mode]?.miles ?? MILES[p.id]} mi</span></div>
+      <div className="mt-3 flex items-baseline gap-2.5"><span className="display text-t3" aria-live="polite">{mode === 'walk' ? `${w} min walk` : `${d} min drive`}</span><span className="text-[15px] font-semibold text-soft">{live[mode]?.miles ?? MILES[p.id]} mi</span><span className={`ml-auto text-[14px] font-bold ${arrival(p.id, now, mode === 'walk' ? w : d).ok ? 'text-gold' : 'text-soft'}`}>{arrival(p.id, now, mode === 'walk' ? w : d).ok ? arrival(p.id, now, mode === 'walk' ? w : d).text : ''}</span></div>
       <div className="mt-3"><Segmented label="How you get there" value={mode} onChange={setMode} options={[['walk', 'Walk', <Icon.Walk key="w" size={18} />], ['drive', 'Drive', <Icon.Car key="c" size={18} />]]} /></div>
       {!visited(p.id) && <DealLine place={p} className="mt-3" />}
       <div className="mt-4 flex gap-2.5">
-        <Button className="flex-1" href={mapsUrl(p, mode)} icon={<Icon.External size={18} />}>Open in Maps</Button>
+        <Button className="flex-1" href={mapsUrl(p, mode)} onClick={() => startTrip(p.id)} icon={<Icon.External size={18} />}>Open in Maps</Button>
         <Button variant="outline" onClick={() => { onClose(); setTimeout(() => nav(`/go/${p.id}`), 60) }}>Full directions</Button>
       </div>
     </Sheet>)

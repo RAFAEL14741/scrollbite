@@ -16,7 +16,7 @@ export function nowMins() {
 }
 
 export const clock = h => {
-  const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60)
+  const all = Math.round(h * 60), hh = Math.floor(all / 60) % 24, mm = all % 60
   if (hh === 0 && !mm) return 'midnight'
   const ap = hh < 12 ? 'am' : 'pm', h12 = hh % 12 || 12
   return mm ? `${h12}:${String(mm).padStart(2, '0')}${ap}` : `${h12}${ap}`
@@ -34,5 +34,15 @@ export function openState(id, now) {
   }
   return { open: false, opens: clock(h[0]), label: `Closed, opens ${clock(h[0])}` }
 }
-// "Open until 11pm" / "Open" (short) / "Closed · opens 11am". Used by <OpenStatus>.
+const SIT = 20 // minutes you need there before closing for the trip to be worth it
+// What happens if you leave now: "There by 7:12pm", or the honest reason not to go. mins = travel time.
+export function arrival(id, now, mins) {
+  const st = openState(id, now)
+  if (!st.open) return { ok: false, text: openText(st) }
+  const at = (now + mins) % 1440
+  if (!openState(id, at).open) return { ok: false, text: 'Closes before you would get there' }
+  if (!openState(id, (at + SIT) % 1440).open) return { ok: false, text: `Closes at ${clock(HOURS[id][1])}, too tight to make it` }
+  return { ok: true, at: clock(at / 60), text: `There by ${clock(at / 60)}` }
+}
+// "Open until 11pm" / "Open"  (short) / "Closed · opens 11am". Used by <OpenStatus>.
 export const openText = (st, short) => st.open ? (short ? 'Open' : st.label) : (short ? 'Closed' : `Closed · opens ${st.opens}`)
