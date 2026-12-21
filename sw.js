@@ -1,12 +1,12 @@
 // ScrollBite service worker (made by vite.config.js). Keeps the app shell on the phone so it opens at once and offline.
 // Only files of this app are ever kept. Supabase, maps and routes always go straight to the network.
-const V = 'sb-5ad6979a4a', BASE = '/scrollbite/', FILES = ["index.html","assets/archivo-latin-wdth-normal-DY7AcnAa.woff2","assets/index-C2oEa_B0.css","assets/index-MrlcGznM.js","assets/sw-client-VybQtlC6.js","manifest.webmanifest","icons/icon-192.png"]
+const V = 'sb-t02eaf3223b', BASE = '/scrollbite/', FILES = ["index.html","assets/archivo-latin-wdth-normal-DY7AcnAa.woff2","assets/index-C2oEa_B0.css","assets/index-gLOJQTxD.js","assets/sw-client-QUx4VBM5.js","manifest.webmanifest","icons/icon-192.png"]
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, { cache: 'reload' }))))))
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)
-  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(BASE)) return
+  if (u.pathname.includes('/tilecheck') || e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(BASE)) return
   if (e.request.mode === 'navigate') {
     // The page itself: network first, so a new version is never held back. The kept copy is for no signal or a slow one.
     e.respondWith(new Promise(ok => {
