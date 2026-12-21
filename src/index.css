@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "./parked";
 
 /* Layout variants (see layout.js): `wide:` = tablet/desktop, `land:` = phone turned sideways. The shell sets data-layout. */
 @custom-variant wide (&:where([data-layout="wide"] *));
@@ -7,9 +8,8 @@
 
 /* ================= FONTS (self-hosted, inlined into the single-file build) =================
    Archivo variable WITH the width axis (62%..125%): names/headlines use font-stretch 125% + weight 800.
-   Yellowtail: ONLY the owner's sign-off line. Latin subsets only, to keep the one-file build small. */
+   Latin subset only, to keep the one-file build small. */
 @font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2-variations'); }
-@font-face { font-family: 'Yellowtail'; font-style: normal; font-display: swap; font-weight: 400; src: url('../node_modules/@fontsource/yellowtail/files/yellowtail-latin-400-normal.woff2') format('woff2'); }
 
 /* ================= DESIGN TOKENS: look C "Front Window" =================
    Every screen is dark (Window Black). Gold Leaf = the ONE action colour (main buttons, active tab, pins of places
@@ -299,3 +299,28 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 .lo .lo-shine { animation: lo-shine 900ms var(--ease-out) 1750ms both; }
 .lo .lo-end { animation: rise var(--dur-slow) var(--ease-out) 1500ms both; }
 @media (prefers-reduced-motion: reduce) { .lo .lo-dark, .lo .lo-glow, .lo .lo-shine, .lo .lo-photo { animation: none !important; } .lo .lo-name, .lo .lo-late, .lo .lo-ticket, .lo .lo-end { animation: fade-only .15s ease-out both !important; } }
+
+/* ================= APP FEEL ================= */
+/* iPhone zooms the page when a field's text is under 16px: never let that happen. */
+input, textarea, select { font-size: 16px !important; border-radius: 0; appearance: none; -webkit-appearance: none; }
+.field input, .field, textarea.field { border-radius: var(--radius-md); }
+@media (hover: none) { a[href]:hover { text-decoration: none; } }
+button { touch-action: manipulation; }
+/* Tabs stay mounted: the hidden ones keep their scroll and stop painting. */
+[data-idle] { visibility: hidden; content-visibility: hidden; pointer-events: none; }
+@keyframes sk { from { opacity: .45 } to { opacity: .9 } }
+.sk { background: var(--color-raised); animation: sk .9s ease-in-out infinite alternate; }
+@keyframes dotp { from { opacity: .25 } to { opacity: 1 } }
+.dotp { animation: dotp .45s ease-in-out infinite alternate; }
+.row-press { transition: background-color var(--dur-fast); } .row-press:active { background-color: var(--color-raised); scale: none; transition-duration: 0s; }
+.clip-row { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .clip-row::-webkit-scrollbar { display: none; }
+.clip-row > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; height: 100%; overflow: hidden; }
+.layer, .screen { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+[data-kb] [data-navbar] { visibility: hidden; }
+/* Map pins: a dot (44px to tap) or the photo of the newest clip. */
+.sb-pin { all: unset; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.sb-pin > span { width: 16px; height: 16px; border-radius: 999px; background: var(--color-cream); border: 3px solid var(--color-bg); overflow: hidden; transition: scale var(--dur-snap) var(--spring-snap); }
+.sb-pin.sb-photo > span { width: 44px; height: 44px; border-color: var(--color-gold); background: var(--color-raised); }
+.sb-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sb-pin[data-on] > span { scale: 1.3; background: var(--color-gold); }
+.sb-pin:focus-visible { outline: 2px solid var(--color-gold); border-radius: 12px; }

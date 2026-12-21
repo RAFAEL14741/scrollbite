@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "oxc"],
+  "plugins": [
+    "react",
+    "oxc"
+  ],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": "off",
@@ -8,6 +11,11 @@
     "react/purity": "off",
     "react/set-state-in-effect": "off",
     "react/use-memo": "off",
-    "react/immutability": "off"
-  }
+    "react/immutability": "off",
+    "react/preserve-manual-memoization": "off"
+  },
+  "ignorePatterns": [
+    "src/parked/**",
+    "dist*/**"
+  ]
 }

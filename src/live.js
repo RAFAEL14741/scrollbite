@@ -1,68 +1,28 @@
-// live.js — the free live services, each with a safe fallback so the app still works offline.
-//   Map tiles: OpenFreeMap (no key)            -> LiveMap.jsx
-//   Routes:    routing.openstreetmap.de (OSRM)  -> getRoute()   fallback: straight line + walkMins/driveMins
-//   Weather:   Open-Meteo (no key)              -> useWeather() fallback: { bad: false }
-//   Location:  the phone's GPS                  -> locate()     fallback: the neighborhood spot
-import { useEffect, useState } from 'react'
-import { milesBetween, walkMins, driveMins } from './api'
+// live.js — map tiles, street routes and the phone's GPS. Free services, each with an honest fallback.
+import { miles, walkMins, driveMins } from './places'
+export const MAP_STYLE = import.meta.env.VITE_MAP_STYLE || 'https://tiles.openfreemap.org/styles/dark'
+const ROUTER = import.meta.env.VITE_ROUTER || 'https://routing.openstreetmap.de'
 
-export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark'
-
-// ---- routes ----
-const routeCache = new Map()
-/** { coords: [[lng,lat]...], mins, miles, live } from a to b ({lat,lng}). mode 'walk' | 'drive'. Never throws. */
+const routes = new Map()
+/** { coords, mins, miles, live }. live = false means no street route came back: only a straight-line estimate. */
 export async function getRoute(a, b, mode = 'walk') {
-  const key = [a.lat, a.lng, b.lat, b.lng, mode].map(x => (typeof x === 'number' ? x.toFixed(5) : x)).join(',')
-  if (routeCache.has(key)) return routeCache.get(key)
-  const straight = milesBetween(a, b)
-  const fallback = { coords: [[a.lng, a.lat], [b.lng, b.lat]], miles: Math.round(straight * 10) / 10, mins: mode === 'walk' ? walkMins(straight) : driveMins(straight), live: false }
+  const f = x => x.toFixed(4), key = [f(a.lat), f(a.lng), f(b.lat), f(b.lng), mode].join()
+  if (routes.has(key)) return routes.get(key)
+  const mi = miles(a, b), est = { coords: null, miles: mi, mins: mode === 'walk' ? walkMins(mi) : driveMins(mi), live: false }
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000)
   try {
-    const prof = mode === 'walk' ? 'routed-foot/route/v1/foot' : 'routed-car/route/v1/driving'
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000)
-    const r = await fetch(`https://routing.openstreetmap.de/${prof}/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`, { signal: ctl.signal })
-    clearTimeout(t)
-    const j = await r.json(), rt = j.routes?.[0]
-    if (!rt) throw new Error('no route')
-    const out = { coords: rt.geometry.coordinates, miles: Math.round((rt.distance / 1609.34) * 10) / 10, mins: Math.max(1, Math.round(rt.duration / 60)) + (mode === 'drive' ? 2 : 0), live: true }
-    routeCache.set(key, out); return out
-  } catch { routeCache.set(key, fallback); return fallback }
+    const r = await fetch(`${ROUTER}/${mode === 'walk' ? 'routed-foot/route/v1/foot' : 'routed-car/route/v1/driving'}/${f(a.lng)},${f(a.lat)};${f(b.lng)},${f(b.lat)}?overview=full&geometries=geojson`, { signal: ctl.signal })
+    const rt = (await r.json()).routes?.[0]; if (!rt) return est
+    const out = { coords: rt.geometry.coordinates, miles: rt.distance / 1609.34, mins: Math.max(1, Math.round(rt.duration / 60)) + (mode === 'drive' ? 2 : 0), live: true }
+    routes.set(key, out); return out
+  } catch { return est } finally { clearTimeout(t) }
 }
-/** React hook: the route between two points, null while loading. */
-export function useRoute(a, b, mode) {
-  const [r, setR] = useState(null)
-  const k = a && b ? [a.lat, a.lng, b.lat, b.lng, mode].join() : ''
-  useEffect(() => { if (!k) return; let on = true; setR(null); getRoute(a, b, mode).then(x => on && setR(x)); return () => { on = false } }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
-  return r
-}
-
-// ---- weather ----
-let wx = null, wxAt = 0
-// WMO weather codes: drizzle 51-57, rain 61-67, snow 71-77, showers 80-86, storms 95-99.
-const wet = c => (c >= 51 && c <= 67) || (c >= 71 && c <= 86) || c >= 95
-/** { bad, why, temp } — bad = rain, snow or under 40F. Checked at most every 30 minutes. */
-export function useWeather(spot) {
-  const [w, setW] = useState(wx)
-  useEffect(() => {
-    if (wx && Date.now() - wxAt < 30 * 60e3) { setW(wx); return }
-    let on = true
-    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lng}&current=temperature_2m,weather_code&temperature_unit=fahrenheit`)
-      .then(r => r.json()).then(j => {
-        const c = j.current?.weather_code ?? 0, temp = Math.round(j.current?.temperature_2m ?? 60)
-        const snow = c >= 71 && c <= 77
-        wx = { bad: wet(c) || temp < 40, why: wet(c) ? (snow ? 'Snowing' : 'Raining') : temp < 40 ? `${temp}°F out` : null, temp }
-        wxAt = Date.now(); if (on) setW(wx)
-      }).catch(() => {})
-    return () => { on = false }
-  }, [spot.lat, spot.lng])
-  return w || { bad: false, why: null, temp: null }
-}
-
-// ---- location ----
-/** Ask the phone where you are. Resolves { lat, lng } or rejects with a short reason. */
-export function locate() {
+/** { lat, lng, accuracy } or an Error with code 'denied' | 'none' | 'lost'. fresh = never an old fix (check-in). */
+export function locate({ fresh = false } = {}) {
   return new Promise((ok, no) => {
-    if (!navigator.geolocation) return no(new Error('This browser has no location'))
-    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude, label: 'You' }),
-      e => no(new Error(e.code === 1 ? 'Location is turned off for this site' : 'Could not find your location')), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60e3 })
+    const bad = (code, m) => no(Object.assign(new Error(m), { code }))
+    if (!navigator.geolocation) return bad('none', 'This phone does not share its location with the browser.')
+    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }),
+      e => (e.code === 1 ? bad('denied', 'Location is off for ScrollBite.') : bad('lost', 'Your phone could not find where you are.')), { enableHighAccuracy: true, timeout: 12000, maximumAge: fresh ? 0 : 60000 })
   })
 }

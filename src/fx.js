@@ -17,7 +17,8 @@ const iosTick = () => {
 export const buzz = (ms = 8) => {
   try {
     const n = performance.now(); if (n - lastBuzz < 25) return; lastBuzz = n
-    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms)
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return // browsers refuse to buzz before the first tap
+    if (navigator.vibrate) navigator.vibrate(ms)
     else if (typeof document !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent)) { iosTick(); if (Array.isArray(ms) && ms.length > 2) setTimeout(() => { try { iosTick() } catch { /* */ } }, 70) }
   } catch { /* blocked */ }
 }

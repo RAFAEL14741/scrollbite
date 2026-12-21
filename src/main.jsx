@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { boot } from './api'
 import { start } from './router'
 import { installSprings } from './fx'
 import { installMotion } from './motion'
@@ -9,11 +8,17 @@ import { installSound } from './sound'
 installSound(); installSprings(); installMotion()
 document.addEventListener('touchstart', () => {}, { passive: true }) // iOS Safari only applies :active when a touch listener exists
 
-// Load the catalog (seed today, Supabase later), read the starting route, then render.
-boot().then(() => {
-  start()
-  createRoot(document.getElementById('root')).render(<App />)
-})
+// How much of the screen the keyboard covers, as --kb: sheets and pages lift themselves by it.
+const vv = window.visualViewport
+if (vv) {
+  const kb = () => { const h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), on = h > 90; document.documentElement.style.setProperty('--kb', on ? h + 'px' : '0px'); document.documentElement.toggleAttribute('data-kb', on) }
+  vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb)
+}
+document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView?.({ block: 'nearest' }), 320) })
+
+start()
+createRoot(document.getElementById('root')).render(<App />)
+if (import.meta.env.MODE !== 'production') import('./sw-client').then(m => m.register())
 
 // ?fps on the URL shows a live frame meter (fps + worst frame gap), so lag can be measured on a real phone instead of guessed.
 if (/[?&]fps\b/.test(location.search)) {

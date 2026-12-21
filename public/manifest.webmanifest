@@ -1,0 +1,19 @@
+{
+  "name": "ScrollBite",
+  "short_name": "ScrollBite",
+  "description": "Short clips of real places near you, filmed by people who were there.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121110",
+  "theme_color": "#121110",
+  "categories": ["food", "social"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Check in", "url": "./?sb=/checkin", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }]
+}

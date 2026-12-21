@@ -1,20 +1,14 @@
 // Tiny router.
 // Routes:
-//   /                       Watch tab (feed)          /discover /friends /you   (tabs in the bar)
-//   /map /saved /activity   screens reached from Discover (map) and You (saved, activity), also depth 0
-//   /place/:id              place page (depth 1)      /place/:id/plate  build-a-plate swipe (depth 2)
-//   /go/:id                 Go there (depth 1)
-//   /checkin                scanner (depth 1)         /checkin/done/:id  Checked in (depth 1, replaces /checkin)
-//   /counter/:id            printable counter card with the shop's QR (depth 1)
-//   /create  /create/:id    post a clip (depth 1)
-//   anything else           NotFound page (depth 1)
-// Old links /r/:id and /r/:id/swipe are rewritten to /place/:id(/plate).
+//   /  /discover  /friends  /you   tabs        /map /saved   under Discover and You, also depth 0
+//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy   pages (depth 1)
+//   key = "node-123" (OpenStreetMap id) or the place's row id. Pages can open each other, Back always goes one step.
 // Three modes, picked once at start:
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
 // Layers: an open sheet pushes one extra history entry (pushLayer) so the phone's Back button closes the sheet, not the page.
-export const TABS = ['watch', 'discover', 'map', 'friends', 'activity', 'you', 'saved']
+export const TABS = ['watch', 'discover', 'map', 'friends', 'you', 'saved']
 export const tabPath = t => (t === 'watch' ? '/' : '/' + t)
 
 // -> { tab?, page?, placeId?, depth }
@@ -24,17 +18,18 @@ export function parse(p = '/') {
   const t = p.slice(1)
   if (TABS.includes(t)) return { tab: t, depth: 0 }
   let m
-  if ((m = /^\/(?:place|r)\/([a-z0-9-]+)(\/plate|\/swipe)?$/.exec(p))) return m[2] ? { page: 'plate', placeId: m[1], depth: 2 } : { page: 'place', placeId: m[1], depth: 1 }
-  if ((m = /^\/go\/([a-z0-9-]+)$/.exec(p))) return { page: 'go', placeId: m[1], depth: 1 }
+  if ((m = /^\/place\/([a-z0-9-]+)$/.exec(p))) return { page: 'place', key: m[1], depth: 1 }
+  if ((m = /^\/go\/([a-z0-9-]+)$/.exec(p))) return { page: 'go', key: m[1], depth: 1 }
+  if ((m = /^\/u\/([a-z0-9._]+)$/.exec(p))) return { page: 'person', username: m[1], depth: 1 }
   if (p === '/checkin') return { page: 'checkin', depth: 1 }
-  if ((m = /^\/checkin\/done\/([a-z0-9-]+)$/.exec(p))) return { page: 'checkedin', placeId: m[1], depth: 1 }
-  if ((m = /^\/counter\/([a-z0-9-]+)$/.exec(p))) return { page: 'counter', placeId: m[1], depth: 1 }
-  if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', placeId: m[1] || null, depth: 1 }
+  if ((m = /^\/checkin\/done\/([a-z0-9-]+)$/.exec(p))) return { page: 'checkedin', key: m[1], depth: 1 }
+  if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', key: m[1] || null, depth: 1 }
+  if (p === '/privacy') return { page: 'privacy', depth: 1 }
   return { page: 'notfound', depth: 1 }
 }
-const canon = p => { const x = parse(p); return x.page === 'place' ? `/place/${x.placeId}` : x.page === 'plate' ? `/place/${x.placeId}/plate` : (p || '/').replace(/\/+$/, '') || '/' }
+const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
-const ROOTS = new Set([...TABS, 'place', 'r', 'go', 'checkin', 'counter', 'create'])
+const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy'])
 function findBase({ hostname, pathname }) {
   const b = import.meta.env.BASE_URL || '/'
   if (!b.startsWith('.')) return b.replace(/\/$/, '') // an absolute vite `base` such as /scrollbite/
@@ -73,7 +68,7 @@ export function start() {
     try { history.replaceState({ sb: '/', i: 0 }, ''); mode = 'state' } catch { mode = 'memory' }
   }
   const r = parse(path)
-  const chain = r.depth === 0 ? (path === '/' ? ['/'] : ['/', path]) : r.page === 'plate' ? ['/', `/place/${r.placeId}`, path] : ['/', path]
+  const chain = r.depth === 0 ? (path === '/' ? ['/'] : ['/', path]) : ['/', path]
   stack = ['/']; idx = 0
   try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }) } catch { mode = 'memory' }
   if (mode !== 'memory') {
@@ -96,6 +91,8 @@ export function start() {
 export const listen = fn => { listener = fn; return () => { if (listener === fn) listener = null } }
 // fn runs when the phone's Back button is pressed while a layer (sheet) is open. The top sheet sets it.
 export const onLayerBack = fn => { layerBacks.push(fn); return () => { const i = layerBacks.lastIndexOf(fn); if (i >= 0) layerBacks.splice(i, 1) } }
+/** The pages on top of the tab you are on, oldest first (an open sheet's extra entry is skipped). */
+export const trail = () => { const l = stack.slice(0, idx + 1).filter((p, i, a) => p !== a[i - 1]); let i = l.length; while (i > 0 && parse(l[i - 1]).depth > 0) i--; return l.slice(i) }
 export const current = () => stack[idx]
 export const previous = () => (idx > 0 ? stack[idx - 1] : null)
 export const routeMode = () => mode

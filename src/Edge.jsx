@@ -4,6 +4,9 @@ import { springTo, velocity, impact, skipVT } from './fx'
 
 // Swipe from the left edge to go back, like every iPhone app: the page follows the finger, the page underneath
 // slides in from -30%, and letting go past halfway (or with a flick) finishes the pop. Otherwise it springs back.
+// Safari has its own edge swipe that shows an old picture of the page. Ours moves the real one, so Safari's is held back.
+const stop = el => el?.addEventListener('touchstart', e => e.cancelable && e.preventDefault(), { passive: false })
+
 export default function EdgeBack() {
   const { back } = useApp()
   const g = useRef(null)
@@ -40,5 +43,5 @@ export default function EdgeBack() {
       reset(); g.current = null
     })
   }
-  return <div data-testid="edge-back" className="absolute left-0 inset-y-0 w-4 z-[70]" style={{ touchAction: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+  return <div data-testid="edge-back" className="absolute left-0 inset-y-0 w-5 z-[70]" style={{ touchAction: 'none' }} ref={stop} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
 }

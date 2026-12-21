@@ -1,112 +1,81 @@
-// App.jsx — the SHELL only (FOUNDATION-OWNED): routing -> screens, tab bar, pages, sheets host, toast, splash.
-// Screens live in their own files; nothing screen-specific belongs here.
-//
-// Layouts (layout.js): phone column (max 480px) with a bottom tab bar · land (phone sideways): slim left rail ·
-// wide (768px up): left navigation rail, the screens in the content area next to it. The shell sets data-layout on its
-// root and screens adapt with the `wide:` / `land:` variants. Pages (place, go there, check in) cover the content area.
-import { useEffect, useState } from 'react'
-import Feed from './Feed'
-import MapScreen from './MapScreen'
-import DiscoverScreen from './DiscoverScreen'
-import FriendsScreen from './FriendsScreen'
-import GoThere from './GoThere'
-import Restaurant from './Restaurant'
-import Swipe from './Swipe'
-import { Scanner, CheckedIn } from './CheckIn'
-import Counter from './Counter'
+// App.jsx — the shell: signed out or in, tabs that stay alive, a stack of pages over them, sheets, toast.
+import { useEffect, useRef, useState } from 'react'
+import Watch from './Watch'
+import Discover from './Discover'
+import MapScreen from './Map'
+import Friends, { Person, waiting } from './Friends'
+import You, { Saved } from './You'
+import Place from './Place'
+import Go from './Go'
+import { CheckIn, CheckedIn } from './CheckIn'
 import Create from './Create'
+import Welcome, { Privacy } from './Auth'
 import NotFound from './NotFound'
-import Saved from './Saved'
-import Profile from './Profile'
-import Activity, { useActivityFeed } from './Activity'
-import Onboarding from './Onboarding'
 import Sheets from './Sheets'
 import EdgeBack from './Edge'
+import Dock, { useDock } from './Dock'
+import { canInstall, usePrompt } from './Install'
 import { Provider, useApp } from './store'
-import { byId } from './api'
-import { Logo, Toast, TabBar, NavRail } from './ui'
-import { TripBar, TRIP_H } from './Trip'
+import { byKey } from './places'
+import { trail, parse } from './router'
+import { Logo, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
 import { useLayout } from './layout'
-import { reduced } from './fx'
 
-function Splash() {
-  const [phase, setPhase] = useState(() => (reduced() ? 'gone' : 'in'))
-  useEffect(() => {
-    if (phase === 'gone') return
-    const a = setTimeout(() => setPhase('out'), 450), b = setTimeout(() => setPhase('gone'), 600)
-    return () => { clearTimeout(a); clearTimeout(b) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  if (phase === 'gone') return null
-  return (
-    <div data-testid="splash" aria-hidden className={`fixed inset-0 z-[100] bg-bg grid place-items-center transition-opacity duration-150 ${phase === 'out' ? 'opacity-0 pointer-events-none' : ''}`}>
-      <div className="flex flex-col items-center gap-4 splash-in"><Logo size={64} /><span className="display text-t2">ScrollBite</span></div>
-      <span className="absolute bottom-[max(28px,env(safe-area-inset-bottom))] text-cap text-muted">Family-run places near you</span>
-    </div>)
+const SCREENS = { watch: Watch, discover: Discover, map: MapScreen, friends: Friends, you: You, saved: Saved }
+
+// Pages about a place wait until the place is known (a shared link can point at one this phone has never seen).
+function WithPlace({ k, C }) {
+  const { openKey, back, load } = useApp(), [st, setSt] = useState('busy'), p = byKey(k), ready = load.state === 'ok' || load.state === 'error'
+  const get = () => { setSt('busy'); openKey(k).then(x => setSt(x ? 'ok' : 'none'), () => setSt('error')) }
+  useEffect(() => { if (!p && ready) get() }, [k, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (p) return <C p={p} />
+  if (st === 'none') return <NotFound what="place" />
+  return <div className="pt-[env(safe-area-inset-top)]"><div className="h-14 px-1.5 flex items-center"><BackBtn onClick={back} /></div>{st === 'error' ? <Failed text="This place could not load." onRetry={get} /> : <div className="px-5"><Bone className="h-52 w-full" /><Bone className="h-8 w-2/3 mt-5" /><Bone className="h-4 w-1/2 mt-3" /></div>}</div>
 }
-
-// A pushed page: full-screen scroll layer over the tabs. data-page = its path (page transitions + edge-swipe use it).
-// Narrow pages (check in, counter card, post a clip...) sit in a centred column on tablet / desktop: --col is its width.
-const COLS = { checkin: 560, checkedin: 520, counter: 600, create: 640, plate: 560, notfound: 520 }
-const PageLayer = ({ path, page, z = 30, under, children }) => <div data-page={path} inert={under || undefined} data-col={COLS[page] ? '' : undefined} className="layer" style={{ zIndex: z, '--col': COLS[page] + 'px' }}>{children}</div>
-
-// Which page components a route shows (a plate sits on top of its place page).
-function pagesFor(route) {
-  const { page, placeId, path } = route
-  if (!page) return []
-  const needsPlace = ['place', 'plate', 'go', 'checkedin', 'counter'].includes(page)
-  if (needsPlace && !byId[placeId]) return [[path, <NotFound key="nf" what="place" />]]
-  const p = byId[placeId]
-  switch (page) {
-    case 'place': return [[path, <Restaurant key={placeId} r={p} />]]
-    case 'plate': return [[`/place/${placeId}`, <Restaurant key={placeId} r={p} />], [path, <Swipe key="plate" r={p} />]]
-    case 'go': return [[path, <GoThere key={placeId} place={p} />]]
-    case 'checkin': return [[path, <Scanner key="scan" />]]
-    case 'checkedin': return [[path, <CheckedIn key={placeId} place={p} />]]
-    case 'counter': return [[path, <Counter key={placeId} place={p} />]]
-    case 'create': return [[path, <Create key="create" placeId={placeId && byId[placeId] ? placeId : null} />]]
-    default: return [[path, <NotFound key="nf" />]]
+// These need to know what you did before: opened cold, they wait for the first answer from the server.
+function Ready({ children }) { const { feed, load, refresh, back } = useApp(); return feed ? children : <div className="pt-[env(safe-area-inset-top)]"><div className="h-14 px-1.5 flex items-center"><BackBtn onClick={back} /></div>{load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="px-5"><Bone className="h-8 w-2/3" /><Bone className="h-52 w-full mt-5" /></div>}</div> }
+function page(path) {
+  const r = parse(path)
+  switch (r.page) {
+    case 'place': return <WithPlace k={r.key} C={Place} />
+    case 'go': return <WithPlace k={r.key} C={Go} />
+    case 'checkedin': return <Ready><WithPlace k={r.key} C={CheckedIn} /></Ready>
+    case 'checkin': return <CheckIn />
+    case 'create': return <Ready><Create start={r.key} /></Ready>
+    case 'person': return <Person username={r.username} />
+    case 'privacy': return <Privacy />
+    default: return <NotFound />
   }
 }
 
 function Shell() {
-  const { s, tab, go, nav, back, route, sheet, trip } = useApp()
-  const { unread } = useActivityFeed()
-  const layout = useLayout(), rail = layout !== 'phone'
-  const pages = pagesFor(route)
-  const covered = pages.length > 0
-  // Keyboard: Escape closes the page on top (sheets handle their own Escape first and stop it).
-  useEffect(() => {
-    if (!covered || sheet) return
-    const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) back() }
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
-  }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
-  const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`
-  const room = trip ? { '--navfull': rail ? `${TRIP_H + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${TRIP_H}px)` } : undefined
-  if (!s.onboarded) return <div className={frame} data-layout={layout}><div className="relative flex-1 min-w-0 h-full overflow-hidden wide:max-w-[540px] wide:w-full wide:mx-auto wide:self-center wide:h-[min(720px,calc(100%-48px))] wide:rounded-2xl wide:border wide:border-hair wide:bg-surface"><div className="h-full" inert={sheet ? true : undefined}><Onboarding /></div><Sheets /><Toast /></div></div>
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, setSheet, phone, setP, mine, load } = app
+  const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), prompt = usePrompt(), covered = route.depth > 0
+  const alive = useRef(new Set()); alive.current.add(tab)
+  useEffect(() => { if (auth !== 'in') alive.current = new Set([tab]) }, [auth]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The Home Screen guide opens by itself once: after your first check-in, or the second time you open the app.
+  useEffect(() => { if (auth !== 'in' || load.state !== 'ok' || phone.install || covered || sheet || !canInstall(prompt)) return undefined; if (!mine.length && phone.opens < 2) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 1800); return () => clearTimeout(t) }, [auth, load.state, covered, !!sheet, prompt, mine.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
+  if (auth === 'loading') return <div className={frame} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} /></div></div>
+  if (auth === 'out') return <div className={frame} data-layout={layout}><div className="relative w-full h-full overflow-hidden" data-content><div className="absolute inset-0" inert={off(sheet || route.page === 'privacy')}><Welcome /></div>{route.page === 'privacy' && <div className="layer z-30"><Privacy /></div>}<Sheets /><Toast /></div></div>
+  const pages = trail(), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
+  const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} style={room}>
-      {rail && <NavRail tab={tab} go={go} unread={unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={sheet ? true : undefined} />}
+      {rail && <NavRail tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
-        {/* everything behind an open sheet is inert (focus + taps stay in the sheet) */}
-        <div className="absolute inset-0" inert={sheet ? true : undefined}>
-          <div data-page={tab === 'watch' ? '/' : '/' + tab} data-tab={tab} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={covered || undefined}>
-            {tab === 'watch' && <Feed />}
-            {tab === 'discover' && <DiscoverScreen />}
-            {tab === 'map' && <MapScreen />}
-            {tab === 'friends' && <FriendsScreen />}
-            {tab === 'saved' && <Saved />}
-            {tab === 'you' && <Profile />}
-            {tab === 'activity' && <Activity />}
-          </div>
-          {!rail && <TabBar tab={tab} go={go} unread={unread} onCheckIn={() => nav('/checkin')} inert={covered || undefined} trip={trip && <TripBar className="mx-1" />} />}
-          {rail && trip && <div inert={covered || undefined} className="absolute bottom-2 inset-x-3 flex justify-center"><TripBar className="w-full max-w-[560px]" /></div>}
-          {pages.map(([p, el], i) => <PageLayer key={p} path={p} page={i === pages.length - 1 ? route.page : 'place'} z={30 + i * 10} under={i < pages.length - 1}>{el}</PageLayer>)}
+        <div className="absolute inset-0" inert={off(sheet)}>
+          {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
+            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><C active={on} /></div>) })}
+          {!rail && <TabBar tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
+          {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
+          {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}>{page(p)}</div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>
         <Sheets />
-        <Toast top={!!sheet && !rail} />
+        <Toast top={(!!sheet || covered) && !rail} />
       </div>
     </div>)
 }
-
-export default function App() { return <Provider><Shell /><Splash /></Provider> }
+export default function App() { return <Provider><Shell /></Provider> }

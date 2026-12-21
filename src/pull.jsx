@@ -18,7 +18,8 @@ export function usePull(ref, onRefresh, on = true) {
     const atTop = () => el.scrollTop <= 0
     const fire = () => {
       busyRef.current = true; setBusy(true); setDrag(false); setPull(FIRE); buzz(8)
-      setTimeout(() => { cb.current(); busyRef.current = false; setBusy(false); setPull(0) }, reduced() ? 250 : 800)
+      // The arrow spins until the server really answered (at least 400ms so it never blinks).
+      Promise.all([Promise.resolve(cb.current()).catch(() => {}), new Promise(r => setTimeout(r, reduced() ? 100 : 400))]).then(() => { busyRef.current = false; setBusy(false); setPull(0) })
     }
     const ts = e => { if (busyRef.current) return; y0 = atTop() ? e.touches[0].clientY : null; d = 0; armed = false; if (y0 != null) el.addEventListener('touchmove', tm, { passive: false }) }
     const tm = e => {

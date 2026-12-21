@@ -2,10 +2,22 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 
-// `npm run build`        one offline file (dist/index.html), for the claude.ai artifact.
-// `npm run build:pages`  normal files for GitHub Pages at /scrollbite/ (dist-pages/): clips and the map load on their own, so the
-//                        phone opens the app in a moment and video can stream (a clip inside the HTML cannot).
-export default defineConfig(({ mode }) => mode === 'pages'
-  ? { base: '/scrollbite/', plugins: [react(), tailwindcss()], build: { outDir: 'dist-pages', assetsInlineLimit: 4096 } }
-  : { plugins: [react(), tailwindcss(), viteSingleFile()] })
+// `npm run build`        one file (dist/index.html). No Home Screen version, no service worker.
+// `npm run build:pages`  the real app for GitHub Pages at /scrollbite/ (dist-pages/): manifest, icons, service worker.
+// `npm run build:fake`   the same app at / talking to test/fake-supabase.mjs (dist-fake/). Tests only, see .env.fake.
+const sw = base => ({
+  name: 'sb-sw', apply: 'build', generateBundle(_o, bundle) {
+    // The map library is big and only needed on the map: it is kept the first time it loads, not at install.
+    const files = Object.values(bundle).filter(f => !/LiveMap|\.map$/.test(f.fileName)).map(f => f.fileName).sort()
+    const list = [...new Set(['index.html', ...files, 'manifest.webmanifest', 'icons/icon-192.png'])]
+    const version = createHash('sha256').update(list.join() + Object.values(bundle).map(f => f.code || f.source || '').join('')).digest('hex').slice(0, 10)
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync('scripts/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__BASE__', base).replace('__FILES__', JSON.stringify(list)) })
+  },
+})
+export default defineConfig(({ mode }) => {
+  if (mode === 'pages' || mode === 'fake') { const base = mode === 'pages' ? '/scrollbite/' : '/'; return { base, plugins: [react(), tailwindcss(), sw(base)], build: { outDir: mode === 'pages' ? 'dist-pages' : 'dist-fake', assetsInlineLimit: 4096 } } }
+  return { plugins: [react(), tailwindcss(), viteSingleFile()] }
+})
