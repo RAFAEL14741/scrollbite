@@ -1,0 +1,85 @@
+/* pick.css: "Help me pick" (Pick.jsx). Two colour fields that push each other. Only transform and opacity move. */
+@layer components {
+  .duel { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--color-gold); contain: layout paint; }
+  .duel-side { position: absolute; left: 0; top: 0; color: var(--color-on-gold); transition: translate 200ms var(--ease-out); will-change: transform; }
+  .duel-hit { position: absolute; left: 0; top: 0; display: block; overflow: visible; text-align: left; -webkit-touch-callout: none; }
+  .duel-hit:active { scale: none; }
+  .duel-hit:focus-visible { outline: 3px solid currentColor; outline-offset: -9px; border-radius: 26px; }
+  .duel-in { position: absolute; inset: 0; will-change: transform; transition: translate 200ms var(--ease-out); }
+  .duel-word { position: absolute; line-height: 1; white-space: nowrap; transition: scale 260ms var(--spring-snap); transform-origin: 0 100%; }
+  .duel-food { position: absolute; display: block; transition: scale 260ms var(--spring-snap), rotate 260ms var(--spring-snap); }
+  .duel-lift { position: absolute; inset: 0; display: grid; place-items: center; }
+
+  /* Held: that half goes to 62%, the other gives way. */
+  .duel[data-axis=y][data-lean='0'] .duel-b, .duel[data-axis=y][data-lean='0'] .duel-mid { translate: 0 var(--lean); }
+  .duel[data-axis=y][data-lean='1'] .duel-b, .duel[data-axis=y][data-lean='1'] .duel-mid { translate: 0 calc(-1 * var(--lean)); }
+  .duel[data-axis=x][data-lean='0'] .duel-b, .duel[data-axis=x][data-lean='0'] .duel-mid { translate: var(--lean) 0; }
+  .duel[data-axis=x][data-lean='1'] .duel-b, .duel[data-axis=x][data-lean='1'] .duel-mid { translate: calc(-1 * var(--lean)) 0; }
+  .duel[data-axis=y][data-lean='0'] [data-side='0'] .duel-in { translate: 0 var(--half); } .duel[data-axis=y][data-lean='1'] [data-side='1'] .duel-in { translate: 0 var(--half); }
+  .duel[data-axis=x][data-lean='0'] [data-side='0'] .duel-in { translate: var(--half) 0; } .duel[data-axis=x][data-lean='1'] [data-side='1'] .duel-in { translate: var(--half) 0; }
+  .duel[data-lean='0'] [data-side='0'] .duel-food, .duel[data-lean='1'] [data-side='1'] .duel-food { scale: 1.09; rotate: -4deg; }
+  .duel[data-lean='0'] [data-side='1'] .duel-food, .duel[data-lean='1'] [data-side='0'] .duel-food { scale: .9; }
+
+  .duel-mid { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: translate 200ms var(--ease-out); z-index: 3; }
+  .duel-pill { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 104px; min-height: 48px; padding: 0 20px; border-radius: 24px; background: #fff; color: #22130C; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; box-shadow: var(--shadow-float); }
+  .duel-ask { position: absolute; z-index: 4; left: 20px; font-size: 28px; line-height: 32px; color: var(--color-on-gold); pointer-events: none; }
+  .duel[data-busy] .duel-ask { opacity: 0; transition: opacity 90ms; }
+  .duel-ask[data-page] { left: 72px; top: calc(max(8px, env(safe-area-inset-top)) + 6px); }
+  /* The page */
+  .pick { position: relative; height: 100%; overflow: hidden; background: var(--color-bg); }
+  .pick-card { position: absolute; inset: 0; }
+  .pick-top { position: absolute; z-index: 6; inset: max(8px, env(safe-area-inset-top)) 16px auto; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .pick-top > * { pointer-events: auto; }
+  .pick-us { min-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; color: #22130C; font-size: 14px; line-height: 18px; font-weight: 700; }
+  [tabindex='-1']:focus { outline: none; }
+
+  /* One place */
+  .one { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: none; }
+  .one-col { min-height: 100%; max-width: 480px; margin: 0 auto; padding: calc(max(8px, env(safe-area-inset-top)) + 56px) 20px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .one-save { position: absolute; z-index: 6; right: 16px; top: max(8px, env(safe-area-inset-top)); }
+  .one-name { display: block; margin-top: 4px; text-align: left; } .one-name:active { scale: none; }
+  .one-chew { position: absolute; border-radius: 50%; background: var(--color-gold); }
+  .one-art { position: relative; flex: 1 1 150px; min-height: 150px; margin: 6px -20px 10px; padding: 0 20px; pointer-events: none; }
+  .one-food { position: absolute; display: block; z-index: 2; will-change: transform; }
+  .one-clip { position: absolute; left: 20px; top: 10px; bottom: 0; aspect-ratio: 4 / 5; max-width: calc(100% - 100px); border-radius: 22px; overflow: hidden; background: #22130C; pointer-events: auto; }
+  .one-clip > * { width: 100%; height: 100%; object-fit: cover; }
+  .one-eg { position: absolute; left: 20px; bottom: 0; font-size: 12px; line-height: 16px; font-weight: 600; }
+  .one-when { font-size: 20px; line-height: 26px; font-weight: 700; text-wrap: balance; }
+  .one-why { font-size: 22px; line-height: 26px; }
+  .one-steer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .steer { min-height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 14px; line-height: 18px; font-weight: 700; }
+  .one-links { display: flex; justify-content: space-between; margin-top: 4px; }
+
+  [data-layout=land] .one-col { max-width: 700px; display: grid; grid-template: auto auto 1fr / 1.15fr 1fr; column-gap: 12px; padding-top: 14px; }
+  [data-layout=land] .one-say { margin-top: 44px; } [data-layout=land] .one-art { grid-area: 1 / 2 / 4 / 3; margin: 0; } [data-layout=land] .one-foot { align-self: end; }
+
+  /* Your three */
+  .three { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: none; background: var(--color-bg); }
+  .three-top { position: relative; padding: calc(max(8px, env(safe-area-inset-top)) + 56px) max(20px, calc((100% - 600px) / 2)) 26px; overflow: visible; }
+  .three-word { font-size: min(84px, 21.5cqw); line-height: 1; margin-left: -.01em; }
+  .three-food { position: absolute; right: -30px; bottom: -14px; z-index: 1; }
+  .three-list { margin: 24px auto 6px; } .three-list, .three-list + div { max-width: 640px; margin-inline: auto; }
+
+  /* Not just me */
+  .group, .shut { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: none; }
+  .group-col { min-height: 100%; max-width: 560px; margin: 0 auto; padding: calc(max(8px, env(safe-area-inset-top)) + 56px) 20px 0; display: flex; flex-direction: column; }
+  .group-word { font-size: min(88px, 22.5cqw); line-height: 1; margin-left: -.01em; }
+  .group-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(104px, 1fr); gap: 12px; margin: 18px 0; }
+  .group-tile { position: relative; overflow: hidden; border-radius: 22px; text-align: left; box-shadow: 0 0 0 2px #FFFBF2; }
+  .group-plate { position: absolute; right: -8px; top: 50%; width: 96px; height: 96px; margin-top: -48px; border-radius: 50%; background: var(--plate); box-shadow: inset 0 0 0 10px rgb(255 251 242 / .28); }
+  .group-food { position: absolute; right: -14px; top: 50%; width: 108px; height: 108px; margin-top: -54px; display: grid; place-items: center; transition: scale 160ms var(--ease-out), rotate 160ms var(--ease-out); }
+  .group-tile[aria-pressed=true] .group-food { scale: 0; rotate: 40deg; }
+  .group-name { position: absolute; left: 14px; bottom: 12px; line-height: 1.05; transition: translate 160ms; } .group-tile[aria-pressed=true] .group-name { text-decoration: line-through 3px; }
+  .group-foot { position: sticky; bottom: 0; z-index: 3; margin: 0 -20px; padding: 10px 20px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--color-gold) 14px); }
+
+  /* Nothing open */
+  .shut-col { min-height: 100%; max-width: 480px; margin: 0 auto; padding: calc(max(8px, env(safe-area-inset-top)) + 56px) 20px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .shut-word { text-wrap: balance; line-height: 1.02; margin: 2px 0 0 -.01em; }
+  .shut-food { flex: 1; min-height: 150px; display: grid; place-items: center end; margin: -20px -40px 4px 0; }
+  .shut-foot { position: relative; z-index: 2; }
+  .shut-list { background: var(--color-bg); color: #22130C; --color-muted: #75604F; --color-soft: #57433A; padding-bottom: 32px; }
+  @media (max-width: 359px) { .duel-ask[data-page] { left: 67px; font-size: 20px; } .pick-us { padding: 0 12px; font-size: 13px; } }
+  .skip-box { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: #fff; color: #FFFBF2; box-shadow: inset 0 0 0 1.5px #8A6F55; } .skip-box[data-on] { background: #22130C; box-shadow: none; }
+  .duel-none { position: absolute; z-index: 5; inset: auto 20px 24px; display: grid; justify-items: start; gap: 12px; padding: 18px; border-radius: 22px; background: #FFFBF2; color: #22130C; }
+}
+@media (prefers-reduced-motion: reduce) { .duel-side, .duel-in, .duel-food, .duel-mid, .duel-word { transition: none !important; } .duel[data-lean] :is(.duel-side, .duel-in, .duel-mid, .duel-food) { translate: none !important; scale: none !important; rotate: none !important; } }

@@ -227,7 +227,7 @@ export function StatusTag({ visited, small, className = '' }) {
 // Neon dot + "Open until 11pm", or "Closed, opens 11am". Renders nothing when the hours are unknown.
 export function OpenStatus({ place, short, className = '' }) {
   const { now } = useApp(), st = openState(place, now)
-  if (!st.known) return null
+  if (!st.known) return st.holiday && place.hours ? <span className={`text-muted font-semibold ${className}`}>Holiday, call first</span> : null
   if (!st.open) return <span className={`inline-flex items-center gap-1.5 text-muted font-semibold ${className}`}>{short ? 'Closed' : st.label}</span>
   return <span className={`inline-flex items-center gap-1.5 text-neon font-semibold ${className}`}><span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />{short ? 'Open' : st.label}</span>
 }
