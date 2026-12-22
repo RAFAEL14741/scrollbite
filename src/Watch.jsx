@@ -300,6 +300,9 @@ export default function Watch({ active }) {
   const tab = (v, l, click = () => { setP('mode', v); KEEP = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
   const light = cur && !cur.row && !cur.crave, bare = cur?.k === 'duel' || cur?.k === 'stop' // a colour page, not a video
   const down = !feed && load.state === 'error' && (navigator.onLine === false || !craves.some(x => x.n))
+  // The foods still play when the server does not answer, but nobody is left to think that this is all there is.
+  const missing = !feed && load.state === 'error' && !down
+  useEffect(() => { if (missing && active) app.say('Clips from people here did not load.', () => { app.setToast(null); refresh() }, 'Try again') }, [missing, active]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="night bg-bg relative h-full wide:flex wide:justify-center wide:py-4" data-testid="watch">
       <div className="relative h-full wide:w-[430px] wide:rounded-card wide:overflow-hidden">

@@ -49,13 +49,14 @@ and in `Person` (the "Been to" row) `when({ at: ..., day: c.day, created_at: c.c
 # NEEDS from builder LOOK
 Data's text above is a copy from w1-data; its two LOOK parts are done.
 
-## Merger: tour.py (Watch changed on purpose). Tried in a throwaway copy: `find` 27 steps, 0 fails
+## Merger: tour.py (Watch changed on purpose). All new lines are in /home/claude/plan2/w1shots/look/patch_tour.py: it reads w1-look/tour.py and writes a changed copy, tour_look.py. With them: `find` 27 steps and `flows` 110 steps, 0 fails
 - Line "demo clips say so": `r.wait_for(state='attached'); pg.wait_for_timeout(900); at(pg, '[data-place=demo-pizza]'); r.locator('[data-place-name]').wait_for(); pg.wait_for_timeout(500); step('demo pizza' in r.inner_text().lower() and r.inner_text().lower().count('demo') == 1, 'demo clips say so, once')`
 - `'Real pizza near Mayfair: 1 place'` becomes `'Real pizza near Mayfair'`.
 - Taps at the edge are gone (a tap pauses everywhere, like TikTok and Reels). Replace the "1 of 2" line and the "tap in the middle" line by:
   `step(r.locator('.bar').count() == 2, 'one bar per clip'); pg.keyboard.press('ArrowRight'); step(until(lambda: 'Margherita' in r.inner_text()), 'sideways: the next clip'); pg.keyboard.press('ArrowLeft'); step(until(lambda: 'Pepperoni' in r.inner_text()), 'and back')`
   `pg.mouse.click(200, 250); pg.wait_for_timeout(450); step(r.locator('video').first.evaluate('v=>v.paused'), 'a tap pauses')`
 - Delete the `real-next` line: that page is gone (real places come first now). In `fit()`, shoot `[data-k=duel]` and `[data-k=stop]` instead, with skip=True: the food stands on the letters on purpose.
+- `flows`: every phone starts as somebody who was here before; a guest's save stays on the phone and moves along at joining; I'm here is the middle button, not a button in the trip bar; a feed that fails shows a message with Try again while the foods play.
 - New test: `SB_PORT=.. python3 test/look.py` and `node test/look.test.mjs`.
 - perf.py looks for Like in card 1. Give its phones `'duelled': True, 'swiped': True, 'filmed': True` or card 1 is a food.
 
