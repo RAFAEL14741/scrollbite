@@ -56,7 +56,7 @@
   /* Your three */
   .three { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: none; background: var(--color-bg); }
   .three-top { position: relative; padding: calc(max(8px, env(safe-area-inset-top)) + 56px) max(20px, calc((100% - 600px) / 2)) 26px; overflow: visible; }
-  .three-word { font-size: min(84px, 21.5cqw); line-height: 1; margin-left: -.01em; }
+  .three-word { width: min-content; font-size: min(84px, 21.5cqw); line-height: 1; margin-left: -.01em; }
   .three-food { position: absolute; right: -30px; bottom: -14px; z-index: 1; }
   .three-list { margin: 24px auto 6px; } .three-list, .three-list + div { max-width: 640px; margin-inline: auto; }
 

@@ -145,7 +145,15 @@ def skip(b): # needs `skip` in src/Sheets.jsx (NEEDS.md); without it there is no
         c = T.ctx_of(b, W, Hh); town(c, [e for e in TOWN if e['id'] in (201, 202, 203, 207)]); pg = T.page_of(c, f'skip {W}'); go(pg)
         while pg.locator('[data-now] .duel-hit').count(): l = foods(pg); pg.locator(f'[data-now] [data-food={"pizza" if "pizza" in l else l[0]}]').click(); pg.wait_for_timeout(600)
         T.B(pg, 'Another one').click(); pg.wait_for_timeout(600); T.B(pg, 'See them together').click(); pg.wait_for_timeout(500); look(pg, f'k0_{W}'); T.B(pg, 'What I skip').click(); pg.wait_for_timeout(600); pg.get_by_role('checkbox', name='Anything not halal').click(); pg.wait_for_timeout(300)
-        T.step('Only 1 place near you says halal' in pg.get_by_test_id('skip-count').inner_text(), 'the sheet counts honestly'); look(pg, f'k_{W}'); T.B(pg, 'Done').click(); pg.wait_for_timeout(500); T.step(pg.evaluate("JSON.parse(localStorage.getItem('sb-phone-v1')).skip[0]") == 'nothalal', 'kept on the phone'); c.close()
+        T.step('Only 1 place near you says halal' in pg.get_by_test_id('skip-count').inner_text(), 'the sheet counts honestly'); look(pg, f'k_{W}'); T.B(pg, 'Done').click(); pg.wait_for_timeout(500); T.step(pg.evaluate("JSON.parse(localStorage.getItem('sb-phone-v1')).skip[0]") == 'nothalal', 'kept on the phone'); pg.wait_for_timeout(500); T.step(one(pg).count() == 1 and name_of(pg).lower() == 'al noor halal', 'and Pick asks again with what is left'); look(pg, f'k2_{W}'); c.close()
+
+@part
+def speed(b): # from the tap on the middle button to two foods you can tap, and how long the phone is busy with one turn (this machine, no phone)
+    c = T.ctx_of(b, motion='no-preference'); town(c); pg = T.page_of(c, 'speed'); pg.goto(T.BASE + '/discover#now=18:30'); pg.wait_for_timeout(9000)
+    pg.evaluate("window.__l=[];new PerformanceObserver(l=>l.getEntries().forEach(e=>__l.push(Math.round(e.duration)))).observe({type:'longtask'})")
+    ms = pg.evaluate("(async()=>{const t=performance.now();document.querySelector('[data-testid=cant-decide]').click();while(!document.querySelector('[data-now] .duel-hit'))await new Promise(requestAnimationFrame);return performance.now()-t})()"); pg.wait_for_timeout(900)
+    a = pg.evaluate("__l.splice(0)"); fr = pg.evaluate("(async()=>{const f=[];let on=true,l=performance.now();const s=t=>{f.push(t-l);l=t;on&&requestAnimationFrame(s)};requestAnimationFrame(s);document.querySelector('[data-now] .duel-hit').click();await new Promise(r=>setTimeout(r,650));on=false;return f.slice(1).map(Math.round)})()"); turn = pg.evaluate("__l")
+    print(f'    open {ms:.0f} ms, long tasks {a}; one turn: {len(fr)} frames, worst {max(fr)} ms, long tasks {turn}'); T.step(ms < 700, f'Pick opens in {ms:.0f} ms'); c.close()
 
 FILM = '--film' in sys.argv
 def film(pg, name, act, n=12, ms=520, slow=.06): # every step of a movement, slowed down so that no frame is missed
