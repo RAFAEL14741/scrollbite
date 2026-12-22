@@ -34,11 +34,9 @@
 /* The switch: ink when on, an empty ring when off, so it reads without colour. */
 .q-switch { position: relative; flex-shrink: 0; width: 54px; height: 32px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 2px #8A6F55; transition: background-color .18s, box-shadow .18s; }
 .q-knob { position: absolute; top: 5px; left: 5px; width: 22px; height: 22px; border-radius: 50%; background: #8A6F55; color: #22130C; display: grid; place-items: center; transition: translate .22s var(--spring-snap), background-color .18s, scale .22s; }
-[aria-checked=true] > .q-switch { background: #22130C; box-shadow: inset 0 0 0 2px #22130C; }
-[aria-checked=true] > .q-switch > .q-knob { translate: 22px 0; scale: 1.1; background: #fff; }
+[data-on] > .q-switch { background: #22130C; box-shadow: inset 0 0 0 2px #22130C; }
+[data-on] > .q-switch > .q-knob { translate: 22px 0; scale: 1.1; background: #fff; }
 
-/* ---- small solid buttons (LOOK owns .btn-ink; red is for the one thing that cannot be undone) */
-.btn-red { background: #B3231B; color: #fff; } .btn-red:active { background: #931a13; }
 .q-ask { padding: 18px; }
 
 /* ---- four plates, half on the colour and half on the page */
@@ -49,3 +47,37 @@
 .q-empty { background: color-mix(in srgb, #fff 55%, transparent); box-shadow: inset 0 0 0 3px rgb(34 19 12 / .2); }
 @keyframes plate-in { from { opacity: 0; translate: 0 -22px } to { opacity: 1; translate: 0 0 } }
 @media (prefers-reduced-motion: reduce) { .q-plates > li { animation: fade-only .15s both; } }
+
+/* ---- /edit: the top of your page, and you type on it */
+.q-mine { min-height: calc(286px + env(safe-area-inset-top)); display: flex; flex-direction: column; justify-content: flex-end; }
+.q-flood { position: absolute; inset: 0; z-index: 1; }
+.q-mine { position: relative; }
+.q-face { position: relative; display: block; margin-bottom: 18px; border-radius: 50%; width: 104px; }
+.q-cam { position: absolute; right: -6px; bottom: -2px; width: 38px; height: 38px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--color-gold); }
+.q-name { position: relative; }
+.q-big { display: block; width: 100%; font-size: var(--px) !important; line-height: 1.12; padding: .06em 0 .04em; background: none; color: inherit; border: 0; border-radius: 0; outline: 0; border-bottom: 2px solid color-mix(in srgb, currentColor 30%, transparent); caret-color: currentColor; text-transform: uppercase; }
+.q-big::placeholder, .q-user input::placeholder { color: inherit; opacity: .5; }
+.q-name:focus-within .q-big, .q-user:focus-within { border-bottom-color: currentColor; }
+.q-user { display: flex; align-items: center; min-height: 48px; font-size: 17px; font-weight: 700; border-bottom: 2px solid color-mix(in srgb, currentColor 30%, transparent); }
+.q-user input { flex: 1; min-width: 0; height: 46px; background: none; color: inherit; font-size: 17px !important; font-weight: 700; border: 0; outline: 0; }
+
+.q-tones { display: flex; gap: 12px; margin: 14px -20px 0; padding: 14px 20px 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px; } .q-tones::-webkit-scrollbar { display: none; }
+.q-tone { position: relative; display: grid; place-items: center; flex: 0 0 76px; height: 76px; border-radius: 22px; scroll-snap-align: start; }
+.q-tone[aria-checked=true] { box-shadow: 0 0 0 3px #FFFBF2, 0 0 0 6px #22130C; }
+.q-pick { position: absolute; right: -8px; top: -8px; width: 28px; height: 28px; border-radius: 50%; background: #22130C; color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 3px #FFFBF2; animation: checkpop var(--dur-pop) var(--spring-pop) both; }
+
+/* ---- the birthday drums */
+.q-wheel { position: relative; display: flex; gap: 4px; height: 240px; margin-top: 18px; }
+.q-band { position: absolute; left: 0; right: 0; top: 92px; height: 56px; border-radius: 18px; background: var(--color-gold); }
+.q-drum { position: relative; min-width: 0; }
+.q-roll { position: absolute; inset: 0; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y;
+  -webkit-mask: linear-gradient(#0000, #000 34%, #000 66%, #0000); mask: linear-gradient(#0000, #000 34%, #000 66%, #0000); } .q-roll::-webkit-scrollbar { display: none; }
+.q-pad { display: block; height: 96px; }
+.q-item { display: flex; align-items: center; justify-content: center; height: 48px; scroll-snap-align: center; font: 400 24px/1 var(--font-display); color: #75604F; transition: scale .16s var(--ease-out), color .12s; cursor: pointer; }
+.q-item[data-on] { color: var(--color-on-gold); scale: 1.22; } .q-item[data-none] { opacity: .75; }
+.q-select { position: absolute; left: 0; right: 0; top: 92px; height: 56px; opacity: 0; pointer-events: none; }
+.q-drum:has(.q-select:focus-visible)::after { content: ''; position: absolute; left: 4px; right: 4px; top: 95px; height: 50px; border-radius: 16px; outline: 3px solid #22130C; }
+
+/* what goes when you leave */
+.q-goes > li { position: relative; padding: 7px 0 7px 30px; font-size: var(--text-body); line-height: var(--text-body--line-height); font-weight: 600; }
+.q-goes > li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 14px; height: 4px; border-radius: 2px; background: #B3231B; }

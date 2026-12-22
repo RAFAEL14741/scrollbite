@@ -39,21 +39,22 @@ export function Row({ onClick, danger, plain, href, ...p }) {
   const c = `q-row ${danger ? 'text-danger' : ''}`, in_ = <><Inside {...p} />{!plain && <Icon.ChevronRight size={18} className="q-chev" />}</>
   return href ? <a className={c} href={href} target="_blank" rel="noreferrer">{in_}</a> : <button type="button" onClick={onClick} className={c}>{in_}</button>
 }
-/** A row with a switch. The whole row is the switch. */
+/** A row with a switch. The whole row is the switch, and on an iPhone it is the real one, so it ticks in the hand. */
 export function Toggle({ on, onChange, title, sub, food, icon, busy }) {
   const id = useId()
   return (
-    <button type="button" role="switch" aria-checked={!!on} aria-label={title} aria-describedby={sub ? id : undefined} aria-busy={busy || undefined} onClick={() => { tick(); onChange(!on) }} className="q-row">
+    <label className="q-row" data-on={on || undefined}>
       <Inside food={food} icon={icon} title={title} sub={sub && <span id={id}>{sub}</span>} />
       <span className="q-switch" aria-hidden><span className="q-knob">{on && <Icon.Check size={13} />}</span></span>
-    </button>)
+      <input type="checkbox" role="switch" switch="" className="real-switch" aria-label={title} aria-describedby={sub ? id : undefined} aria-busy={busy || undefined} aria-checked={!!on} checked={!!on} onChange={e => { tick(); onChange(e.target.checked) }} />
+    </label>)
 }
 /** Something to say under a card. */
 export const Note = ({ children, className = '' }) => <p className={`q-note text-cap font-medium text-soft ${className}`}>{children}</p>
 /** A question in the place of what asked it: two answers, the safe one first. */
 export function Question({ title, text, yes, no = 'Keep it', onYes, onNo, busy, children }) {
   return <div className="q-ask" role="alertdialog" aria-label={title}><p className="display text-t3">{title}</p>{text && <p className="mt-1.5 text-ui font-medium text-soft">{text}</p>}{children}
-    <div className="mt-4 flex flex-wrap gap-2.5"><button type="button" autoFocus onClick={onNo} className="btn btn-outline flex-1 min-w-[120px]">{no}</button><button type="button" disabled={busy} onClick={onYes} className="btn btn-red flex-1 min-w-[120px]">{busy ? 'One moment' : yes}</button></div></div>
+    <div className="mt-4 flex flex-wrap gap-2.5"><button type="button" autoFocus onClick={onNo} className="btn btn-outline flex-1 min-w-[120px]">{no}</button><button type="button" disabled={busy} onClick={onYes} className="btn btn-delete flex-1 min-w-[120px]">{busy ? 'One moment' : yes}</button></div></div>
 }
 /** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). */
 export function Plates({ list, covers = {}, onOpen, className = '' }) {
