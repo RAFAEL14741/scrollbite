@@ -290,7 +290,18 @@ export function Provider({ children }) {
   useEffect(() => { if (auth === 'loading' || demo.snapshot().active) return; if (onDemoPage(routeRef.current.path)) run('/', 'pop', 0, () => router.replace('/')); else if (sheetNow.current && (demoSheet(sheetNow.current) || isDemo(sheetNow.current.person))) setSheet(null) }, [demoOn, auth]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- small answers for screens
-  const here = placeAt(gps, PLACES.values(), trip?.place.key), youTab = newestTab({ saved: phone.you?.saved, anySaved: Object.keys(d.saves).some(k => d.saves[k]), been: mine[0]?.at, clips: d.feed?.find(c => c.user_id === uid && !c.anon)?.at })
+  const here = useMemo(() => placeAt(gps, PLACES.values(), trip?.place.key), [gps, trip?.place.key, PLACES.size, d.feed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The middle button says I'M HERE instead of PICK: on a trip, or at the door of a place you have not checked in at today.
+  // Somebody who lives over a pizza shop is "there" every day: after three days at the same door without a check-in it stays PICK.
+  const todayIn = p => { const t = lastVisit(p); return !!t && new Date(t).toDateString() === new Date().toDateString() }
+  const doors = phone.doors || {}, hereNow = trip ? trip.place : here && !todayIn(here) && !((doors[here.key]?.[0] || 0) > 3 && !visited(here)) ? here : null
+  useEffect(() => { if (!here || trip) return; const day = new Date().toDateString(); setP('doors', o => { const [n, last] = o?.[here.key] || [0]; return last === day ? o : { ...Object.fromEntries(Object.entries(o || {}).slice(-20)), [here.key]: [n + 1, day] } }) }, [here?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const imHere = async () => {
+    if (!trip) return nav('/checkin')
+    if (check.key === trip.place.key && WAITS[check.state]) return undefined
+    log('im_here', trip.place); const r = await doCheckIn(trip.place); if (!r.ok && !['guest', 'busy'].includes(r.state)) nav(`/go/${trip.place.key}`); return undefined // it cannot: the route page says why
+  }
+  const youTab = newestTab({ saved: phone.you?.saved, anySaved: Object.keys(d.saves).some(k => d.saves[k]), been: mine[0]?.at, clips: d.feed?.find(c => c.user_id === uid && !c.anon)?.at })
 
   // ---- navigation (every route change runs a page transition, fx.js vt)
   const [route, setRoute] = useState(() => { const p = router.current(); return { path: p, tab: router.parse(p).tab || 'watch' } })
@@ -341,7 +352,7 @@ export function Provider({ children }) {
     ...d, likes, saves, people, uid, auth, load, refresh, phone, setP, now, spot, gps, gpsState, findMe, places: PLACES, touch, ensure, openKey, learnPeople, learnPlace,
     say, oops, toast, setToast, sheet, setSheet, toggleLike, toggleSave, isSaved, iFollow, followsMe, isFriend, toggleFollow, setBlock, answer, removeClip, patch,
     mine, visited, lastVisit, visitsOf, friendsAt, doCheckIn, check, clearCheck, trip, startTrip, leaveFor, endTrip, log, signOut,
-    demo: demoState, demoOn, demoPlaces, demoFriends, demoSends, near150: here, youTab, canAskLoc, skipLoc, whereLabel: gps ? 'Near you' : phone.area,
+    demo: demoState, demoOn, demoPlaces, demoFriends, demoSends, near150: here, hereNow, imHere, youTab, canAskLoc, skipLoc, whereLabel: gps ? 'Near you' : phone.area,
     myRating, rate, removeRating, postClip,
     route: { ...router.parse(route.path), path: route.path, tab: route.tab }, tab: route.tab, go, nav, back, openPlace,
   }

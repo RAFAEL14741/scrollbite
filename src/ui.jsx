@@ -71,11 +71,17 @@ export function Bite({ children, sub, mins, icon, tone, busy, done, disabled, hr
     <span className="bite-disc" aria-hidden>{wait ? <Dots /> : done ? <Icon.Check className="check-pop" /> : mins != null ? <Mins n={mins} /> : icon || <Icon.Arrow />}</span></>
   return href ? <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" {...all}>{inner}</a> : <button type="button" disabled={disabled} {...all}>{inner}</button>
 }
-/** variant: primary (= Bite, or soft when size is md) | outline | soft | text | danger | media (over video). size: lg 52 | md 44 | xl 60 (beside a Bite). */
+/** Which one? Bite = the one loud action of a screen (never two in view). Everything smaller is a Button:
+ *    <Button size="md">Follow</Button>              ink: a small yes. Any number of them, one per row.
+ *    <Button variant="outline">Following</Button>   the other choice, or a yes already said
+ *    <Button variant="text">Not now</Button>        the way out, a side door
+ *    <Button variant="danger">Delete account</Button>   red words at the left. It opens a sheet that asks, it never deletes by itself
+ *    <Button variant="delete">Delete everything</Button> the red filled one, only inside that sheet, under a Bite that keeps things
+ *    variant="media" = over a photo or video. size: lg 52 | md 44 | xl 60 (beside a Bite). See them all on /parts. */
 export function Button({ variant = 'primary', size = 'lg', icon, children, href, className = '', full, busy, ...p }) {
   if (variant === 'primary' && size !== 'md') return <Bite full={!!full} icon={icon} href={href} busy={busy} className={className} {...p}>{children}</Bite>
-  const kind = { primary: 'soft', gold: 'outline', ghost: 'text' }[variant] || variant
-  const all = { className: `${/text|danger/.test(kind) ? '' : 'btn'} btn-${kind} ${full ? 'w-full' : ''} ${className}`, 'data-size': size, 'aria-busy': busy || undefined, ...p }, inner = busy ? <Dots /> : <>{icon}{children}</>
+  const kind = { primary: 'ink', soft: 'outline', gold: 'outline', ghost: 'text' }[variant] || variant
+  const all = { className: `${/^(text|danger)$/.test(kind) ? '' : 'btn'} btn-${kind} ${full ? 'w-full' : ''} ${className}`, 'data-size': size, 'aria-busy': busy || undefined, ...p }, inner = busy ? <Dots /> : <>{icon}{children}</>
   return href ? <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" {...all}>{inner}</a> : <button type="button" {...all}>{inner}</button>
 }
 /** Buttons side by side, the Bite last: it takes the room that is left, and its own full row when there is none. */
@@ -86,6 +92,33 @@ export function IconButton({ label, children, variant = 'light', size = 44, pres
 }
 export const BackBtn = ({ onClick, label = 'Back', light }) => <IconButton variant={light ? 'light' : 'plain'} onClick={onClick} label={label} data-fx="back"><Icon.Back size={24} /></IconButton>
 export const CloseBtn = ({ onClick, label = 'Close', light }) => <IconButton variant={light ? 'light' : 'plain'} onClick={onClick} label={label} data-fx="x"><Icon.Close size={22} /></IconButton>
+/** The top row of every page: 56 high, a 44px round button 8px under the safe area. ONE place for Back and Close in the whole app.
+ *  onBack or onClose. light = on a food colour or a photo (white circle at x16); without it the bare glyph stands on the page edge (x20).
+ *  title = small and centred, right = one or two nodes (a 44px button). sticky = stays while you scroll. */
+export function TopBar({ onBack, onClose, light, title, right, sticky, float, className = '' }) {
+  const Btn = onClose ? CloseBtn : BackBtn
+  return (
+    <div className={`${float ? 'absolute inset-x-0 top-0' : sticky ? 'sticky top-0' : 'relative'} z-20 pt-[env(safe-area-inset-top)] ${className}`} data-topbar>
+      <div className={`h-[var(--barh)] pr-4 flex items-center justify-between gap-3 ${light ? 'pl-4' : 'pl-2.5'}`}>
+        {onClose || onBack ? <Btn light={light} onClick={onClose || onBack} /> : <span />}{title && <span className="min-w-0 flex-1 text-center text-t4 font-bold truncate">{title}</span>}{right ? <span className="flex items-center gap-2">{right}</span> : title ? <span className="w-11" /> : null}
+      </div></div>)
+}
+/** A quiet page: Settings, Terms, Edit, Take it down. A block of colour with the top row and a 54px title (human = one spoken line over it),
+ *  then white. tone = a cut-out id or a tone() style for the colour, butter without it. food = { id, px } in the corner. foot = stays at the bottom. */
+export function Page({ title, human, sub, onBack, onClose, right, food, tone, foot, testid, children, className = '' }) {
+  const look = !tone ? toneOfFood('icetea') : typeof tone === 'string' ? toneOfFood(tone) : tone, f = useFrame(), wide = useLayout() === 'wide'
+  useBar(look['--color-gold'])
+  return (
+    <div className={`min-h-full flex flex-col bg-surface ${className}`} data-testid={testid}>
+      <header className="on-food relative overflow-clip" style={look}>
+        <TopBar light onBack={onBack} onClose={onClose} right={right} />
+        <div className="relative z-10 px-5 pt-1 pb-5 wide:mx-auto wide:w-full wide:max-w-[600px]">{human && <p className="human text-say2 mb-0.5">{human}</p>}<BigName name={title} max={54} lines={2} width={Math.min(f, 480) - 40 - (food ? (food.px || 150) * 0.62 : 0)} />{sub && <p className="mt-2 text-ui font-semibold max-w-[320px]">{sub}</p>}</div>
+        {food && !wide && <Food id={food.id} px={food.px || 150} eager shadow rotate={food.rotate ?? 8} className="absolute -right-9 -bottom-6" />}
+      </header>
+      <div className="relative flex-1 pb-[max(28px,env(safe-area-inset-bottom))] wide:mx-auto wide:w-full wide:max-w-[600px]" data-plate style={look}>{children}</div>
+      {foot && <div className="sticky bottom-0 z-10 bg-surface px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">{foot}</div>}
+    </div>)
+}
 /** on = picked: ink with a check before the word. */
 export function Chip({ on, children, icon, className = '', ...p }) {
   return <button type="button" aria-pressed={!!on} className={`chip ${className}`} {...p}>{on ? <Icon.Check size={14} /> : icon}{children}</button>
@@ -116,11 +149,13 @@ export function Seg({ tabs, value, onChange }) {
 }
 /** Minutes in a row. mins missing = the Go glyph. off = closed or too late. Give it an onClick and an aria-label. */
 export const MinDisc = ({ mins, off, className = '', ...p }) => <button type="button" className={`min-disc ${className}`} data-off={off ? '' : undefined} {...p}>{mins == null ? <Icon.Go size={22} /> : <Mins n={mins} />}</button>
-export const Switch = ({ on, onChange, label, hint }) => (
-  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="row-press w-full flex items-center gap-3 py-2 text-left min-h-[56px]">
-    <span className="flex-1 min-w-0"><span className="block font-bold text-ui">{label}</span>{hint && <span className="block text-cap text-muted">{hint}</span>}</span>
-    <span className={`relative shrink-0 w-[52px] h-8 rounded-full transition-colors ${on ? 'bg-ink' : 'bg-line'}`}><span className="knob absolute top-1 left-1 w-6 h-6 rounded-full bg-white" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
-  </button>)
+/** On or off, a whole row. Under the drawing sits a real iPhone switch: a finger on it gives the phone's own small tick, the only one Safari still has. */
+export const Switch = ({ on, onChange, label, hint, disabled, className = '' }) => (
+  <label className={`row-press relative w-full flex items-center gap-4 py-2 text-left min-h-[60px] ${disabled ? 'opacity-50' : ''} ${className}`}>
+    <span className="flex-1 min-w-0"><span className="block text-t4 font-semibold">{label}</span>{hint && <span className="block mt-0.5 text-cap text-muted">{hint}</span>}</span>
+    <span aria-hidden className={`relative shrink-0 w-[52px] h-8 rounded-full transition-colors duration-200 ${on ? 'bg-ink' : 'bg-line'}`}><span className="knob absolute top-1 left-1 w-6 h-6 rounded-full bg-white" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
+    <input type="checkbox" role="switch" switch="" className="real-switch" aria-checked={!!on} checked={!!on} disabled={disabled} aria-label={label} onChange={e => onChange(e.target.checked)} />
+  </label>)
 
 // ============================================================ fields
 /** One field with its label above. hint = small line under it, error = what is wrong, in words. end = a node inside, at the right. */
@@ -307,10 +342,10 @@ export function Sheet({ title, onClose, children, label, cut }) {
     <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => close()}>
       <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(34 19 12 / .45)', opacity: 0 }} />
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
-        {cut && <Food id={cut} px={116} eager shadow className="food-land absolute z-20 -top-[52px] right-6" />}
+        {cut && <Food id={cut} px={96} eager shadow className="food-land absolute z-20 -top-[42px] right-[72px]" />}
         <div data-testid="sheet-grab" className="sheet-grab shrink-0 px-5 pt-2 wide:pt-5 pb-3" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto h-[5px] w-10 rounded-full bg-hair wide:hidden" aria-hidden />
-          {cut ? <><div className="-ml-1 mt-1">{x}</div><h3 id={id} className="display name text-t2 !mt-2 pr-[130px]">{title}</h3></>
+          {cut ? <><div className="mt-1 flex justify-end">{x}</div><h3 id={id} className="display name text-t2 !mt-0.5 pr-4">{title}</h3></>
             : <div className="mt-2 flex justify-between items-start gap-3"><h3 id={id} className="display name text-t2 !pt-[calc(.14em+6px)] min-w-0">{title}</h3>{x}</div>}
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain hide-scroll px-5 pb-[max(28px,env(safe-area-inset-bottom))]">{children}</div>
@@ -370,46 +405,73 @@ export function Toast({ top, over }) {
 }
 
 // ============================================================ tab bar and rail
-export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['checkin', 'Check in', Icon.Here], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
+export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['pick'], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
 // Screens that live under a tab: the Map under Discover, Saved under You.
 export const tabOf = t => ({ map: 'discover', saved: 'you' })[t] || t
 const New = ({ n }) => <span className="absolute -top-0.5 -right-1 w-[14px] h-[14px] rounded-full bg-[#D92D23] border-2 border-white" role="img" aria-label={`${n} new`} />
-// hot = Check in is likely what you want now (on a trip, or a known place within 150 m): the disc takes the food colour.
-export function TabBar({ tab, go, onCheckIn, unread = 0, inert, trip, hot }) {
-  const active = tabOf(tab)
+// ---- PICK: the button in the middle. Real food on its colour, one bite already gone. It never moves by itself: when the food on
+// the screen changes, another food rolls in, always a different one ("or this?"). Press it and it is bitten once more.
+const MENU = { early: ['pancakes', 'c2', 'croissant', 'toast'], day: ['burger_2', 'sushi', 'st', 'ramen', 'p2', 'dumplings', 'bowl', 'hotdog2'] }
+function usePickFood(seen, mins) {
+  const list = mins >= 300 && mins < 660 ? MENU.early : MENU.day, i = useRef(0), was = useRef(seen)
+  const like = id => id === seen || (seen === 'burger' && id === 'burger_2') || (seen === 'pizza' && id === 'p2') || (seen === 'steak' && id === 'st') || (seen === 'coffee' && id === 'c2')
+  if (was.current !== seen) { was.current = seen; i.current++ }
+  while (like(list[i.current % list.length])) i.current++
+  return list[i.current % list.length]
+}
+/** here = the place you are at or heading to: then the button is I'M HERE, in that place's colour with its food and a pin. */
+function PickDisc({ id, here, size }) {
+  const old = useRef(id), box = useRef(null), [gone, setGone] = useState(null)
+  useLayoutEffect(() => {
+    const p = old.current; old.current = id; if (p === id || reduced()) return undefined
+    setGone(p); run(box.current, [{ transform: 'translateX(74%) rotate(70deg)' }, { transform: 'none' }], { duration: 420, easing: EASE.out, id: 'pick-in' })
+    const t = setTimeout(() => setGone(null), 420); return () => clearTimeout(t)
+  }, [id])
+  const px = Math.round(size * 1.06)
+  return (
+    <span className="pick-disc" data-here={here ? '' : undefined} style={{ width: size, height: size, ...toneOfFood(id) }}>
+      <span className="pick-plate">{gone && <span key={gone} className="pick-food pick-out"><Food id={gone} px={px} eager /></span>}<span ref={box} className="pick-food"><Food id={id} px={px} eager /></span></span>
+      {here && <span className="pick-pin"><Icon.Here size={Math.round(size * 0.3)} /></span>}
+    </span>)
+}
+const pickSays = here => (here ? [`I\u2019m here, check in at ${here.name}`, <>I&#8217;m here</>] : ['Pick my food', 'Pick'])
+/** seen = the food on the screen now (its id in crave.js), mins = the clock, here = see PickDisc. */
+export function TabBar({ tab, go, onPick, unread = 0, inert, trip, here, seen, mins = 1100 }) {
+  const active = tabOf(tab), next = usePickFood(seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here)
   return (
     <nav data-navbar data-dock={trip ? '' : undefined} aria-label="Main" inert={inert} className="navbar absolute bottom-0 inset-x-0 z-20">
       <div className="navbar-bg" aria-hidden />
       <div className="relative px-1.5">{trip}
-        <div className="flex">{TAB_ITEMS.map(([id, label, Ic]) => {
-          if (id === 'checkin') return <button key={id} data-float onClick={onCheckIn} aria-label="Check in where you are" className="tab !text-ink"><span className="here-disc" data-hot={hot || undefined}><Ic size={trip ? 24 : 28} /></span>{label}</button>
-          const on = active === id
-          return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        <div className="flex">{TAB_ITEMS.map(([t, label, Ic]) => {
+          if (t === 'pick') return <button key={t} type="button" data-float data-testid="pick-btn" onClick={onPick} aria-label={say} className="tab tab-pick"><PickDisc id={id} here={here} size={trip ? 46 : 62} /><span className="pick-word">{word}</span></button>
+          const on = active === t
+          return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}</div></div>
     </nav>)
 }
-// wide: mark, the four tabs as rows, Check in under them. land: a slim rail of the same five.
-export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert, hot }) {
-  const active = tabOf(tab)
+// wide: mark, the four tabs as rows, Pick large under them. land: a slim rail of the same five.
+export function NavRail({ tab, go, onPick, onCheckIn, unread = 0, layout, inert, here, seen, mins = 1100 }) {
+  const active = tabOf(tab), next = usePickFood(seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here)
   if (layout === 'land') return (
     <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[calc(76px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-white shadow-float flex flex-col justify-center gap-0.5">
-      {TAB_ITEMS.map(([id, label, Ic]) => {
-        if (id === 'checkin') return <button key={id} onClick={onCheckIn} aria-label="Check in where you are" className="rail-btn py-1 flex flex-col items-center gap-0.5 text-mini font-semibold"><span data-ic className="here-disc !grid !w-14 !h-14" data-hot={hot || undefined}><Ic size={26} /></span>{label}</button>
-        const on = active === id
-        return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+      {TAB_ITEMS.map(([t, label, Ic]) => {
+        if (t === 'pick') return <button key={t} type="button" data-testid="pick-btn" onClick={onPick} aria-label={say} className="rail-btn tab-pick py-1.5 flex flex-col items-center gap-0.5"><PickDisc id={id} here={here} size={56} /><span className="pick-word">{word}</span></button>
+        const on = active === t
+        return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
       })}
     </nav>)
   return (
-    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[208px] min-[1280px]:w-[240px] bg-white shadow-float flex flex-col pt-7 pb-6">
+    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[208px] min-[1280px]:w-[240px] bg-white shadow-float flex flex-col pt-7 pb-6 overflow-y-auto overflow-x-clip hide-scroll">
       <div className="flex items-center gap-2.5 px-5 mb-8"><Logo size={36} /><span className="display text-[24px] leading-7">ScrollBite</span></div>
       <div className="flex flex-col gap-1 pr-4">
-        {TAB_ITEMS.filter(i => i[0] !== 'checkin').map(([id, label, Ic]) => {
-          const on = active === id
-          return <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn h-[52px] rounded-r-md flex items-center gap-3.5 pl-5 pr-3 text-[16px] text-left ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-soft font-semibold hover:bg-bg hover:text-ink'}`}><span data-ic className="relative"><Ic size={25} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        {TAB_ITEMS.filter(i => i[0] !== 'pick').map(([t, label, Ic]) => {
+          const on = active === t
+          return <button key={t} type="button" onClick={() => go(t)} aria-current={on ? 'page' : undefined} className={`rail-btn h-[52px] rounded-r-md flex items-center gap-3.5 pl-5 pr-3 text-[16px] text-left ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-soft font-semibold hover:bg-bg hover:text-ink'}`}><span data-ic className="relative"><Ic size={25} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}
       </div>
-      <div className="px-5 mt-6">{hot ? <Bite icon={<Icon.Here />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Bite> : <Button full variant="outline" icon={<Icon.Here size={22} />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Button>}
-        <p className="mt-3 text-mini text-muted">Checking in works on your phone, at the place.</p></div>
+      <button type="button" data-testid="pick-btn" onClick={onPick} aria-label={say} className="tab-pick rail-btn mt-8 mx-5 flex flex-col items-start gap-2 text-left"><PickDisc id={id} here={here} size={132} /><span className="pick-word !text-[34px] !leading-[36px]">{word}</span></button>
+      <p className="px-5 mt-1 text-cap text-muted">{here ? here.name : 'Three taps, one place.'}</p>
+      {!here && <div className="mt-auto px-5 pt-6"><Button variant="text" onClick={onCheckIn} aria-label="Check in where you are">Check in</Button></div>}
     </nav>)
 }
 
@@ -418,16 +480,16 @@ const LANDED = new Set() // the food lands once per screen and visit, never agai
 const useFirst = key => { const [first] = useState(() => !!key && !LANDED.has(key)); useEffect(() => { if (key) LANDED.add(key) }, [key]); return first }
 /** The colour block: food colour, lighter circle, giant letters, food on top.
  *  word = one giant word, or name = a name fitted to the space (max, lines, pad). human = the spoken line (Serif), sub = small line under the word.
- *  food = { id, px 150, top 42, right -42, rotate 8 }. end = a node at the right that hangs 36px over the lower edge (a face).
+ *  food = { id, px 150, top 38, right -42, rotate 8 }. circle = the lighter ring behind it (Discover only). end = a node at the right that hangs 36px over the lower edge (a face).
  *  field = a node half out of the block (SearchField float), fieldEnd = an IconButton at its right end. once = key for the entrance.
- *  collapsed = only the field is left (searching). height = the block without the 48px bar of Screen (bar: it starts under that bar). */
-export function Hero({ word, name, as: T = 'h1', max = 76, lines = 2, pad, human, sub, food, circle = true, end, field, fieldEnd, height = 176, collapsed, once, bar, className = '', style, children }) {
+ *  collapsed = only the field is left (searching). height = the block without the top row of Screen (--barh) (bar: it starts under that bar). */
+export function Hero({ word, name, as: T = 'h1', max = 76, lines = 2, pad, human, sub, food, circle = false, end, field, fieldEnd, height = 176, collapsed, once, bar, className = '', style, children }) {
   const f = useFrame(), land = useLayout() === 'land', first = useFirst(once), h = collapsed ? 68 : land ? Math.min(height, 112) : height, fade = { opacity: collapsed ? 0 : 1, transition: 'opacity .15s' }
-  const giant = word && Math.floor(Math.min(land ? 56 : 100, (f - 100) / ems(word))), from = bar ? 'calc(48px + env(safe-area-inset-top))' : '0px'
-  const px = Math.round((food?.px || 150) * (land ? 0.72 : 1)), [fw, fh] = food ? shape(food.id) : [1, 1], k = px / Math.max(fw, fh), top = food?.top ?? (land ? 14 : 42), right = food?.right ?? -42, ring = Math.round(px * 1.3)
+  const giant = word && Math.floor(Math.min(land ? 56 : 100, (f - 100) / ems(word))), from = bar ? 'calc(var(--barh) + env(safe-area-inset-top))' : '0px'
+  const px = Math.round((food?.px || 150) * (land ? 0.72 : 1)), [fw, fh] = food ? shape(food.id) : [1, 1], k = px / Math.max(fw, fh), top = food?.top ?? (land ? 14 : 38), right = food?.right ?? -42, ring = Math.round(px * 1.3)
   const at = (dx = 0, dy = 0) => ({ top: `calc(${from} + ${Math.round(top - dy)}px)`, right: `calc(${Math.round(right - dx)}px + var(--gut, 0px))` })
   return (
-    <section className={`on-food bleed relative ${className}`} style={{ minHeight: `calc(${h}px + ${from})`, paddingTop: from, marginTop: bar ? `calc(-1 * (48px + env(safe-area-inset-top)))` : undefined, marginBottom: field ? 28 : undefined, ...style }}>
+    <section className={`on-food bleed relative ${className}`} style={{ minHeight: `calc(${h}px + ${from})`, paddingTop: from, marginTop: bar ? 'calc(-1 * (var(--barh) + env(safe-area-inset-top)))' : undefined, marginBottom: field ? 28 : undefined, ...style }}>
       {food && circle && <div aria-hidden className="absolute inset-0 overflow-clip pointer-events-none" style={fade}><span className="absolute rounded-full bg-circle" style={{ width: ring, height: ring, ...at((ring - fw * k) / 2, (ring - fh * k) / 2) }} /></div>}
       <div className={`${collapsed ? 'absolute' : 'relative'} px-5 ${name ? 'pb-4' : ''}`} style={fade} inert={collapsed || undefined}>
         {human && <p className="human text-say land:text-say3 -mt-[5px]">{human}</p>}
@@ -454,22 +516,23 @@ export function Screen({ title, tab, right, left, children, className = '', test
   return (
     <div ref={ref} onScroll={onScroll} className={`screen ${className}`} data-testid={testid}>
       <header ref={head} data-clear={hero ? '' : undefined} className="on-food bleed sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
-        <div className="h-12 px-2 flex items-center justify-between relative">
+        <div className="h-[var(--barh)] px-2 flex items-center justify-between relative">
           <span ref={bar} aria-hidden className="absolute inset-x-16 text-center text-t4 font-bold truncate pointer-events-none" style={{ opacity: 0 }}>{title}</span>
           <span className="relative min-w-11 flex">{left}</span><span className="relative flex gap-2 mr-2">{right}</span>
         </div>
       </header>
-      {hero ? <Hero {...h} bar word={h.word || (h.name ? undefined : title)} once={h.once || 'tab-' + tab}>{top}</Hero> : <h1 className="sr-only">{title}</h1>}
+      {hero ? <Hero circle={tab === 'discover'} {...h} bar word={h.word || (h.name ? undefined : title)} once={h.once || 'tab-' + tab}>{top}</Hero> : <h1 className="sr-only">{title}</h1>}
       {children}
     </div>)
 }
-/** Nothing here yet: food on a circle of its colour, one spoken line or a title, one Bite. */
+/** Nothing here yet: one spoken line or a title at the left, the food running off the right edge, one Bite. Never a centred stack. */
 export const Empty = ({ cut = 'fries', title, line: say, text, action, className = '' }) => (
-  <div className={`px-6 py-8 text-center empty-in ${className}`} data-testid="empty">
-    <span className="relative grid place-items-center w-[200px] h-[200px] mx-auto"><span aria-hidden className="absolute inset-0 rounded-full" style={{ background: toneFor(cut)[0] }} /><Food id={cut} px={184} shadow className="relative" /></span>
-    {title && <div className="display text-t1 mt-6 text-balance">{title}</div>}{say && <p className="human text-say2 mt-5 text-balance">{say}</p>}{text && <p className="text-ui text-soft mt-2 max-w-[300px] mx-auto">{text}</p>}{action && <div className="mt-6 flex flex-col items-center gap-2 [&>.bite]:max-w-[320px]">{action}</div>}</div>)
+  <div className={`relative overflow-x-clip px-5 pt-8 pb-8 empty-in ${className}`} data-testid="empty">
+    <div className="min-h-[176px] flex flex-col justify-center pr-[150px]">{title && <div className="display text-t1 text-balance">{title}</div>}{say && <p className={`human text-say text-balance ${title ? 'mt-2' : ''}`}>{say}</p>}{text && <p className="text-ui text-soft mt-2">{text}</p>}</div>
+    <Food id={cut} px={210} shadow rotate={-8} className="absolute -right-[58px] top-4" />
+    {action && <div className="relative mt-4 flex flex-col items-start gap-1">{action}</div>}</div>)
 /** A load that failed: what happened and one button. */
-export const Failed = ({ text, onRetry, className = '' }) => <div className={`px-5 py-4 flex items-center gap-4 ${className}`} role="alert" data-testid="failed"><Food id="tomato" px={64} /><div className="min-w-0 text-left"><p className="text-ui font-semibold">{text}</p><Button size="md" variant="outline" className="mt-2" onClick={onRetry}>Try again</Button></div></div>
+export const Failed = ({ text, onRetry, className = '' }) => <div className={`px-5 py-4 flex items-center gap-4 ${className}`} role="alert" data-testid="failed"><Food id="fries" px={64} /><div className="min-w-0 text-left"><p className="text-ui font-semibold">{text}</p><Button size="md" variant="outline" className="mt-2" onClick={onRetry}>Try again</Button></div></div>
 /** Section title. sub = one spoken line, action = a node at the right. */
 export const H2 = ({ children, sub, action }) => (
   <div className="px-5 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="display name text-t1">{children}</h2>{sub && <p className="human text-say3 text-soft mt-0.5">{sub}</p>}</div>{action}</div>)
