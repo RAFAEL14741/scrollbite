@@ -15,6 +15,7 @@ import * as saves0 from './db/guest'
 import { countIt } from './db/truth'
 import { flags as askFlags, flagsNow } from './db/account'
 import * as router from './router'
+import { outside } from './inapp'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -229,6 +230,7 @@ export function Provider({ children }) {
     const given = typeof opts?.lat === 'number' ? opts : null, open = !given && opts.open !== false
     const show = () => { if (open) nav(`/checkin/done/${place.key}`, { replace: router.parse(routeRef.current.path).page === 'checkin' }) }
     if (isDemo(place)) { const ok = await local(() => demo.checkIn(place.id)); if (ok) { success(); setCheck(checkSay('done', place)); show() } return { ok, state: ok ? 'done' : 'error', demo: true } }
+    if (outside(setSheet, 'check in', `/place/${place.key}`)) return { ok: false, state: 'busy' }
     if (need(`check in at ${place.name}`, 'doCheckIn', place)) return { ok: false, state: 'guest', reason: 'signin' }
     if (check.key && WAITS[check.state] && !given) return { ok: false, state: 'busy' }
     const run = ++checkRun.current, mineStill = () => run === checkRun.current, last = lastVisit(place)

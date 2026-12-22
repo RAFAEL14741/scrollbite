@@ -13,13 +13,13 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID as uuid } from 'node:crypto'
 const PORT = +(process.argv[2] || 5440), HERE = fileURLToPath(new URL('.', import.meta.url)), VID = HERE + '../src/parked/videos/', PIC = HERE + '../src/parked/photos/'
 const HOME = { lat: 40.0362, lng: -75.0465 }, CODE = 'TEST-CODE'
-const COLS = {
+const COLS = { profiles: 'tone', profile_plates: 'user_id pos place_id',
   places: 'osm_id name cuisine kind street area lat lng hours website phone created_by', clips: 'id user_id place_id kind media_path poster_path dish caption', likes: 'user_id clip_id', comments: 'user_id clip_id body', saves: 'user_id place_id',
   follows: 'follower followee', blocks: 'blocker blocked', reviews: 'user_id place_id stars body', sends: 'from_id to_id place_id clip_id note', reports: 'user_id clip_id comment_id reported_user review_id reason', events: 'user_id kind place_id clip_id', feedback: 'user_id body screen',
 }
 const UNIQ = { places: ['osm_id'], clips: ['id'], likes: ['user_id', 'clip_id'], saves: ['user_id', 'place_id'], follows: ['follower', 'followee'], blocks: ['blocker', 'blocked'], reviews: ['user_id', 'place_id'] }
-const OWN = { clips: 'user_id', likes: 'user_id', comments: 'user_id', saves: 'user_id', follows: 'follower', blocks: 'blocker', reviews: 'user_id', sends: 'from_id', reports: 'user_id', events: 'user_id', feedback: 'user_id', places: 'created_by', checkins: 'user_id' }
-const UPD = { profiles: 'username name photo_path', reviews: 'stars body', sends: 'answer', checkins: 'shared' }
+const OWN = { clips: 'user_id', likes: 'user_id', comments: 'user_id', saves: 'user_id', follows: 'follower', blocks: 'blocker', reviews: 'user_id', sends: 'from_id', reports: 'user_id', events: 'user_id', feedback: 'user_id', places: 'created_by', checkins: 'user_id', profile_plates: 'user_id' }
+const UPD = { profiles: 'username name photo_path tone', reviews: 'stars body', sends: 'answer', checkins: 'shared' }
 const EVENTS = ['open', 'clip_view', 'go_there', 'maps_open', 'trip_start', 'im_here']
 let db, files, users, fails, rules = 'new', demoOn = false, log = [], flags = {}, live = new Set(), tries = []
 const FLAGS = { open_join: false, google: false, email: false, chat: false, ask: false, push: false, posting: true }
@@ -37,7 +37,7 @@ const osm = [ // made-up places around HOME, only for tests
 
 function person(username, name, admin = false, born = '1990-01', how = 'invite') { const id = uuid(); db.accounts.push({ user_id: id, born, how, email_ok_at: null }); users.push({ id, email: `${username.replace(/[._]/g, '')}@example.com`, password: 'password1' }); db.profiles.push({ id, username, name, photo_path: null, is_admin: admin, created_at: at(9999) }); return id }
 function reset(scene = 'empty', o = {}) {
-  db = Object.fromEntries(['profiles', 'places', 'clips', 'likes', 'comments', 'saves', 'follows', 'blocks', 'reviews', 'sends', 'reports', 'events', 'feedback', 'checkins', 'accounts', 'told', 'removals', 'errors', 'mails'].map(t => [t, []])); db.counts = {}; files = new Map(); users = []; fails = []; log = []; live = new Set(); tries = []; flags = { ...FLAGS, ...o.flags }
+  db = Object.fromEntries(['profiles', 'places', 'clips', 'likes', 'comments', 'saves', 'follows', 'blocks', 'reviews', 'sends', 'reports', 'events', 'feedback', 'checkins', 'accounts', 'told', 'removals', 'errors', 'mails', 'profile_plates'].map(t => [t, []])); db.counts = {}; files = new Map(); users = []; fails = []; log = []; live = new Set(); tries = []; flags = { ...FLAGS, ...o.flags }
   const me = person('test.me', 'Test Me', false, o.born === undefined ? '1990-01' : o.born); if (scene === 'empty') return
   const [ana, bo, cy] = [person('test.ana', 'Test Ana'), person('test.bo', 'Test Bo'), person('test.cy', 'Test Cy')]
   const place = e => { const p = { id: uuid(), osm_id: `${e.type}/${e.id}`, name: e.tags.name, cuisine: (e.tags.cuisine || 'Bar').split(';')[0].replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()), kind: { cafe: 'cafes', bar: 'bars' }[e.tags.amenity] || 'food', street: e.tags['addr:street'] || null, area: null, lat: e.lat ?? e.center.lat, lng: e.lon ?? e.center.lon, hours: e.tags.opening_hours || null, website: e.tags.website || null, phone: e.tags.phone || null, created_by: ana, created_at: at(9000) }; db.places.push(p); return p }

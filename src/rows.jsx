@@ -6,6 +6,7 @@ import { legOf } from './places'
 import { openState } from './hours'
 import { coverUrl } from './feed'
 import { Icon, Bite, Button, BigName, DemoTag, FoodTile, Food, MinDisc, StatusTag } from './ui'
+import { outside } from './inapp'
 
 /** Quiet rows, for Settings, a person's menu, a list of links. No boxes, no group titles: a wide band of plate between groups says "something else".
  *    <Rows><Line label="Eating near" value="Mayfair" onClick={..} /><Switch label="Sound" .. /></Rows>
@@ -42,7 +43,7 @@ export function PlaceRow({ place, cover, onOpen, right, sub, tag }) {
 /** One quiet row that asks for the location, gone once we have it. When it was refused it says so and offers the areas. */
 export function LocationAsk({ className = '' }) {
   const { gps, gpsState, findMe, setSheet, phone } = useApp(); if (gps) return null
-  const bad = ['denied', 'lost', 'none'].includes(gpsState), busy = gpsState === 'busy', ask = () => findMe().catch(() => {})
+  const bad = ['denied', 'lost', 'none'].includes(gpsState), busy = gpsState === 'busy', ask = () => outside(setSheet, 'use your location') || findMe().catch(() => {})
   const dot = <span aria-hidden className="w-11 h-11 rounded-full bg-[#2F6BFF] text-white grid place-items-center shrink-0"><Icon.Locate size={22} /></span>
   if (!bad) return (
     <button type="button" onClick={ask} disabled={busy} aria-label="Use my location" data-testid="location-ask" className={`row-press w-full min-h-[60px] px-5 flex items-center gap-4 text-left ${className}`}>

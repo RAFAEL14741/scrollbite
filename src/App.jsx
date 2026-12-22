@@ -83,7 +83,7 @@ function Shell() {
   const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); alive.current.add(tab); usePageNews(route)
   useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
-  const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
+  const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-clip'}`, off = v => (v ? true : undefined)
   // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages, a tab's own colour. Else warm orange.
   const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'discover' ? crave : null) || PAGE[tab]
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
@@ -98,7 +98,7 @@ function Shell() {
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(!covered && tab === 'watch' ? null : wear), ...room }}>
       {rail && <NavRail {...pick} tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
-      <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
+      <div className="relative flex-1 min-w-0 h-full overflow-clip" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}

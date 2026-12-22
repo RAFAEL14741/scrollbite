@@ -252,7 +252,7 @@ header[data-clear]:not([data-stuck]) { background: none; } /* at the top the blo
   .food-shadow { filter: drop-shadow(0 14px 14px rgb(34 19 12 / .28)); }
 }
 @media (hover: hover) {
-  .bite:hover .bite-body { background: color-mix(in srgb, var(--bite) 94%, #22130C); }
+  .bite:not([data-off]):hover .bite-body { background: color-mix(in srgb, var(--bite) 94%, #22130C); }
   .btn:not(:disabled):hover, .chip:not([aria-pressed="true"]):hover { filter: brightness(.97); }
   .icon-btn[data-plain]:hover { background: rgb(34 19 12 / .06); }
   li > button:not([class*="bg-"], .min-disc):hover, li > a[href]:hover { background-color: rgb(34 19 12 / .04); }
