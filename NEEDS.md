@@ -45,3 +45,5 @@ and in `Person` (the "Been to" row) `when({ at: ..., day: c.day, created_at: c.c
 
 ## Merger: vite.config.js and scripts/sw.template.js
 - Offline saver must not download the clip shrinker (only the Post screen needs it): in vite.config.js `!/LiveMap/.test(f.fileName)` becomes `!/LiveMap|shrink/.test(f.fileName)`.
+
+# NEEDS from builder LOOK
