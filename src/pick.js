@@ -87,7 +87,7 @@ export function score(r, ctx) {
   if (x.votes >= 3) s += Math.max(-1.5, Math.min(1.5, x.stars - 3.5))
   if (x.visits && x.lastDays < 7) s -= 2; else if (ctx.member && !x.visits) s += 0.7
   if (ctx.localFirst && CHAIN.test(`${p.name} ${p.brand || ''}`)) s -= 20
-  return s + 0.6 * hash(`${ctx.day}|${ctx.me}|${p.key}`) // near ties change from day to day, not from tap to tap, and not the same for everybody
+  return s + 0.4 * hash(`${ctx.day}|${ctx.me}|${p.key}`) // near ties change from day to day, not from tap to tap, and not the same for everybody
 }
 /** All places for this food (or, without one, for any food nobody refused), best first. how = null | 'closer' | 'cheaper' | 'new', the steer after "Another one". */
 export function rank(food, rows, ctx, how = null) {

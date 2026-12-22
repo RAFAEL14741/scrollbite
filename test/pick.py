@@ -130,6 +130,23 @@ def member(b): # a friend went, a clip exists: that is the reason, and their cli
     while pg.locator('[data-now] .duel-hit').count(): l = foods(pg); pg.locator(f'[data-now] [data-food={"tacos" if "tacos" in l else l[0]}]').click(); pg.wait_for_timeout(700)
     look(pg, 'member'); print('   ', pg.inner_text('[data-now]').replace(chr(10), ' | ')[:200]); c.close()
 
+@part
+def watchcard(b):
+    for W, Hh in ((390, 844), (320, 568)):
+        c = T.ctx_of(b, W, Hh); town(c); pg = T.page_of(c, f'card {W}'); go(pg, '/', wait=3000); n = pg.locator('[data-testid=duel-card]').count(); T.step(n == 1, 'the duel stands on Watch')
+        pg.evaluate("document.querySelector('[data-testid=duel-card]')?.scrollIntoView({behavior:'instant'})"); pg.wait_for_timeout(1500); look(pg, f'w_{W}')
+        for i in range(3): pg.locator('[data-testid=duel-card] .duel-hit').nth(i % 2).click(); pg.wait_for_timeout(700)
+        pg.wait_for_timeout(600); T.step(pg.url.split('#')[0].endswith('/pick') and one(pg).count() == 1, 'and ends at one place'); look(pg, f'w2_{W}'); c.close()
+
+@part
+def skip(b): # needs `skip` in src/Sheets.jsx (NEEDS.md); without it there is nothing to test
+    if 'Skip' not in open(ROOT + '/src/Sheets.jsx').read(): print('    skipped: the sheet is not in Sheets.jsx yet'); return
+    for W, Hh in ((390, 844), (320, 568)):
+        c = T.ctx_of(b, W, Hh); town(c, [e for e in TOWN if e['id'] in (201, 202, 203, 207)]); pg = T.page_of(c, f'skip {W}'); go(pg)
+        while pg.locator('[data-now] .duel-hit').count(): l = foods(pg); pg.locator(f'[data-now] [data-food={"pizza" if "pizza" in l else l[0]}]').click(); pg.wait_for_timeout(600)
+        T.B(pg, 'Another one').click(); pg.wait_for_timeout(600); T.B(pg, 'See them together').click(); pg.wait_for_timeout(500); look(pg, f'k0_{W}'); T.B(pg, 'What I skip').click(); pg.wait_for_timeout(600); pg.get_by_role('checkbox', name='Anything not halal').click(); pg.wait_for_timeout(300)
+        T.step('Only 1 place near you says halal' in pg.get_by_test_id('skip-count').inner_text(), 'the sheet counts honestly'); look(pg, f'k_{W}'); T.B(pg, 'Done').click(); pg.wait_for_timeout(500); T.step(pg.evaluate("JSON.parse(localStorage.getItem('sb-phone-v1')).skip[0]") == 'nothalal', 'kept on the phone'); c.close()
+
 FILM = '--film' in sys.argv
 def film(pg, name, act, n=12, ms=520, slow=.06): # every step of a movement, slowed down so that no frame is missed
     cdp = pg.context.new_cdp_session(pg); cdp.send('Animation.enable'); cdp.send('Animation.setPlaybackRate', {'playbackRate': slow}); t0 = time.time(); act(); fs = []
