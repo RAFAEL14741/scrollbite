@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" style="background:#FFFBF2">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- What a plan link (/t/#secret) opens. GitHub Pages can only hand out files, so this one file is the preview of every plan: the picture and
+         these two lines. Who asks and where cannot be in it: the secret stands behind the # and never reaches a web host (that is on purpose).
+         It paints the question at once, asks for the plan, and then loads the app over it. Plan.jsx takes #t-first away when it has drawn. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+    <meta name="theme-color" content="#FFFBF2" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Where are we eating?</title>
+    <meta name="description" content="Tap what you'd eat. No account, ten seconds." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ScrollBite" />
+    <meta property="og:title" content="Where are we eating?" />
+    <meta property="og:description" content="Tap what you'd eat. No account, ten seconds." />
+    <meta property="og:url" content="https://rafael14741.github.io/scrollbite/t/" />
+    <meta property="og:image" content="https://rafael14741.github.io/scrollbite/t/preview.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Where are we eating? Pizza, sushi, a burger and tacos" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Where are we eating?" />
+    <meta name="twitter:description" content="Tap what you'd eat. No account, ten seconds." />
+    <meta name="twitter:image" content="https://rafael14741.github.io/scrollbite/t/preview.jpg" />
+    <meta name="color-scheme" content="light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ScrollBite" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="../icons/icon-192.png" />
+    <style>
+      @font-face { font-family: 'Anton'; font-display: block; src: url('anton.woff2') format('woff2'); ascent-override: 98%; descent-override: 12%; line-gap-override: 0%; }
+      html, body { margin: 0; height: 100%; }
+      #t-first { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; max-width: 480px; margin: auto; background: #FFFBF2; color: #22130C; font: 750 19px/1.25 Archivo, system-ui, sans-serif; }
+      @media (min-width: 768px) { #t-first { max-width: none; } #t-first > div { max-width: 480px; width: 100%; box-sizing: border-box; margin-inline: auto; } }
+      .t-top { display: flex; align-items: center; gap: 8px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 0; box-sizing: border-box; font: 400 20px/24px Anton, sans-serif; }
+      .t-say { padding: 0 20px; } .t-say p { margin: 0; min-height: 32px; font: italic 400 30px/32px 'Instrument Serif', Georgia, serif; } .t-say h1 { margin: 2px 0 0; font: 400 72px/1 Anton, sans-serif; white-space: pre; }
+      .t-say div { margin-top: 8px; min-height: 24px; }
+      .t-b { flex: 1; display: flex; flex-direction: column; margin-top: 14px; padding: 0; } .t-b i { flex: 1; animation: t 1.2s ease-in-out infinite alternate; } .t-b i:nth-child(1) { background: #FFB81C; } .t-b i:nth-child(2) { background: #FF8A73; animation-delay: .15s; } .t-b i:nth-child(3) { background: #D92D23; animation-delay: .3s; }
+      @keyframes t { from { opacity: .3 } to { opacity: .55 } } @media (prefers-reduced-motion: reduce) { .t-b i { animation: none; opacity: .4; } }
+    </style>
+  </head>
+  <body style="background:#FFFBF2">
+    <div id="root"></div>
+    <div id="t-first" role="status"><div class="t-top"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><mask id="tm"><circle cx="32" cy="32" r="27" fill="#fff"/><circle cx="51.5" cy="8" r="9.2"/><circle cx="60" cy="21.5" r="7.6"/><path d="M26 24.5L42 34L26 43.5Z" stroke="#000" stroke-width="5" stroke-linejoin="round"/></mask><rect width="64" height="64" fill="currentColor" mask="url(#tm)"/></svg>ScrollBite</div>
+      <div class="t-say"><p id="t-who"></p><h1 id="t-word">Where are
+we eating?</h1><div id="t-when"></div></div><div class="t-b" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <noscript>This page needs JavaScript to show the vote.</noscript>
+    <script>
+      (function () {
+        var $ = function (i) { return document.getElementById(i) }, H = innerHeight, W = Math.min(innerWidth, 480), t = (/^#([A-Za-z0-9_-]{20,40})(?=&|$)/.exec(location.hash) || [])[1]
+        // The same sizes as in Plan.jsx, so nothing jumps when the app takes over.
+        var size = function (n) { var one = n > 3 && H < 740, w = $('t-word'); w.textContent = one ? 'Where are we eating?' : 'Where are\nwe eating?'; w.style.fontSize = Math.floor(Math.min(H < 640 ? 46 : H < 740 ? 58 : n > 3 ? 66 : 82, (W - 40) / (one ? 8.7 : 4.35))) + 'px' }
+        size(3)
+        // Ask for the plan now, while the app is on its way (db/plans.js picks the answer up). Local test servers have their own address: there the app asks.
+        if (t && !/^(localhost|127\.|\[?::1)/.test(location.hostname)) {
+          var key = 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp', v = null; try { v = JSON.parse(localStorage.getItem('sb-plans-v1')).keys[t].k } catch (e) { /* first time here */ }
+          var got = localStorageIn() ? null : fetch('https://oawndumyoobvmcrxldpj.supabase.co/rest/v1/rpc/plan_see', { method: 'POST', headers: { apikey: key, 'content-type': 'application/json' }, body: JSON.stringify({ p_token: t, p_voter: v }) }).then(function (r) { if (!r.ok) throw 0; return r.json() })
+          if (got) { window.sbEarly = { plan: got }; got.then(function (p) { if (!p.ok || !$('t-first')) return; size(p.options.length); if (p.state === 'open' && !p.mine && p.options.length > 1) $('t-who').textContent = p.host + ' is asking'; else $('t-first').querySelector('.t-say').style.visibility = 'hidden' }).catch(function () {}) }
+        }
+        // Signed in: the server should answer for that person, so the app asks itself.
+        function localStorageIn() { try { return !!localStorage.getItem('scrollbite-auth') } catch (e) { return false } }
+        // The app: its files have a new name with every release, so they are read from its own page.
+        var tries = 0, load = function () {
+          fetch('../index.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text() }).then(function (h) {
+            var d = new DOMParser().parseFromString(h, 'text/html'), base = location.pathname.replace(/t\/(index\.html)?$/, '').replace(/t$/, '')
+            var put = function (e, n, k) { var x = document.createElement(n), u = e.getAttribute(k); for (var i = 0; i < e.attributes.length; i++) x.setAttribute(e.attributes[i].name, e.attributes[i].value); x.setAttribute(k, new URL(u, location.origin + base).href); document.head.appendChild(x) }
+            d.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload],link[rel=preconnect],link[rel=manifest]').forEach(function (e) { put(e, 'link', 'href') })
+            d.querySelectorAll('script[type=module]').forEach(function (e) { if (e.src || e.getAttribute('src')) put(e, 'script', 'src'); else { var x = document.createElement('script'); x.type = 'module'; x.textContent = e.textContent; document.head.appendChild(x) } })
+          }).catch(function () { $('t-when').textContent = 'No signal. Trying again.'; setTimeout(load, Math.min(8000, 1000 * ++tries)) })
+        }; load()
+        setTimeout(function () { var f = $('t-first'); if (f && $('root').childElementCount) f.remove() }, 20000) // never in the way of an error the app wants to show
+      })()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+/* friends.css — Friends, a person's page, the sheet that asks them. (people.css is loaded with the first screen, so new things live here.) */
+.pp-plates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center; padding-top: 4px; } .pp-plates > li { min-width: 0; } .pp-plates button, .pp-plates > li > span { display: block; width: 100%; }
+.pp-plate { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #fff, var(--shadow-float); }
+.pp-none { display: grid; place-items: center; box-shadow: none; border: 2px dashed #C9AE86; color: #8A6F55; }
+.pp-x { position: absolute; right: -4px; top: -4px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #22130C; color: #fff; box-shadow: 0 0 0 2.5px #fff; }
+.pp-more { display: flex; gap: 12px; margin: 10px -20px 0; padding: 4px 20px 2px; overflow-x: auto; scrollbar-width: none; } .pp-more::-webkit-scrollbar { display: none; } .pp-more button { display: block; width: 80px; text-align: center; } .pp-more button:disabled { opacity: .5; } .pp-more .food-tile { margin-inline: auto; }
+.pp-row { display: flex; gap: 14px; margin: 8px -20px 0; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; } .pp-row::-webkit-scrollbar { display: none; } .pp-row > li { flex-shrink: 0; width: 66px; } .pp-row button { display: block; width: 100%; text-align: center; }
+.pp-face { position: relative; display: block; width: fit-content; margin-inline: auto; } [aria-pressed=true] > .pp-face { border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #22130C; }
+.pp-clock { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } .pp-clock::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.pp-say { position: relative; width: fit-content; max-width: 88%; margin: 18px 4px 6px auto; padding: 10px 16px; border-radius: 22px; background: var(--color-gold); color: var(--color-on-gold); font-size: var(--text-body); line-height: 1.35; font-weight: 550; } .pp-say > span { text-decoration: underline; text-underline-offset: 3px; opacity: .8; }
+.pp-say::before, .pp-say::after { content: ''; position: absolute; border-radius: 50%; background: inherit; } .pp-say::before { width: 13px; height: 13px; right: 3px; bottom: -3px; } .pp-say::after { width: 6px; height: 6px; right: -4px; bottom: -7px; }
+
+/* a plan in a list: its colour, its food, one line */
+.pp-plan { position: relative; display: block; width: 100%; min-height: 124px; padding: 14px 128px 14px 18px; border-radius: 26px; text-align: left; overflow: clip; }
+.pp-plan > .pp-art { position: absolute; right: -14px; top: 50%; translate: 0 -50%; }
+.pp-in { min-width: 24px; }
+
+/* a place a friend sent */
+.pp-sent { border-radius: 28px; background: #fff; box-shadow: var(--shadow-float); overflow: clip; }
+.pp-pic { position: relative; display: block; width: 100%; height: 178px; }
+.pp-from { position: absolute; left: 14px; bottom: -20px; z-index: 2; border-radius: 50%; box-shadow: 0 0 0 4px #fff; }
+.pp-ask { padding-bottom: 8px; border-radius: 0; }
+
+/* the card people scan: your name on your colour */
+.pp-card { position: relative; display: grid; justify-items: center; gap: 12px; padding: 20px 20px 18px; border-radius: 28px; overflow: clip; } .pp-qr { padding: 14px; border-radius: 24px; background: #FFFBF2; } .pp-qr svg { display: block; width: 176px; height: 176px; }
+.pp-block { position: relative; overflow: clip; padding: 26px 20px 20px; } .pp-block > .pp-art { position: absolute; right: -48px; top: 44px; }
+.pp-group { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 20px; padding: 13px 14px 13px 18px; border-radius: 22px; text-align: left; }
+.pp-foot { position: sticky; bottom: calc(-1 * max(28px, env(safe-area-inset-bottom))); z-index: 5; margin: 6px -20px calc(-1 * max(28px, env(safe-area-inset-bottom))); padding: 10px 20px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(rgb(255 255 255 / 0), #fff 12px); }
+.pp-four > li:has(> .q-empty) { display: none; }
