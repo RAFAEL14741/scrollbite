@@ -46,7 +46,7 @@
 .pt-pen { position: absolute; right: -4px; top: -6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #FFFBF2; box-shadow: 0 0 0 3px #FFFBF2; }
 .hp > .pt .pt-pen { right: 16px; top: 16px; width: 38px; height: 38px; } .pt[data-round] .pt-pen { right: auto; left: 13%; top: 8%; width: 38px; height: 38px; } .hp-sign .pt-pen { top: -12px; right: -10px; }
 .pt[data-part=menu] > .pt-hit, .pt[data-part=facts] > .pt-hit { inset: 24px 8px -8px; } .pt[data-part=line] > .pt-hit { inset: 14px -8px -8px; }
-.ed[data-lift] .pt:not([data-on], :has([data-on])) { opacity: .22; } .ed[data-lift] .shop-page :is(p, section, h2, .fact):not(.pt *, :has(.pt)) { opacity: .22; }
+.ed[data-lift] .pt:not([data-on], :has([data-on])) { opacity: .22; } .pt[data-part=hours] > .pt-hit { inset: -15px -8px; } .ed[data-lift] .shop-page :is(p, section, h2, .find-street):not(.pt *, :has(.pt)) { opacity: .22; }
 .ed[data-lift=look] .pt { opacity: 1 !important; } .ed[data-lift=look] .shop-page * { opacity: 1 !important; } /* a colour is judged on the whole page */
 .hd ~ div .pt[data-part=hours]:not([data-empty]) .pt-pen, .hp ~ div:not(section) > .pt[data-part=hours]:not([data-empty]) .pt-pen { display: none; } /* the week further down has one */
 /* the tray */

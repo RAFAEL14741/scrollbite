@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Sheet, Bite, Button, Icon, IconButton } from '../ui'
+import { PhoneGlyph } from '../shop/PageFind'
 import '../shop-page.css'
 
 /** Held up at the counter: big, dark on light, nothing else on the screen. */
@@ -31,4 +32,3 @@ export default function Allergy({ sheet, onClose }) {
     {card && <Counter onClose={() => setCard(false)} />}
   </>
 }
-const PhoneGlyph = () => <svg aria-hidden viewBox="0 0 24 24" fill="currentColor"><path d="M6.700 2.600l2.500.2c.7.100 1.200.6 1.300 1.300l.5 3.300c.1.600-.1 1.100-.6 1.500L8.600 10.300a12.500 12.500 0 0 0 5.100 5.100l1.400-1.800c.4-.5.9-.7 1.500-.6l3.300.5c.7.100 1.200.6 1.300 1.300l.2 2.500a3.600 3.600 0 0 1-3.800 3.900C9.900 20.700 3.300 14.100 2.800 6.400a3.600 3.600 0 0 1 3.900-3.800z" /></svg>
