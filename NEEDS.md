@@ -61,3 +61,16 @@ Works as it is. To make it good: `warmUp()` from './media' when the screen opens
 - When the real export is there: `python3 scripts/places.py food.geojsonseq --covers=39.8,-75.4,40.2,-74.9` (how to make it stands at the top of the script). New Jersey must be in the export for that box; with Pennsylvania only, leave --covers out. No file is shipped now and the app runs as before.
 - vite.config.js and the service worker:
   Offline saver must not download the clip shrinker (only the Post screen needs it): in vite.config.js `!/LiveMap/.test(f.fileName)` becomes `!/LiveMap|shrink/.test(f.fileName)`. Without it every new phone downloads 109 KB more, zipped.
+
+# NEEDS from Pick (branch w1-pick)
+## LOOK: src/store.jsx
+- `signOut`: add `skip: [], localFirst: false` to the setPhone there. What someone skips can say something about faith or health and must not stay for the next person. (Taste clears itself: `sb-taste-v1` is bound to the account.)
+- `skip` lives in the phone settings: `setP('skip', ['meat' | 'nothalal' | 'notkosher'])`. Add `skip: []` to PHONE.
+## YOU / merger: src/Sheets.jsx
+- `import Skip from './sheets/Skip'` and `skip: Skip` in ALL. `setSheet({ type: 'skip' })` opens it: Settings, and the text button "What I skip" on Your three. Without it that button does nothing.
+## Merger
+- tour.py: the first section title on Discover has no "Nearest first. Nobody pays to move up." under it any more: that and "Food pictures are examples" are one line at the foot of the list (`near`). TONIGHT starts at 3pm (was 4:30pm). A focused search field shows `search-open` and `Cancel` before a word is typed.
+- `python3 test/pick.py` runs in about 4 minutes; `--film` writes every movement frame by frame, `--only=hours --long` walks 20 random ways per hour.
+- PNG sources of the three new cut-outs are in /home/claude/plan2/cuts_png (not in the repo), with the scripts that made them.
+## Wave 2
+- `Ask friends` on a place opens the send sheet with "Tonight?" until the plan link exists: Pick.jsx, `onAsk`. "They're not here" on Any nos? is left out until then: a button that cannot do it would be a lie.

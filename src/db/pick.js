@@ -1,8 +1,8 @@
 // db/pick.js — the few things Pick asks the server. Every call fails softly: Pick works from the map alone.
 import { sb } from '../db.js'
 
-/** One number per day and word, no person. words: pick_open, pick_show, pick_pass, pick_go, pick_none, group_pick */
-export const count = word => { try { sb.rpc('count_it', { p_what: word }).then(() => {}, () => {}) } catch { /* never in the way */ } }
+/** One number per day and word, no person: pick_open, pick_show, pick_pass, pick_go, pick_none, group_pick */
+export { countIt as count } from './truth.js'
 
 /** What people who went say about these places (row ids): { id: { paid, payers, stars, votes } }. Unknown = not in it. */
 export async function placeFacts(ids, member) {

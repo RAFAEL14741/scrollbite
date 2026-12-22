@@ -51,7 +51,7 @@
   .one-links { display: flex; justify-content: space-between; margin-top: 4px; }
 
   [data-layout=land] .one-col { max-width: 700px; display: grid; grid-template: auto auto 1fr / 1.15fr 1fr; column-gap: 12px; padding-top: 14px; }
-  [data-layout=land] .one-say { margin-top: 44px; } [data-layout=land] .one-art { grid-area: 1 / 2 / 4 / 3; margin: 0; } [data-layout=land] .one-foot { align-self: end; }
+  [data-layout=land] .one-say { margin: 4px 0 6px 52px; } [data-layout=land] .one-art { grid-area: 1 / 2 / 4 / 3; margin: 0; } [data-layout=land] .one-foot { align-self: end; }
 
   /* Your three */
   .three { position: absolute; inset: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: none; background: var(--color-bg); }
@@ -80,6 +80,5 @@
   .shut-list { background: var(--color-bg); color: #22130C; --color-muted: #75604F; --color-soft: #57433A; padding-bottom: 32px; }
   @media (max-width: 359px) { .duel-ask[data-page] { left: 67px; font-size: 20px; } .pick-us { padding: 0 12px; font-size: 13px; } }
   .skip-box { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: #fff; color: #FFFBF2; box-shadow: inset 0 0 0 1.5px #8A6F55; } .skip-box[data-on] { background: #22130C; box-shadow: none; }
-  .duel-none { position: absolute; z-index: 5; inset: auto 20px 24px; display: grid; justify-items: start; gap: 12px; padding: 18px; border-radius: 22px; background: #FFFBF2; color: #22130C; }
 }
 @media (prefers-reduced-motion: reduce) { .duel-side, .duel-in, .duel-food, .duel-mid, .duel-word { transition: none !important; } .duel[data-lean] :is(.duel-side, .duel-in, .duel-mid, .duel-food) { translate: none !important; scale: none !important; rotate: none !important; } }
