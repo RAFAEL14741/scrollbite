@@ -12,6 +12,7 @@ const t0 = 1.8e12, ok = canPick(rows, ctx), keys = l => l.map(r => r.place.key).
 // ---- who may be picked
 assert.ok(!keys(ok).includes('g'), 'no bars unless we know you are an adult'); assert.ok(!keys(ok).includes('h'), 'never a closed place')
 assert.ok(keys(ok).includes('i') && !keys(canPick(rows, { ...ctx, mins: 1300 })).includes('i') && !keys(canPick(rows, { ...ctx, mins: 100 })).includes('i'), 'hours unknown: not after 9pm')
+{ const h = [{ ...P('q', 'Eve Pizza', 'Pizza', 4, 'unknown') }]; h[0].place.hours = 'Mo-Su 11:00-23:00'; assert.equal(canPick(h, { ...ctx, mins: 1300 }).length, 0); assert.equal(canPick(h, { ...ctx, mins: 1300, holiday: true }).length, 1, 'a holiday evening: offered, with Call first') }
 assert.equal(keys(canPick(rows, { ...ctx, skip: ['nothalal'] })), 'j', 'halal only where the map or the name says so'); assert.ok(!keys(canPick(rows, { ...ctx, gone: new Set(['a']), shut: new Set(['c']) })).match(/a|c/), 'gone and shut')
 assert.ok(!passes({ name: 'Green House', cuisine: 'Salad' }, ['meat']) && passes({ name: 'Vegan Tree', cuisine: '' }, ['meat']) && passes({ name: 'X', cuisine: '', diet: ['vegetarian'] }, ['meat']) && passes({ name: 'X' }, undefined), 'a place that says nothing about it does not count')
 assert.ok(!canPick([P('demo-pizza', 'Demo Pizza', 'Pizza', 1)], ctx).length, 'nothing made up')

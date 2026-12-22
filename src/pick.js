@@ -37,11 +37,11 @@ export const SKIPS = { meat: p => !has(p, 'vegetarian', 'vegan'), nothalal: p =>
 export const passes = (p, skip) => !(skip || []).some(s => SKIPS[s]?.(p))
 /** Walking minutes, so that a drive never counts as closer than a walk. */
 const way = r => (r.leg.mode === 'drive' ? 30 + r.leg.mins : r.leg.mins)
-/** ctx = { mins (clock), adult, skip: ['nothalal'], gone: Set, shut: Set, passed: Set (this evening), no: ['pizza'] (foods nobody wants), localFirst, member, day, me,
+/** ctx = { mins (clock), adult, skip: ['nothalal'], gone: Set, shut: Set, passed: Set (this evening), no: ['pizza'] (foods nobody wants), localFirst, member, holiday (posted hours are often wrong: offered with Call first), day, me,
  *          extra: key => ({ friend: { name, when }, saved, clips, dish, stars, votes, paid, payers, visits, lastDays }), reach: minutes } */
 export function canPick(rows, ctx) {
   const late = ctx.mins >= 1260 || ctx.mins < 300
-  return rows.filter(r => { const { place: p, kind } = r; return kind !== 'closed' && !(late && kind === 'unknown') && !p.gone && !ctx.gone?.has(p.key) && !ctx.shut?.has(p.key) && !ctx.passed?.has(p.key) && !/^demo-/.test(p.key)
+  return rows.filter(r => { const { place: p, kind } = r; return kind !== 'closed' && !(late && kind === 'unknown' && !(ctx.holiday && p.hours)) && !p.gone && !ctx.gone?.has(p.key) && !ctx.shut?.has(p.key) && !ctx.passed?.has(p.key) && !/^demo-/.test(p.key)
     && !(p.kind === 'bars' && !ctx.adult) && passes(p, ctx.skip) && way(r) <= (ctx.reach || 12) })
 }
 /** The reach grows until there is something to choose from: a 12 minute walk, then 20, then 30, then a 15 minute drive. */
@@ -86,7 +86,7 @@ export function score(r, ctx) {
   if (x.friend) s += 3; if (x.saved) s += 2; if (x.clips) s += 1.5
   if (x.votes >= 3) s += Math.max(-1.5, Math.min(1.5, x.stars - 3.5))
   if (x.visits && x.lastDays < 7) s -= 2; else if (ctx.member && !x.visits) s += 0.7
-  if (ctx.localFirst && CHAIN.test(p.name)) s -= 20
+  if (ctx.localFirst && CHAIN.test(`${p.name} ${p.brand || ''}`)) s -= 20
   return s + 0.6 * hash(`${ctx.day}|${ctx.me}|${p.key}`) // near ties change from day to day, not from tap to tap, and not the same for everybody
 }
 /** All places for this food (or, without one, for any food nobody refused), best first. how = null | 'closer' | 'cheaper' | 'new', the steer after "Another one". */

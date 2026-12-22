@@ -39,7 +39,7 @@ let HAND = null // the food a Duel on another screen ended with: /pick opens at 
 export function useKitchen(on = true) {
   const app = useApp(), { spot, now, feed, blocks, phone, uid, me, mine, visitsOf, friendsAt, isSaved, likes, demoOn: _d } = app
   const near = useNear(2600, on, 3.8), [facts, setFacts] = useState({}), day = new Date(Date.now() - 5 * 36e5).toDateString()
-  const all = useMemo(() => P.sortOpen(near.rows.map(r => r.place), spot, now), [near.rows.length, near.state, spot, now.mins, now.day, feed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => P.sortOpen(near.rows.map(r => r.place), spot, now), [near.rows, spot, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useMemo(() => { const m = new Map(); visible(feed, blocks).forEach(c => { if (!/^demo-/.test(c.place_id)) m.set(c.place_id, [...(m.get(c.place_id) || []), c]) }); return m }, [feed, blocks])
   const ids = all.map(r => r.place.id).filter(Boolean).slice(0, 60).join()
   useEffect(() => { if (!on || !ids) return undefined; let live = true; placeFacts(ids.split(','), !!uid).then(f => live && setFacts(f), () => {}); return () => { live = false } }, [ids, uid, on])
@@ -49,7 +49,7 @@ export function useKitchen(on = true) {
     return { clips: l.length, clip: l[0], dish: l.map(c => c.dish).filter(Boolean).join(' '), saved: isSaved(p), visits: v.length, lastDays: v.length ? (Date.now() - v[0].at) / 864e5 : null, ...(p.id && facts[p.id]),
       friend: f && days < 60 ? { name: f.person.name, when: days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 7 ? DAY[(new Date(f.at).getDay() + 6) % 7] : days < 14 ? 'last week' : days < 31 ? `${Math.round(days / 7)} weeks ago` : 'last month' } : null }
   }
-  const ctx = { mins: now.mins, adult: me?.adult === true, skip: phone.skip || [], localFirst: !!phone.localFirst, member: !!uid, day, me: uid || phoneId(), passed: passedNow(), extra }
+  const ctx = { mins: now.mins, adult: me?.adult === true, skip: phone.skip || [], localFirst: !!phone.localFirst, member: !!uid, day, holiday: !!now.holiday, me: uid || phoneId(), passed: passedNow(), extra }
   // Taste: what you picked before (on this phone), plus what your visits and likes already say.
   const taste = useMemo(() => {
     let t = loadTaste(uid); const add = (p, by, at) => p && foodsOf(p).slice(0, 1).forEach(f => { t = learn(t, f.id, by * 0.5 ** ((Date.now() - at) / 2592e6), Date.now()) })
@@ -114,7 +114,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
     if (reduced()) { land(); root.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], 120); if (!done) settle(next, a, b, 0); return }
     clear()
     const ms = done ? 300 : 180, ease = done ? 'cubic-bezier(.5,0,.1,1)' : 'cubic-bezier(.4,0,.6,1)', to = goneA && goneB ? 0 : goneA ? -seam : goneB ? seam : 0, half = to / 2
-    let last
+    let last; root.current.dataset.busy = '1'; if (done && stays >= 0) (stays ? el.bbtn : el.abtn).current?.querySelector('.duel-word')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 130, fill: 'both', easing: 'ease-in' })
     if (goneA && goneB) { move(el.ain, T(0), T(-seam * 1.1), ms, ease); last = move(el.bin, T(0), T(seam * 1.1), ms, ease) } else {
       last = move(el.b, T(0), T(to), ms, ease); move(el.pill, T(0), T(to), ms, ease)
       if (goneA) { move(el.ain, T(0), T(-seam * 0.7), ms, ease); move(el.bin, T(0), T(-half), ms, ease) } else { move(el.ain, T(0), T(half), ms, ease); move(el.bin, T(0), T(seam * 0.2), ms, ease) }
@@ -125,6 +125,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
   }
   // Second half of a turn: the seam comes back to the middle with the new food.
   const settle = (next, a, b, from) => {
+    delete root.current?.dataset.busy
     if (!reduced()) {
       const e = 'cubic-bezier(.2,.9,.25,1)', ms = 300
       if (a && b) { move(el.ain, T(-seam * 1.1), T(0), ms, e); move(el.bin, T(seam * 1.1), T(0), ms, e) } else {
@@ -139,7 +140,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
     const { s, two, past } = st, side = two.findIndex(f => f.id === id), n = tap(s, two, id), q = pair(n, foods, colour), was = { s, two }
     tick(); lean(null); keep({ seen: 1 })
     if (memo) memo.current = { ...st, fresh: false }
-    if (!q) { const f = foodById(n.win) || (side < 0 && foods.find(x => !n.out.includes(x.f.id))?.f) || null, r = (side === 0 ? el.afood : el.bfood).current?.getBoundingClientRect(), end = () => { if (onDone) onDone(f, { from: f && side >= 0 ? r : null, no: n.nos }); else { HAND = { food: f, no: n.nos }; nav('/pick'); setTimeout(() => { clear(); setSt(null) }, 600) } }; turn(null, end, side); return }
+    if (!q) { const f = foodById(n.win) || (side < 0 && foods.find(x => !n.out.includes(x.f.id))?.f) || null, end = () => { const r = (side === 0 ? el.afood : el.bfood).current?.getBoundingClientRect(); if (onDone) onDone(f, { from: f && side >= 0 ? r : null, no: n.nos }); else { HAND = { food: f, no: n.nos }; nav('/pick'); setTimeout(() => { clear(); setSt(null) }, 600) } }; turn(null, end, side); return }
     // The one you kept stays where it is.
     const next = side === 1 ? [q[1], q[0]] : q
     turn({ s: n, two: side < 0 ? q : next, past: [...past, was] })
@@ -168,7 +169,7 @@ const SAYS = { meat: 'vegetarian', nothalal: 'halal', notkosher: 'kosher' }
 const fewWord = k => { const s = k.ctx.skip.map(x => SAYS[x]).filter(Boolean); return s.length && k.rows.length < 6 ? `Only ${k.rows.length} ${k.rows.length === 1 ? 'place' : 'places'} near you ${k.rows.length === 1 ? 'says' : 'say'} ${s.join(' and ')}.` : '' }
 
 function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
-  const { now, spot, nav, isSaved, toggleSave, openPlace, phone } = useApp(), p = r.place, st = openState(p, now), W = Math.min(useFrame(), 480), x = k.ctx.extra(p.key), clip = x.clip, saved = isSaved(p)
+  const { now, spot, nav, isSaved, toggleSave, openPlace } = useApp(), p = r.place, st = openState(p, now), W = Math.min(useFrame(), 480), x = k.ctx.extra(p.key), clip = x.clip, saved = isSaved(p)
   const f = food || foodsOf(p, x.dish)[0] || null, id = f?.cut || 'tomato', goes = goGet(f, p), size = fitName(p.name, W - 40, innerHeight < 640 ? 56 : 84, 3), b = breakName(p.name, size, W - 40)
   const root = useRef(null), area = useRef(null), name = useRef(null), art = useRef(null), chew = useRef(null), vid = useRef(null), [g, setG] = useState(null)
   // Where the last letter ends decides where the food lies: beside a short last line, else with its head on the letters.
@@ -189,10 +190,10 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
     const N = 16, kf = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, q = 1 - (1 - t) ** 3, up = Math.sin(Math.PI * q) * -26; return { transform: `translate(${dx * (1 - q)}px,${dy * (1 - q) + up}px) scale(${1 + (s - 1) * (1 - q)}) rotate(${-9 * Math.sin(Math.PI * q)}deg)` } })
     run(e, kf, { duration: 420, easing: 'linear', fill: 'backwards' })
     run(chew.current, [{ scale: '0' }, { scale: '1' }], { duration: 130, delay: 330, easing: EASE_UI, fill: 'backwards' }); run(e.firstElementChild, [{ scale: '1' }, { scale: '1.05 .95', offset: 0.35 }, { scale: '1' }], { duration: 240, delay: 400, easing: 'ease-out' })
-    root.current.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + i * 35, easing: EASE_UI, fill: 'backwards' }))
+    root.current.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 20 + i * 24, easing: EASE_UI, fill: 'backwards' }))
   }, [!!g]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!clip || clip.kind !== 'video' || reduced()) return undefined; const v = vid.current, go = () => { if (document.hidden || v.closest('[inert]')) v.pause(); else v.play().catch(() => {}) }; go(); document.addEventListener('visibilitychange', go); const t = setInterval(go, 1500); return () => { clearInterval(t); document.removeEventListener('visibilitychange', go) } }, [clip?.id])
-  const open = st.known && st.open ? low(st.label) : 'hours not listed', call = r.kind === 'unknown' && telOf(p), far = P['outOfTown']?.(spot), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : r.leg.dist
+  const open = st.known && st.open ? low(st.label) : now.holiday && p.hours ? 'holiday, call first' : 'hours not listed', call = r.kind === 'unknown' && telOf(p), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : r.leg.dist
   const why = only && r.kind === 'open' ? `The only ${noun(f)} open near you.` : reason(r, k.ctx, f), few = fewWord(k)
   return (
     <div ref={root} className="one on-food" style={paint(id)} data-testid="one" data-key={p.key}>
@@ -209,7 +210,7 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
         <div className="one-foot">
           <p data-in className="one-when" data-testid="pick-when">{way}, {open}</p>
           {why && <p data-in className="human one-why" data-testid="pick-why">{why}</p>}
-          {(far || few) && <p data-in className="mt-1 text-cap font-semibold">{far ? `You are far from Philly. Showing ${phone.area}.` : few}</p>}
+          {(spot.far || few) && <p data-in className="mt-1 text-cap font-semibold">{spot.far ? `You are far from Philly. Showing ${spot.label}.` : few}</p>}
           {steers.length > 0 && <div data-in className="one-steer" role="group" aria-label="Another one, but">{steers.map(([how, label]) => <button key={how} type="button" className="steer" onClick={() => onNext(how)}>{label}</button>)}</div>}
           <div data-in className="mt-3">{call ? <Bite icon={PhoneGlyph} href={call} sub={p.phone.split(/[;,]/)[0]} onClick={() => onGo(p, true)}>Call first</Bite> : <Bite mins={r.leg.real ? r.leg.mins : undefined} icon={<Icon.Go />} sub={r.leg.real ? r.leg.arrive || undefined : undefined} onClick={() => onGo(p)} aria-label={`Go there: ${p.name}`}>Go there</Bite>}</div>
           <div data-in className="one-links">{call ? <Button variant="text" onClick={() => nav(`/go/${p.key}`)}>Go there</Button> : null}<Button variant="text" onClick={() => onNext(null)}>{nth}</Button><Button variant="text" onClick={() => onAsk(p)}>Ask friends</Button></div>
@@ -223,7 +224,7 @@ const low = t => t.charAt(0).toLowerCase() + t.slice(1)
 // ============================================================ Your three, and everything
 const NUM = ['Nothing', 'One', 'Two', 'Three']
 function Three({ k, list, all, food, onSkip, onAgain }) {
-  const { spot, phone, now } = useApp(), [every, setEvery] = useState(false), [how, setHow] = useState(false), id = food?.cut || 'burger_2', shown = every ? all : list, far = P['outOfTown']?.(spot), few = fewWord(k)
+  const { spot, now } = useApp(), [every, setEvery] = useState(false), [how, setHow] = useState(false), id = food?.cut || 'burger_2', shown = every ? all : list, few = fewWord(k)
   const sub = r => { const st = openState(r.place, now); return reason(r, k.ctx, food) || (st.known ? st.label : 'Hours not listed') }
   return (
     <div className="three" data-testid="three" style={paint(id)}>
@@ -235,7 +236,7 @@ function Three({ k, list, all, food, onSkip, onAgain }) {
         <Button variant="text" onClick={onSkip}>What I skip</Button>
         <Button variant="text" aria-expanded={how} onClick={() => setHow(v => !v)}>How we pick</Button>
         {how && <p className="mt-1 text-ui text-soft max-w-[330px] fadein" data-testid="how">{howWePick(k.ctx.localFirst)}</p>}
-        {(far || few) && <p className="mt-3 text-cap font-semibold">{far ? `You are far from Philly. Showing ${phone.area}.` : few}</p>}
+        {(spot.far || few) && <p className="mt-3 text-cap font-semibold">{spot.far ? `You are far from Philly. Showing ${spot.label}.` : few}</p>}
         <OsmCredit className="mt-3" />
       </div>
     </div>)
