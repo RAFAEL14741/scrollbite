@@ -41,6 +41,7 @@ Show them after the checked-in ones with the small line "You said so". No stars,
 - `/checkin` list: far rows open the way there and do not check in; the big card's button is `Check in at NAME` as before.
 - Rate from the place page: after Post the sheet stays with one more question (`data-testid=extra`), `B(pg, 'Skip').click()` closes it.
 - Create: the fields are on the card itself, same labels. New: `python3 test/going.py` (real SQL), `node test/going.test.mjs`.
+- `patch_tour.py` in /home/claude/plan2/w2shots/going makes all these changes (run it in the repo, it writes tour_going.py): flows 110 steps 0 fails on the fake server. On the real SQL the desk scene with `server="today"` cannot exist, skip it there.
 - Map pins: `.sb-pin` as before.
 
 ## src/Legal.jsx (nobody's this wave), "Your location"

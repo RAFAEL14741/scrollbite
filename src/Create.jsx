@@ -107,7 +107,7 @@ export default function Create({ start }) {
         <div aria-hidden className="shade-top" />
         <TopBar float onClose={back} right={<Button variant="text" className="!text-white decoration-white" onClick={drop}>Another one</Button>} />
         {(work && m.kind === 'video') || m.note ? <div className="shrink-line" role="status" data-testid="shrink">{work ? <><span className="spin w-4 h-4 rounded-full border-2 border-white/40 border-t-white shrink-0" /><span className="tabular">Getting it ready{pct ? `, ${Math.round(pct * 100)}%` : ''}</span><button type="button" onClick={drop} className="ml-1">Stop</button></> : <span>{m.note}</span>}</div> : null}
-        <div className="foot new-foot" style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+        <div data-pass className="foot new-foot" style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}>
           <div className="foot-text">
             <button type="button" onClick={choose} disabled={!change && !!p} className="block max-w-full text-left min-h-11" aria-label={p ? `From ${p.name}${change ? ', change the place' : ''}` : 'Pick the place'}><BigName as="span" name={p ? p.name : 'Which place?'} max={48} lines={2} width={Math.min(f, 480) - 100} className="!block line-clamp-2" /></button>
             <input value={said} onChange={e => setDish(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={60} aria-label="What did you get?" placeholder="What did you get?" autoCapitalize="sentences" autoCorrect="off" enterKeyHint="done" onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} className="on-card human" />

@@ -50,7 +50,7 @@ function Card({ x, onGone, onKeep }) {
   const yes = () => away(() => { closeTrip(true); if (phone.autoHere === null) setSheet({ type: 'autohere', place: p, after: true }); else say('Good. Open it there next time and it counts.') })
   const T = { here: 'You made it to', made: 'Did you make it to', rate: 'How was', at: 'Looks like you are at' }[kind]
   return (
-    <section ref={box} className="nudge" data-testid="nudge" data-kind={kind} aria-label={`${T} ${p.name}`} style={toneOfFood(c.id)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <section ref={box} className="nudge" data-float data-testid="nudge" data-kind={kind} aria-label={`${T} ${p.name}`} style={toneOfFood(c.id)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <img ref={food} src={cut(c.id, 'm')} alt="" aria-hidden width={Math.round(w * k)} height={Math.round(h * k)} className="nudge-food food-shadow" style={{ width: Math.round(w * k), height: Math.round(h * k) }} draggable={false} />
       <div className="on-food" style={{ background: 'none' }}>
         <p className="human text-say2">{T}</p>

@@ -68,7 +68,7 @@ function RealGo({ p }) {
     : spot.real ? <><h1 className="human text-say2 line-clamp-2" style={{ maxWidth: name }}>{going ? 'On your way to' : 'To'} {p.name}</h1><p aria-live="polite" className="go-num mt-2"><i className="sr-only">{`${mins} minutes ${mode === 'walk' ? 'on foot' : 'by car'}${going ? ' left' : ''}`}</i><b aria-hidden>{mins}</b><span aria-hidden>min<br />{going ? 'left' : mode}</span></p></>
     : <><p className="human text-say2">{going ? 'On your way to' : 'Go to'}</p><BigName name={p.name} max={64} lines={3} width={name} className="mt-1" /></>
   return (
-    <div className="min-h-full land:h-full flex flex-col land:flex-row" data-testid="go" data-state={planned ? 'later' : at && going ? 'door' : going ? 'going' : late ? 'late' : 'before'}>
+    <div className="min-h-full land:h-full flex flex-col land:flex-row overflow-x-clip" data-testid="go" data-state={planned ? 'later' : at && going ? 'door' : going ? 'going' : late ? 'late' : 'before'}>
       <div className="relative flex-1 min-h-[240px] flex">
         <PlaceMap className="flex-1 [&_.maplibregl-ctrl-bottom-right]:!bottom-7 land:[&_.maplibregl-ctrl-bottom-right]:!bottom-0" user={spot.real ? spot : { lat: p.lat, lng: p.lng, real: false }} pins={[{ place: p, cut: true, state: st.known && !st.open ? 'closed' : 'open' }]} route={{ coords: part.left, done: part.done }} selected={p.key} fitKey={`${mode} ${at} ${going}${going ? '' : near4}`} pad={{ top: 104, bottom: 96, left: 60, right: 60 }} still={false} />
         <TopBar float light onBack={back} className="map-top" right={!spot.real && gpsState !== 'denied' ? <button type="button" className="map-pill !m-0" data-quiet onClick={locate}>{gpsState === 'busy' ? 'Looking for you' : 'Where am I?'}</button> : null} /></div>
