@@ -84,3 +84,4 @@
 .allergy-card { position: absolute; inset: 0; z-index: 70; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 22px calc(max(22px, env(safe-area-inset-bottom)) + var(--kb, 0px)); overflow-y: auto; background: #FFFBF2; color: #22130C; }
 .allergy-what { display: block; width: 100%; margin-top: 4px; padding: 6px 0; border: 0; border-bottom: 3px solid #22130C; background: none; outline: none; resize: none; font-size: 30px !important; line-height: 36px; font-weight: 800; } .allergy-what::placeholder { color: #75604F; font-weight: 500; }
 .reply { margin-top: 10px; padding: 10px 14px 11px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: inset 3px 0 0 var(--color-gold); }
+@media (max-width: 359px) { .week { margin-inline: -14px; } }
