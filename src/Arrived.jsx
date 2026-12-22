@@ -11,7 +11,7 @@ import { visitFirst } from './db/visits'
 import { useDishes, wanted } from './dishes'
 import { Burger, burgerH, drop, give, rise, stampIn } from './Burger'
 import { DemoCheckIn } from './Demo'
-import { CheckNote, useCheck, useTall } from './CheckIn'
+import { CheckNote, sameDay, useCheck, useTall } from './CheckIn'
 import { Extra } from './sheets/Review'
 import { Icon, IconButton, Bite, Button, BigName, FoodTile, RatingInput, Face, Who, useBar, stamp, dayWord } from './ui'
 import './going.css'
@@ -99,7 +99,7 @@ function Here({ p, at = null }) {
     <div ref={page} className="on-food relative min-h-full flex flex-col land:grid land:grid-cols-2 overflow-x-clip" data-testid={at ? 'checked-in' : 'not-yet'}>
       <div className="relative flex-1 flex flex-col min-h-0">
         <div className="absolute z-20 left-4 top-[calc(env(safe-area-inset-top)+8px)]"><IconButton label="Close" onClick={close} data-fx="x"><Icon.Close size={22} /></IconButton></div>
-        <div className="relative z-10 px-5 pt-[calc(env(safe-area-inset-top)+14px)] text-center flex flex-col items-center"><p ref={hi} className="human text-t1 px-12">{at ? <>You&#8217;re here.</> : 'Are you at'}</p>
+        <div className="relative z-10 px-5 pt-[calc(env(safe-area-inset-top)+14px)] text-center flex flex-col items-center"><p ref={hi} className="human text-t1 px-12">{!at ? 'Are you at' : sameDay(at) ? <>You&#8217;re here.</> : 'You were here.'}</p>
           {stack ? time : <><div ref={name} className="mt-2.5 max-[359px]:mt-2"><BigName name={p.name} max={tall < 640 ? 44 : 72} lines={2} className="!ml-0" /></div>{time}</>}</div>
         {stack ? <div className="relative z-10 flex-1 grid place-items-center pt-2 pb-4" style={{ minHeight: burgerH(p.name, w, 92) }}><Burger name={p.name} width={w} max={92} play={fresh ? 60 : null} onShut={fresh ? () => { impact() } : undefined} /></div>
           : <div aria-hidden className="relative z-10 flex-1 min-h-[120px]"><div ref={dish} className="absolute inset-x-0 top-2 -bottom-6 land:bottom-3 flex items-end justify-center pointer-events-none" style={{ transformOrigin: '50% 100%' }}><img src={cut(c.id, 'm')} alt="" className="food-shadow h-full max-h-[290px] w-[min(300px,80vw)] object-contain object-bottom" /></div></div>}

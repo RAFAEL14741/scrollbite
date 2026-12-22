@@ -18,7 +18,7 @@
 @media (prefers-reduced-motion: reduce) { .sb-pin > span { transition: none; } }
 /* ---- the map screen ---- */
 .map-top { pointer-events: none; } .map-top :is(button, a) { pointer-events: auto; box-shadow: var(--shadow-float); }
-.map-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; padding: 4px 20px; border-radius: 22px; background: #22130C; color: #FFFBF2; font-size: var(--text-ui); line-height: calc(20px * var(--ts, 1)); font-weight: 700; box-shadow: var(--shadow-float); max-width: 100%; }
+.map-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 20px; border-radius: 22px; background: #22130C; color: #FFFBF2; font-size: var(--text-ui); line-height: calc(20px * var(--ts, 1)); font-weight: 700; box-shadow: var(--shadow-float); max-width: 100%; }
 .map-pill[data-quiet] { background: #fff; color: #22130C; padding-right: 14px; }
 .map-off { background: linear-gradient(#FFFBF2 0 0) 40px 0 / 100% 14px no-repeat, #FBF1DC; }
 .map-cards { display: flex; gap: 12px; padding: 22px 20px 24px; margin-bottom: -24px; overflow-x: auto; scroll-snap-type: x mandatory; pointer-events: auto; position: relative; }

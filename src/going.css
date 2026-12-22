@@ -59,3 +59,4 @@ input.on-card-2 { margin-top: 4px; font-size: 16px; line-height: 21px; font-weig
 /* ---- TableCard.jsx ---- */
 .table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 16px; } .table-grid .dish, .table-grid .dish-pic { width: 100%; } .table-grid .dish-pic { height: auto; aspect-ratio: 1; border-radius: 26px; } .table-grid[data-n="1"] { grid-template-columns: 1fr; }
 .table-grid .dish-ok { right: -5px; top: -5px; }
+[data-layout=land] .go-sheet { margin-top: 0; border-radius: 0; padding-top: 26px; } [data-layout=land] .go-clip { top: 16px; } [data-layout=land] .go-food { top: 4px; right: 0; }

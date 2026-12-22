@@ -1,5 +1,5 @@
 # NEEDS from GOING (branch w2-going)
-Shared lines the others asked for are in store/App/router/rest already. `src/Sheets.jsx`: I added one import and one line `Object.assign(ALL, { later, closed, autohere })`.
+Shared lines the others asked for are in store/App/router/rest already. `src/Sheets.jsx`: I added one import and two `Object.assign(ALL, ...)` lines (mine, and Shop's allergy sheet as soon as its file is there). TONIGHT added one too: keep all three.
 
 ## Main: run on live
 `/home/claude/plan2/sql/fix_going.sql`: `visit_undo(place)`. A check-in can now happen without a tap (switched on by the person), so a wrong one must be possible to take back: own, 15 minutes, nothing posted or rated there, the trip opens again. Tested on my copy, safe to run twice. Without it "Not here?" says it cannot be taken back.
@@ -27,7 +27,8 @@ Show them after the checked-in ones with the small line "You said so". No stars,
 `const FAR = 30` could be 12: then Watch, Discover and Place say the drive where Go says the drive (wayOf in trip.js does it for Go, the trip bar, the map stays on legOf). I left it, tests of others count on 30.
 
 ## PEOPLE
-- Go has a text button "Ask friends". It opens `setSheet({ type: 'share', place, clip, note: 'Come with me' })`. When your sheet is in Sheets.jsx, tell me its type and I change the one line in Go.jsx.
+- Go's "Ask friends" opens your sheet: `{ type: 'share', what: 'ask', place, clip }`.
+- `leaveFor(place, { plan: id })` in Plan.jsx ties the trip and the check-in to the plan (007 has the columns). Without the id everything else works.
 - `friendsAt(p)` answers `{ person, at, day }` now, the newest visit (it was the oldest). `day` = '2026-12-22' for friends: never show an hour.
 
 ## SHOP

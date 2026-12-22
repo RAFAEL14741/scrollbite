@@ -289,7 +289,7 @@ export function Provider({ children }) {
   const sendTrip = async t => {
     if (!live.current.uid) { visits.guestGo(t.place.id); return }
     try {
-      const placeId = await ensure(t.place), id = await visits.tripStart(placeId, { clip: t.clip?.seen ? t.clip.id : null, mode: t.mode, mins: t.when ? (t.when - Date.now()) / 6e4 : t.mins }); if (id === undefined) return // no connection: refresh() tries again
+      const placeId = await ensure(t.place), id = await visits.tripStart(placeId, { clip: t.clip?.seen ? t.clip.id : null, plan: t.plan || null, mode: t.mode, mins: t.when ? (t.when - Date.now()) / 6e4 : t.mins }); if (id === undefined) return // no connection: refresh() tries again
       const now_ = live.current.phone.trip; if (now_?.at === t.at) setP('trip', o => (o?.at === t.at ? { ...o, id: id || 'no' } : o)); else if (id && !now_) tellTrip(id, null) // closed again before the server had answered
       if (!t.id) db.log(live.current.uid, 'trip_start', placeId)
     } catch { /* it stays on the phone and goes up with the next refresh */ }
@@ -303,10 +303,10 @@ export function Provider({ children }) {
     const place = byDbId(row.place_id) || await db.getPlaceById(row.place_id).then(p => p && put(p), () => null); if (!place || live.current.uid !== me) return
     const c = row.clip_id && live.current.d.feed?.find(x => x.id === row.clip_id); setP('trip', fromRow(row, place, c ? { id: c.id, seen: true, cover: coverUrl(c), dish: c.dish } : null))
   }
-  /** "I am going." more = { mode, mins, clip: { id, cover, dish }, when: ms of tonight }. The same place again only changes the details. */
+  /** "I am going." more = { mode, mins, clip: { id, cover, dish }, when: ms of tonight, plan: id of a plan with friends }. The same place again only changes the details. */
   const startTrip = (p, more = {}) => {
     if (isDemo(p)) return; const old = live.current.phone.trip, same = old?.place.key === p.key && phaseOf(old) !== 'over' && phaseOf(old) !== 'ask', seen = seenClip.current[p.key]
-    const t = { place: byKey(p.key) || p, at: same ? old.at : Date.now(), id: same ? old.id : null, mode: more.mode || old?.mode || 'walk', mins: Math.round(more.mins ?? (same ? old.mins : 0)) || 0, when: more.when === undefined ? (same ? old.when : null) : more.when, left: more.when === undefined ? true : !more.when, clip: same && old.clip ? old.clip : more.clip ? { ...more.clip, seen: seen === more.clip.id } : null, asked: null, mi: metersTo(live.current.gps || p, p) / 1609.34 }
+    const t = { place: byKey(p.key) || p, at: same ? old.at : Date.now(), id: same ? old.id : null, mode: more.mode || old?.mode || 'walk', mins: Math.round(more.mins ?? (same ? old.mins : 0)) || 0, when: more.when === undefined ? (same ? old.when : null) : more.when, left: more.when === undefined ? true : !more.when, clip: same && old.clip ? old.clip : more.clip ? { ...more.clip, seen: seen === more.clip.id } : null, asked: null, plan: more.plan || (same ? old.plan : null) || null, mi: metersTo(live.current.gps || p, p) / 1609.34 }
     setP('trip', t); live.current.phone = { ...live.current.phone, trip: t }; sendTrip(t)
   }
   const closeTrip = went => { const t = live.current.phone.trip; setP('trip', null); live.current.phone = { ...live.current.phone, trip: null }; if (t?.id && t.id !== 'no') tellTrip(t.id, went); return t }

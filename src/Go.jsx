@@ -8,6 +8,7 @@ import { getRoute } from './live'
 import { isDemo } from './demo'
 import { visible, coverUrl, mediaUrl } from './feed'
 import { cut, cutOf } from './cuts'
+import { wanted } from './dishes'
 import { shareUrl } from './invite'
 import { at12, doneOf, leaveAt, wayOf } from './trip'
 import { calendar, cutRoute, laterWord, slots } from './tripday'
@@ -58,7 +59,7 @@ function RealGo({ p }) {
   const more = { mode, mins: spot.real ? mins : 0, clip: clip && { id: clip.id, cover: coverUrl(clip), dish: clip.dish } }, start = mode === 'walk' ? 'Start walking' : 'Start driving', maps = { href: mapsUrl(p, mode), onClick: () => leaveFor(p, more) }
   const part = useMemo(() => (going && r[mode]?.coords ? cutRoute(r[mode].coords, spot) : { done: null, left: r[mode]?.coords }), [going, r, mode, spot.lat, spot.lng])
   const pick = m => { touched.current = true; tick(); setMode(m); if (trip) app.startTrip(p, { mode: m, mins: m === 'walk' ? w : d }) }
-  const small = f < 360, name = Math.min(f - 40, 350) - (pic ? 122 : 110), here = () => { log('im_here', p); doCheckIn(p) }, busy = checking(check, p)
+  const small = f < 360, dish = wanted(p), name = Math.min(f - 40, 350) - (pic ? 122 : 110), here = () => { log('im_here', p); doCheckIn(p) }, busy = checking(check, p)
   const remind = () => { const url = shareUrl(`/place/${p.key}`) || '', file = new File([calendar(trip, url)], 'scrollbite.ics', { type: 'text/calendar' }); const save = () => { const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); say('Open the file to put it in your calendar') }
     if (navigator.standalone && navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(e => e.name !== 'AbortError' && save()); else save() } // a Home Screen app on an iPhone cannot download, it can share
   const locate = () => findMe().catch(() => {})
@@ -77,6 +78,7 @@ function RealGo({ p }) {
         {planned ? <p className="mt-2.5 text-ui font-semibold text-soft">Leave at {at12(leaveAt(trip), now)}<Dot />{trip.mins} min {trip.mode}</p>
           : late ? <p className="mt-2.5 text-ui font-bold text-danger" data-testid="eta-warn" style={{ maxWidth: name }}>{st.open ? `Closes before you get there, at ${eta.text.replace(/^Closes at |, too.*$/g, '')}` : eta.text}</p>
           : <p className="mt-2.5 text-ui font-semibold text-soft flex flex-wrap items-center gap-y-0.5" style={{ maxWidth: pic || !going ? name : undefined }}>{spot.real && !at && going && <span data-testid="eta">{eta.text}</span>}{(!going || at) && <OpenStatus place={p} />}{!spot.real && !st.known && <span>{p.street || way.dist}</span>}</p>}
+        {dish && !late && <p className="human text-say3 mt-1.5" style={{ maxWidth: name }}>For the {dish.charAt(0).toLowerCase() + dish.slice(1)}</p>}
         {other && <button type="button" className="btn-text max-w-full" onClick={() => openPlace(other.place)}><span className="truncate">Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</span></button>}
         {going && spot.real && !at && <div className="go-line" aria-hidden style={{ '--k': Math.max(0, doneOf(way.mi, trip.mi)) }}><i /><u>{mode === 'walk' ? <Icon.Walk size={19} /> : <Icon.Car size={19} />}</u><img src={cut(food.id, 's')} alt="" width="54" height="54" className="object-contain" /></div>}
         {!going && !planned && <div className="mt-4"><Segmented label="How you get there" value={mode} onChange={pick} options={[['walk', spot.real && mode !== 'walk' ? `Walk, ${w} min` : 'Walk', <Icon.Walk key="w" size={20} />], ['drive', spot.real && mode !== 'drive' ? `Drive, ${d} min` : 'Drive', <Icon.Car key="c" size={21} />]]} /></div>}
@@ -93,7 +95,7 @@ function RealGo({ p }) {
           {planned ? <><Button variant="text" onClick={() => setSheet({ type: 'later', place: p, more })}>Another time</Button><Button variant="text" onClick={endTrip}>Not going</Button></>
             : going ? at ? <><Button variant="text" onClick={() => setSheet({ type: 'closed', place: p })}>It&#8217;s closed</Button><a className="btn-text" {...maps} target="_blank" rel="noreferrer">Open in Maps</a></> : <><Button variant="text" onClick={() => pick(mode === 'walk' ? 'drive' : 'walk')}>{mode === 'walk' ? `Drive${spot.real ? `, ${d} min` : ''}` : `Walk${spot.real ? `, ${w} min` : ''}`}</Button><Button variant="text" onClick={() => { endTrip(); back() }}>Not going</Button></>
             : !late && slots(p, now, mins).length > 0 && <Button variant="text" onClick={() => setSheet({ type: 'later', place: p, more })}>{laterWord(now)}</Button>}
-          {!going && <Button variant="text" onClick={() => setSheet({ type: 'share', place: p, clip, note: 'Come with me' })}>Ask friends</Button>}
+          {!going && <Button variant="text" onClick={() => setSheet({ type: 'share', what: 'ask', place: p, clip, note: 'Come with me' })}>Ask friends</Button>}
         </div>
         {!late && !at && <div className="mt-1 border-t border-hair">{phone.autoHere
           ? <button type="button" onClick={() => setSheet({ type: 'autohere', place: p })} className="w-full min-h-[52px] flex items-center gap-2.5 text-left text-cap font-semibold text-soft"><Icon.Check size={17} className="shrink-0 text-neon" /><span>Open ScrollBite there and you&#8217;re checked in.</span></button>

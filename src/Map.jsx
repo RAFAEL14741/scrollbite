@@ -58,9 +58,9 @@ export default function MapScreen({ active }) {
   return (
     <div className="relative h-full" data-testid="map-screen">
       <h1 className="sr-only">Map</h1>
-      <PlaceMap className="!absolute inset-0 [&_.maplibregl-ctrl-attrib]:!hidden" user={spot} pins={pins} selected={sel} onPin={pick} onMoved={setMoved} fitKey={`${fit}-${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`} pad={{ top: 100, bottom: 230 }} />
+      <PlaceMap className="!absolute inset-0 [&_.maplibregl-ctrl-attrib]:!hidden" user={spot} pins={pins} selected={sel} onPin={pick} onMoved={setMoved} fitKey={`${fit}-${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`} pad={innerHeight < 500 ? { top: 60, bottom: 130 } : innerHeight < 640 ? { top: 70, bottom: 190 } : { top: 100, bottom: 230 }} />
       <TopBar float light onBack={() => go('discover')} className="map-top" right={<IconButton float label="Go to where I am" onClick={here} aria-busy={busy === 'me' || undefined}>{busy === 'me' ? <span className="spin w-5 h-5 rounded-full border-[3px] border-hair border-t-ink" /> : <Icon.Locate size={23} />}</IconButton>} />
-      <div className="absolute z-20 inset-x-16 top-[calc(env(safe-area-inset-top)+6px)] flex justify-center pointer-events-none" aria-live="polite">
+      <div className="absolute z-20 inset-x-16 top-[calc(env(safe-area-inset-top)+8px)] flex justify-center pointer-events-none" aria-live="polite">
         {moved || busy === 'search' ? <button type="button" onClick={search} disabled={busy === 'search'} className="map-pill dropin">{busy === 'search' ? 'Looking' : 'Search here'}</button>
           : !spot.real && gpsState !== 'busy' && <button type="button" onClick={() => setSheet({ type: 'area' })} className="map-pill" data-quiet aria-label={`Showing ${spot.label}, change`}>{spot.label}<Icon.ChevronDown size={16} /></button>}</div>
       <div className="absolute inset-x-0 bottom-[calc(28px+var(--under))] land:bottom-3 z-10 pointer-events-none">
