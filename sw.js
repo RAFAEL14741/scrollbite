@@ -1,9 +1,20 @@
 // ScrollBite service worker (made by vite.config.js). Keeps the app shell on the phone so it opens at once and offline.
 // Only files of this app are ever kept. Supabase, maps and routes always go straight to the network.
-const V = 'sb-8797283a8f', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '/scrollbite/', FILES = ["index.html","assets/anton-caps-_hRPWmzI.woff2","assets/archivo-D_9KS9zV.woff2","assets/index-CSbTCry1.css","assets/index-DMW6Gr7_.js","assets/rest-BaP4RgVM.js","assets/rest-Chbe-H2y.css","assets/serif-Dt6BnBOi.woff2","assets/sw-client-DReDdd0V.js","manifest.webmanifest","icons/icon-192.png"]
+const V = 'sb-ead0707896', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '/scrollbite/', FILES = ["index.html","assets/Ask-qB8ywj-R.js","assets/DeskShops-B47GBMOC.js","assets/Paper-DeAJzamq.js","assets/anton-caps-_hRPWmzI.woff2","assets/anton-ext-BZbyRxBb.woff2","assets/anton-viet-KB2SEEio.woff2","assets/archivo-D_9KS9zV.woff2","assets/archivo-vietnamese-wght-normal-XAtsl5Q_.woff2","assets/browser-CGG_zsnK.js","assets/index-B-fZxyFR.css","assets/index-CClFWkmR.js","assets/media-h_GIez7t.js","assets/parts-BSaf7bhX.css","assets/parts-CnTmvmFM.js","assets/push-Cum9kgm_.js","assets/rest-CsC7zT2g.css","assets/rest-tCd6zXRe.js","assets/serif-Dt6BnBOi.woff2","assets/shop-Bwq1fEru.js","assets/shop-GqrN5aYu.css","assets/sw-client-E_jMyci2.js","manifest.webmanifest","icons/icon-192.png"]
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, { cache: 'reload' }))))))
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))
+// A notification. Always something on the screen: an iPhone takes the permission away from an app that gets one and shows nothing.
+// Same tag = the newer one takes the place of the older, and buzzes again. Tapped: the open app turns to that page, a closed one opens there.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json() } catch { /* shown anyway */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'ScrollBite', { body: d.body || '', tag: d.tag || 'sb', renotify: true, icon: BASE + 'icons/icon-192.png', data: { url: typeof d.url === 'string' && /^\/(?!\/)/.test(d.url) ? d.url : '/' } }))
+})
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const go = e.notification.data?.url || '/', heard = go === '/heard' || go.startsWith('/shop/')
+  const u = new URL(BASE + (go === '/heard' ? '' : go.slice(1)), location.origin); if (heard) u.searchParams.set('heard', '1')
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const w = l.find(c => c.focused) || l.find(c => c.url.startsWith(location.origin + BASE)); return w ? w.focus().then(c => (c || w).postMessage({ go, heard }), () => w.postMessage({ go, heard })) : self.clients.openWindow(u.href) }))
+})
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)
   if (/\.mp4$/.test(u.pathname) || e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(BASE)) return
