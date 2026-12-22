@@ -1,12 +1,15 @@
 // near.js — the places around you, for Discover, the Map and Check in. One shared request per area.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useApp } from './store'
-import { findNear, miles, PLACES } from './places'
+import { findNear, miles, PLACES, placesStamp } from './places'
+import { watchNews } from './db/truth.js'
 
-/** { rows: [{ place, mi }] nearest first, state: 'busy'|'ok'|'error', retry }. meters = how far to look. */
+/** { rows: [{ place, mi }] nearest first, state: 'busy'|'ok'|'error', retry }. meters = how far to look, within = miles to show.
+ *  Places closed for good are not in it; one that somebody just found closed has place.shut (openState says it). */
 export function useNear(meters = 1000, on = true, within = 1.6) {
   const { spot, touch } = useApp(), [st, setSt] = useState('busy'), [n, setN] = useState(0)
   const k = `${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`
+  useEffect(() => watchNews(touch), [touch])
   useEffect(() => {
     if (!on) return undefined
     let live = true; setSt('busy')
@@ -19,6 +22,7 @@ export function useNear(meters = 1000, on = true, within = 1.6) {
     })()
     return () => { live = false }
   }, [k, meters, on, n]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = [...PLACES.values()].map(place => ({ place, mi: miles(spot, place) })).filter(x => x.mi <= within).sort((a, b) => a.mi - b.mi)
+  const stamp = placesStamp()
+  const rows = useMemo(() => [...PLACES.values()].filter(p => !p.gone).map(place => ({ place, mi: miles(spot, place) })).filter(x => x.mi <= within).sort((a, b) => a.mi - b.mi), [stamp, spot.lat, spot.lng, within]) // eslint-disable-line react-hooks/exhaustive-deps
   return { rows, state: st, retry: () => setN(x => x + 1) }
 }

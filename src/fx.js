@@ -2,24 +2,14 @@ import { flushSync } from 'react-dom'
 
 // Small feel helpers: reduced-motion check, haptics and page transitions.
 export const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-// Haptics. Android: navigator.vibrate. iPhone (iOS 18+): a hidden <input switch> clicked inside a tap gives a light tick.
-// Reduce Motion does NOT turn haptics off (Apple keeps them). Never blocks: every path is try/catch.
-let hapLabel = null, lastBuzz = 0
-const iosTick = () => {
-  if (!hapLabel) {
-    hapLabel = document.createElement('label'); hapLabel.setAttribute('aria-hidden', 'true')
-    hapLabel.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden'
-    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1
-    hapLabel.appendChild(i); document.body.appendChild(hapLabel)
-  }
-  hapLabel.click()
-}
+// Haptics: Android only (navigator.vibrate). iPhones have none for web pages: the hidden-switch trick stopped working in iOS 26.5, and a call
+// that does nothing is a lie in the code. What still ticks there is a finger on a real switch (Switch in ui.jsx).
+let lastBuzz = 0
 export const buzz = (ms = 8) => {
   try {
-    const n = performance.now(); if (n - lastBuzz < 25) return; lastBuzz = n
+    const n = performance.now(); if (!navigator.vibrate || n - lastBuzz < 25) return; lastBuzz = n
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return // browsers refuse to buzz before the first tap
-    if (navigator.vibrate) navigator.vibrate(ms)
-    else if (typeof document !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent)) { iosTick(); if (Array.isArray(ms) && ms.length > 2) setTimeout(() => { try { iosTick() } catch { /* */ } }, 70) }
+    navigator.vibrate(ms)
   } catch { /* blocked */ }
 }
 // Names for the three kinds of feedback (one per meaningful state change, never per tap).
@@ -209,41 +199,41 @@ export function velocity(samples) {
   if (s.length < 2) return 0
   const a = s[0], b = s[s.length - 1]; return (b[1] - a[1]) / Math.max(1, b[0] - a[0])
 }
-// Big heart at a point inside box (double-tap to like). ~700ms, scale + opacity only.
+// Double tap: a heart in the food's colour lands under your finger and is eaten: three bites, a few crumbs, gone. 640 ms, transform and opacity only
+// (a bite is a hard cut, like in a cartoon, so nothing has to be drawn in between).
+const HEART = 'M50 88L16 55A23 23 0 0 1 50 24A23 23 0 0 1 84 55Z'
+const BITES = [[[81, 27, 15], [90, 44, 9]], [[20, 30, 15], [12, 47, 10], [33, 20, 9]], [[70, 62, 17], [55, 80, 14], [84, 60, 9]]]
+let hearts = 0
 export function heartAt(box, x, y) {
   try {
-    const r = box.getBoundingClientRect(), s = 104, d = document.createElement('div')
+    const r = box.getBoundingClientRect(), s = 132, d = document.createElement('div'), n = ++hearts, tilt = (n % 2 ? -1 : 1) * (6 + (n * 5) % 9)
     d.setAttribute('aria-hidden', 'true'); d.dataset.testid = 'double-like'
-    d.style.cssText = `position:absolute;z-index:15;left:${x - r.left - s / 2}px;top:${y - r.top - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;will-change:transform,opacity`
-    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#FFB81C"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
+    d.style.cssText = `position:absolute;z-index:15;left:${x - r.left - s / 2}px;top:${y - r.top - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;color:var(--color-gold)`
+    const holes = BITES.map(b => `<g class="hb" style="opacity:0">${b.map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}"/>`).join('')}</g>`).join('')
+    d.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" style="display:block;overflow:visible"><defs><mask id="hb${n}"><rect width="100" height="100" fill="#fff"/>${holes}</mask></defs><g><path mask="url(#hb${n})" d="${HEART}" fill="currentColor" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/></g></svg>`
     box.appendChild(d)
-    const tilt = (Math.random() * 24 - 12).toFixed(1)
-    if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).onfinish = () => d.remove(); return }
-    d.animate([
-      { transform: `rotate(${tilt}deg) scale(.2)`, opacity: 0 },
-      { transform: `rotate(${tilt}deg) scale(1.15)`, opacity: 1, offset: .22 },
-      { transform: `rotate(${tilt}deg) scale(.95)`, opacity: 1, offset: .38 },
-      { transform: `rotate(${tilt}deg) scale(1)`, opacity: 1, offset: .62 },
-      { transform: `rotate(${tilt}deg) translateY(-70px) scale(1.25)`, opacity: 0 },
-    ], { duration: 720, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove()
+    const g = d.querySelector('svg > g'); g.style.transformOrigin = '50px 54px'
+    if (reduced()) { d.querySelector('.hb').style.opacity = 1; d.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 600 }).onfinish = () => d.remove(); return }
+    const at = [200, 330, 450], T = 640
+    d.querySelectorAll('.hb').forEach((h, i) => h.animate([{ opacity: 1 }, { opacity: 1 }], { duration: T - at[i] + 200, delay: at[i] }))
+    const k = (ms, sc, rot = tilt, o = 1) => ({ offset: ms / T, transform: `rotate(${rot}deg) scale(${sc})`, opacity: o })
+    g.animate([k(0, .3, tilt * 2.4, 0), k(60, .9, tilt * 1.6), k(130, 1.14), k(195, 1), k(215, .9, tilt - 5), k(325, 1), k(345, .88, tilt + 7), k(445, .98), k(465, .8, tilt - 4), k(540, .84), { ...k(T, .2, tilt, 0) }], { duration: T, easing: 'linear', fill: 'forwards' }).onfinish = () => d.remove()
+    // Crumbs: where the bite was, thrown out and down.
+    at.forEach((ms, i) => { for (let j = 0; j < 3; j++) { const [bx, by] = BITES[i][0], c = document.createElement('i'), z = 5 + (j * 3 + i) % 5, dx = (bx - 50) * (.9 + j * .5) + (j - 1) * 12, dy = 24 + j * 20 + i * 6
+      c.style.cssText = `position:absolute;left:${bx}%;top:${by}%;width:${z}px;height:${z}px;border-radius:50% 40% 55% 45%;background:currentColor;opacity:0`; d.appendChild(c)
+      c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * .6}px,${-14 + j * 4}px)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${dx}px,${dy}px) scale(.6)`, opacity: 0 }], { duration: 360, delay: ms, easing: 'cubic-bezier(.2,.7,.4,1)' }) } })
   } catch { /* no-op */ }
 }
-// 3-5 copies of an emoji float up from el (reaction picked). Fixed-position nodes, removed when done.
-export function floatUp(emoji, el, n = 4) {
+
+// The phone's own text size, as --ts (1 to 1.35, for text) and --td (1 to 1.15, for the big letters): every text token in index.css is multiplied by it.
+// iPhone: -apple-system-body follows Settings, Text Size. Elsewhere: the font size set in the browser. (?text=1.35 in the address tries it.)
+export function installText() {
   try {
-    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
-    for (let i = 0; i < n; i++) {
-      const d = document.createElement('div'); d.textContent = emoji; d.setAttribute('aria-hidden', 'true'); d.dataset.float = '1'
-      const size = 26 + Math.round(Math.random() * 14)
-      d.style.cssText = `position:fixed;z-index:80;left:${cx - size / 2}px;top:${cy - size / 2}px;font-size:${size}px;line-height:1;pointer-events:none;will-change:transform,opacity`
-      document.body.appendChild(d)
-      const dx = (Math.random() - .5) * 90, rise = 260 + Math.random() * 220, rot = (Math.random() - .5) * 40
-      if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).onfinish = () => d.remove(); continue }
-      d.animate([
-        { transform: 'translate(0,0) scale(.4)', opacity: 0 },
-        { transform: `translate(${dx * .3}px,-40px) scale(1.1)`, opacity: 1, offset: .15 },
-        { transform: `translate(${dx}px,${-rise}px) scale(.9) rotate(${rot}deg)`, opacity: 0 },
-      ], { duration: 1100 + Math.random() * 400, delay: i * 90, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => d.remove()
-    }
-  } catch { /* no-op */ }
+    const p = document.createElement('span'), apple = CSS.supports('font', '-apple-system-body'), root = document.documentElement.style
+    p.setAttribute('aria-hidden', 'true'); p.textContent = 'x'
+    p.style.cssText = `position:absolute;left:-99px;top:0;visibility:hidden;line-height:1;${apple ? 'font:-apple-system-body' : 'font-size:medium'}`
+    document.body.appendChild(p)
+    const read = () => { const forced = /[?&]text=([\d.]+)/.exec(location.search)?.[1], k = Math.max(1, Math.min(1.35, +forced || parseFloat(getComputedStyle(p).fontSize) / (apple ? 17 : 16))); if (k > 1.02) { root.setProperty('--ts', k.toFixed(3)); root.setProperty('--td', Math.min(1.15, 1 + (k - 1) / 2).toFixed(3)) } else { root.removeProperty('--ts'); root.removeProperty('--td') } }
+    read(); new ResizeObserver(read).observe(p)
+  } catch { /* the sizes in the stylesheet stay */ }
 }

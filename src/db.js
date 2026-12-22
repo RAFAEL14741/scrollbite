@@ -14,26 +14,41 @@ const file = async (method, path, body) => { const r = await withKey(`${URL_}/st
 export const sb = { auth, from: t => rest.from(t), rpc: (f, a) => rest.rpc(f, a),
   storage: { from: b => ({ remove: prefixes => file('DELETE', b, { prefixes }), list: (prefix, o) => file('POST', 'list/' + b, { prefix, limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' }, ...o }) }) } }
 
-const must = async q => { const { data, error, status } = await q; if (error) { const e = new Error(error.message || 'failed'); e.code = error.code; e.status = status; throw e } return data }
+export const must = async q => { const { data, error, status } = await q; if (error) { const e = new Error(error.message || 'failed'); e.code = error.code; e.status = status; throw e } return data }
 const dup = e => e.code === '23505' // already there: for a like, a save or a follow that is the result we wanted
-const add = async q => { try { await must(q) } catch (e) { if (!dup(e)) throw e } }
+export const add = async q => { try { await must(q) } catch (e) { if (!dup(e)) throw e } }
 // The demo never leaves the phone. Every function here that takes an id asks this first, and a demo id is an error, not a request.
-const real = (...x) => { if (x.some(isDemo)) throw Object.assign(new Error('demo stays on this phone'), { code: 'demo' }) }
+export const real = (...x) => { if (x.some(isDemo)) throw Object.assign(new Error('demo stays on this phone'), { code: 'demo' }) }
+export const noNet = e => (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed|abort/i.test(e?.message || '')
 /** One honest line for a failed call. */
-export const why = (e, what) => (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed|abort/i.test(e?.message || '') ? `No connection. ${what}` : what
+export const why = (e, what) => noNet(e) ? `No connection. ${what}` : what
+/** A server function by name. Throws like must(). e.code === 'off' = this server does not have it (yet): hide the feature. */
+export const call = async (name, args) => { try { return await must(sb.rpc(name, args)) } catch (e) { if (e.status === 404 || e.code === 'PGRST202') e.code = 'off'; throw e } }
+/** The same for functions that answer { ok, reason }. Never throws: reason 'off' | 'network' | 'signin' | 'server' are ours, the rest are the server's. */
+export const ask = async (name, args) => { try { return (await call(name, args)) ?? { ok: true } } catch (e) { return { ok: false, reason: e.code === 'off' || e.code === 'demo' ? e.code : noNet(e) ? 'network' : e.status === 401 || e.code === '42501' ? 'signin' : 'server' } } }
 export const fileUrl = (bucket, path) => (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)
 
 // ---- account
-async function account(body) {
+/** The account function (join, finish, prove, delete, resetlink, reset). -> { ok, reason }, throws only without a connection. */
+export async function account(body) {
   const r = await withKey(URL_ + '/functions/v1/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('network') })
   const j = await r.json().catch(() => null); return j && (r.ok || 'ok' in j) ? j : { ok: false, reason: 'server' }
 }
+/** Months since the end of the month someone was born in, on a Philadelphia calendar. The server counts the same way: nobody is called older than they are. */
+export function ageMonths(year, month, at = new Date()) { const [m, y] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric' }).format(at).split('/').map(Number); return (y - year) * 12 + m - month - 1 }
 let fresh = '' // the name of who has just joined, for the welcome
-export const join = async f => { const r = await account({ action: 'join', ...f, age13: true }); if (r?.ok) fresh = f.name; return r }
+/** f = { code, email, password, username, name, year: 2001, month: 5 }. -> { ok, reason }: date | age | email | password | username | name | code | username_taken | email_taken | slow | server.
+ *  Under 13 stops here: the account function that is live today does not read birthdays, so it must never get that far. */
+export const join = async f => {
+  const year = Number(f.year) || null, month = Number(f.month) || null; 
+  if ((year || month) && !(year > 1900 && month >= 1 && month <= 12 && ageMonths(year, month) >= -1)) return { ok: false, reason: 'date' }
+  if (year && ageMonths(year, month) < 156) return { ok: false, reason: 'age' }
+  const r = await account({ action: 'join', ...f, year, month, age13: true }); if (r?.ok) fresh = f.name; return r
+}
 /** The name of who has just joined, once. '' for someone who only signed in. */
 export const justJoined = () => { const n = fresh; fresh = ''; return n }
 export const signIn = async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) { const e = new Error(error.message); e.status = error.status; throw e } }
-export const signOut = () => sb.auth.signOut({ scope: 'local' })
+export const signOut = () => { met.clear(); try { localStorage.removeItem(SHARE) } catch { /* blocked */ } return sb.auth.signOut({ scope: 'local' }) }
 export const deleteAccount = async () => { const r = await account({ action: 'delete' }); if (!r?.ok) throw new Error('delete failed') }
 
 // Forgotten password: the owner makes a one-time link (24 hours) and sends it. No email service needed.
@@ -96,8 +111,15 @@ export const ownerDemo = async on => { await must(sb.rpc('owner_demo', { p_on: o
 const PCOLS = 'id,username,name,photo_path'
 export const getMe = id => must(sb.from('profiles').select(PCOLS + ',is_admin').eq('id', id).maybeSingle())
 export const getPeople = async all => { const ids = all.filter(i => !isDemo(i)); return ids.length ? must(sb.from('profiles').select(PCOLS).in('id', ids)) : [] }
-export const getByUsername = async u => (isDemoName(u) ? null : must(sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle()))
-export const searchPeople = q => { const t = q.toLowerCase().replace(/[^a-z0-9.]/g, ''); return t && !isDemoName(t) ? must(sb.from('profiles').select(PCOLS).ilike('username', t + '%').order('username').limit(12)) : Promise.resolve([]) }
+export const getByUsername = async u => (isDemoName(u) ? null : await must(sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle()) || findPerson(String(u).toLowerCase()))
+// Members cannot be browsed: the server shows people you already have something to do with. Anybody else is found by their exact username (40 tries an hour).
+const met = new Map()
+async function findPerson(t) { if (t.length < 3) return null; if (met.has(t)) return met.get(t); try { const p = (await call('find_person', { p_username: t }))?.[0] || null; met.set(t, p); return p } catch (e) { if (e.code === 'off') return null; throw e } }
+export async function searchPeople(q) {
+  const t = q.toLowerCase().replace(/[^a-z0-9._]/g, ''); if (!t || isDemoName(t)) return []
+  const l = await must(sb.from('profiles').select(PCOLS).ilike('username', t.replace(/_/g, '\\_') + '%').order('username').limit(12)); if (l.some(p => p.username === t)) return l
+  try { const p = await findPerson(t); return p && !l.some(x => x.id === p.id) ? [p, ...l] : l } catch (e) { if (l.length) return l; throw e }
+}
 export const updateMe = (id, patch) => must(sb.from('profiles').update(patch).eq('id', id))
 export const getFollows = me => must(sb.from('follows').select('follower,followee').or(`follower.eq.${me},followee.eq.${me}`))
 export const follow = async (me, id) => { real(id); await add(sb.from('follows').insert({ follower: me, followee: id })) }
@@ -120,13 +142,14 @@ export async function addPlace(me, p) {
 }
 
 // ---- clips
-const clip = x => ({ id: x.id, user_id: x.user_id, place_id: x.place_id, kind: x.kind, media_path: x.media_path, poster_path: x.poster_path, dish: x.dish, caption: x.caption, at: Date.parse(x.created_at), likes: x.like_count || 0, comments: x.comment_count || 0, author: { id: x.user_id, username: x.username, name: x.name, photo_path: x.photo_path } })
+const clip = x => ({ id: x.id, ...(!x.username && { anon: true }), // someone under 18 who is not your friend: the food, not the name. There is no profile to open
+  user_id: x.user_id, place_id: x.place_id, kind: x.kind, media_path: x.media_path, poster_path: x.poster_path, dish: x.dish, caption: x.caption, at: Date.parse(x.created_at), likes: x.like_count || 0, comments: x.comment_count || 0, author: { id: x.user_id, username: x.username, name: x.name, photo_path: x.photo_path, ...(!x.username && { anon: true }) } })
 export const getFeed = async () => (await must(sb.from('feed').select('*').order('created_at', { ascending: false }).limit(200))).map(clip)
 export const getClips = async (col, id) => { real(id); return (await must(sb.from('feed').select('*').eq(col, id).order('created_at', { ascending: false }).limit(60))).map(clip) }
 // Signed out: the same clips and ratings, through two read-only functions. Food, not people: no names, and days instead of times
 // (dayOnly in feed.js). anon: true on the row. The server will do the same; until then the names stop here.
 const nobody = x => ({ ...x, username: null, name: 'A member', photo_path: null })
-export const guestFeed = async () => (await early('feed', () => must(sb.rpc('guest_feed')))).map(x => { const c = clip(nobody(x)); return { ...c, anon: true, author: { ...c.author, anon: true } } })
+export const guestFeed = async () => (await early('feed', () => must(sb.rpc('guest_feed')))).map(x => clip(nobody(x)))
 export const guestReviews = async id => { real(id); return (await must(sb.rpc('guest_reviews', { p_place: id }))).map(r => ({ ...nobody(r), anon: true })) }
 export const addClip = async row => { real(row.id, row.place_id); await add(sb.from('clips').insert(row)) }
 export async function deleteClip(c) {
@@ -145,8 +168,26 @@ export const deleteComment = async id => { real(id); await must(sb.from('comment
 export const getSaves = me => must(sb.from('saves').select('place_id').eq('user_id', me))
 export const save = async (me, id) => { real(id); await add(sb.from('saves').insert({ user_id: me, place_id: id })) }
 export const unsave = async (me, id) => { real(id); await must(sb.from('saves').delete().eq('user_id', me).eq('place_id', id)) }
-export const getCheckins = () => must(sb.from('checkins').select('user_id,place_id,created_at').order('created_at', { ascending: false }).limit(300))
-export const checkIn = async (id, g) => { real(id); return must(sb.rpc('check_in', { p_place: id, p_lat: g.lat, p_lng: g.lng, p_accuracy: g.accuracy })) }
+const myId = async () => (await sb.auth.getSession()).data.session?.user?.id || null
+/** Your visits, and your friends': theirs 3 hours later and by day only (day: '2026-12-22', created_at = noon that day), never the hour. */
+export async function getCheckins() {
+  const me = await myId(), [mine, friends] = await Promise.all([must(sb.from('checkins').select('user_id,place_id,created_at').eq('user_id', me).order('created_at', { ascending: false }).limit(300)),
+    call('friend_visits').catch(e => { if (e.code === 'off') return null; throw e })])
+  if (friends) return [...mine, ...friends.map(v => ({ ...v, created_at: v.day + 'T17:00:00+00:00' }))]
+  return must(sb.from('checkins').select('user_id,place_id,created_at').order('created_at', { ascending: false }).limit(300)) // the server before 003
+}
+// "Friends can see where I went" is kept on each visit. The last answer is remembered here so that the next visit starts the same way.
+const SHARE = 'sb-share-visits', wish = () => { try { return localStorage.getItem(SHARE) } catch { return null } }
+/** Can friends see where you went? true | false | null (no visits yet, nothing chosen). Throws when it cannot be read. */
+export async function getSharing() { const me = await myId(), l = await must(sb.from('checkins').select('shared').eq('user_id', me).order('created_at', { ascending: false }).limit(1)), w = wish(); return w ? w === 'yes' : l[0]?.shared ?? null }
+/** Changes it for every visit so far and the ones to come. */
+export async function setSharing(on) { const me = await myId(); await must(sb.from('checkins').update({ shared: !!on }).eq('user_id', me)); try { localStorage.setItem(SHARE, on ? 'yes' : 'no') } catch { /* the visits themselves are changed */ } }
+export async function checkIn(id, g) {
+  real(id); const r = await must(sb.rpc('check_in', { p_place: id, p_lat: g.lat, p_lng: g.lng, p_accuracy: g.accuracy }))
+  // Friends see a visit after 3 hours, so there is time. Never turned on by itself: only "off" is carried over from another phone.
+  if (r?.ok) myId().then(async me => { const l = await must(sb.from('checkins').select('id,shared').eq('user_id', me).order('created_at', { ascending: false }).limit(2)), w = wish(), want = w ? w === 'yes' : l[1]?.shared === false ? false : null; if (want !== null && l[0] && l[0].shared !== want) await must(sb.from('checkins').update({ shared: want }).eq('id', l[0].id)) }).catch(() => {})
+  return r
+}
 /** Your own ratings: [{ place_id, stars, body }]. */
 export const getMyReviews = me => must(sb.from('reviews').select('place_id,stars,body').eq('user_id', me))
 export const getReviews = async id => { real(id); return must(sb.from('reviews').select('id,user_id,stars,body,created_at').eq('place_id', id).order('created_at', { ascending: false }).limit(200)) }
@@ -171,7 +212,7 @@ export async function uploadFile(bucket, path, blob, type, onProgress) {
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest()
     x.open('POST', `${URL_}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`)
-    x.setRequestHeader('authorization', `Bearer ${token}`); x.setRequestHeader('apikey', KEY); x.setRequestHeader('content-type', type); x.setRequestHeader('cache-control', 'max-age=3600')
+    x.setRequestHeader('authorization', `Bearer ${token}`); x.setRequestHeader('apikey', KEY); x.setRequestHeader('content-type', type); x.setRequestHeader('cache-control', 'max-age=86400')
     x.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total)
     x.onload = () => {
       if (x.status >= 200 && x.status < 300) return ok()

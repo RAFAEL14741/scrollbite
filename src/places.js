@@ -1,25 +1,52 @@
 // places.js — every place the app knows right now, from two sources joined by OpenStreetMap id:
-//   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you
-//   (names and spots from the map tiles, hours / street / phone from Overpass when it answers).
+//   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you: first our own files
+//   (public/places, made by scripts/places.py, so nobody learns where you are), and where those are missing the map tiles
+//   (names and spots) and Overpass (hours, street, phone, when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
-import { arrival, openKind, openRank } from './hours.js'
-import { tileElements } from './tiles.js'
+import { arrival, openKind, openRank, SHUT } from './hours.js'
+import { tileElements, squareElements, elementOf } from './tiles.js'
 import { isDemo, placeOf } from './demo.js'
 
 export const PLACES = new Map()
 export const keyOf = p => (p.osm_id ? p.osm_id.replace('/', '-') : p.id)
 export const osmOf = key => (/^(node|way|relation)-\d+$/.test(key || '') ? key.replace('-', '/') : null)
-const FIELDS = ['name', 'cuisine', 'kind', 'street', 'area', 'lat', 'lng', 'hours', 'website', 'phone']
+const FIELDS = ['name', 'cuisine', 'kind', 'street', 'area', 'lat', 'lng', 'hours', 'website', 'phone', 'brand']
 const CONTACT = ['hours', 'website', 'phone'] // OpenStreetMap wins over our own table here: a tester could have typed those
+let stamp = 0
+/** Goes up whenever a place is learned or changes. For useMemo. */
+export const placesStamp = () => stamp
+/** Learn a place, or more about one. What is already known stays where the new row is empty. Besides FIELDS a place has
+ *  diet: [] ('vegetarian' | 'vegan' | 'halal' | 'kosher' | 'gluten_free', only what the map says), gone: closed for good, shut: when somebody found it closed (ms) or null. */
 export function put(p) {
   if (isDemo(p)) return p // demo places never get into PLACES: that is what keeps them off the map, the lists and search
   const key = keyOf(p), old = PLACES.get(key), out = { ...old, key, osm_id: p.osm_id || old?.osm_id || null, id: p.id || old?.id || null }
   FIELDS.forEach(f => { out[f] = (p.id && CONTACT.includes(f) ? old?.[f] ?? p[f] : p[f] ?? old?.[f]) ?? null })
-  PLACES.set(key, out); return out
+  if (old?.cuisine && PLAIN.has(p.cuisine)) out.cuisine = old.cuisine // "Restaurant" from the tiles never replaces "Mexican"
+  out.diet = p.diet?.length ? p.diet : old?.diet || []
+  Object.assign(out, toldOf(out)); PLACES.set(key, out); stamp++; return out
 }
 export const byKey = key => PLACES.get(key) || placeOf(key)
 const idx = new Map()
 export const byDbId = id => { const k = idx.get(id); if (k) return PLACES.get(k); for (const p of PLACES.values()) if (p.id === id) { idx.set(id, p.key); return p } return placeOf(id) }
+
+// ---- when the map is wrong. db/truth.js brings the news, this keeps it and marks the places. A gone place is out of every list,
+// the map, search and picking; byKey and byDbId still find it, so your own Been and old links keep working.
+const NEWS = 'sb-news', TOLD = 'sb-told', WEEKS2 = 12096e5
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch { return d } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* memory still has it */ } }
+let news = null, mine = null // { key or id: ['gone' | 'shut', ms] }: what the server says, and what this phone said itself (believed for two weeks)
+const learnNews = () => { if (!news) { news = load(NEWS, {}); mine = load(TOLD, {}) } }
+function toldOf(p) {
+  learnNews(); const l = [news[p.key], news[p.id], mine[p.key]].filter(x => x && !(x === mine[p.key] && Date.now() - x[1] > WEEKS2)), shut = Math.max(0, ...l.filter(x => x[0] === 'shut').map(x => x[1]))
+  return { gone: l.some(x => x[0] === 'gone'), shut: Date.now() - shut < SHUT ? shut : null }
+}
+function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
+/** rows of place_news(): [{ place_id, osm_id, what, at }], the whole list each time. true = a place we know changed. */
+export function setNews(rows) {
+  learnNews(); news = {}; rows.forEach(r => { const x = [r.what, Date.parse(r.at)]; [r.osm_id?.replace('/', '-'), r.place_id].filter(Boolean).forEach(k => { if (news[k]?.[0] !== 'gone') news[k] = x }) })
+  store(NEWS, news); return mark()
+}
+/** What this phone said about a place counts here at once. what = 'gone' | 'shut' | null (taken back). */
+export function tellHere(place, what) { learnNews(); const k = place.key || keyOf(place); mine = Object.fromEntries(Object.entries(mine).filter(([x, v]) => x !== k && Date.now() - v[1] < WEEKS2)); if (what) mine[k] = [what, Date.now()]; store(TOLD, mine); mark() }
 
 // ---- distance and time
 const rad = x => (x * Math.PI) / 180
@@ -60,13 +87,13 @@ export const sortOpen = (places, spot, now) => places.map(p => rowOf(p, spot, no
 export const groupOpen = (places, spot, now) => { const l = sortOpen(places, spot, now); return { open: l.filter(r => r.kind === 'open'), unknown: l.filter(r => r.kind === 'unknown'), closed: l.filter(r => r.kind === 'closed') } }
 const WIDE = 5 // miles: as far as search and "near you" ever look
 /** n places close by to go to now: open ones first, then hours unknown, never a closed one. */
-export const openNear = (spot, now, n = 5, places = PLACES.values(), within = WIDE) => sortOpen([...places].filter(p => miles(spot, p) <= within), spot, now).filter(r => r.kind !== 'closed').slice(0, n)
+export const openNear = (spot, now, n = 5, places = PLACES.values(), within = WIDE) => sortOpen([...places].filter(p => !p.gone && miles(spot, p) <= within), spot, now).filter(r => r.kind !== 'closed').slice(0, n)
 /** Somewhere open instead of this closed place: same kind, nearest to where you are, or null. */
 export const nextOpen = (place, spot, now, places = PLACES.values()) => (isDemo(place) ? null : openNear(spot, now, 40, places, 3).find(r => r.kind === 'open' && r.place.key !== place.key && r.place.kind === place.kind) || null)
 /** The known place you are standing at (150 m), or null. Only from a good, recent position. prefer = the trip's place key. */
 export function placeAt(gps, places = PLACES.values(), prefer = null, at = Date.now()) {
   if (!gps || gps.accuracy > 200 || (gps.at && at - gps.at > 10 * 6e4)) return null
-  const l = [...places].map(p => ({ p, m: metersTo(gps, p) })).filter(x => x.m <= REACH).sort((a, b) => (b.p.key === prefer) - (a.p.key === prefer) || a.m - b.m)
+  const l = [...places].filter(p => !p.gone).map(p => ({ p, m: metersTo(gps, p) })).filter(x => x.m <= REACH).sort((a, b) => (b.p.key === prefer) - (a.p.key === prefer) || a.m - b.m)
   return l[0]?.p || null
 }
 
@@ -77,9 +104,19 @@ export const AREAS = {
   'University City': [39.9535, -75.1935], Germantown: [40.0367, -75.1745], Manayunk: [40.026, -75.2235],
 }
 export const areaSpot = name => { const a = AREAS[name] || AREAS.Mayfair; return { lat: a[0], lng: a[1], label: AREAS[name] ? name : 'Mayfair', real: false } }
+// The server takes places inside this box only. Somewhere else (a tourist's hotel, DECA in Hershey) Save and Check in could only fail.
+const BOX = { s: 39.8, n: 40.2, w: -75.4, e: -74.9 }
+/** Is this position too far from Philadelphia to use? false when we do not know it. */
+export const outOfTown = g => !!g && !(g.lat >= BOX.s && g.lat <= BOX.n && g.lng >= BOX.w && g.lng <= BOX.e)
+/** Where every screen starts from. gps = a real position or null, area = the one picked. far: true = "You are far from Philly. Showing Mayfair." (label = the area shown) */
+export const startSpot = (gps, area) => (!gps ? areaSpot(area) : outOfTown(gps) ? { ...areaSpot(area), far: true } : { lat: gps.lat, lng: gps.lng, label: 'you', real: true })
 
 // ---- OpenStreetMap
-const KIND = { restaurant: ['food', 'Restaurant'], fast_food: ['food', 'Quick bites'], cafe: ['cafes', 'Cafe'], ice_cream: ['cafes', 'Ice cream'], bakery: ['cafes', 'Bakery'], coffee: ['cafes', 'Coffee'], bar: ['bars', 'Bar'], pub: ['bars', 'Pub'], biergarten: ['bars', 'Beer garden'] }
+const KIND = Object.assign(Object.create(null), { restaurant: ['food', 'Restaurant'], fast_food: ['food', 'Quick bites'], cafe: ['cafes', 'Cafe'], ice_cream: ['cafes', 'Ice cream'], bakery: ['cafes', 'Bakery'], coffee: ['cafes', 'Coffee'], bar: ['bars', 'Bar'], pub: ['bars', 'Pub'], biergarten: ['bars', 'Beer garden'],
+  deli: ['food', 'Deli'], pastry: ['cafes', 'Pastries'], confectionery: ['cafes', 'Sweets'] })
+const PLAIN = new Set(Object.values(KIND).map(k => k[1]))
+// "diet:halal=yes" or "only". "limited" and "no" are not a yes. Only vegan means it is vegetarian too.
+const DIET = ['vegetarian', 'vegan', 'halal', 'kosher', 'gluten_free'], dietOf = t => DIET.filter(d => /^(yes|only)$/.test(t['diet:' + d] || '') || (d === 'vegetarian' && /^(yes|only)$/.test(t['diet:vegan'] || '')))
 const nice = t => t.split(';').slice(0, 2).map(x => x.trim().replace(/_/g, ' ')).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(', ')
 const http = u => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x.href : null } catch { return null } }
 const cut = (t, n) => (t ? String(t).trim().slice(0, n) || null : null)
@@ -89,11 +126,11 @@ export function fromOsm(e) {
   return {
     osm_id: `${e.type}/${e.id}`, name: cut(t.name, 80), cuisine: cut(t.cuisine ? nice(t.cuisine) : k[1], 60), kind: k[0], lat, lng,
     street: cut([t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), 80), area: cut(t['addr:neighbourhood'] || t['addr:suburb'] || t['addr:city'], 60),
-    hours: cut(t.opening_hours, 200), website: cut(http(t.website || t['contact:website'] || ''), 200), phone: cut(t.phone || t['contact:phone'], 40),
+    hours: cut(t.opening_hours, 200), website: cut(http(t.website || t['contact:website'] || ''), 200), phone: cut(t.phone || t['contact:phone'], 40), brand: cut(t.brand, 60), diet: dietOf(t),
   }
 }
 const HOSTS = (import.meta.env?.VITE_OVERPASS || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',')
-const TYPES = around => `nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|biergarten)$"]["name"]${around};nwr["shop"~"^(bakery|coffee)$"]["name"]${around};`
+const TYPES = around => `nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|biergarten)$"]["name"]${around};nwr["shop"~"^(bakery|coffee|deli|pastry|confectionery|ice_cream)$"]["name"]${around};`
 async function overpass(body, signal) {
   let err
   for (const host of HOSTS) {
@@ -140,9 +177,15 @@ async function collect(k, tiles, detail) {
   try { base = parse(await tiles()).map(put) } catch { return more } // no tiles: Overpass alone, and its error if that fails too
   try { const full = await quick(more, 2500), have = new Set(full.map(p => p.key)); return [...full, ...base.filter(p => !have.has(p.key))] } catch { return base }
 }
+// Our own files first. whole = they cover all of it, so nobody else is asked and your position stays here.
+const ours = async (spot, meters, only = () => true) => { const { elements, whole } = await squareElements(spot, meters); return { list: parse(elements.filter(only)).map(put), whole } }
+async function first(spot, meters, only, others) {
+  const o = await ours(spot, meters, only); if (o.whole) return o.list
+  try { const have = new Set(o.list.map(p => p.key)); return [...o.list, ...(await others()).filter(p => !have.has(p.key))] } catch (e) { if (o.list.length) return o.list; throw e }
+}
 /** Real places within `meters` of spot. Resolves [place], throws when no source answers. */
-export const findNear = (spot, meters) => gather(`n${meters}_${r3(spot.lat)}_${r3(spot.lng)}`, () => tileElements(spot, meters + 80),
-  async () => parse(await overpass(`(${TYPES(`(around:${meters + 80},${r3(spot.lat)},${r3(spot.lng)})`)});out center 600;`)))
+export const findNear = async (spot, meters) => (await first(spot, meters + 80, undefined, () => gather(`n${meters}_${r3(spot.lat)}_${r3(spot.lng)}`, () => tileElements(spot, meters + 80),
+  async () => parse(await overpass(`(${TYPES(`(around:${meters + 80},${r3(spot.lat)},${r3(spot.lng)})`)});out center 600;`))))).filter(p => !p.gone)
 const plain = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019.]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 // ---- search. A food word finds places by what they cook, not only by name. [words people type] -> [what names and cuisines say]
@@ -167,7 +210,7 @@ const word = (hay, w) => (' ' + hay).includes(' ' + w), any = (hay, ws) => ws.so
  *   near: only when there are no hits: up to 5 places to go to now. food: true when we know this as a food.
  */
 export function findPlaces(text, spot, now, clips = [], { places = PLACES.values(), within = WIDE, max = 30 } = {}) {
-  const q = plain(text), words = foodWords(q), all = [...places].filter(p => miles(spot, p) <= within); if (!q) return { hits: [], near: [], food: false }
+  const q = plain(text), words = foodWords(q), all = [...places].filter(p => !p.gone && miles(spot, p) <= within); if (!q) return { hits: [], near: [], food: false }
   const dishes = new Map(); clips.forEach(c => { const d = plain(c.dish), hay = `${d} ${plain(c.caption)}`; if (!isDemo(c) && !dishes.has(c.place_id) && (word(hay, q) || (words && q.length > 3 && word(hay, q.replace(/s$/, ''))))) dishes.set(c.place_id, c.dish || '') })
   const hits = []
   all.forEach(p => {
@@ -187,16 +230,20 @@ export function craveNear(craves, rows, state = 'ok', clips = []) {
 /** Asks the map for places with this name, or that cook this. What it finds is known afterwards (findPlaces). Throws when no source answers. */
 export async function searchOsm(text, spot, signal) {
   const q = text.trim().slice(0, 40), words = foodWords(q), rx = words ? words.join('|') : q.replace(/[^\p{L}\p{N} ]/gu, '.').replace(/\s+/g, '.*'); if (q.length < 3) return []
-  return gather(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await tileElements(spot, 4000)).filter(e => { const n = plain(e.tags.name); return n.includes(plain(q)) || (words && (any(n, words) || any(plain(e.tags.amenity), words))) }),
-    async () => parse(await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)}${words ? TYPES(`["cuisine"~"${rx.replace(/ /g, '_')}",i](around:5000,${r3(spot.lat)},${r3(spot.lng)})`) : ''});out center ${words ? 80 : 40};`, signal)))
+  const named = e => { const n = plain(e.tags.name); return n.includes(plain(q)) || (!!words && (any(n, words) || any(plain(e.tags.cuisine), words) || any(plain(e.tags.amenity), words))) }
+  const l = await first(spot, 4000, named, () => gather(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await tileElements(spot, 4000)).filter(named),
+    async () => parse(await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)}${words ? TYPES(`["cuisine"~"${rx.replace(/ /g, '_')}",i](around:5000,${r3(spot.lat)},${r3(spot.lng)})`) : ''});out center ${words ? 80 : 40};`, signal))))
+  return l.length < 5 && !signal?.aborted ? [...new Map([...l, ...(await ours(spot, WIDE * 1609, named)).list].map(p => [p.key, p])).values()] : l // few: look farther, in our own files only
 }
+/** One place by its key, with hours and phone. From our own files when it is in there, else Overpass (which learns the id, not where you are). null = there is no such place. */
 export async function loadOsm(key) {
   const o = osmOf(key); if (!o) return null
-  const [type, id] = o.split('/'), list = await once(`i${key}`, async () => (await overpass(`${type}(${id});out center;`)).map(fromOsm).filter(Boolean))
+  const [type, id] = o.split('/'), e = await elementOf(key, PLACES.get(key)), p = e && fromOsm(e); if (p) return put(p)
+  const list = await once(`i${key}`, async () => (await overpass(`${type}(${id});out center;`)).map(fromOsm).filter(Boolean))
   return list[0] ? put(list[0]) : null
 }
-/** Forget which areas were looked at on this phone (signing out). */
-export function forgetAreas() { mem.clear(); try { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)) } catch { /* storage is off */ } }
+/** Forget which areas were looked at on this phone, and what you said about places (signing out). */
+export function forgetAreas() { mem.clear(); learnNews(); mine = {}; try { localStorage.removeItem(TOLD); Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)) } catch { /* storage is off */ } }
 
 /** Location was refused: two short steps for this phone. Exact menu words not checked on a real phone yet. */
 export function locationSteps(ua = navigator.userAgent, installed = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) {

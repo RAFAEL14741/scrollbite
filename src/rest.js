@@ -11,6 +11,7 @@ export { default as Door, Privacy, Reset } from './Auth'
 export { default as Owner } from './Owner'
 export { default as NotFound } from './NotFound'
 export { default as Sheets } from './Sheets'
-export { default as Pick } from './Pick'
 export { default as Settings, EditMe } from './Settings'
 export { Remove, Terms, About } from './Legal'
+import * as P from './Pick'
+export const Pick = P.default, Duel = P['Duel'] // eslint-disable-line dot-notation
