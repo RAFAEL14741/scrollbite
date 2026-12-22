@@ -7,8 +7,8 @@
 [data-plate] :focus-visible { outline-color: #22130C; }
 
 /* The four answers. The one you pick takes the food colour, the others stay. */
-.answer { min-height: 44px; padding: 4px 6px; border-radius: 22px; background: #FFE9BF; color: #22130C; font-size: 14px; line-height: 18px; font-weight: 700; transition: background-color .15s, scale var(--dur-snap) var(--spring-snap); }
-.answer[aria-pressed=true] { background: #22130C; color: #fff; }
+.answer { min-height: 44px; padding: 4px 6px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 1.5px #8A6F55; color: #22130C; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 700; transition: background-color .15s, scale var(--dur-snap) var(--spring-snap); }
+.answer[aria-pressed=true] { background: #22130C; color: #fff; box-shadow: none; }
 
 /* The age box and any other tick. */
 .tick { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 9px; background: #fff; box-shadow: inset 0 0 0 1.5px #8A6F55; }
