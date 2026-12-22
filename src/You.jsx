@@ -1,46 +1,69 @@
-// You.jsx — the You tab (profile, saved places, places you have been, your clips) and the Saved screen.
+// You.jsx — the You tab: your name, the places you kept, where you have been, what you posted. And the Saved screen.
+// Demo things you did are in a group of their own, always under the real ones.
 import { useMemo, useState } from 'react'
 import { useApp } from './store'
-import { byDbId, legOf } from './places'
+import { isDemo } from './demo'
+import { byDbId, openNear, sortOpen } from './places'
 import { visible, covers } from './feed'
+import { useNear } from './near'
 import { PlaceRow, ClipGrid, GuestPanel } from './rows'
 import { InstallRow } from './Install'
-import { Icon, IconButton, Button, Screen, BackBtn, Face, PlaceArt, Failed, RowBones, Seg, dayWord } from './ui'
+import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord } from './ui'
 
-const Nudge = ({ text, label, onClick }) => <div className="mx-5 mt-4 rounded-lg bg-surface p-4"><p className="text-ui text-soft">{text}</p><Button size="md" className="mt-3" onClick={onClick}>{label}</Button></div>
+const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <div className="px-5 flex items-center gap-3"><h2 className="display text-t3">{children}</h2>{demo && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div> }
+const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
 
 export function SavedList() {
-  const { saves, feed, blocks, spot, now, go } = useApp(), cov = useMemo(() => covers(visible(feed, blocks)), [feed, blocks])
-  const all = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean).map(p => ({ p, leg: legOf(p, spot, now) })).sort((a, b) => a.leg.mi - b.leg.mi), yes = all.filter(x => x.leg.ok), no = all.filter(x => !x.leg.ok)
-  if (!all.length) return <Nudge text="Places you save wait here, with the ones you can still make tonight on top." label="Find a place" onClick={() => go('discover')} />
-  return <div data-testid="saved-list">{[['You could go now', yes], ['Closed or too late right now', no]].map(([h, l]) => l.length > 0 && <section key={h} className="mt-4"><h2 className="px-5 text-cap font-bold text-soft">{h}</h2><ul className="mt-1">{l.map(({ p }) => <PlaceRow key={p.key} place={p} cover={cov[p.id]} />)}</ul></section>)}</div>
+  const { saves, spot, now, go, demoOn } = useApp(), cov = useCovers(), all = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean)
+  const rows = sortOpen(all.filter(p => !isDemo(p)), spot, now), yes = rows.filter(r => r.kind !== 'closed'), no = rows.filter(r => r.kind === 'closed'), demo = demoOn ? all.filter(isDemo) : []
+  if (!rows.length && !demo.length) return <Empty cut="croissant" line="Nothing saved yet." action={<Bite onClick={() => go('discover')}>Find a place</Bite>} />
+  return <div data-testid="saved-list">{[['Still time tonight', yes.map(r => r.place)], ['Closed or too late', no.map(r => r.place)], ['Practice', demo]].map(([h, l], i) => l.length > 0 && <section key={h} className="mt-7"><Head demo={i === 2}>{i === 0 && now.mins < 960 ? 'You could go now' : h}</Head><ul className="mt-2">{l.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} sub={i === 2 ? p.street : undefined} />)}</ul></section>)}</div>
 }
 export function Saved() { const { go } = useApp(); return <Screen title="Saved" food={{ id: 'croissant' }} tab="saved" className="pb-10" testid="saved" left={<BackBtn onClick={() => go('you')} label="Back to You" />}><SavedList /></Screen> }
 
-export default function You() {
-  const { guest } = useApp(); return guest ? <GuestYou /> : <MyYou />
+function BeenGrid({ list, cov }) {
+  const { openPlace } = useApp()
+  return <ul className="mt-3 grid grid-cols-2 min-[640px]:grid-cols-3 gap-x-[3px] gap-y-5" data-testid="been-list">{list.map(c => { const p = byDbId(c.place_id); return <li key={c.place_id}><button type="button" onClick={e => openPlace(p, cov[p.id] ? e.currentTarget.firstElementChild : null)} className="block w-full text-left"><FoodTile place={p} cover={cov[p.id]} big className="!block w-full aspect-[4/5]" /><span className="block mt-2.5 px-4 text-[16px] leading-5 font-bold line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span><span className="block mt-0.5 px-4 text-cap font-semibold text-muted">{dayWord(c.at)}</span></button></li> })}</ul>
 }
-function GuestYou() {
-  const { nav, setSheet } = useApp()
-  return <Screen title="You" tab="you" testid="you" hero={false}><GuestPanel title="Keep the places you find" text="Save spots for later, check in when you get there, and post what you ate." cut="st"><Button variant="text" onClick={() => setSheet({ type: 'area' })}>Change area</Button><Button variant="text" onClick={() => nav('/privacy')}>Privacy</Button></GuestPanel><InstallRow className="mx-5 my-4" /></Screen>
+const once = l => [...new Map(l.filter(c => byDbId(c.place_id)).map(c => [c.place_id, c])).values()]
+function Been({ real, demo }) {
+  const { nav } = useApp(), cov = useCovers()
+  if (!real.length && !demo.length) return <Empty cut="pancakes" line="Nowhere yet." action={<Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in</Bite>} />
+  return <>{real.length > 0 && <BeenGrid list={real} cov={cov} />}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><BeenGrid list={demo} cov={cov} /></section>}</>
 }
-function MyYou() {
-  const { me, uid, feed, blocks, mine, load, refresh, setSheet, nav, openPlace } = useApp(), [t, setT] = useState('saved')
-  const clips = useMemo(() => visible(feed, blocks), [feed, blocks]), own = clips.filter(c => c.user_id === uid), cov = useMemo(() => covers(clips), [clips])
-  const been = [...new Map(mine.filter(c => byDbId(c.place_id)).map(c => [c.place_id, c])).values()]
-  const gear = <IconButton label="Settings" onClick={() => setSheet({ type: 'settings' })}><Icon.Gear size={24} /></IconButton>
+function Clips({ real, demo, been }) {
+  const { nav } = useApp()
+  if (!real.length && !demo.length) return <Empty cut="fries" line="Nothing posted yet." action={been ? <Bite icon={<Icon.Camera />} onClick={() => nav('/create')}>Post a photo or clip</Bite> : <Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in first</Bite>} />
+  return <>{real.length > 0 && <div className="mt-3"><ClipGrid clips={real} /></div>}{been > 0 && <div className="px-5 mt-5"><Bite icon={<Icon.Camera />} onClick={() => nav('/create')}>Post a photo or clip</Bite></div>}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><div className="mt-3"><ClipGrid clips={demo} /></div></section>}</>
+}
+/** Somebody new: not three empty tabs, but three places that are open and a way to keep them. */
+function Start() {
+  const { spot, now, isSaved, toggleSave, go } = useApp(), near = useNear(1000), rows = openNear(spot, now, 3), cov = useCovers()
+  if (!rows.length && near.state === 'busy') return <div className="mt-9"><RowBones n={3} /></div>
+  if (!rows.length) return <Empty cut="croissant" line="Nothing here yet. Save a place and it waits for you." action={<Bite onClick={() => go('discover')}>Find a place</Bite>} />
   return (
-    <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} height={142} sub={me && `@${me.username}`} end={me && <button type="button" onClick={() => setSheet({ type: 'editprofile' })} aria-label={me.photo_path ? 'Change your photo' : 'Add your photo'} className="relative block rounded-full"><Face p={me} size={96} />{!me.photo_path && <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-ink text-white grid place-items-center"><Icon.Plus size={18} /></span>}</button>}>
+    <section className="mt-9" data-testid="start"><p className="px-5 human text-say2 max-w-[330px]">Nothing here yet. Keep one of these for {now.mins >= 960 ? 'tonight' : 'later'}.</p>
+      <ul className="mt-3">{rows.map(({ place: p }) => <PlaceRow key={p.key} place={p} cover={cov[p.id]} right={<IconButton square label={isSaved(p) ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={isSaved(p)} size={48} onClick={() => toggleSave(p)}><Icon.Save on={isSaved(p)} size={23} /></IconButton>} />)}</ul>
+      <Button variant="text" className="mx-5 mt-3" onClick={() => go('discover')}>See more places</Button></section>)
+}
+
+export default function You() {
+  const { guest, me, uid, feed, blocks, mine, load, refresh, setSheet, nav, demo, demoOn, saves, youTab } = useApp()
+  const clips = useMemo(() => visible(feed, blocks).filter(c => c.user_id === uid && !c.anon), [feed, blocks, uid]), real = guest ? [] : once(mine), dBeen = demoOn ? once(demo.checkins) : [], dClips = demoOn ? demo.mine : [], dSaved = demoOn && Object.keys(saves).some(k => saves[k] && isDemo(k))
+  const first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved'
+  const gear = <IconButton label="Settings" onClick={() => setSheet({ type: 'settings' })}><Icon.Gear size={24} /></IconButton>
+  if (guest && !first) return <Screen title="You" tab="you" testid="you" hero={false} right={gear}><GuestPanel title="Keep the places you find" text="Save spots for later, check in when you get there, and post what you ate." cut="st" /><InstallRow /></Screen>
+  const tabs = <><div className="mt-6 sticky top-[calc(48px+env(safe-area-inset-top))] z-10 bg-bg pt-1 pb-1"><Seg tabs={[['saved', 'Saved'], ['been', 'Been'], ['clips', 'Clips']]} value={t} onChange={setPick} /></div>
+    <div key={t} className="fade-up">{t === 'saved' ? <SavedList /> : t === 'been' ? <Been real={real} demo={dBeen} /> : <Clips real={clips} demo={dClips} been={real.length} />}</div></>
+  if (guest) return (
+    <Screen title="You" tab="you" testid="you" className="pb-10" right={gear} human="So far, only on this phone" word="You" food={{ id: 'st' }} height={150}>
+      <div className="px-5 mt-6"><Button variant="outline" full onClick={() => nav('/join')}>Join to keep real places</Button><div className="mt-1 text-center"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></div>{tabs}<InstallRow className="mt-8" /></Screen>)
+  return (
+    <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} height={142} sub={me && `@${me.username}`} end={me && <button type="button" onClick={() => setSheet({ type: 'editprofile' })} aria-label={me.photo_path ? 'Change your photo' : 'Add your photo'} className="relative block rounded-full ring-4 ring-bg"><Face p={me} size={96} />{!me.photo_path && <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-ink text-white grid place-items-center ring-[3px] ring-bg"><Icon.Plus size={16} /></span>}</button>}>
       {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
         <div className="px-5 mt-3"><Button variant="text" onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Button></div>
-        <InstallRow className="mx-5 mt-5" />
-        <div className="mt-5 sticky top-[calc(48px+env(safe-area-inset-top))] z-10 bg-bg pt-1 pb-1"><Seg tabs={[['saved', 'Saved'], ['been', 'Been'], ['clips', 'Clips']]} value={t} onChange={setT} /></div>
-        <div key={t} className="fade-up">
-          {t === 'saved' && <SavedList />}
-          {t === 'been' && (been.length ? <ul className="mt-4 mx-5 grid grid-cols-2 min-[640px]:grid-cols-3 gap-3" data-testid="been-list">{been.map(c => { const p = byDbId(c.place_id); return <li key={c.place_id}><button type="button" onClick={e => openPlace(p, cov[p.id] ? e.currentTarget.firstElementChild : null)} className="block w-full text-left"><PlaceArt place={p} cover={cov[p.id]} className="!block aspect-[4/5] rounded-lg [&>svg]:absolute [&>svg]:inset-0 [&>svg]:m-auto" glyph={44} /><span className="block mt-2 text-[14px] leading-[18px] font-extrabold truncate">{p.name}</span><span className="block text-cap text-muted">{dayWord(c.at)}</span></button></li> })}</ul>
-            : <Nudge text="Places you check in at show up here." label="Check in" onClick={() => nav('/checkin')} />)}
-          {t === 'clips' && <div className="mt-3">{own.length > 0 && <ClipGrid clips={own} />}{own.length === 0 && <Nudge text={been.length ? 'You have not posted yet.' : 'Check in somewhere and you can post a clip from it.'} label={been.length ? 'Post a clip' : 'Check in'} onClick={() => nav(been.length ? '/create' : '/checkin')} />}{own.length > 0 && <div className="px-5 mt-4"><Button full variant="outline" icon={<Icon.Video size={19} />} onClick={() => nav('/create')}>Post a clip</Button></div>}</div>}
-        </div>
+        {first || pick ? tabs : <Start />}
+        <InstallRow className="mt-8" />
       </>}
     </Screen>)
 }
