@@ -37,8 +37,8 @@ export async function drawMonth(c, { place, page, m }) {
 /** The card on a table, one A6 page: 1240x1748 = 300 dots an inch. */
 export async function drawCard(c, { place, page, url }) {
   await fonts(); const [fill, on] = TONES[shopTone(place, page)], g = start(c, 1240, 1748, fill), [img, logo] = await Promise.all([load(cut(cutOf(place).id, 'l')), mark(INK)])
-  human(g, `At ${place.name}`, 84, 158, Math.min(78, 78 * 1000 / Math.max(1000, (g.font = 'italic 78px "Instrument Serif"', g.measureText(`At ${place.name}`).width))), on)
-  ;['Not sure', 'what', 'to get?'].forEach((w, i) => big(g, w, 84, 370 + i * 226, 232, on))
+  human(g, `At ${place.name}`, 84, 146, Math.min(78, 78 * 1000 / Math.max(1000, (g.font = 'italic 78px "Instrument Serif"', g.measureText(`At ${place.name}`).width))), on)
+  ;['Not sure', 'what', 'to get?'].forEach((w, i) => big(g, w, 84, 404 + i * 218, 228, on))
   food(g, img, 1000, 610, 580, 10)
   g.fillStyle = PLATE; g.beginPath(); g.roundRect(0, 1000, 1240, 900, [90, 90, 0, 0]); g.fill()
   const size = code(g, url, 84, 1096, 500), x = 84 + size + 66

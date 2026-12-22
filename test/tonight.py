@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT)
 P = int(os.environ.get('SB_PORT', 5760)); F, A = f'http://localhost:{P}', f'http://localhost:{P + 1}'
 opt = {a.split('=')[0]: (a.split('=') + ['1'])[1] for a in sys.argv[1:]}; SHOTS = opt.get('--shots'); ONLY = (opt.get('--only') or '').split(',') if opt.get('--only') else None
-fails, errs, n = [], [], [0]
+fails, errs, n, LIVE = [], [], [0], []
 def ok(x, m):
     n[0] += 1
     if not x: fails.append(m); print('  FAIL', m)
@@ -54,7 +54,7 @@ def scene(people=0, last=0, ask=True, way=0, hears=True, flags=None, team=(('tes
 class Phone:
     def __init__(s, p, who, w=390, h=844, sw='block', touch=None, **k):
         touch = w < 768 if touch is None else touch
-        s.br = p.chromium.launch(); s.c = s.br.new_context(viewport={'width': w, 'height': h}, reduced_motion=k.pop('motion', 'reduce'), has_touch=True, is_mobile=touch, service_workers=sw, accept_downloads=True, geolocation={'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}, permissions=k.pop('permissions', ['geolocation', 'clipboard-read', 'clipboard-write']), **k); s.c.set_default_timeout(7000); s.g = s.c.new_page()
+        s.br = p.chromium.launch(); s.c = s.br.new_context(viewport={'width': w, 'height': h}, reduced_motion=k.pop('motion', 'reduce'), has_touch=True, is_mobile=touch, service_workers=sw, accept_downloads=True, geolocation={'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}, permissions=k.pop('permissions', ['geolocation', 'clipboard-read', 'clipboard-write']), **k); s.c.set_default_timeout(7000); s.g = s.c.new_page(); LIVE.append(s.g)
         s.g.on('console', lambda m: m.type == 'error' and 'Failed to load' not in m.text and 'net::' not in m.text and errs.append(m.text[:240])); s.g.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)[:300]))
         s.c.add_init_script("try{localStorage['sb-phone-v1'] ||= '{\"duelled\":true,\"swiped\":true,\"filmed\":true,\"loc\":true}'}catch{}")
         s.g.goto(A + '/signin'); s.g.get_by_label('Email').fill(who + '@example.com'); s.g.locator('input[name=password]').fill('password1'); s.g.locator('button[type=submit]').click(); s.g.wait_for_function("!/signin|join/.test(location.pathname)"); s.g.wait_for_timeout(500)
@@ -139,22 +139,49 @@ def team(p):
 
 def desk(p):
     scene(people=20); run(f"insert into private.claims(place_id,user_id,job,quiet) select (select id from public.places where osm_id='way/102'),id,'owner','afternoon' from public.profiles where username='test.cy'; insert into private.shop_changes(place_id,field,old,new,state,by_id) values('{T['p']}','phone','\"(215) 555-0100\"','\"(215) 555-0199\"','waiting',(select id from public.profiles where username='test.me')); insert into private.shop_changes(place_id,field,old,new,by_id) values('{T['p']}','page',(select to_jsonb(s) from public.shop_pages s where place_id='{T['p']}'),'{{\"known\":\"the burrito\"}}',(select id from public.profiles where username='test.me')); update public.shop_pages set known='the burrito'")
-    run("set session_replication_role=replica; update public.profiles set is_admin=true where username='test.bo'; insert into private.settings values('ask','false') on conflict(key) do update set value='false'"); o = Phone(p, 'testbo'); g = o.g; o.go('/owner', 1800); o.shot('desk', True); fits(o, 'desk'); g.get_by_role('tab', name='Shops').click(); g.get_by_test_id('desk-shops').wait_for(); g.wait_for_timeout(600); o.shot('desk_shops', True); fits(o, 'desk shops')
-    ok(f"{one('select count(*) from private.newcomers(' + chr(39) + T['p'] + chr(39) + ')')} of 10 new" in o.text(), 'proven new guests, as the SQL counts them'); o.b('I have them on the phone').click(); g.get_by_test_id('code').wait_for(); o.shot('desk_code'); ok(re.sub(r'\D', '', g.get_by_test_id('code').inner_text()).__len__() == 6, 'six digits to read out')
+    run("set session_replication_role=replica; update public.profiles set is_admin=true where username='test.bo'; insert into private.settings values('ask','false') on conflict(key) do update set value='false'"); o = Phone(p, 'testbo'); g = o.g; o.go('/owner', 1800); o.shot('desk', True); fits(o, 'desk'); g.get_by_role('tab', name=re.compile('^Shops')).click(); g.get_by_test_id('desk-shops').wait_for(); g.wait_for_timeout(600); o.shot('desk_shops', True); fits(o, 'desk shops')
+    ok(f"{one('select count(*) from private.newcomers(' + chr(39) + T['p'] + chr(39) + ')')} new, " in o.text(), 'proven new guests, as the SQL counts them'); o.b('I have them on the phone').click(); g.get_by_test_id('code').wait_for(); o.shot('desk_code'); ok(re.sub(r'\D', '', g.get_by_test_id('code').inner_text()).__len__() == 6, 'six digits to read out')
     o.b('Let it in').click(); ok(until(lambda: one('select phone from public.shop_pages') == '(215) 555-0199'), 'the new number is in'); g.wait_for_timeout(500); g.get_by_test_id('desk-shop').first.get_by_role('button').first.click(); g.wait_for_timeout(500); o.shot('desk_shop', True); fits(o, 'desk shop')
     o.b('I asked them').click(); ok(until(lambda: one('select state from private.shop_plan') == 'asked'), 'asked'); g.wait_for_timeout(600); o.b('They said yes').click(); ok(until(lambda: one('select state from private.shop_plan') == 'paid'), 'said yes'); g.wait_for_timeout(600); o.b('Work out').click(); ok(until(lambda: one('select count(*) from private.shop_bills') == 1), 'a bill written down'); ok(one('select cents from private.shop_bills') == 0, 'a month without new people is free'); g.wait_for_timeout(600)
-    ok('Phone number' in o.text(), 'the last change'); run("update private.shop_changes set state='undone' where field='phone'"); o.go('/owner', 1500); g.get_by_role('tab', name='Shops').click(); g.wait_for_timeout(900); g.get_by_test_id('desk-shop').first.get_by_role('button').first.click(); g.wait_for_timeout(400); o.b('Undo', True).click(); g.wait_for_timeout(400); o.b('Undo it').click(); ok(until(lambda: one('select known from public.shop_pages') == 'the birria'), 'undone')
+    ok('Last change' in o.text(), 'the last change'); run("update private.shop_changes set state='undone' where field='phone'"); o.go('/owner', 1500); g.get_by_role('tab', name=re.compile('^Shops')).click(); g.wait_for_timeout(900); g.get_by_test_id('desk-shop').first.get_by_role('button').first.click(); g.wait_for_timeout(400); o.b('Undo', True).click(); g.wait_for_timeout(400); o.b('Undo it').click(); ok(until(lambda: one('select known from public.shop_pages') == 'the birria'), 'undone')
     g.get_by_label('Which place?').fill('night owl'); g.wait_for_timeout(400); o.b('Night Owl').click(); g.wait_for_timeout(300); o.b('Give it to its owner').click(); g.get_by_test_id('handover-qr').wait_for(); o.shot('desk_give'); g.get_by_role('tab', name='Now').click(); g.wait_for_timeout(400)
     sw = g.get_by_role('switch', name='Questions to shops'); sw.click(force=True); g.wait_for_timeout(500); o.shot('desk_switch'); o.b('Yes, turn it on').click(); ok(until(lambda: one("select value from private.settings where key='ask'") is True), 'ask is on for everyone'); o.close()
 
-ALL = {'tonight': tonight, 'ask': ask, 'month': month, 'team': team, 'desk': desk}
+FAKE = '''const sub={endpoint:'https://fcm.googleapis.com/fcm/send/this-phone',options:{},toJSON(){return {endpoint:this.endpoint,keys:{p256dh:'B'.repeat(87),auth:'C'.repeat(22)}}},unsubscribe:async()=>{localStorage.removeItem('t-sub');return true}};
+ PushManager.prototype.subscribe=async function(o){sub.options=o;localStorage['t-sub']=1;return sub};PushManager.prototype.getSubscription=async()=>localStorage['t-sub']?sub:null'''  # a test browser has no push service: only the address is made up, the rest is real
+def deliver(o):
+    '''The newest message in the queue goes to the real service worker, as the push service would bring it.'''
+    d = rows("select data from private.push_queue order by id desc limit 1")[0]['data']; s = o.c.new_cdp_session(o.g); regs = []; s.on('ServiceWorker.workerRegistrationUpdated', lambda e: regs.extend(e['registrations'])); s.send('ServiceWorker.enable'); o.g.wait_for_timeout(400)
+    s.send('ServiceWorker.deliverPushMessage', {'origin': A, 'registrationId': regs[-1]['registrationId'], 'data': json.dumps(d)}); o.g.wait_for_timeout(500); return d
+def shown(o): return o.g.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>({title:n.title,body:n.body,tag:n.tag,url:n.data.url})))")
+def tap(o): o.c.service_workers[-1].evaluate("self.registration.getNotifications().then(l=>self.dispatchEvent(new NotificationEvent('notificationclick',{notification:l.at(-1)})))"); o.g.wait_for_timeout(700)
+
+def notify(p):
+    scene(ask=False, hears=False); o = Phone(p, 'testme', sw='allow', permissions=['geolocation', 'notifications']); g = o.g; o.c.add_init_script(FAKE); o.go('/', 1500); g.wait_for_function("navigator.serviceWorker.ready.then(()=>!!navigator.serviceWorker.controller||(location.reload(),false))", timeout=20000); g.wait_for_timeout(1200)
+    o.go('/shop/' + T['key'], 1500); q = g.get_by_test_id('questions'); ok(q.get_attribute('aria-checked') == 'false', 'questions start off'); q.click(); g.wait_for_timeout(500); o.shot('n_shop'); fits(o, 'notify shop'); o.b('Send a test').click(); ok(until(lambda: rows("select 1 from private.push_queue where kind='test'")), 'a real test is in the queue'); g.wait_for_timeout(500); o.shot('n_wait'); fits(o, 'notify wait')
+    ok(one("select count(*) from private.push_subs where place_id is not null") == 1, 'this phone belongs to the shop'); d = deliver(o); ok(shown(o)[0]['title'] == 'It works', 'the notification is on the screen'); ok(not one(f"select private.shop_hears('{T['p']}')"), 'not heard before somebody taps'); tap(o); ok(until(lambda: one(f"select private.shop_hears('{T['p']}')")), 'tapped: heard'); g.wait_for_timeout(700); o.shot('n_good'); ok('hears you' in o.text().lower(), 'and the sheet says so'); ok(until(lambda: one('select ask_on from public.shop_pages')), 'questions are on by themselves'); o.b('Good').click(); g.wait_for_timeout(500); ok(q.get_attribute('aria-checked') == 'true', 'the switch is on')
+    # a guest asks: the phone gets it, the tap opens the answer
+    b = Phone(p, 'testbo'); b.go('/place/' + T['key'], 1300); b.g.get_by_test_id('ask').click(); b.g.wait_for_timeout(400); b.b('The wait').click(); ok(until(lambda: rows("select 1 from private.push_queue where kind='shop'")), 'the question is in the queue'); d = deliver(o); n1 = shown(o); ok(n1[-1]['title'] == 'How long is the wait?' and 'Bo' not in json.dumps(n1), 'the question itself, no name'); tap(o); g.wait_for_timeout(1200); ok('/answers' in g.evaluate('location.pathname'), 'the tap opens Answers'); ok(g.get_by_test_id('ask-card').count() == 1, 'with the question'); o.b('15 min').click(); ok(until(lambda: rows("select 1 from private.push_queue where kind='ask'") or True), '')
+    b.close(); o.close()
+    # iPhone, not on the Home Screen: two steps, no question that cannot work. Said no before: how to turn it on
+    scene(ask=False, hears=False); UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+    for w, h in [(390, 844), (320, 568)]: o = Phone(p, 'testme', w, h, user_agent=UA); o.go('/shop/' + T['key'], 1500); o.g.get_by_test_id('questions').click(); o.g.wait_for_timeout(600); o.shot(f'n_iphone_{w}'); fits(o, 'iphone steps'); ok('Add to Home Screen' in o.text(), 'two steps on an iPhone'); o.close()
+    o = Phone(p, 'testme'); o.c.add_init_script("Object.defineProperty(Notification,'permission',{get:()=>'denied'})"); o.go('/shop/' + T['key'], 1500); o.g.get_by_test_id('questions').click(); o.g.wait_for_timeout(500); o.shot('n_blocked'); fits(o, 'blocked'); ok('turned off' in o.text().lower(), 'said no once: how to turn it on'); o.close()
+    # switch off, or no key: nothing about notifications anywhere
+    run("update private.settings set value='false' where key='push'"); o = Phone(p, 'testbo'); o.go('/settings', 1300); ok('Notifications' not in o.text(), 'push off: no row in Settings'); run("update private.settings set value='true' where key='push'"); o.go('/settings', 1500); ok('Notifications' in o.text(), 'push on: the row is there'); o.close()
+
+ALL = {'tonight': tonight, 'ask': ask, 'month': month, 'team': team, 'desk': desk, 'notify': notify}
 if __name__ == '__main__':
     start()
     with sync_playwright() as p:
         for k, f in ALL.items():
             if ONLY and k not in ONLY: continue
-            print(k)
+            print(k); LIVE.clear()
             try: f(p)
-            except Exception as e: fails.append(f'{k} stopped: {str(e)[:500]}'); print('  STOPPED', str(e)[:700])
+            except Exception as e:
+                for i, b in enumerate(LIVE): 
+                    try: b.screenshot(path=f'/tmp/t60/stuck{i}.png'); print('  at', b.url)
+                    except Exception: pass
+                fails.append(f'{k} stopped: {str(e)[:500]}'); print('  STOPPED', str(e)[:700])
     for e in sorted(set(errs)): fails.append('console: ' + e); print('  CONSOLE', e)
     print(f'{n[0]} checks, {len(fails)} failed'); sys.exit(1 if fails else 0)

@@ -10,15 +10,19 @@ import { usePrompt, canInstall } from './Install'
 import { Icon, Bite, Button, Face, Field, Dots } from './ui'
 import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
 import { account, foodOfTone, useShare, useTone, wear } from './quiet/state'
+import { pushReady } from './push'
 import Edit from './quiet/Edit'
 
-const T = { eat: { name: 'taco' }, sound: { name: 'pretzel' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
+const T = { eat: { name: 'taco' }, sound: { name: 'pretzel' }, buzz: { name: 'wrap' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
 export const SKIPS = { meat: 'meat', nothalal: 'what is not halal', notkosher: 'what is not kosher' }
 /** "skipping meat", or '' */
 export const skipWords = l => { const w = (l || []).map(s => SKIPS[s]).filter(Boolean); return w.length ? `skipping ${w.join(' and ')}` : '' }
 const useWhere = () => { const { gps, phone } = useApp(); return gps ? 'Where you are' : phone.area }
 
+/** Notifications can work today: the switch is on and the server has its key. Else there is no row. */
+function useBuzz() { const { uid, flags } = useApp(), [on, setOn] = useState(false); useEffect(() => { if (uid) pushReady().then(setOn) }, [uid, flags]); return on }
 function Home() {
+  const buzz = useBuzz()
   const { me, guest, nav, phone, setP, setSheet, signOut, demo, say } = useApp(), [tone] = useTone(), where = useWhere(), [share, , known] = useShare(), skip = skipWords(phone.skip), [out, setOut] = useState(false)
   const leave = async () => { setOut(true); if (await signOut()) say('Signed out'); else setOut(false) }
   return (
@@ -31,6 +35,7 @@ function Home() {
       <Card>
         <Row food={T.eat} title="Eating" sub={[`Near ${where === 'Where you are' ? 'you' : where}`, skip, phone.localFirst && 'local places first'].filter(Boolean).join(', ')} onClick={() => nav('/settings/eating')} />
         <Toggle food={T.sound} title="Clips with sound" on={phone.sound} onChange={v => setP('sound', v)} />
+        {!guest && buzz && <Row food={T.buzz} title="Notifications" sub="What may buzz this phone" onClick={() => setSheet({ type: 'notify', prefs: true, why: 'place' })} />}
         {!guest && <Row food={T.privacy} title="Privacy" sub={known ? (share ? 'Friends can see where you went' : 'Only you see where you went') : 'Your data, and who you blocked'} onClick={() => nav('/settings/privacy')} />}
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />

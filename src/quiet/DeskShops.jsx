@@ -14,8 +14,8 @@ import Pop from '../shop/Pop'
 
 const STATE = { free: 'Free', asked: 'You asked them', paid: 'Pays', stopped: 'Stopped' }, QUIET = { morning: 'in the morning', afternoon: 'from 2 to 5pm', late: 'after 9pm' }
 const keyOf = s => (s.osm_id ? s.osm_id.replace('/', '-') : s.place_id), thisMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 8) + '01'
-/** "6 of 10 new, 4 this month" */
-export const progress = s => (s.state === 'paid' ? `${s.new_month} new this month${s.new_month < 4 ? ', free so far' : ''}` : `${Math.min(s.new_ever, 999)} of ${FREE} new, ${s.new_month} this month`)
+/** "6 of 10 new, 4 this month". After ten there is no "of ten" any more. */
+export const progress = s => (s.state === 'paid' ? `${s.new_month} new this month${s.new_month < 4 ? ', free so far' : ''}` : s.new_ever < FREE ? `${s.new_ever} of ${FREE} new, ${s.new_month} this month` : `${s.new_ever} new, ${s.new_month} this month${s.state === 'free' ? '. Ask them now' : ''}`)
 
 function One({ s, run, busy, reload }) {
   const { nav, setSheet, say } = useApp(), [give, setGive] = useState(false), [paper, setPaper] = useState(false), place = byDbId(s.place_id) || put({ id: s.place_id, osm_id: s.osm_id, name: s.name, cuisine: s.cuisine, kind: s.kind, street: s.street }), before = addMonth(thisMonth(), -1), bill = s.bills.find(b => b.month === before)
