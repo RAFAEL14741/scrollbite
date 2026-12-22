@@ -75,9 +75,10 @@ def settings(p):
     s.go('/edit', 800); g.get_by_label('Name', exact=True).fill(''); s.b('Save', True).click(); ok('Type a name.' in s.text(), 'an empty name is refused'); g.get_by_label('Name', exact=True).fill('Kayla'); g.get_by_label('Username').fill('test.ana'); s.b('Save', True).click(); g.get_by_text('Someone has @test.ana').wait_for(); ok(True, 'a taken username')
     g.get_by_label('Username').fill('kayla.eats')
     wait(lambda: g.get_by_role('radio', name='Sushi').count() > 0, 1500) # hidden while the server has no colors
-    if g.get_by_role('radio', name='Sushi').count(): g.get_by_role('radio', name='Sushi').click()
+    color = g.get_by_role('radio', name='Sushi').count() > 0; print('  colors:', 'tested' if color else 'NOT on this server')
+    if color: g.get_by_role('radio', name='Sushi').click()
     s.b('Save', True).click(); ok(wait(lambda: any(x['name'] == 'Kayla' and x['username'] == 'kayla.eats' for x in data()['profiles'])), 'name and username saved'); wait(lambda: '/edit' not in g.url); g.wait_for_timeout(500); mine = next(x for x in data()['profiles'] if x['id'] == me)
-    if 'tone' in mine: ok(mine['tone'] == 'salmon', 'and the color')
+    if color: ok(mine.get('tone') == 'salmon', 'and the color')
     # sign out everywhere, and delete with the name typed
     s.go('/settings/delete'); red = s.b('Delete everything'); ok(red.is_disabled(), 'delete is dead'); g.get_by_label('To delete it').fill('kayla.eat'); ok(red.is_disabled(), 'until the whole username is typed'); s.shot('delete'); g.get_by_label('To delete it').fill('kayla.eats'); red.click(); ok(wait(lambda: not any(x['id'] == me for x in data()['profiles'])), 'the account is gone'); g.wait_for_timeout(600); ok(g.evaluate("!localStorage['scrollbite-auth']"), 'and the phone is signed out'); s.close()
     post('/__reset', {'scene': 'full'}); s = Phone(p); s.login(); s.go('/settings/privacy', 900); s.b('Sign out everywhere').click(); s.b('Sign out', True).click(); ok(wait(lambda: any('logout' in x['url'] and 'global' in x['url'] for x in log())), 'every phone is signed out'); s.close()
