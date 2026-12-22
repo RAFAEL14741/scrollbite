@@ -313,22 +313,36 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 .slide { transition: translate 240ms var(--ease-out), width 240ms var(--ease-out); }
 
 /* ================= TAB BAR =================
-   White, with a bite out of its top edge that the Check in disc sits in. The bar is a masked layer; its shadow is drawn
+   White, with a bite out of its top edge that the Pick disc sits in. The bar is a masked layer; its shadow is drawn
    by the parent, so it follows the bite. The tab does not shrink when pressed, its glyph does. */
 .navbar { height: var(--navfull); }
 .navbar-bg { position: absolute; inset: 0; pointer-events: none; filter: drop-shadow(0 -1px 5px rgb(60 30 0 / .13)); }
-.navbar-bg::before { content: ''; position: absolute; inset: 0; background: #fff; -webkit-mask: radial-gradient(circle 35px at 50% 13px, #0000 33.7px, #000 34.3px); mask: radial-gradient(circle 35px at 50% 13px, #0000 33.7px, #000 34.3px); }
+.navbar-bg::before { content: ''; position: absolute; inset: 0; background: #fff; -webkit-mask: radial-gradient(circle 36px at 50% 8px, #0000 34.7px, #000 35.3px); mask: radial-gradient(circle 36px at 50% 8px, #0000 34.7px, #000 35.3px); }
 .navbar[data-dock] .navbar-bg::before { -webkit-mask: none; mask: none; }
-.tab { position: relative; flex: 1 1 0; min-width: 44px; height: 62px; padding-top: 44px; color: #75604F; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.tab { position: relative; flex: 1 1 0; min-width: 44px; height: 62px; padding-top: 44px; color: #75604F; font-size: calc(12px * min(var(--ts, 1), 1.15)); line-height: 16px; font-weight: 600; white-space: nowrap; }
 .tab[aria-current] { color: #22130C; font-weight: 800; }
 .tab [data-ic] { position: absolute; left: 50%; top: 14px; margin-left: -13px; width: 26px; height: 26px; display: block; transition: scale var(--dur-snap) var(--spring-snap); }
 .tab:active, .rail-btn:active { scale: none; }
-.tab:active [data-ic], .rail-btn:active [data-ic], .tab:active .here-disc { scale: .9; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
-.here-disc { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: #fff; color: #22130C; box-shadow: inset 0 0 0 2px #22130C; transition: scale var(--dur-snap) var(--spring-snap), background-color .3s, color .3s; }
-.here-disc[data-hot] { background: var(--color-gold); color: var(--color-on-gold); box-shadow: none; }
-.tab .here-disc { position: absolute; left: 50%; top: -16px; margin-left: -29px; }
-.tab:active .here-disc { scale: .94; }
-[data-dock] .tab .here-disc { top: -2px; margin-left: -22px; width: 44px; height: 44px; }
+.tab:active [data-ic], .rail-btn:active [data-ic] { scale: .9; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
+/* Pick, the button in the middle (PickDisc in ui.jsx). The plate is masked, so the bite shows what is behind it. */
+@property --chomp { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.tab-pick { --chomp: 0px; color: #22130C; }
+.pick-disc { position: relative; display: block; border-radius: 50%; }
+.tab .pick-disc { position: absolute; left: 50%; top: -23px; translate: -50% 0; }
+.tab.tab-pick { padding-top: 45px; }
+/* At a place: a ring of its food colour around the food, and the word in that colour. */
+.pick-disc[data-here] { background: var(--color-gold); } .pick-disc[data-here] .pick-plate { inset: 5px; }
+.pick-plate { position: absolute; inset: 0; border-radius: 50%; background: var(--color-gold); overflow: hidden; transition: scale var(--dur-snap) var(--spring-snap), background-color 260ms var(--ease-out), --chomp 200ms var(--ease-out);
+  -webkit-mask: radial-gradient(circle at 93% 15%, #0000 calc(18% + var(--chomp)), #000 calc(18% + .7px + var(--chomp))); mask: radial-gradient(circle at 93% 15%, #0000 calc(18% + var(--chomp)), #000 calc(18% + .7px + var(--chomp))); }
+.pick-food { position: absolute; inset: 0; display: grid; place-items: center; }
+@keyframes pick-out { to { transform: translateX(-90%) rotate(-70deg) } }
+.pick-out { animation: pick-out 300ms var(--ease-in-out) both; }
+.pick-word { font: 400 calc(15px * var(--td, 1))/calc(16px * var(--td, 1)) var(--font-display); letter-spacing: .02em; color: #22130C; }
+.pick-pin { position: absolute; right: -5px; bottom: 1px; width: 38%; min-width: 22px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #fff; }
+.tab-pick:active { scale: none; } .tab-pick:active .pick-plate { scale: .95; --chomp: 8%; transition-duration: 120ms; }
+[data-dock] .tab .pick-disc { top: -3px; }
+.tab-pick .pick-word { white-space: nowrap; }
+@media (hover: hover) { .tab-pick:hover .pick-plate { scale: 1.03; } }
 .rail-btn [data-ic] { display: block; transition: scale var(--dur-snap) var(--spring-snap); }
 [data-kb] [data-navbar] { visibility: hidden; }
 

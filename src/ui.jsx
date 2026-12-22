@@ -405,46 +405,73 @@ export function Toast({ top, over }) {
 }
 
 // ============================================================ tab bar and rail
-export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['checkin', 'Check in', Icon.Here], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
+export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['pick'], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
 // Screens that live under a tab: the Map under Discover, Saved under You.
 export const tabOf = t => ({ map: 'discover', saved: 'you' })[t] || t
 const New = ({ n }) => <span className="absolute -top-0.5 -right-1 w-[14px] h-[14px] rounded-full bg-[#D92D23] border-2 border-white" role="img" aria-label={`${n} new`} />
-// hot = Check in is likely what you want now (on a trip, or a known place within 150 m): the disc takes the food colour.
-export function TabBar({ tab, go, onCheckIn, unread = 0, inert, trip, hot }) {
-  const active = tabOf(tab)
+// ---- PICK: the button in the middle. Real food on its colour, one bite already gone. It never moves by itself: when the food on
+// the screen changes, another food rolls in, always a different one ("or this?"). Press it and it is bitten once more.
+const MENU = { early: ['pancakes', 'c2', 'croissant', 'toast'], day: ['burger_2', 'sushi', 'st', 'ramen', 'p2', 'dumplings', 'bowl', 'hotdog2'] }
+function usePickFood(seen, mins) {
+  const list = mins >= 300 && mins < 660 ? MENU.early : MENU.day, i = useRef(0), was = useRef(seen)
+  const like = id => id === seen || (seen === 'burger' && id === 'burger_2') || (seen === 'pizza' && id === 'p2') || (seen === 'steak' && id === 'st') || (seen === 'coffee' && id === 'c2')
+  if (was.current !== seen) { was.current = seen; i.current++ }
+  while (like(list[i.current % list.length])) i.current++
+  return list[i.current % list.length]
+}
+/** here = the place you are at or heading to: then the button is I'M HERE, in that place's colour with its food and a pin. */
+function PickDisc({ id, here, size }) {
+  const old = useRef(id), box = useRef(null), [gone, setGone] = useState(null)
+  useLayoutEffect(() => {
+    const p = old.current; old.current = id; if (p === id || reduced()) return undefined
+    setGone(p); run(box.current, [{ transform: 'translateX(74%) rotate(70deg)' }, { transform: 'none' }], { duration: 420, easing: EASE.out, id: 'pick-in' })
+    const t = setTimeout(() => setGone(null), 420); return () => clearTimeout(t)
+  }, [id])
+  const px = Math.round(size * 1.06)
+  return (
+    <span className="pick-disc" data-here={here ? '' : undefined} style={{ width: size, height: size, ...toneOfFood(id) }}>
+      <span className="pick-plate">{gone && <span key={gone} className="pick-food pick-out"><Food id={gone} px={px} eager /></span>}<span ref={box} className="pick-food"><Food id={id} px={px} eager /></span></span>
+      {here && <span className="pick-pin"><Icon.Here size={Math.round(size * 0.3)} /></span>}
+    </span>)
+}
+const pickSays = here => (here ? [`I\u2019m here, check in at ${here.name}`, <>I&#8217;m here</>] : ['Pick my food', 'Pick'])
+/** seen = the food on the screen now (its id in crave.js), mins = the clock, here = see PickDisc. */
+export function TabBar({ tab, go, onPick, unread = 0, inert, trip, here, seen, mins = 1100 }) {
+  const active = tabOf(tab), next = usePickFood(seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here)
   return (
     <nav data-navbar data-dock={trip ? '' : undefined} aria-label="Main" inert={inert} className="navbar absolute bottom-0 inset-x-0 z-20">
       <div className="navbar-bg" aria-hidden />
       <div className="relative px-1.5">{trip}
-        <div className="flex">{TAB_ITEMS.map(([id, label, Ic]) => {
-          if (id === 'checkin') return <button key={id} data-float onClick={onCheckIn} aria-label="Check in where you are" className="tab !text-ink"><span className="here-disc" data-hot={hot || undefined}><Ic size={trip ? 24 : 28} /></span>{label}</button>
-          const on = active === id
-          return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        <div className="flex">{TAB_ITEMS.map(([t, label, Ic]) => {
+          if (t === 'pick') return <button key={t} type="button" data-float data-testid="pick-btn" onClick={onPick} aria-label={say} className="tab tab-pick"><PickDisc id={id} here={here} size={trip ? 46 : 62} /><span className="pick-word">{word}</span></button>
+          const on = active === t
+          return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}</div></div>
     </nav>)
 }
-// wide: mark, the four tabs as rows, Check in under them. land: a slim rail of the same five.
-export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert, hot }) {
-  const active = tabOf(tab)
+// wide: mark, the four tabs as rows, Pick large under them. land: a slim rail of the same five.
+export function NavRail({ tab, go, onPick, onCheckIn, unread = 0, layout, inert, here, seen, mins = 1100 }) {
+  const active = tabOf(tab), next = usePickFood(seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here)
   if (layout === 'land') return (
     <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[calc(76px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-white shadow-float flex flex-col justify-center gap-0.5">
-      {TAB_ITEMS.map(([id, label, Ic]) => {
-        if (id === 'checkin') return <button key={id} onClick={onCheckIn} aria-label="Check in where you are" className="rail-btn py-1 flex flex-col items-center gap-0.5 text-mini font-semibold"><span data-ic className="here-disc !grid !w-14 !h-14" data-hot={hot || undefined}><Ic size={26} /></span>{label}</button>
-        const on = active === id
-        return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+      {TAB_ITEMS.map(([t, label, Ic]) => {
+        if (t === 'pick') return <button key={t} type="button" data-testid="pick-btn" onClick={onPick} aria-label={say} className="rail-btn tab-pick py-1.5 flex flex-col items-center gap-0.5"><PickDisc id={id} here={here} size={56} /><span className="pick-word">{word}</span></button>
+        const on = active === t
+        return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
       })}
     </nav>)
   return (
-    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[208px] min-[1280px]:w-[240px] bg-white shadow-float flex flex-col pt-7 pb-6">
+    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[208px] min-[1280px]:w-[240px] bg-white shadow-float flex flex-col pt-7 pb-6 overflow-y-auto overflow-x-clip hide-scroll">
       <div className="flex items-center gap-2.5 px-5 mb-8"><Logo size={36} /><span className="display text-[24px] leading-7">ScrollBite</span></div>
       <div className="flex flex-col gap-1 pr-4">
-        {TAB_ITEMS.filter(i => i[0] !== 'checkin').map(([id, label, Ic]) => {
-          const on = active === id
-          return <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn h-[52px] rounded-r-md flex items-center gap-3.5 pl-5 pr-3 text-[16px] text-left ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-soft font-semibold hover:bg-bg hover:text-ink'}`}><span data-ic className="relative"><Ic size={25} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        {TAB_ITEMS.filter(i => i[0] !== 'pick').map(([t, label, Ic]) => {
+          const on = active === t
+          return <button key={t} type="button" onClick={() => go(t)} aria-current={on ? 'page' : undefined} className={`rail-btn h-[52px] rounded-r-md flex items-center gap-3.5 pl-5 pr-3 text-[16px] text-left ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-soft font-semibold hover:bg-bg hover:text-ink'}`}><span data-ic className="relative"><Ic size={25} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}
       </div>
-      <div className="px-5 mt-6">{hot ? <Bite icon={<Icon.Here />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Bite> : <Button full variant="outline" icon={<Icon.Here size={22} />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Button>}
-        <p className="mt-3 text-mini text-muted">Checking in works on your phone, at the place.</p></div>
+      <button type="button" data-testid="pick-btn" onClick={onPick} aria-label={say} className="tab-pick rail-btn mt-8 mx-5 flex flex-col items-start gap-2 text-left"><PickDisc id={id} here={here} size={132} /><span className="pick-word !text-[34px] !leading-[36px]">{word}</span></button>
+      <p className="px-5 mt-1 text-cap text-muted">{here ? here.name : 'Three taps, one place.'}</p>
+      {!here && <div className="mt-auto px-5 pt-6"><Button variant="text" onClick={onCheckIn} aria-label="Check in where you are">Check in</Button></div>}
     </nav>)
 }
 

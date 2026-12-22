@@ -7,7 +7,7 @@ import Safe from './Safe'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
 import { Provider, Still, useApp } from './store'
-import { byKey, miles, PLACES } from './places'
+import { byKey } from './places'
 import { foodById, foodOf, PAGE, tone } from './crave'
 import { trail, parse } from './router'
 import { Logo, setBar, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
@@ -55,7 +55,7 @@ function page(path) {
 }
 
 function Shell() {
-  const app = useApp(), { auth, tab, go, nav, back, route, sheet, food, crave, trip, spot } = app
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, food, crave } = app
   const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), covered = route.depth > 0
   const alive = useRef(new Set()); alive.current.add(tab)
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,20 +64,20 @@ function Shell() {
   const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'watch' ? food : tab === 'discover' ? crave : null) || PAGE[tab]
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
   useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
-  // Check in is loud only when it is likely what you want: on a trip, or within 150 m of a place we know.
-  const hot = !!trip || (spot.real && [...PLACES.values()].some(p => miles(spot, p) <= 0.0932))
+  // The middle button: PICK, or I'M HERE while you are on your way or at the door of a place (hereNow in store.jsx).
+  const here = app.hereNow, pick = { here, seen: wear?.id, mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
   if (auth === 'loading') return <div className={`${frame} !bg-[#FFB81C]`} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} className="text-[#22130C]" /></div></div>
   // Watch and the Map run on 48px behind the tab bar, so you see them through its bite (--under in index.css).
   const pages = trail(), under = k => !rail && !dock.h && (k === 'watch' || k === 'map'), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(wear), ...room }}>
-      {rail && <NavRail hot={hot} tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
+      {rail && <NavRail {...pick} tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && !covered}><C active={on} /></Still></Safe></div>) })}
-          {!rail && <TabBar hot={hot} tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
+          {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app)} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}><Safe where={p.split('/')[1]}>{page(p)}</Safe></div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
