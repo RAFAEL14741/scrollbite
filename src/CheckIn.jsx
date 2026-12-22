@@ -7,7 +7,6 @@ import { useNear } from './near'
 import { visible, covers } from './feed'
 import { isDemo } from './demo'
 import { reduced, impact, tick } from './fx'
-import { chime } from './sound'
 import { cutOf, cut } from './cuts'
 import { ems, useFrame } from './fit'
 import { run } from './motion'
@@ -169,9 +168,9 @@ function Arrived({ p, at }) {
     rise(hi.current, { delay: stack ? 760 : 470 }); run(table.current, [{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 420, delay: 130, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards', id: 'table' })
     drop(dish.current, { delay: 200, hit: 340, tilt: cover ? 0 : -13 }); stampIn(name.current, { delay: 540 }); rise(when.current, { delay: stack ? 820 : 760, y: 8 })
     const five = stars.current?.querySelectorAll('[role=radio]') || []; five.forEach((s, i) => run(s, [{ transform: 'scale(.2) rotate(-40deg)', opacity: 0, easing: 'cubic-bezier(.2,.9,.3,1)' }, { transform: 'scale(1.22) rotate(6deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 330, delay: 720 + i * 50, fill: 'backwards', id: 'star' }))
-    const t = stack ? 0 : setTimeout(() => { impact(); chime() }, 738); return () => clearTimeout(t)
+    const t = stack ? 0 : setTimeout(() => { impact() }, 738); return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (Date.now() - at < 6000 && reduced()) chime(); return clearCheck }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { return clearCheck }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const time = <p ref={when} className="mt-1.5 text-cap font-semibold">{stamp(at)}{prev ? `. Last time was ${dayWord(prev)}.` : p.street ? `, ${p.street}` : ''}</p>
   return (
     <div ref={page} className="on-food relative min-h-full flex flex-col land:grid land:grid-cols-2 overflow-x-clip" data-testid="checked-in">
@@ -180,7 +179,7 @@ function Arrived({ p, at }) {
         <div className="absolute z-20 left-4 top-[max(14px,env(safe-area-inset-top))]"><IconButton label="Close" onClick={() => go('watch')} data-fx="x"><Icon.Close size={22} /></IconButton></div>
         <div className="relative z-10 px-5 pt-[calc(max(14px,env(safe-area-inset-top))+8px)] text-center flex flex-col items-center"><p ref={hi} className="human text-t1 px-12">You&#8217;re here.</p>
           {stack ? time : <><div ref={name} className="mt-2.5 max-[359px]:mt-2"><BigName name={p.name} max={tall < 640 ? 48 : 76} lines={2} className="!ml-0" /></div>{time}</>}</div>
-        {stack ? <div className="relative z-10 flex-1 grid place-items-center pt-3" style={{ minHeight: burgerH(p.name, w, 92) }}><span aria-hidden className="absolute rounded-full bg-circle" style={{ width: w * 1.12, height: w * 1.12 }} /><Burger name={p.name} width={w} max={92} play={fresh ? 60 : null} onShut={fresh ? () => { impact(); chime() } : undefined} /></div>
+        {stack ? <div className="relative z-10 flex-1 grid place-items-center pt-3" style={{ minHeight: burgerH(p.name, w, 92) }}><span aria-hidden className="absolute rounded-full bg-circle" style={{ width: w * 1.12, height: w * 1.12 }} /><Burger name={p.name} width={w} max={92} play={fresh ? 60 : null} onShut={fresh ? () => { impact() } : undefined} /></div>
           : <div aria-hidden className="relative z-10 flex-1 min-h-[136px]">
             <div ref={dish} className="absolute inset-x-0 top-2 -bottom-5 land:bottom-3 flex items-end justify-center pointer-events-none" style={{ transformOrigin: '50% 100%' }}>{cover ? <img src={cover} alt="" className="h-full max-h-[250px] w-auto aspect-square rounded-full object-cover ring-[6px] ring-white shadow-float" /> : <img src={cut(c.id, 'm')} alt="" className="food-shadow h-full max-h-[300px] w-[min(310px,82vw)] object-contain object-bottom" />}</div></div>}
       </div>

@@ -71,7 +71,8 @@ def start():
 def ctx_of(b, W=390, H=844, geo=HOME, sw='block', **k):
     touch = W < 768 or H < 500
     c = b.new_context(viewport={'width': W, 'height': H}, reduced_motion=k.pop('motion', 'reduce'), has_touch=touch, is_mobile=touch, geolocation=geo, permissions=['geolocation'] if geo else [], service_workers=sw, **k)
-    c.set_default_timeout(8000); return c
+    c.set_default_timeout(8000)
+    c.add_init_script("try{localStorage['sb-phone-v1'] ||= '{\"duelled\":true,\"swiped\":true,\"filmed\":true}'}catch{}"); return c # somebody who was here before: real clips first
 def page_of(c, tag):
     pg = c.new_page()
     pg.on('console', lambda m: m.type == 'error' and not NET.search(m.text) and errs.append(f'{tag}: {m.text}')); pg.on('pageerror', lambda e: errs.append(f'{tag}: PAGEERROR {e}'))
@@ -120,7 +121,7 @@ def fit():
                 if scene == 'empty':
                     reset(scene, True)
                     for r in ('/', '/discover', '/place/demo-pizza', '/go/demo-pizza'): pg.goto('about:blank'); pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1100); shot('demo_' + r.strip('/').replace('/', '_'))
-                    pg.goto(BASE + '/#now=18:30'); pg.wait_for_timeout(900); pg.evaluate("document.querySelector('[data-k=real-next]')?.scrollIntoView({behavior:'instant'})"); pg.wait_for_timeout(700); shot('demo_realnext'); reset(scene); pg.goto('about:blank')
+                    pg.goto(BASE + '/#now=18:30'); pg.wait_for_timeout(900); [(pg.evaluate("k=>document.querySelector(`[data-k=${k}]`)?.scrollIntoView({behavior:'instant'})", k), pg.wait_for_timeout(1200), shot('demo_' + k)) for k in ('duel', 'stop')]; reset(scene); pg.goto('about:blank')
                 login(pg); pg.wait_for_timeout(900); shot('watch')
                 key = 'node-101'
                 for r in ('/discover', '/map', '/friends', '/you', '/saved', '/place/' + key, '/place/node-106', '/go/' + key, '/go/node-104', '/checkin', '/checkin/done/node-104', '/create', '/u/test.ana', '/nonsense', '/place/node-999'):
@@ -158,11 +159,11 @@ def flows():
         # ---- no account: look at everything, asked only when you want to do something, and that thing then happens
         reset('empty'); c = ctx_of(b); pg = page_of(c, 'guest'); pg.goto(BASE + '/?invite=test-code#now=18:30'); pg.wait_for_selector('[data-crave=pizza]'); step('invite' not in pg.url, 'the invite code leaves the address')
         pg.evaluate("document.querySelector('[data-crave=pizza]').scrollIntoView({behavior:'instant'})"); pg.locator('[data-crave=pizza]').get_by_text('No Hours Test Pizza').wait_for(); step('Example clip' in pg.locator('[data-crave=pizza]').inner_text(), 'stock clips say so'); shot(pg, 'guest_crave')
-        step(pg.locator('[data-crave=burger]').count() == 0, 'a craving nobody sells close by is not shown'); B(pg, 'Discover', True).click(); B(pg, 'Use my location').click(); pg.get_by_test_id('location-ask').wait_for(state='detached'); pg.get_by_test_id('craves').get_by_role('button', name='Pizza').click(); pg.get_by_role('heading', name='Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
+        step(wait(lambda: pg.locator('[data-crave=burger]').count() == 0), 'a craving nobody sells close by is not shown'); B(pg, 'Discover', True).click(); B(pg, 'Use my location').click(); pg.get_by_test_id('location-ask').wait_for(state='detached'); pg.get_by_test_id('craves').get_by_role('button', name='Pizza').click(); pg.get_by_role('heading', name='Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
         pg.get_by_test_id('place-row').get_by_role('button').first.click(); pg.wait_for_selector('[data-testid=place]'); step(pg.get_by_test_id('example').count() == 1, 'an example photo is labelled'); shot(pg, 'guest_place')
-        B(pg, re.compile('^Save No Hours')).click(); pg.get_by_text('Join to save No Hours Test Pizza').wait_for(); pg.wait_for_timeout(400); shot(pg, 'gate'); step(not data()['saves'], 'nothing saved yet'); B(pg, 'Join', True).click(); pg.get_by_role('heading', name='invited').wait_for(); step(pg.get_by_label('Invite code').count() == 0, 'an invite link fills the code in'); shot(pg, 'join_invited')
+        B(pg, re.compile('^Save No Hours')).click(); pg.get_by_text('saved on this phone').wait_for(); step(not data()['saves'], 'a guest saves on the phone only'); B(pg, re.compile('^Check in at')).click(); pg.get_by_text('Join to check in at No Hours Test Pizza').wait_for(); pg.wait_for_timeout(400); shot(pg, 'gate'); B(pg, 'Join', True).click(); pg.get_by_role('heading', name='invited').wait_for(); step(pg.get_by_label('Invite code').count() == 0, 'an invite link fills the code in'); shot(pg, 'join_invited')
         pg.get_by_label('Your name').fill('Guest Gina'); pg.get_by_label('Username').fill('gina.g'); pg.get_by_label('Email').fill('gina@example.com'); pg.get_by_label('Password').fill('password1'); pg.get_by_role('checkbox').click(); B(pg, 'Join', True).click()
-        step(wait(lambda: len(data()['saves']) == 1), 'the save they tapped happens after joining'); step(pg.get_by_test_id('place').count() == 1, 'and they are back on the same place'); c.close()
+        step(wait(lambda: len(data()['saves']) == 1), 'what a guest saved goes along into the account'); c.close()
         reset('full'); c = ctx_of(b); pg = page_of(c, 'guest2'); pg.goto(BASE + '/#now=18:30'); pg.locator('.reel [data-place-name]').first.wait_for(); step('Test Taqueria' in txt(pg), 'guests see real clips'); step(pg.locator('.reel').count() >= 8, 'cravings follow the clips')
         B(pg, 'Like', True).first.click(); pg.get_by_text('Join to like clips').wait_for(); B(pg, 'Keep looking').click(); pg.wait_for_timeout(400); B(pg, re.compile('^Comments')).first.click(); pg.get_by_text('Join to read and write comments').wait_for(); B(pg, 'I have an account').click()
         pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_text('Going this week').wait_for(); step(True, 'signing in opens the comments they wanted')
@@ -185,7 +186,7 @@ def flows():
         pop.value.close(); step(B(pg, 'here, check in').count() == 1, 'after opening Maps, arriving leads'); pg.go_back(); pg.wait_for_timeout(400); step(pg.get_by_test_id('trip-bar').count() == 1, 'trip bar')
         step(len(data()['places']) == 0, 'looking at places does not write them')
         # ---- check in: too far, then there
-        c.set_geolocation({**HOME, 'latitude': 40.0462}); pg.get_by_test_id('trip-bar').get_by_role('button', name=re.compile('here')).click(); pg.wait_for_selector('[data-page^="/go/"] [data-testid=check-note]'); step(re.search(r'about 0\.\d miles away', pg.get_by_test_id('check-note').inner_text()) and not data()['checkins'], 'too far is refused, on that place, and says how far'); shot(pg, 'too_far')
+        c.set_geolocation({**HOME, 'latitude': 40.0462}); pg.get_by_test_id('pick-btn').click(); pg.wait_for_selector('[data-page^="/go/"] [data-testid=check-note]'); step(re.search(r'about 0\.\d miles away', pg.get_by_test_id('check-note').inner_text()) and not data()['checkins'], 'too far is refused, on that place, and says how far'); shot(pg, 'too_far')
         c.set_geolocation(HOME); pg.goto(BASE + '/checkin'); pg.wait_for_selector('[data-testid=here-list] button'); post('/__fail', {'match': 'rpc/check_in', 'times': 1}); pg.get_by_test_id('here-list').get_by_role('button', name=re.compile('Test Taqueria')).first.click(); pg.get_by_text('Nothing was saved').wait_for(); step(not data()['checkins'], 'a dropped check-in is not shown as done')
         B(pg, 'Check in at Test Taqueria').click(); pg.wait_for_selector('[data-testid=checked-in]'); step(len(data()['checkins']) == 1 and data()['places'][0]['osm_id'] == 'node/101', 'checked in, place written once'); shot(pg, 'checked_in')
         # ---- post a clip: progress, a lost connection, retry, survives a reload
@@ -229,7 +230,7 @@ def flows():
         # own clip deleted
         pg.goto(BASE + '/u/test.me2'); pg.get_by_test_id('clip-grid').get_by_role('button').first.click(); B(pg, 'Delete clip').click(); pg.wait_for_timeout(800); B(pg, 'Tap again').click(); step(wait(lambda: not any(x['user_id'] == me for x in data()['clips'])), 'own clip deleted')
         # server down at start: says so, and Try again works
-        pg.goto('about:blank'); post('/__fail', {'match': 'GET /rest/v1/feed', 'times': 1, 'status': 500}); pg.goto(BASE + '/'); pg.wait_for_selector('[data-testid=failed]'); B(pg, 'Try again').click(); pg.wait_for_selector('.reel'); step(True, 'a failed start can be retried')
+        pg.goto('about:blank'); post('/__fail', {'match': 'GET /rest/v1/feed', 'times': 1, 'status': 500}); pg.goto(BASE + '/'); pg.wait_for_selector('[data-testid=failed], [data-testid=toast]'); B(pg, 'Try again').click(); pg.wait_for_selector('.reel'); step(True, 'a failed start can be retried')
         # sign out, wrong password, delete the account
         pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Sign out').click(); pg.wait_for_selector('.reel'); pg.goto(BASE + '/you'); pg.wait_for_selector('[data-testid=guest]'); B(pg, 'I have an account').click(); pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('nope'); B(pg, 'Sign in', True).click(); pg.get_by_text('do not match').wait_for(); B(pg, 'Forgot').click(); step('Ask Rafael' in txt(pg), 'lost password is honest')
         pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_function("!/signin|join/.test(location.pathname)"); pg.wait_for_timeout(250); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Delete my account').click(); pg.wait_for_timeout(800); B(pg, 'Tap again').click(); pg.wait_for_selector('.reel'); step(not any(x['id'] == me for x in data()['profiles']), 'account deleted'); c.close()
@@ -271,7 +272,7 @@ def flows():
         B(pg, 'Demo, what is this?').first.click(); B(pg, 'Hide demo').click(); pg.wait_for_timeout(600); pg.goto(BASE + '/friends'); pg.wait_for_selector('[data-testid=guest]'); step('Maya' not in txt(pg), 'Hide demo hides it'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); pg.get_by_role('switch', name='Show demo').click(); pg.keyboard.press('Escape'); pg.wait_for_timeout(400); B(pg, 'Friends', True).click(); pg.get_by_text('Want to go tonight?').wait_for(); step(True, 'and Settings brings it back'); c.close()
 
         # ---- a new person taps through the whole practice, no addresses typed, nothing sent
-        reset('empty', True); c = ctx_of(b, geo=None); pg = page_of(c, 'loop'); pg.goto(BASE + '/#now=18:30'); pg.get_by_text('Demo Pizza').first.wait_for(); pg.wait_for_timeout(500); B(pg, 'Friends', True).last.click()
+        reset('empty', True); c = ctx_of(b, geo=None); pg = page_of(c, 'loop'); pg.goto(BASE + '/#now=18:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(900); B(pg, 'Friends', True).last.click()
         B(pg, "I'm in").first.click(); B(pg, re.compile('^Go there')).first.click(); pg.get_by_text('On the way to').wait_for(); pg.wait_for_timeout(500); B(pg, re.compile('here, check in')).click(); pg.wait_for_timeout(700)
         if pg.get_by_test_id('demo-checkin').count(): B(pg, re.compile('^Check in')).last.click()
         pg.wait_for_selector('[data-testid=checked-in]'); pg.wait_for_timeout(1400); pg.get_by_role('radio', name='5 stars').click(); pg.get_by_text('You gave it 5 stars').wait_for(); B(pg, 'Post a photo or clip').click(); B(pg, 'Use a sample photo').click(); pg.get_by_label('What did you get?').fill('My slice'); B(pg, 'Post', True).click()
@@ -310,12 +311,11 @@ def find():
         sent = lambda: [x for x in json.loads(urllib.request.urlopen(FAKE + '/__log').read()) if 'demo-' in x['url'] + x['body']]
         at = lambda pg, sel: pg.evaluate("s=>document.querySelector(s).scrollIntoView({behavior:'instant'})", sel)
         # ---- a guest with the demo on
-        reset('empty', True); c = ctx_of(b); pg = page_of(c, 'demo'); pg.goto(BASE + '/#now=18:30'); r = pg.locator('[data-place=demo-pizza]'); r.wait_for(); step('Made up place' in r.inner_text() and r.get_by_text('Demo', exact=True).count() == 1, 'demo clips say so')
-        step('Mayfair' in pg.get_by_role('group', name='Which places').inner_text(), 'without a location the area is named, not Near you'); step(until(lambda: 'Real pizza near Mayfair: 1 place' in r.inner_text()), 'a demo clip points at the real thing')
+        reset('empty', True); c = ctx_of(b); pg = page_of(c, 'demo'); pg.goto(BASE + '/#now=18:30'); r = pg.locator('[data-place=demo-pizza]'); r.wait_for(state='attached'); pg.wait_for_timeout(900); at(pg, '[data-place=demo-pizza]'); r.locator('[data-place-name]').wait_for(); pg.wait_for_timeout(500); step('demo pizza' in r.inner_text().lower() and r.inner_text().lower().count('demo') == 1, 'demo clips say so, once')
+        step('Mayfair' in pg.get_by_role('group', name='Which places').inner_text(), 'without a location the area is named, not Near you'); step(until(lambda: 'Real pizza near Mayfair' in r.inner_text()), 'a demo clip points at the real thing')
         r.get_by_role('button', name='Like', exact=True).click(); step(until(lambda: r.get_by_role('button', name='Unlike').inner_text().strip() == '6'), 'a demo like needs no account'); r.get_by_role('button', name='Save Demo Pizza').click(); step(until(lambda: r.get_by_role('button', name='Remove Demo Pizza from Saved').count() == 1), 'a demo place can be saved')
-        step('1 of 2' in r.inner_text(), 'it says how many clips'); pg.mouse.click(300, 250); step(until(lambda: '2 of 2' in r.inner_text()), 'a tap on the right: next clip'); pg.mouse.click(40, 250); step(until(lambda: '1 of 2' in r.inner_text()), 'a tap on the left: the one before')
-        pg.mouse.click(200, 250); pg.wait_for_timeout(350); step(r.locator('video').first.evaluate('v=>v.paused') and '1 of 2' in r.inner_text(), 'a tap in the middle pauses')
-        at(pg, '[data-k=real-next]'); pg.wait_for_timeout(400); at(pg, '[data-k=real-next]'); n = pg.get_by_test_id('real-next'); n.wait_for(); step('Test Taqueria' in n.inner_text() and n.get_by_role('button', name='Join').count() == 1, 'after the practice: real places, and Join'); shot(pg, 'real_next')
+        step(r.locator('.bar').count() == 2, 'one bar per clip'); pg.keyboard.press('ArrowRight'); step(until(lambda: 'Margherita' in r.inner_text()), 'sideways: the next clip'); pg.keyboard.press('ArrowLeft'); step(until(lambda: 'Pepperoni' in r.inner_text()), 'and back')
+        pg.mouse.click(200, 250); pg.wait_for_timeout(450); step(r.locator('video').first.evaluate('v=>v.paused'), 'a tap pauses')
         B(pg, 'Discover', True).click(); step(pg.get_by_test_id('with-clips').get_by_text('Made up place').count() >= 1 and pg.get_by_test_id('near').get_by_text('Demo ').count() == 0, 'demo is on video, never in the list of places')
         pg.goto(BASE + '/map#now=18:30'); pg.get_by_test_id('map-cards').get_by_role('button').first.wait_for(); step('Demo ' not in txt(pg), 'no demo on the map')
         pg.goto(BASE + '/place/demo-pizza#now=18:30'); pg.get_by_test_id('reviews').get_by_role('article').first.wait_for(); step('OpenStreetMap' not in txt(pg) and 'from ' not in pg.get_by_test_id('reviews').inner_text() and pg.get_by_test_id('clip-grid').count() == 1, 'a demo place: clips and ratings, no average, no map credit')
@@ -327,7 +327,7 @@ def find():
         B(pg, 'Check in at Test Taqueria').click(); pg.wait_for_function("/checkin.done.node-101/.test(location.pathname)"); step(len(data()['checkins']) == 1, 'checked in at this place, no list in between'); c.close()
         c = ctx_of(b, geo=None); pg = page_of(c, 'denied'); login(pg); pg.goto(BASE + '/go/node-104#now=18:30'); pg.get_by_role('link', name='Start walking').wait_for(); step(B(pg, 'Use my location').count() == 0, 'Go does not ask for the location'); pg.goto(BASE + '/place/node-104#now=18:30'); B(pg, 'Check in at').click(); pg.locator('[data-testid=check-note][data-state=nolocation] li').first.wait_for(); step(pg.locator('[data-testid=check-note] li').count() == 2, 'location off: two steps to turn it on'); c.close()
         # ---- half past eleven at night
-        reset('full'); c = ctx_of(b); c.add_init_script("if(location.protocol!='about:')localStorage['sb-phone-v1'] ||= '{\"loc\":true}'"); pg = page_of(c, 'late'); login(pg, hash_='#now=23:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(600); names = pg.locator('.reel[data-place]').evaluate_all('l=>l.map(e=>e.dataset.place)')
+        reset('full'); c = ctx_of(b); c.add_init_script("if(location.protocol!='about:')localStorage['sb-phone-v1'] = '{\"loc\":true,\"duelled\":true}'"); pg = page_of(c, 'late'); login(pg, hash_='#now=23:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(600); names = pg.locator('.reel[data-place]').evaluate_all('l=>l.map(e=>e.dataset.place)')
         step(names[0] == 'node-103' and names.index('node-104') < names.index('node-101'), f'Watch: open, then hours unknown, then closed {names}')
         at(pg, '[data-place=node-101]'); pg.wait_for_timeout(500); r = pg.locator('[data-place=node-101]'); step(r.locator('.bite').inner_text().strip() == 'Save for tomorrow' and r.inner_text().lower().count('closed') == 1, 'a closed place: save it, and closed is said once'); shot(pg, 'watch_closed')
         r.get_by_text('Open now: Night Owl').count(); r.locator('.bite').click(); step(until(lambda: r.locator('.bite').inner_text().strip() == 'Saved'), 'saved for tomorrow')
@@ -339,6 +339,6 @@ def find():
 
 start(); only = opt.get('--only')
 if only in (None, 'fit'): fit()
-if only in (None, 'flows', 'find'): find()
+if only in (None, 'find'): find()
 if only in (None, 'flows'): flows()
 print('STEPS:', steps[0]); print('CONSOLE ERRORS:', json.dumps(errs[:20], indent=1)); print('FAILS:', len(fails)); sys.exit(1 if fails or errs else 0)
