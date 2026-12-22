@@ -1,0 +1,20 @@
+Clips on a real iPhone: what no test here can tell. Two phones if possible: iOS 17 or 18, and iOS 26 or later. 20 minutes.
+Why it should work: Safari has the video part of WebCodecs since 16.4 and the sound part since 26 (caniuse.com/webcodecs, Apple's Safari 26 notes).
+We only use the video part; the sound of an iPhone clip is AAC and is copied. All tested in Chromium, which cannot make AAC either.
+Known risk: iPhones before 27.2 may stall while making H.264 (7-speed.md, source 9). Then after 12 seconds without progress the app goes on with the clip as filmed.
+
+For each: Post > Film it (or Pick from your phone), look at the preview, post, watch it on another phone.
+ 1. Film 8 seconds upright. Percent moves, under 10 seconds, upright, sound in step with the picture. File in the Supabase bucket: about 2 MB.
+ 2. The same held sideways, both ways round. Never on its side, never upside down.
+ 3. The front camera. Is it mirrored? It should look the way the Photos app shows it.
+ 4. A 40 second clip from Photos. The first 15 are kept and the line says so.
+ 5. HDR (Settings, Camera, Record Video, HDR Video on): colours not grey and washed out, whites not grey. Compare with Photos.
+ 6. 4K at 60. It may be slow: write down the seconds. More than 45 means the original is sent: is the message right?
+ 7. Slow motion, and a clip saved from Instagram or WhatsApp.
+ 8. A clip with music playing from another phone: sound is there (iPhone 16 and later film spatial sound with a second, normal track; we take the main one).
+ 9. A clip that is only in iCloud: how long until something shows?
+10. Switch to another app at 50 percent and come back after 10 seconds. It goes on, or it falls back. It never hangs.
+11. Low Power Mode on, phone warm: does it still finish?
+12. The Home Screen app and the Instagram browser: clip 1 again in both.
+13. Before and after: how the phone names the picked file. iPhones may already turn a clip into a smaller one while you pick it.
+Write down for each: iPhone, iOS, seconds, size, what was wrong.

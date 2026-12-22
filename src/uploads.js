@@ -2,7 +2,7 @@
 // tabs, losing signal or closing the app never loses a clip. job = { id, me, key, place, kind, blob, type, ext, poster, dish, caption, state, pct, msg }
 //   state: 'up' uploading | 'stuck' failed, can be tried again | gone from the list = it is on the server.
 import { addClip, uploadFile } from './db.js'
-import { flags } from './db/account.js'
+import { flags } from './db/flags.js'
 import { isDemo } from './demo.js'
 
 const DB = 'scrollbite-uploads', T = 'jobs'
