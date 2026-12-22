@@ -1,0 +1,13 @@
+// rest.js — every screen but Watch, in one file of its own. It is fetched in the quiet after the first clip plays (App.jsx).
+export { default as Discover } from './Discover'
+export { default as MapScreen } from './Map'
+export { default as Friends, Person } from './Friends'
+export { default as You, Saved } from './You'
+export { default as Place } from './Place'
+export { default as Go } from './Go'
+export { CheckIn, CheckedIn } from './CheckIn'
+export { default as Create } from './Create'
+export { default as Door, Privacy, Reset } from './Auth'
+export { default as Owner } from './Owner'
+export { default as NotFound } from './NotFound'
+export { default as Sheets } from './Sheets'

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 const sw = base => ({
   name: 'sb-sw', apply: 'build', generateBundle(_o, bundle) {
     // The map library and the larger food pictures are kept the first time they load, not at install. Clips always stream.
-    const files = Object.values(bundle).filter(f => !/LiveMap|\.map$|\.mp4$|-[ml]-[\w-]{8}\.webp$/.test(f.fileName)).map(f => f.fileName).sort()
+    const files = Object.values(bundle).filter(f => /\.(js|css|woff2)$/.test(f.fileName) && !/LiveMap/.test(f.fileName)).map(f => f.fileName).sort()
     const list = [...new Set(['index.html', ...files, 'manifest.webmanifest', 'icons/icon-192.png'])]
     const version = createHash('sha256').update(list.join() + Object.values(bundle).map(f => f.code || f.source || '').join('')).digest('hex').slice(0, 10)
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync('scripts/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__BASE__', base).replace('__FILES__', JSON.stringify(list)) })

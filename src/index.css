@@ -101,8 +101,6 @@
   --color-ink: #FFFBF2; --color-soft: #E4D9C8; --color-muted: #BDAF9B; --color-faint: #BDAF9B; --color-cream: #FFFBF2; --color-accent: #FFB81C; --color-neon: #8BE8A8; --color-open: #8BE8A8; --color-danger: #FF9C8C;
   color: var(--color-ink);
 }
-[data-tone] { transition: --color-gold .3s ease, --color-on-gold .3s ease, --color-circle .3s ease; }
-@media (prefers-reduced-motion: reduce) { [data-tone] { transition: none; } }
 [data-layout="wide"], [data-layout="land"] { --navfull: 0px; } /* the rail replaces the bottom tab bar */
 
 /* App feel: the page itself never scrolls or rubber-bands (only inner scrollers do), no text selection, callout,

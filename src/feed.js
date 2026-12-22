@@ -11,7 +11,7 @@ export const visible = (feed, blocks) => (feed || []).filter(c => !blocks[c.user
 export const covers = clips => { const o = {}; clips.forEach(c => { if (!o[c.place_id]) { const u = coverUrl(c); if (u) o[c.place_id] = u } }); return o }
 export const byPlace = clips => { const m = new Map(); clips.forEach(c => { if (!m.has(c.place_id)) m.set(c.place_id, []); m.get(c.place_id).push(c) }); return [...m].map(([id, list]) => ({ place: byDbId(id), clips: list })).filter(r => r.place) }
 
-const NY = t => new Date(new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York' })).setHours(0, 0, 0, 0)
+const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }), NY = t => Date.parse(DAY.format(t)) // one formatter: making one costs more than using it
 /** When a clip or rating was made, for people who are not signed in: days only, never hours. "today", "yesterday", "3 days ago". */
 export function dayOnly(at, now = Date.now()) {
   if (!at) return ''

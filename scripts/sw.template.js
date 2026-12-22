@@ -1,6 +1,6 @@
 // ScrollBite service worker (made by vite.config.js). Keeps the app shell on the phone so it opens at once and offline.
 // Only files of this app are ever kept. Supabase, maps and routes always go straight to the network.
-const V = 'sb-__VERSION__', BASE = '__BASE__', FILES = __FILES__
+const V = 'sb-__VERSION__', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '__BASE__', FILES = __FILES__
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, { cache: 'reload' }))))))
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))
@@ -15,5 +15,5 @@ self.addEventListener('fetch', e => {
       fetch(BASE + 'index.html', { cache: 'no-cache' }).then(r => { clearTimeout(t); return r.ok ? end(r) : kept().then(k => end(k || r)) }, () => { clearTimeout(t); kept().then(k => end(k || Response.error())) })
     })); return
   }
-  if (u.pathname.startsWith(BASE + 'assets/')) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(x => { if (x.ok && x.status === 200) { const copy = x.clone(); caches.open(V).then(c => c.put(e.request, copy)) } return x })))
+  if (u.pathname.startsWith(BASE + 'assets/')) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(x => { if (x.ok && x.status === 200) { const copy = x.clone(), pic = ONE.test(u.pathname); caches.open(pic ? PICS : V).then(async c => { await c.put(e.request, copy); if (pic) { const l = await c.keys(); if (l.length > 120) await Promise.all(l.slice(0, 20).map(k => c.delete(k))) } }) } return x })))
 })

@@ -27,6 +27,8 @@ function ClipCard({ row, cover }) {
     </button>)
 }
 
+// Under "Closed right now" a row says when it opens, not again that it is closed.
+function Row({ r, why, now, cover }) { const st = openState(r.place, now), food = (r.place.cuisine || '').split(',')[0]; return <PlaceRow place={r.place} cover={cover} sub={why || (r.kind === 'closed' ? [food, st.open ? 'closes before you get there' : /, (opens.*)/.exec(st.label)?.[1]].filter(Boolean).join(', ') : undefined)} /> }
 const KINDS = [['food', 'Food'], ['cafes', 'Coffee and sweets'], ['bars', 'Bars']]
 export default function Discover({ active }) {
   const { feed, blocks, spot, now, gps, gpsState, canAskLoc, phone, setSheet, go, touch, crave, setCrave, demo, demoPlaces } = useApp(), want = craveOf(crave)
@@ -45,8 +47,7 @@ export default function Discover({ active }) {
   const videos = useMemo(() => [...watchRows(feed, blocks, spot, now), ...demoRows(demo, demoPlaces)], [feed, blocks, spot, now.mins, demo, demoPlaces]).slice(0, 6), anyReal = videos.some(r => !r.demo) // eslint-disable-line react-hooks/exhaustive-deps
   const src = want ? wider : near, pool = want ? foods.find(x => x.crave.id === crave)?.rows || [] : src.rows, rows = sortOpen(pool.map(r => r.place).filter(p => !kind || want || p.kind === kind), spot, now)
   const pickCrave = id => { tick(); setN(12); setCrave(crave === id ? null : id) }, asking = !gps && (canAskLoc || ['busy', 'denied', 'lost', 'none'].includes(gpsState))
-  // Under "Closed right now" a row says when it opens, not again that it is closed.
-  const Row = ({ r, why }) => { const st = openState(r.place, now), food = (r.place.cuisine || '').split(',')[0]; return <PlaceRow place={r.place} cover={cov[r.place.id]} sub={why || (r.kind === 'closed' ? [food, st.open ? 'closes before you get there' : /, (opens.*)/.exec(st.label)?.[1]].filter(Boolean).join(', ') : undefined)} /> }
+  const row = (r, why) => <Row key={r.place.key} r={r} why={why} now={now} cover={cov[r.place.id]} />
   const day = part(now.mins), small = useFrame() < 350
   return (
     <div className="relative h-full" data-tone style={want ? tone(want) : undefined}>
@@ -56,10 +57,10 @@ export default function Discover({ active }) {
         field={<SearchField float value={q} onChange={setQ} label="Find a place by name" placeholder={small ? 'Tacos or a place' : 'Tacos, pizza, or a place'} />} fieldEnd={!term && <IconButton label="Show the map" size={56} float className="!rounded-md" onClick={() => go('map')} data-testid="map-bubble"><Icon.Map size={25} /></IconButton>}>
         {term ? (
           <section className="mt-12" data-testid="results">
-            {got.hits.length > 0 && <ul>{got.hits.map(r => <Row key={r.place.key} r={r} why={r.why === 'dish' ? `${r.dish}, on video` : undefined} />)}</ul>}
+            {got.hits.length > 0 && <ul>{got.hits.map(r => row(r, r.why === 'dish' ? `${r.dish}, on video` : undefined))}</ul>}
             {waiting && <RowBones n={4} />}
             {!waiting && !got.hits.length && <div data-testid="no-hits"><div className="px-5 flex items-center gap-4"><Food id="tomato" px={72} /><h2 className="display name text-t2 min-w-0">{got.food ? `No ${term.toLowerCase()} found close by` : `No place called ${term} close by`}</h2></div>
-              {got.near.length > 0 && <><p className="human text-say2 px-5 mt-6 mb-2">Open near you now</p><ul>{got.near.map(r => <Row key={r.place.key} r={r} />)}</ul></>}</div>}
+              {got.near.length > 0 && <><p className="human text-say2 px-5 mt-6 mb-2">Open near you now</p><ul>{got.near.map(r => row(r))}</ul></>}</div>}
             {find === 'error' && <Failed className="mt-2" text="The map did not answer, so some places may be missing." onRetry={() => setAgain(x => x + 1)} />}
             <OsmCredit className="px-5 mt-4" />
           </section>
@@ -75,7 +76,7 @@ export default function Discover({ active }) {
             <p className="px-5 mt-1.5 text-mini font-semibold text-muted">Food pictures are examples until someone films the place.</p>
             {!want && <div className="mt-3.5 flex gap-2 overflow-x-auto hide-scroll px-5" role="group" aria-label="Filters">{KINDS.map(([id, l]) => <Chip key={id} on={kind === id} onClick={() => { tick(); setN(12); setKind(k => (k === id ? null : id)) }}>{l}</Chip>)}</div>}
             <div className="mt-2.5">
-              {rows.length === 0 && src.state === 'busy' ? <RowBones n={5} /> : <ul>{rows.slice(0, n).map((r, i) => <Fragment key={r.place.key}>{SAY[r.kind] && rows[i - 1]?.kind !== r.kind && <li className={`px-5 pb-1 text-cap font-bold text-soft ${i ? 'pt-5' : 'pt-2'}`}>{SAY[r.kind]}</li>}<Row r={r} /></Fragment>)}</ul>}
+              {rows.length === 0 && src.state === 'busy' ? <RowBones n={5} /> : <ul>{rows.slice(0, n).map((r, i) => <Fragment key={r.place.key}>{SAY[r.kind] && rows[i - 1]?.kind !== r.kind && <li className={`px-5 pb-1 text-cap font-bold text-soft ${i ? 'pt-5' : 'pt-2'}`}>{SAY[r.kind]}</li>}{row(r)}</Fragment>)}</ul>}
               {src.state === 'error' && <Failed text="The map did not answer, so some places are missing." onRetry={src.retry} />}
               {src.state === 'ok' && rows.length === 0 && <p className="px-5 py-3 text-ui">{want ? `No ${low(want.many)} found close by.` : 'No places found here. Try another area.'}</p>}
               {rows.length > n && <button type="button" onClick={() => setN(x => x + 20)} className="btn-text mx-5 mt-1">Show more</button>}

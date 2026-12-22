@@ -61,7 +61,7 @@ function Found({ f, invite }) {
     </div>)
 }
 /** How many things on Friends are waiting for you (the dot on the tab). */
-export const waiting = ({ sends, demoSends = [], uid, blocks }) => sends.filter(s => s.to_id === uid && !s.answer && !blocks[s.from_id]).length + demoSends.filter(s => isDemo(s.from_id) && !s.answer).length
+export { waiting } from './waiting'
 
 export default function Friends() {
   const { guest, uid, me, feed, blocks, follows, people, sends, checkins, demo, demoFriends, demoSends, demoPlaces, isFriend, iFollow, followsMe, load, refresh, nav, say } = useApp(), [all, setAll] = useState(false), f = useFind()

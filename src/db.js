@@ -1,11 +1,18 @@
 // db.js — the ONE place that talks to the server (Supabase). Row rules on the server decide what is allowed; this file
 // only asks. Every function throws on failure, so a screen can never show a success that did not happen.
-import { createClient } from '@supabase/supabase-js'
+import { AuthClient } from '@supabase/auth-js'
+import { PostgrestClient } from '@supabase/postgrest-js'
 import { isDemo, isDemoName } from './demo.js'
 
 const URL_ = import.meta.env?.VITE_SB_URL || 'https://oawndumyoobvmcrxldpj.supabase.co'
 const KEY = 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp' // public by design
-export const sb = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'scrollbite-auth' } })
+// The same client supabase-js makes, without realtime, storage and the rest we do not use (they were a third of its weight).
+const auth = new AuthClient({ url: URL_ + '/auth/v1', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'scrollbite-auth' })
+const withKey = async (input, init = {}) => { const h = new Headers(init.headers); h.set('apikey', KEY); const { data } = await auth.getSession(); h.set('Authorization', `Bearer ${data.session?.access_token || KEY}`); return fetch(input, { ...init, headers: h }) }
+const rest = new PostgrestClient(URL_ + '/rest/v1', { fetch: withKey })
+const file = async (method, path, body) => { const r = await withKey(`${URL_}/storage/v1/object/${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); return r.ok ? { data: j, error: null } : { data: null, error: Object.assign(new Error(j?.message || 'storage ' + r.status), { status: r.status }) } }
+export const sb = { auth, from: t => rest.from(t), rpc: (f, a) => rest.rpc(f, a),
+  storage: { from: b => ({ remove: prefixes => file('DELETE', b, { prefixes }), list: (prefix, o) => file('POST', 'list/' + b, { prefix, limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' }, ...o }) }) } }
 
 const must = async q => { const { data, error, status } = await q; if (error) { const e = new Error(error.message || 'failed'); e.code = error.code; e.status = status; throw e } return data }
 const dup = e => e.code === '23505' // already there: for a like, a save or a follow that is the result we wanted
@@ -18,10 +25,8 @@ export const fileUrl = (bucket, path) => (path ? `${URL_}/storage/v1/object/publ
 
 // ---- account
 async function account(body) {
-  const { data, error } = await sb.functions.invoke('account', { body })
-  if (!error) return data
-  if (error.context?.json) { try { const j = await error.context.json(); if (j && 'ok' in j) return j } catch { /* not ours */ } return { ok: false, reason: 'server' } }
-  throw new Error('network')
+  const r = await withKey(URL_ + '/functions/v1/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('network') })
+  const j = await r.json().catch(() => null); return j && (r.ok || 'ok' in j) ? j : { ok: false, reason: 'server' }
 }
 let fresh = '' // the name of who has just joined, for the welcome
 export const join = async f => { const r = await account({ action: 'join', ...f, age13: true }); if (r?.ok) fresh = f.name; return r }
@@ -78,6 +83,7 @@ export async function ownerPlaceOff(id) {
 let asked = true
 export async function demoOn() {
   if (!asked) return null
+  if (globalThis.sbEarly?.demo) { const v = await early('demo', () => null); if (typeof v === 'boolean') return v }
   try {
     const { data, error, status } = await Promise.race([sb.rpc('demo_on'), new Promise(ok => setTimeout(() => ok({ error: true }), 2500))])
     if (error) { if (status === 404) asked = false; return null } // no such function: do not ask again this visit
@@ -102,7 +108,8 @@ export const unblock = async (me, id) => { real(id); await must(sb.from('blocks'
 
 // ---- places
 const COLS = 'id,osm_id,name,cuisine,kind,street,area,lat,lng,hours,website,phone'
-export const getPlaces = () => must(sb.from('places').select(COLS).limit(1000))
+const early = (k, ask) => { const p = globalThis.sbEarly?.[k]; if (!p) return ask(); delete globalThis.sbEarly[k]; return p.catch(ask) } // asked by index.html before this file was here
+export const getPlaces = () => early('places', () => must(sb.from('places').select(COLS).limit(1000)))
 export const getPlaceByOsm = osm => must(sb.from('places').select(COLS).eq('osm_id', osm).maybeSingle())
 export const getPlaceById = async id => (isDemo(id) ? null : must(sb.from('places').select(COLS).eq('id', id).maybeSingle()))
 // Hours, website and phone are never sent: a tester could point a real shop's "Call" somewhere else. OpenStreetMap fills them in.
@@ -119,7 +126,7 @@ export const getClips = async (col, id) => { real(id); return (await must(sb.fro
 // Signed out: the same clips and ratings, through two read-only functions. Food, not people: no names, and days instead of times
 // (dayOnly in feed.js). anon: true on the row. The server will do the same; until then the names stop here.
 const nobody = x => ({ ...x, username: null, name: 'A member', photo_path: null })
-export const guestFeed = async () => (await must(sb.rpc('guest_feed'))).map(x => { const c = clip(nobody(x)); return { ...c, anon: true, author: { ...c.author, anon: true } } })
+export const guestFeed = async () => (await early('feed', () => must(sb.rpc('guest_feed')))).map(x => { const c = clip(nobody(x)); return { ...c, anon: true, author: { ...c.author, anon: true } } })
 export const guestReviews = async id => { real(id); return (await must(sb.rpc('guest_reviews', { p_place: id }))).map(r => ({ ...nobody(r), anon: true })) }
 export const addClip = async row => { real(row.id, row.place_id); await add(sb.from('clips').insert(row)) }
 export async function deleteClip(c) {

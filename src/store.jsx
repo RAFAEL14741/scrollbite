@@ -16,6 +16,8 @@ import * as router from './router'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
+/** What is inside keeps the state it last showed while `on` is false: hidden tabs do no work. One extra render when it goes off, so clips pause. */
+export function Still({ on, children }) { const v = useContext(Ctx), kept = useRef(v), was = useRef(on); if (on || was.current) kept.current = v; useEffect(() => { was.current = on }); return <Ctx.Provider value={kept.current}>{children}</Ctx.Provider> }
 const LS = 'sb-phone-v1', TRIP_MS = 6 * 36e5
 const PHONE = { area: 'Mayfair', loc: false, locAsked: false, you: null, posted: 0, sound: true, fxSound: true, mode: 'near', trip: null, install: 0, opens: 0 }
 function loadPhone() {

@@ -22,7 +22,8 @@ document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.targ
 catchInvite()
 start()
 createRoot(document.getElementById('root')).render(<App />)
-if (import.meta.env.MODE !== 'production') import('./sw-client').then(m => m.register())
+// First visit: saving the app for offline waits until the first clip plays (or 8 seconds), so it never competes with it for the line.
+if (import.meta.env.MODE !== 'production') { let went = false; const reg = () => { if (went) return; went = true; import('./sw-client').then(m => m.register()) }; if (navigator.serviceWorker?.controller) reg(); else { addEventListener('playing', () => setTimeout(reg, 1500), { capture: true, once: true }); setTimeout(reg, 8000) } }
 
 // ?fps on the URL shows a live frame meter (fps + worst frame gap), so lag can be measured on a real phone instead of guessed.
 if (/[?&]fps\b/.test(location.search)) {

@@ -58,7 +58,7 @@ export function nowPhl() {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]))
     out.day = DAYS.indexOf(p.weekday.slice(0, 2)); out.mins = (+p.hour % 24) * 60 + +p.minute
     const md = `${p.month}/${p.day}`
-    out.holiday = ['1/1', '7/4', '12/25'].includes(md) || (+p.month === 11 && out.day === 3 && +p.day >= 22 && +p.day <= 28)
+    out.holiday = ['1/1', '7/4', '12/24', '12/25', '12/31'].includes(md) || (+p.month === 11 && out.day === 3 && +p.day >= 22 && +p.day <= 28)
   } catch { /* device time */ }
   const m = /now=(\d{1,2}):(\d{2})/.exec(typeof location !== 'undefined' ? location.hash : '')
   if (m) { out.mins = (+m[1] % 24) * 60 + +m[2]; out.holiday = false }

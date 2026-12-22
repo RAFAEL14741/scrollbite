@@ -24,7 +24,7 @@ let KEEP = null, FRESH = null // the place you were on, and the practice clip al
 const SEEN = new Set()
 
 // One clip. The video exists only when it is on screen or next in line.
-const Slide = memo(function Slide({ c, mode, sound, fill, onEnd, loop, onSide }) { // mode: 'play' | 'ready' | 'off'
+const Slide = memo(function Slide({ c, mode, show, sound, fill, onEnd, loop, onSide }) { // mode: 'play' | 'ready' | 'off'
   const v = useRef(null), [bad, setBad] = useState(false), cover = coverUrl(c), [paused, setPaused] = useState(false)
   const wait = on => fill.current?.parentElement?.toggleAttribute('data-wait', on)
   const play = () => { const el = v.current; if (!el) return; el.muted = !sound; el.play().catch(() => { el.muted = true; el.play().catch(() => {}) }) }
@@ -41,8 +41,8 @@ const Slide = memo(function Slide({ c, mode, sound, fill, onEnd, loop, onSide })
   }
   return (
     <div data-slide data-clip={c.id} onClick={tap}>
-      {cover && <img src={cover} alt={c.dish || ''} draggable={false} decoding="async" className="absolute inset-0 w-full h-full object-cover" />}
-      {c.kind === 'video' && !bad && mode !== 'off' && <video ref={v} src={mediaUrl(c)} poster={cover || undefined} muted playsInline loop={loop} preload={mode === 'play' ? 'auto' : 'metadata'} onEnded={onEnd} onTimeUpdate={time} onWaiting={() => mode === 'play' && wait(true)} onPlaying={() => wait(false)} onError={() => { wait(false); setBad(true) }} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setBad(true) }} className="absolute inset-0 w-full h-full object-cover" />}
+      {cover && show && <img src={cover} alt={c.dish || ''} draggable={false} decoding="async" fetchPriority={mode === 'play' ? 'high' : 'low'} className="absolute inset-0 w-full h-full object-cover" />}
+      {c.kind === 'video' && !bad && mode !== 'off' && <video ref={v} src={mediaUrl(c)} muted playsInline loop={loop} preload={mode === 'play' ? 'auto' : 'metadata'} onEnded={onEnd} onTimeUpdate={time} onWaiting={() => mode === 'play' && wait(true)} onPlaying={() => wait(false)} onError={() => { wait(false); setBad(true) }} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setBad(true) }} className="absolute inset-0 w-full h-full object-cover" />}
       {bad && <p className="absolute inset-x-8 top-[30%] text-center text-ui font-semibold bg-[rgb(34_19_12/.8)] rounded-md px-4 py-3" data-testid="cant-play">This clip was filmed in a format this phone cannot play. The place is still real.</p>}
       {paused && mode === 'play' && !bad && <span aria-hidden className="absolute inset-0 grid place-items-center pointer-events-none"><Icon.Play size={64} className="on-clip text-white dropin" /></span>}
     </div>)
@@ -50,7 +50,7 @@ const Slide = memo(function Slide({ c, mode, sound, fill, onEnd, loop, onSide })
 
 const Act = ({ label, n, on, hold, children, ...p }) => <button type="button" aria-label={label} aria-pressed={on} className={`rail-act pointer-events-auto ${on ? '!text-[#FFB81C]' : ''}`} {...p}><span ref={hold}>{children}</span>{n > 0 && <span className="tabular">{num(n)}</span>}</button>
 
-function Reel({ row, i, on, near, sound, around, hint }) {
+function Reel({ row, i, on, near, ready, sound, around, hint }) {
   const app = useApp(), { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, gps, whereLabel, friendsAt, log, go, setCrave } = app
   const { place, clips, demo } = row, [k, setK] = useState(0), box = useRef(null), fill = useRef(null), last = useRef(null), heart = useRef(null), mark = useRef(null), side = useRef(0)
   const W = Math.min(useFrame(), useLayout() === 'wide' ? 430 : 480), c = clips[Math.min(k, clips.length - 1)], leg = legOf(place, spot, now), st = openState(place, now), shut = !demo && !leg.ok
@@ -73,7 +73,7 @@ function Reel({ row, i, on, near, sound, around, hint }) {
   return (
     <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} style={tone(foodOf(place), false)} onClick={tap} {...lp}>
       <div key={own0} ref={box} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); if (fill.current) fill.current.style.transform = 'scaleX(0)' } }}>
-        {clips.map((x, n) => <Slide key={x.id} c={x} fill={fill} sound={sound} loop={clips.length === 1} onEnd={() => step(1)} onSide={onSide} mode={on && n === k ? 'play' : (near && n === 0) || (on && n === k + 1) ? 'ready' : 'off'} />)}
+        {clips.map((x, n) => <Slide key={x.id} c={x} fill={fill} sound={sound} loop={clips.length === 1} onEnd={() => step(1)} onSide={onSide} show={on ? n === k || (n === k + 1 && ready) : near && n === 0} mode={on && n === k ? 'play' : (near && ready && n === 0) || (on && ready && n === k + 1) ? 'ready' : 'off'} />)}
       </div>
       <div aria-hidden className="shade-top" /><div aria-hidden className="shade-foot" />
       {/* how far into this place you are: one bar per clip */}
@@ -167,7 +167,7 @@ function FirstClip({ active }) {
 
 export default function Watch({ active }) {
   const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, now, gps, whereLabel, route, sheet, setSheet, isFriend, places, setFood, demo, demoOn, demoPlaces, guest } = app
-  const ref = useRef(null), [idx, setIdx] = useState(0), [tapped, setTapped] = useState(false), nowRef = useRef(now); nowRef.current = now
+  const ref = useRef(null), [ready, setReady] = useState(false), [idx, setIdx] = useState(0), [tapped, setTapped] = useState(false), nowRef = useRef(now); nowRef.current = now
   const on = active && !route.depth && !sheet, sound = phone.sound && tapped, wide = useLayout() === 'wide'
   // Friends: only when a friend, real or demo, has a clip there.
   const hasFriends = (feed || []).some(c => !blocks[c.user_id] && isFriend(c.user_id)) || (demoOn && demoPlaces.length > 0 && demo.clips.some(c => demo.isFriend(c.user_id) && demoPlaces.some(p => p.id === c.place_id)))
@@ -205,6 +205,7 @@ export default function Watch({ active }) {
     const t = setTimeout(() => { const up = 'translateY(calc(-28px - var(--under)))'; run(ref.current?.querySelectorAll('.reel')[1], [{ transform: 'none', easing: EASE.out }, { transform: up, offset: 0.35 }, { transform: up, offset: 0.6, easing: EASE.drawer }, { transform: 'none' }], { duration: 1200, id: 'peek' }); setP('peeked', true) }, 2400)
     return () => clearTimeout(t)
   }, [on, idx, items.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) return undefined; const el = ref.current, f = () => setReady(true), t = setTimeout(f, 6000); el?.addEventListener('playing', f, true); return () => { clearTimeout(t); el?.removeEventListener('playing', f, true) } }, [ready, !!feed]) // the next clip waits until this one plays
   const hint = i => i === 0 && phone.opens <= 3 && items.length > 1, area = () => setSheet({ type: 'area' })
   const tab = (v, l, click = () => { setP('mode', v); KEEP = null; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className={`h-11 px-2 flex items-center gap-1 text-[17px] font-bold ${(friends ? 'friends' : 'near') === v ? 'text-white' : 'text-white/75'}`}>{l}{more && <Icon.ChevronDown size={15} />}</button>
   const light = cur && !cur.row && !cur.crave // a colour page, not a video
@@ -220,7 +221,7 @@ export default function Watch({ active }) {
           : <main ref={ref} onClickCapture={() => tapped || setTapped(true)} onScroll={e => { const el = e.currentTarget, i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / Math.max(1, el.clientHeight)))); if (i !== idx) { setIdx(i); KEEP = items[i].k; if (!phone.peeked) setP('peeked', true) } }}
               className="feed !h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
               {items.map((r, i) => { const o = on && i === idx, n = active && Math.abs(i - idx) === 1
-                return Math.abs(i - idx) > 3 ? <section key={r.k} className="reel" data-k={r.k} /> : r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} sound={sound} around={around} hint={hint(i)} /> : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} around={around} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || []} hint={hint(i)} />
+                return Math.abs(i - idx) > 1 ? <section key={r.k} className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} /> : r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} sound={sound} around={around} hint={hint(i)} /> : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} around={around} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || []} hint={hint(i)} />
                   : <section key={r.k} className="reel" data-k={r.k}>{r.next ? <RealNext two={two} guest={guest} /> : <FirstClip active={active} />}</section> })}
             </main>}
       </div>

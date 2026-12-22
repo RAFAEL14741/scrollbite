@@ -7,6 +7,13 @@
     <meta name="referrer" content="no-referrer" />
     <link rel="preload" href="/src/assets/fonts/anton-caps.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="%VITE_SB_URL%" crossorigin />
+    <script>
+      // Signed out: ask for the clips while the app itself is still on its way (db.js picks the answers up, once).
+      try { if (!localStorage.getItem('scrollbite-auth')) { var u = '%VITE_SB_URL%/rest/v1/', h = { apikey: '%VITE_SB_KEY%', 'content-type': 'application/json' }, j = function (r) { if (!r.ok) throw 0; return r.json() }
+        window.sbEarly = { feed: fetch(u + 'rpc/guest_feed', { method: 'POST', headers: h, body: '{}' }).then(j), places: fetch(u + 'places?select=id%2Cosm_id%2Cname%2Ccuisine%2Ckind%2Cstreet%2Carea%2Clat%2Clng%2Chours%2Cwebsite%2Cphone&limit=1000', { headers: h }).then(j), demo: fetch(u + 'rpc/demo_on', { method: 'POST', headers: h, body: '{}' }).then(function (r) { return r.ok ? r.json() : null }) }
+        for (var k in sbEarly) sbEarly[k].catch(function () {}) } } catch (e) {}
+    </script>
     <meta name="color-scheme" content="light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

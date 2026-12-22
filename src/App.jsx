@@ -1,21 +1,11 @@
 // App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
-import Discover from './Discover'
-import MapScreen from './Map'
-import Friends, { Person, waiting } from './Friends'
-import You, { Saved } from './You'
-import Place from './Place'
-import Go from './Go'
-import { CheckIn, CheckedIn } from './CheckIn'
-import Create from './Create'
-import Door, { Privacy, Reset } from './Auth'
-import Owner from './Owner'
-import NotFound from './NotFound'
-import Sheets from './Sheets'
+import { waiting } from './waiting'
+import { later, loadRest } from './later'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
-import { Provider, useApp } from './store'
+import { Provider, Still, useApp } from './store'
 import { byKey, miles, PLACES } from './places'
 import { foodById, foodOf, PAGE, tone } from './crave'
 import { trail, parse } from './router'
@@ -24,7 +14,9 @@ import { useLayout } from './layout'
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const SCREENS = { watch: Watch, discover: Discover, map: MapScreen, friends: Friends, you: You, saved: Saved }
+const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets'.split(' ').map(later)
+addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
+const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
 // Pages about a place wait until the place is known (a shared link can point at one this phone has never seen).
 function WithPlace({ k, C }) {
@@ -77,7 +69,7 @@ function Shell() {
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
-            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><C active={on} /></div>) })}
+            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Still on={on && !covered}><C active={on} /></Still></div>) })}
           {!rail && <TabBar hot={hot} tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}>{page(p)}</div>)}

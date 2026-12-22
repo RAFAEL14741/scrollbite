@@ -100,7 +100,7 @@ async function overpass(body, signal) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 14000), stop = () => ctl.abort()
     signal?.addEventListener('abort', stop)
     try {
-      const r = await fetch(host, { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:12];${body}` }), signal: ctl.signal })
+      const r = await fetch(host, { method: 'POST', referrerPolicy: 'origin', body: new URLSearchParams({ data: `[out:json][timeout:12];${body}` }), signal: ctl.signal })
       if (!r.ok) throw new Error('busy ' + r.status)
       const j = await r.json(); if (/error|timed out/i.test(j.remark || '')) throw new Error('timeout')
       return j.elements || []
