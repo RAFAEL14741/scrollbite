@@ -1,0 +1,30 @@
+/* shop.css — the owner's side: the frame, the editor, the menu list. The public page is in shop-page.css. */
+.sh { min-height: 100%; display: flex; flex-direction: column; background: var(--color-bg); }
+.sh-head { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 16px 0 10px; }
+.sh-out { display: flex; align-items: center; gap: 1px; min-width: 52px; height: 44px; }
+.sh-name { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.sh-name > .display { line-height: 1.2; } .sh-name > svg { flex-shrink: 0; margin-top: 2px; }
+.sh-body { flex: 1; width: 100%; max-width: 640px; margin-inline: auto; padding-bottom: 28px; }
+.sh-tabs { position: sticky; bottom: 0; z-index: 30; display: flex; justify-content: center; padding: 0 8px max(14px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -1px 5px rgb(60 30 0 / .13); }
+.sh-tabs button { position: relative; flex: 1 1 0; max-width: 160px; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #75604F; font-size: calc(12px * min(var(--ts, 1), 1.15)); line-height: 16px; font-weight: 600; }
+.sh-tabs button:active { scale: none; } .sh-tabs svg { transition: scale var(--dur-snap) var(--spring-snap); } .sh-tabs button:active svg { scale: .88; }
+.sh-tabs [aria-current] { color: #22130C; font-weight: 800; } .sh-tabs [aria-current]::before { content: ''; position: absolute; top: 0; width: 44px; height: 5px; border-radius: 0 0 5px 5px; background: var(--color-gold); }
+[data-kb] .sh-tabs { display: none; }
+.sh-pip { border-radius: 18px; flex-shrink: 0; }
+.sh-doors { margin: 4px -20px 0; } .sh-door { width: 100%; min-height: 68px; padding: 8px 20px; display: flex; align-items: center; gap: 12px; text-align: left; border-top: 1px solid var(--color-hair); }
+
+/* ---- the name in lights */
+.lights { position: relative; padding: 44px 38px; border-radius: 26px; background: #22130C; color: #FFFBF2; box-shadow: 0 14px 30px rgb(34 19 12 / .3); }
+.lights-on { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lights-on rect { fill: none; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0 20; }
+.lights-on .off { stroke: #57433A; }
+.lights-on .on { stroke: #FFD98A; stroke-dasharray: 0 40; } .lights-on .late { stroke: #FFB81C; stroke-dashoffset: -20; }
+.lights-on { filter: drop-shadow(0 0 5px rgb(255 200 90 / .55)); }
+@property --lit { syntax: '<angle>'; inherits: true; initial-value: 360deg; }
+@keyframes lit { from { --lit: 0deg } to { --lit: 360deg } }
+@keyframes glow { 0% { opacity: .12 } 58% { opacity: .12 } 60% { opacity: .9 } 66% { opacity: .3 } 72% { opacity: 1 } 78% { opacity: .55 } 84%, 100% { opacity: 1 } }
+@keyframes twinkle { 50% { opacity: .35 } }
+.lights-on .on { animation: twinkle 1.300s ease-in-out 1.400s 4; } .lights-on .late { animation-delay: 2.050s; }
+.lights .display { animation: glow 1.150s linear both; }
+.lights-on { -webkit-mask: conic-gradient(from 200deg, #000 var(--lit), #0002 calc(var(--lit) + 6deg)); mask: conic-gradient(from 200deg, #000 var(--lit), #0002 calc(var(--lit) + 6deg)); animation: lit .95s cubic-bezier(.4, 0, .5, 1) both; }
+@media (prefers-reduced-motion: reduce) { .lights-on, .lights-on .on, .lights .display { animation: none; } }
