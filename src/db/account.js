@@ -65,14 +65,7 @@ export const signOutEverywhere = () => run(() => sb.auth.signOut({ scope: 'globa
 export const signOutOthers = () => run(() => sb.auth.signOut({ scope: 'others' }))
 
 // ---- switches of the app
-const FLAGS = { demo: null, open_join: false, google: false, email: false, chat: false, ask: false, push: false, posting: true }
-let last = FLAGS
-/** The switches: { demo, open_join, google, email, chat, ask, push, posting }. Never throws: what we last heard, or everything off and posting on. */
-export const flags = async () => { try { last = { ...FLAGS, ...await call('app_flags') } } catch { /* the last answer */ } return last }
-/** The last answer, without asking. */
-export const flagsNow = () => last
-/** Rafael only. key = one of the names above. Throws. */
-export const ownerFlag = async (key, on) => { await call('owner_flag', { p_key: key, p_on: !!on }); last = { ...last, [key]: !!on } }
+export { flags, flagsNow, ownerFlag } from './flags.js'
 /** Rafael only: lets someone who typed a wrong month type it again. Throws. */
 export const ownerBirthdayClear = user => call('owner_birthday_clear', { p_user: user })
 /** Rafael only: { db_mb, files_mb, files, views_week, avg_clip_mb, errors: [{ place, message, version, n, last }], orphans } or null. */

@@ -13,11 +13,10 @@ export async function placeTell(place, what) {
 export const ownerPlaceGone = async (place, gone) => { real(place); await call('owner_place_gone', { p_place: place.id, p_gone: !!gone }); tellHere(place, gone ? 'gone' : null); await loadNews(); tellAll() }
 
 const ears = new Set(), tellAll = () => ears.forEach(f => f())
-let lastAt = 0, busy = null, off = false
+let lastAt = 0, busy = null
 /** Asks the server which places are gone or shut. Quiet: when it fails, what we last heard stays. true = something changed. */
 export function loadNews() {
-  if (off) return Promise.resolve(false)
-  return (busy ||= call('place_news').then(l => { lastAt = Date.now(); return setNews(l || []) }, e => { if (e.code === 'off') off = true; return false }).finally(() => { busy = null }))
+  return (busy ||= call('place_news').then(l => { lastAt = Date.now(); return setNews(l || []) }, () => false).finally(() => { busy = null }))
 }
 const TEN = 6e5; let timer = null
 const look = () => { if (!document.hidden && Date.now() - lastAt > TEN - 5000) loadNews().then(changed => { if (changed) tellAll() }) }
@@ -53,8 +52,7 @@ export const ownerRemovalDone = (id, done) => call('owner_removal_done', { p_id:
 
 // ---- counting. One number per day and word, no person.
 export const COUNTS = ['open', 'open_inapp', 'pick_open', 'pick_show', 'pick_pass', 'pick_go', 'pick_none', 'pick_went', 'group_pick', 'go', 'went', 'join_open', 'plan_open']
-let deaf = false
 /** countIt('pick_open'). Never waits, never fails out loud. */
-export const countIt = what => { if (!deaf && COUNTS.includes(what)) call('count_it', { p_what: what }).catch(e => { if (e.code === 'off') deaf = true }) }
+export const countIt = what => { if (COUNTS.includes(what)) call('count_it', { p_what: what }).catch(() => {}) }
 /** Rafael only: { days: [{ day, n: { open: 12, ... } }], told: [{ id, name, what, people, last }] } newest day first. Throws. */
 export const ownerCounts = () => call('owner_counts')

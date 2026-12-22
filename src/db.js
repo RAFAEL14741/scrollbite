@@ -23,7 +23,11 @@ export const noNet = e => (typeof navigator !== 'undefined' && navigator.onLine 
 /** One honest line for a failed call. */
 export const why = (e, what) => noNet(e) ? `No connection. ${what}` : what
 /** A server function by name. Throws like must(). e.code === 'off' = this server does not have it (yet): hide the feature. */
-export const call = async (name, args) => { try { return await must(sb.rpc(name, args)) } catch (e) { if (e.status === 404 || e.code === 'PGRST202') e.code = 'off'; throw e } }
+const missing = new Set() // asked once per visit, not again every ten minutes
+export async function call(name, args) {
+  if (missing.has(name)) throw Object.assign(new Error('not on this server'), { code: 'off' })
+  try { return await must(sb.rpc(name, args)) } catch (e) { if (e.status === 404 || e.code === 'PGRST202') { missing.add(name); e.code = 'off' } throw e }
+}
 /** The same for functions that answer { ok, reason }. Never throws: reason 'off' | 'network' | 'signin' | 'server' are ours, the rest are the server's. */
 export const ask = async (name, args) => { try { return (await call(name, args)) ?? { ok: true } } catch (e) { return { ok: false, reason: e.code === 'off' || e.code === 'demo' ? e.code : noNet(e) ? 'network' : e.status === 401 || e.code === '42501' ? 'signin' : 'server' } } }
 export const fileUrl = (bucket, path) => (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)

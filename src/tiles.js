@@ -1,6 +1,6 @@
 // tiles.js — real places as Overpass elements { type, id, lat, lon, tags }, from two kinds of files.
-// 1. Our own (public/places, made by scripts/places.py): squares of 0.02 degrees with hours, street, phone and diets. On our own host, so
-//    where you are leaves the phone for nobody. They may be missing altogether: then everything below goes on as before.
+// 1. Our own (public/places, made by scripts/places.py): squares of 0.02 degrees with hours, street, phone and diets. On our own host, which
+//    sees which square is loaded and nothing finer; nobody else is asked. They may be missing altogether: then everything below goes on as before.
 // 2. The map tiles (OpenFreeMap, the CDN that already draws our map).
 // Every zoom 14 tile holds a `poi` layer with name, kind and spot, so finding places does not depend on a search server
 // that can be down. No hours, street or phone in there: Overpass adds those when it answers (places.js).

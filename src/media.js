@@ -78,6 +78,8 @@ function samples(b, i, n, ends) {
     ends.push([co ? v.getUint32(co + 16 + c * 4) : Number(v.getBigUint64(big + 16 + c * 8)), len])
   }
 }
+/** Fetches the shrinker (109 KB) before it is needed. Call it when the Post screen opens. */
+export const warmUp = () => { import('./shrink.js').catch(() => {}) }
 const mb = n => Math.max(1, Math.round(n / 1048576)), mins = s => (s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`)
 const halted = () => Object.assign(new Error('stopped'), { name: 'AbortError', code: 'stopped' })
 /** -> { kind, blob, type, ext, poster, url, note, secs } or throws an Error whose message can be shown as it is (code 'stopped': the person left, show nothing).

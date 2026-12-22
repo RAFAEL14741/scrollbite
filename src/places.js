@@ -1,6 +1,6 @@
 // places.js — every place the app knows right now, from two sources joined by OpenStreetMap id:
 //   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you: first our own files
-//   (public/places, made by scripts/places.py, so nobody learns where you are), and where those are missing the map tiles
+//   (public/places, made by scripts/places.py, so no other service learns where you are), and where those are missing the map tiles
 //   (names and spots) and Overpass (hours, street, phone, when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
 import { arrival, openKind, openRank, SHUT } from './hours.js'
