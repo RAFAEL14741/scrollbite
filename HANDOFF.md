@@ -1,6 +1,6 @@
 # ScrollBite handoff (Dec 21 2026)
 
-Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all from Supabase. No sample data ships. Testers see only what testers post, at real places.
+Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all from Supabase. Since Dec 22 2026 a labelled demo ships too (phone only, see the end).
 
 ## RULES (from Rafael)
 - No ordering or delivery, no paid ranking, nothing game-like. No made-up deals, numbers or places. Unknown = say nothing.
@@ -51,3 +51,11 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - `/owner` (src/Owner.jsx, Settings > Your desk, admins only): test numbers, feedback, reports (take down, keep, remove person), people, invite links. Server: owner_desk, owner_act, owner_invite, owner_invite_off, each checks private.admin().
 - Forgotten password: no email service. The owner makes a one-time link (/reset/:token, 24 h) and sends it. Only the hash is stored (private.resets). Server: account function actions `resetlink` and `reset`.
 - Ratings can be reported too (reports.review_id). Two open reports hide a clip, comment or rating; "Keep it" closes them.
+
+## Dec 22 2026, night: "The Bite" redesign and the demo (replaces the Plate look details above)
+- Look: Anton + Instrument Serif Italic + Archivo, food cut-outs (src/cuts.js, scripts/cuts.py), one Bite button per screen (src/ui.jsx). Every part: `--mode fake` build, /parts. src/rows.jsx = shared rows. src/Burger.jsx = the two signature moments (Join, Checked in).
+- Demo (Rafael asked for it): src/demo.js + src/demo/. 12 made-up places, 6 people, always tagged Demo, lives only on the phone, never sent to the server, never on the map or in search. Fades out as real places nearby get clips (0 left at 8). Owner switch on /owner needs demo_on()/owner_demo() on the server.
+- Logic: doCheckIn(place) from anywhere, open places first, findPlaces (food words), shareUrl (carries the invite, never an owner code), scrubVideo (removes hidden location from mp4/mov).
+- Tests: tour.py --only=flows (139 steps) and --only=fit (7 sizes), test/store.py, node test/{logic,demo,hours}.test.mjs.
+- NOT RUN on the database yet: guest privacy, limits, ban and delete rules, demo switch.
+- Not proven: real iPhone (camera, keyboard, GPS), pins on the real map. Photographer credits for the demo and cut-out photos (Unsplash) still to be looked up.
