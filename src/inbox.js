@@ -24,3 +24,6 @@ export function useInbox(uid, on = chatOn(), every = 0) {
   useEffect(() => { if (!every || !uid || !on) return undefined; askInbox(); const t = setInterval(() => { if (!document.hidden) askInbox() }, every); return () => clearInterval(t) }, [every, uid, on])
   return s.uid === uid && on ? s : { uid, list: null, state: 'idle', n: 0 }
 }
+
+/** Tells the shell how many lines you have not read. Draws nothing. */
+export function InboxWatch({ uid, on, onCount }) { const n = useInbox(uid, on).n; useEffect(() => { onCount(n || 0) }, [n]); useEffect(() => () => onCount(0), []); return null } // eslint-disable-line react-hooks/exhaustive-deps

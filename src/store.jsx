@@ -206,10 +206,10 @@ export function Provider({ children }) {
   const isFriend = id => iFollow(id) && followsMe(id)
   const toggleFollow = async p => {
     if (isDemo(p)) { const on = !demo.snapshot().iFollow(p.id); buzz(6); if (await local(() => (on ? demo.follow : demo.unfollow)(uid, p.id)) && on && demo.snapshot().isFriend(p.id)) say(`You and ${p.name} (demo) are friends now`); return }
-    if (need(`follow ${p.name}`, 'toggleFollow', p)) return
+    if (need(`add ${p.name}`, 'toggleFollow', p)) return
     const on = !iFollow(p.id), row = { follower: uid, followee: p.id }, show = v => patch('follows', l => (v ? [...l, row] : l.filter(f => !(f.follower === uid && f.followee === p.id))))
     patch('people', o => ({ ...o, [p.id]: p })); buzz(6); show(on)
-    try { await inLine('f' + p.id, () => (on ? db.follow : db.unfollow)(uid, p.id)); if (on && followsMe(p.id)) say(`You and ${p.name} are friends now`); refresh(true) } catch (e) { show(!on); oops(e, on ? `Could not follow ${p.name}.` : `Could not unfollow ${p.name}.`) }
+    try { await inLine('f' + p.id, () => (on ? db.follow : db.unfollow)(uid, p.id)); if (on && followsMe(p.id)) say(`You and ${p.name} are friends now`); refresh(true) } catch (e) { show(!on); oops(e, on ? `Could not add ${p.name}.` : `Could not remove ${p.name}.`) }
   }
   const setBlock = async (p, on) => {
     if (isDemo(p)) return false
@@ -415,7 +415,7 @@ export function Provider({ children }) {
     if (t === 'watch' && router.previous() === '/' && router.back('tab', dir)) return
     run(p, 'tab', dir, () => (cur.path === '/' ? router.push(p) : router.replace(p)))
   }
-  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people and follow them', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
+  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
   const openPlace = (place, from = null) => {
     const p = `/place/${place.key}`; if (routeRef.current.path === p) { setSheet(null); return }
     if (from) { from.dataset.heroSrc = place.key; heroSrc.current = from }

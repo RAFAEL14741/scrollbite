@@ -58,8 +58,8 @@ const Stop = ({ onBack }) => {
   return <Quiet back={onBack} tone="butter" human="Not yet, but soon" title={'See you\nlater'} food="pancakes" max={92} testid="too-young"><p className="mt-10 text-body font-semibold max-w-[320px]">ScrollBite accounts are for people who are 13 or older.</p><p className="mt-3 text-body text-soft max-w-[320px]">Nothing you typed was kept or sent. You can still look around and find something to eat.</p><Bite className="mt-8" onClick={() => go('watch')}>Keep looking</Bite></Quiet>
 }
 function Join({ onBack, onSignIn }) {
-  const { nav, back, setSheet } = useApp(), [code, setCode] = useState(savedInvite), [f, setF] = useState(() => ({ ...joinDraft(), password: '', born: null })), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [badCode, setBadCode] = useState(false), [young, setYoung] = useState(wasTooYoung)
-  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 200)); useBar('#FFB81C')
+  const { nav, back, setSheet } = useApp(), [code, setCode] = useState(savedInvite), [shop] = useState(() => { try { return sessionStorage.getItem('sb-run') || '' } catch { return '' } }), [f, setF] = useState(() => ({ ...joinDraft(), password: '', born: null })), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [badCode, setBadCode] = useState(false), [young, setYoung] = useState(wasTooYoung)
+  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code || !!shop, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 200)); useBar('#FFB81C')
   useEffect(() => { seen = true; countIt('join_open') }, [])
   // The poster: letters as wide as the page, the burger takes the room that is left under them.
   const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 60) / 3.3 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.94, side ? 999 : (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 1.75 : 999)), small = Math.round(Math.min(w * 0.46, 196))
@@ -86,10 +86,10 @@ function Join({ onBack, onSignIn }) {
     setErr(e); const first = ['code', 'name', 'username', 'born', 'email', 'password'].find(k => e[k]); if (first) { impact(); setTimeout(() => point(first), 0); return }
     setBusy(true)
     try {
-      const body = { code: (readInvite(code) || code).trim(), name: f.name.trim(), username: f.username, email: f.email.trim().toLowerCase(), password: f.password, year: f.born.year, month: f.born.month }, r = await join(body)
+      const body = { code: (readInvite(code) || code).trim(), name: f.name.trim(), username: f.username, email: f.email.trim().toLowerCase(), password: f.password, year: f.born.year, month: f.born.month, ...(shop && { shop, code: '' }) }, r = await join(body)
       if (r?.reason === 'age') { clearDraft(); setF({ name: '', username: '', email: '', password: '', born: null }); setBusy(false); setYoung(true); return }
       if (!r?.ok) { const [k, m] = SAY[r?.reason] || SAY.server; if (k === 'code') setBadCode(true); setErr({ [k]: m }); setBusy(false); if (k !== 'all') setTimeout(() => point(k), 30); return }
-      saveInvite(body.code)
+      if (body.code) saveInvite(body.code)
       try { await db.signIn(body.email, body.password) } catch { onSignIn(body.email, 'Your account is ready. Sign in to start.') }
     } catch (x) { setErr({ all: db.why(x, 'That did not go through. Nothing was created, so try again.') }); setBusy(false) }
   }

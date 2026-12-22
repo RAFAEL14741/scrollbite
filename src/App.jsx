@@ -18,7 +18,7 @@ installText()
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard, AskWatch] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard AskWatch'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
+const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard, AskWatch, InboxWatch] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard AskWatch InboxWatch'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
 addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
 const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
@@ -67,7 +67,7 @@ function page(path) {
 }
 
 // Every page tells the browser, the history list and a screen reader what it is: a title, and the focus on its own headline.
-const TITLES = { shop: 'Your shop', ask: 'Your question', chats: 'Chats', chat: 'Chat', t: 'Where are we eating?', run: 'Your shop', at: 'What to get here', watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop' }
+const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop' }
 function usePageNews(route) {
   const prev = useRef(route.path), from = useRef([])
   const at = route.key && byKey(route.key), name = at ? (route.page === 'go' ? `Go to ${at.name}` : at.name) : route.username ? '@' + route.username : TITLES[route.page || route.tab] || 'Nothing here'
@@ -87,10 +87,11 @@ function usePageNews(route) {
 const SHOWN = { discover: 'burger', friends: 'dumplings', you: 'steak', saved: 'croissant' } // the food at the top of each tab
 function Shell() {
   const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app
-  const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), covered = route.depth > 0
+  const layout = useLayout(), rail = layout !== 'phone' && !(route.page === 't' && app.guest), dock = useDock(), [unread, setUnread] = useState(0), chatting = !!app.uid && !!flagsNow().chat, covered = route.depth > 0
   // A tap on a tab shows that tab at once, as you left it; what changed meanwhile is worked out right after, in small steps (late). Discover is
   // made ready in a quiet moment, so the first tap on it is not the slow one.
-  const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); alive.current.add(tab); usePageNews(route)
+  const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); usePageNews(route)
+  const cold = useRef(route.page === 't'); if (route.page !== 't') cold.current = false; if (!cold.current) alive.current.add(tab) // somebody who opens a plan link does not load Watch under it
   useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-clip'}`, off = v => (v ? true : undefined)
@@ -107,17 +108,18 @@ function Shell() {
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(!covered && tab === 'watch' ? null : wear), ...room }}>
-      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
+      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-clip" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}
-          {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app)} inert={off(covered)} trip={bars} />}
+          {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app) + unread} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
           <div className="absolute inset-x-0 z-[25] flex justify-center pointer-events-none" style={{ bottom: rail ? 14 : 'calc(var(--navfull) + 34px)' }} inert={off(covered)}><Safe where="nudge"><Nudge quiet={covered || !!sheet} /></Safe></div>
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}><Safe where={p.split('/')[1]}>{page(p)}</Safe></div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>
+        {chatting && <InboxWatch uid={app.uid} on={chatting} onCount={setUnread} />}
         {app.uid && flagsNow().ask && <AskWatch onAsk={dock.setAsk} />}
         <Safe where="sheet"><Sheets /></Safe>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />

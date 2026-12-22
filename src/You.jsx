@@ -17,15 +17,16 @@ import { plateList } from './quiet/Edit'
 import { foodOfTone, plates, useAge, useTone, wear } from './quiet/state'
 import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord, useBar } from './ui'
 import { saidVisits } from './db/visits'
+import MyShops from './shop/Row'
 
 const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <div className="px-5 flex items-center gap-3"><h2 className="display text-t3">{children}</h2>{demo && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div> }
 const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
 
 export function SavedList({ join = true }) {
-  const { saves, spot, now, demoOn, guest, nav } = useApp(), cov = useCovers(), kept = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean), all = guest ? [...kept.filter(isDemo), ...guestSaves().map(x => x.place)] : kept
+  const { saves, spot, now, demoOn, guest, nav, setSheet } = useApp(), cov = useCovers(), kept = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean), all = guest ? [...kept.filter(isDemo), ...guestSaves().map(x => x.place)] : kept
   const rows = sortOpen(all.filter(p => !isDemo(p)), spot, now), yes = rows.filter(r => r.kind !== 'closed'), no = rows.filter(r => r.kind === 'closed'), demo = demoOn ? all.filter(isDemo) : []
   if (!rows.length && !demo.length) return <Start say="Nothing saved yet." />
-  return <div data-testid="saved-list">{[['Still time tonight', yes.map(r => r.place)], ['Closed or too late', no.map(r => r.place)], ['Practice', demo]].map(([h, l], i) => l.length > 0 && <section key={h} className="mt-7"><Head demo={i === 2}>{i === 0 && now.mins < 960 ? 'You could go now' : h}</Head><ul className="mt-2">{l.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} sub={i === 2 ? p.street : undefined} />)}</ul></section>)}{guest && rows.length > 0 && (join || isApple) && <div className="px-5 mt-7"><p className="human text-say3 text-soft max-w-[320px]">{isApple ? 'Safari may clear these after a week.' : 'These live only on this phone.'}{join ? ' Join to keep them.' : ''}</p>{join && <Button variant="text" onClick={() => nav('/join')}>Join</Button>}</div>}</div>
+  return <div data-testid="saved-list">{[['Still time tonight', yes.map(r => r.place)], ['Closed or too late', no.map(r => r.place)], ['Practice', demo]].map(([h, l], i) => l.length > 0 && <section key={h} className="mt-7"><Head demo={i === 2}>{i === 0 && now.mins < 960 ? 'You could go now' : h}</Head><ul className="mt-2">{l.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} sub={i === 2 ? p.street : undefined} />)}</ul></section>)}{!guest && yes.length > 1 && <div className="px-5 mt-6"><Button variant="outline" full onClick={() => setSheet({ type: 'share', what: 'ask', places: yes.slice(0, 4).map(r => r.place) })}>Ask friends which one</Button></div>}{guest && rows.length > 0 && (join || isApple) && <div className="px-5 mt-7"><p className="human text-say3 text-soft max-w-[320px]">{isApple ? 'Safari may clear these after a week.' : 'These live only on this phone.'}{join ? ' Join to keep them.' : ''}</p>{join && <Button variant="text" onClick={() => nav('/join')}>Join</Button>}</div>}</div>
 }
 export function Saved() { const { go } = useApp(); return <Screen title="Saved" food={{ id: 'donuts', right: -30 }} tab="saved" className="pb-10" testid="saved" left={<BackBtn onClick={() => go('you')} label="Back to You" />}><SavedList /></Screen> }
 
@@ -77,6 +78,7 @@ export default function You({ active }) {
         top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-2 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button>{plated && <div className="h-[46px]" />}</>}>
         {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
           {plated && <Plates full className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}
+          <MyShops />
           <div style={wear('orange')}>{first || pick ? tabs : <Start />}<InstallRow className="mt-8" /></div>
         </>}
       </Screen>

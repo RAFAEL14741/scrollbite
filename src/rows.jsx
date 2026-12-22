@@ -63,6 +63,7 @@ export function ClipGrid({ clips, place, lead = true }) {
   return <ul className={`grid gap-[3px] ${n < 3 ? (n === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-3'}`} data-testid="clip-grid">{clips.map((c, i) => <li key={c.id} className={big && i === 0 ? 'col-span-2 row-span-2' : ''}><button type="button" onClick={() => setSheet({ type: 'clip', clip: c, place: place || null, play: true })} aria-label={`Clip${c.dish ? ': ' + c.dish : ''} by ${c.author.name}`} className={`relative block w-full h-full overflow-hidden bg-raised ${n === 1 ? 'aspect-[13/14]' : 'aspect-[9/14]'}`}>
     {coverUrl(c) ? <img src={coverUrl(c)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" /> : <span className="absolute inset-0 grid place-items-center text-line"><Icon.Play size={30} /></span>}
     {/^demo-/.test(c.id) && <span className="absolute left-2 top-2"><DemoTag on /></span>}
+    {c.as_shop && <span className="absolute left-2 top-2 h-6 px-2 rounded-full bg-white text-ink text-mini font-bold grid place-items-center">From the shop</span>}
     {c.dish && <span className="absolute inset-x-0 bottom-0 pt-8 px-2.5 pb-2 text-left bg-gradient-to-t from-[rgb(34_19_12/.8)] to-transparent"><span className="block text-cap font-bold text-white line-clamp-2">{c.dish}</span></span>}
   </button></li>)}</ul>
 }
