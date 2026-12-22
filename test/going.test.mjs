@@ -1,6 +1,7 @@
 // The sums around a trip. node test/going.test.mjs
 import assert from 'node:assert/strict'
-import { phaseOf, sane, fromRow, atPlace, sureAt, slots, calendar, cutRoute, modeFor, doneOf, leaveAt, instead, laterWord } from '../src/trip.js'
+import { phaseOf, sane, fromRow, atPlace, sureAt, modeFor, doneOf, leaveAt } from '../src/trip.js'
+import { slots, calendar, cutRoute, instead, laterWord } from '../src/tripday.js'
 const M = 6e4, H = 60 * M, T = Date.parse('2026-12-22T23:00:00Z'), p = { key: 'node-101', name: "Gino's; Pizza, and more", street: '7000 Frankford Ave', lat: 40.0362, lng: -75.0465, hours: 'Mo-Su 11:00-22:00', kind: 'food' }, now = { day: 1, mins: 1080, holiday: false }
 const t = { place: p, at: T, mode: 'walk', mins: 10 }; let n = 0; const ok = (a, b, m) => { n++; assert.deepEqual(a, b, m) }
 ok([0, 60, 89, 91, 60 * 24 * 6, 60 * 24 * 7 + 1].map(m => phaseOf(t, T + m * M)), ['going', 'going', 'going', 'ask', 'ask', 'over'], 'going, then asked, then forgotten')

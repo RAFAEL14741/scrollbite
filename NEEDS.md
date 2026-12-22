@@ -3,6 +3,7 @@ Shared lines the others asked for are in store/App/router/rest already. `src/She
 
 ## Main: run on live
 `/home/claude/plan2/sql/fix_going.sql`: `visit_undo(place)`. A check-in can now happen without a tap (switched on by the person), so a wrong one must be possible to take back: own, 15 minutes, nothing posted or rated there, the trip opens again. Tested on my copy, safe to run twice. Without it "Not here?" says it cannot be taken back.
+The same file has `private.drop_trips()`: nobody deletes trips today, and they say where somebody was heading. Please add `select private.drop_trips();` to the nightly sweep.
 
 ## src/Settings.jsx (nobody's this wave)
 Home(), after the "Eating" row. Without it the only places to stop it are the Go page and the sheet:
@@ -40,3 +41,6 @@ Show them after the checked-in ones with the small line "You said so". No stars,
 - Rate from the place page: after Post the sheet stays with one more question (`data-testid=extra`), `B(pg, 'Skip').click()` closes it.
 - Create: the fields are on the card itself, same labels. New: `python3 test/going.py` (real SQL), `node test/going.test.mjs`.
 - Map pins: `.sb-pin` as before.
+
+## src/Legal.jsx (nobody's this wave), "Your location"
+After the first sentence block: `<p>When you press Start, we keep which place you are heading to, from which clip, and when, so you are not lost when you close the app. If you never answer &#8220;Did you make it?&#8221;, it is deleted within days.</p><p>If you turn on &#8220;Check me in&#8221;, opening ScrollBite at the place sends your position once, as if you had tapped. Nothing is sent while the app is closed.</p>` (true once drop_trips runs nightly)
