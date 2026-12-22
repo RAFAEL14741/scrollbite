@@ -1,0 +1,63 @@
+// parts.jsx — what the quiet screens are made of: Settings, Edit, Join, the desk, the pages with rules. Same bones as the loud ones:
+// one spoken line, one giant word, food that bites it, on a block of food colour. Under it white cards with big, plain rows.
+import { useId } from 'react'
+import { useApp } from '../store'
+import { TONES } from '../cuts'
+import { ems, hang, useFrame } from '../fit'
+import { tick } from '../fx'
+import { Icon, Food, BackBtn, FoodTile, useBar } from '../ui'
+import { wear } from './state'
+import '../quiet.css'
+
+/** One quiet page. tone = colour name, human = the spoken line over the word, title = the giant word, food = cut-out on its last letter.
+ *  small = the letters stay smaller (long words). lap = the first card climbs onto the colour. */
+export function Quiet({ title, human, food, tone = 'butter', back, right, lap, max = 100, testid, children, className = '' }) {
+  const app = useApp(), f = useFrame(), wide = f - 40 - (food ? f * 0.16 : 0), words = title.split('\n'), size = Math.floor(Math.min(max, wide / Math.max(...words.map(ems))))
+  useBar((TONES[tone] || TONES.butter)[0])
+  return (
+    <div className={`q-page ${className}`} data-testid={testid} style={wear(tone)}>
+      <div className="q-top"><BackBtn light onClick={back || app.back} />{right}</div>
+      <header className="on-food q-head" data-lap={lap || undefined}>
+        <div className="q-col relative">
+          {human && <p className="human text-say">{human}</p>}
+          <h1 className="display whitespace-pre" style={{ fontSize: size, lineHeight: 1.03, marginLeft: `${hang(title)}em` }}>{title}</h1>
+          {food && <span aria-hidden className="q-food food-in"><Food id={food} px={Math.round(Math.min(178, f * 0.43))} eager shadow rotate={8} /></span>}
+        </div>
+      </header>
+      <div className="q-col q-body">{children}</div>
+    </div>)
+}
+/** A white card with rows in it. title = a small Anton word above it. */
+export const Card = ({ title, children, className = '', ...p }) => <section className={`q-group ${className}`} {...p}>{title && <h2 className="display text-t3 q-title">{title}</h2>}<div className="q-card">{children}</div></section>
+
+const Inside = ({ food, icon: Ic, title, sub, value }) => <>
+  {food && <FoodTile place={food} size={48} className="q-tile" />}{Ic && <span className="q-ic" aria-hidden><Ic size={22} /></span>}
+  <span className="flex-1 min-w-0"><span className="block text-t4 font-bold [overflow-wrap:anywhere]">{title}</span>{sub && <span className="block mt-0.5 text-cap font-medium text-soft">{sub}</span>}</span>
+  {value != null && value !== '' && <span className="q-value text-ui font-semibold text-soft">{value}</span>}</>
+/** One row: what it is, what it is set to, and where it goes. food = a place-like object ({ name: 'pizza' }) for its tile. danger = red words. href = a link out. */
+export function Row({ onClick, danger, plain, href, ...p }) {
+  const c = `q-row ${danger ? 'text-danger' : ''}`, in_ = <><Inside {...p} />{!plain && <Icon.ChevronRight size={18} className="q-chev" />}</>
+  return href ? <a className={c} href={href} target="_blank" rel="noreferrer">{in_}</a> : <button type="button" onClick={onClick} className={c}>{in_}</button>
+}
+/** A row with a switch. The whole row is the switch. */
+export function Toggle({ on, onChange, title, sub, food, icon, busy }) {
+  const id = useId()
+  return (
+    <button type="button" role="switch" aria-checked={!!on} aria-label={title} aria-describedby={sub ? id : undefined} aria-busy={busy || undefined} onClick={() => { tick(); onChange(!on) }} className="q-row">
+      <Inside food={food} icon={icon} title={title} sub={sub && <span id={id}>{sub}</span>} />
+      <span className="q-switch" aria-hidden><span className="q-knob">{on && <Icon.Check size={13} />}</span></span>
+    </button>)
+}
+/** Something to say under a card. */
+export const Note = ({ children, className = '' }) => <p className={`q-note text-cap font-medium text-soft ${className}`}>{children}</p>
+/** A question in the place of what asked it: two answers, the safe one first. */
+export function Question({ title, text, yes, no = 'Keep it', onYes, onNo, busy, children }) {
+  return <div className="q-ask" role="alertdialog" aria-label={title}><p className="display text-t3">{title}</p>{text && <p className="mt-1.5 text-ui font-medium text-soft">{text}</p>}{children}
+    <div className="mt-4 flex flex-wrap gap-2.5"><button type="button" autoFocus onClick={onNo} className="btn btn-outline flex-1 min-w-[120px]">{no}</button><button type="button" disabled={busy} onClick={onYes} className="btn btn-red flex-1 min-w-[120px]">{busy ? 'One moment' : yes}</button></div></div>
+}
+/** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). */
+export function Plates({ list, covers = {}, onOpen, className = '' }) {
+  return <ul className={`q-plates ${className}`} data-testid="plates">{[0, 1, 2, 3].map(i => { const p = list[i]; return <li key={p?.key || i} style={{ animationDelay: `${i * 45}ms` }}>{p
+    ? <button type="button" onClick={e => onOpen(p, e.currentTarget.firstElementChild)}><FoodTile place={p} cover={covers[p.id]} big className="q-plate" /><span className="block mt-1.5 text-mini font-bold line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span></button>
+    : <span className="q-plate q-empty" aria-hidden />}</li> })}</ul>
+}

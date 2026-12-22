@@ -1,0 +1,51 @@
+/* quiet.css — Settings, Edit, Join, the desk, the pages with rules, and the inside of the sheets. The loud screens lend them their
+   colour block, giant word and food; under it there are white cards with big rows. Tokens and buttons come from index.css. */
+
+/* ---- a page */
+.q-page { min-height: 100%; background: var(--color-bg); padding-bottom: calc(36px + env(safe-area-inset-bottom)); overflow-x: clip; }
+.q-col { width: 100%; max-width: 640px; margin-inline: auto; padding-inline: 20px; }
+.q-top { position: sticky; top: 0; z-index: 30; height: 0; display: flex; justify-content: space-between; padding-inline: 16px; }
+.q-top > * { margin-top: calc(8px + env(safe-area-inset-top)); flex-shrink: 0; }
+.q-top .icon-btn { box-shadow: 0 2px 8px rgb(60 30 0 / .1); }
+.q-head { padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: 26px; }
+.q-head[data-lap] { padding-bottom: 74px; }
+.q-food { position: absolute; right: -26px; bottom: -40px; z-index: 5; pointer-events: none; }
+.q-head[data-lap] .q-food { bottom: -8px; }
+.q-body { position: relative; }
+
+/* ---- a card of rows */
+.q-group { margin-top: 18px; }
+.q-title { margin: 30px 4px 10px; }
+.q-card { background: #fff; border-radius: 24px; box-shadow: var(--shadow-float); overflow: clip; }
+.q-lap { margin-top: -52px; position: relative; z-index: 6; }
+.q-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 11px 18px; text-align: left; text-decoration: none; color: inherit; transition: background-color .15s; }
+.q-row:active { background: #FFF3DA; scale: none; }
+.q-row + .q-row::before, .q-line + .q-row::before { content: ''; position: absolute; top: 0; right: 18px; left: 18px; height: 1px; background: #F1E3C8; }
+.q-row:has(.q-tile, .q-ic) + .q-row::before { left: 80px; }
+.q-tile { margin-block: 3px; }
+.q-ic { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--color-gold); color: var(--color-on-gold); }
+.q-row:has(.q-ic) + .q-row::before { left: 72px; }
+.q-value { max-width: 46%; text-align: right; overflow-wrap: anywhere; }
+.q-chev { color: #8A6F55; flex-shrink: 0; margin-right: -4px; }
+.q-row.text-danger .q-chev { color: currentColor; }
+.q-note { padding: 10px 18px 0; }
+.q-row:focus-visible { outline-offset: -4px; border-radius: 24px; }
+
+/* The switch: ink when on, an empty ring when off, so it reads without colour. */
+.q-switch { position: relative; flex-shrink: 0; width: 54px; height: 32px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 2px #8A6F55; transition: background-color .18s, box-shadow .18s; }
+.q-knob { position: absolute; top: 5px; left: 5px; width: 22px; height: 22px; border-radius: 50%; background: #8A6F55; color: #22130C; display: grid; place-items: center; transition: translate .22s var(--spring-snap), background-color .18s, scale .22s; }
+[aria-checked=true] > .q-switch { background: #22130C; box-shadow: inset 0 0 0 2px #22130C; }
+[aria-checked=true] > .q-switch > .q-knob { translate: 22px 0; scale: 1.1; background: #fff; }
+
+/* ---- small solid buttons (LOOK owns .btn-ink; red is for the one thing that cannot be undone) */
+.btn-red { background: #B3231B; color: #fff; } .btn-red:active { background: #931a13; }
+.q-ask { padding: 18px; }
+
+/* ---- four plates, half on the colour and half on the page */
+.q-plates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.q-plates > li { min-width: 0; text-align: center; animation: plate-in 320ms var(--ease-out) both; }
+.q-plates button { display: block; width: 100%; }
+.q-plate { display: block !important; width: 100%; aspect-ratio: 1; border-radius: 50% !important; box-shadow: 0 0 0 4px #fff, var(--shadow-float); }
+.q-empty { background: color-mix(in srgb, #fff 55%, transparent); box-shadow: inset 0 0 0 3px rgb(34 19 12 / .2); }
+@keyframes plate-in { from { opacity: 0; translate: 0 -22px } to { opacity: 1; translate: 0 0 } }
+@media (prefers-reduced-motion: reduce) { .q-plates > li { animation: fade-only .15s both; } }
