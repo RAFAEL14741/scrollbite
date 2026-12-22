@@ -70,9 +70,20 @@ export const clock = mins => {
   return `${hh % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''}${hh < 12 ? 'am' : 'pm'}`
 }
 const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-/** { known:false } or { known:true, open, left (minutes until it closes), label }. On big holidays posted hours are often wrong: unknown. */
+const PHL = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+/** "8:10pm" in Philadelphia for a moment in ms. */
+export const clockAt = ms => { const [h, m] = PHL.format(ms).split(':').map(Number); return clock((h % 24) * 60 + m) }
+export const SHUT = 3 * 36e5 // how long "it was closed when I got there" counts
+/** { known:false } or { known:true, open, left (minutes until it closes), since (minutes it has been open), label }.
+ *  On big holidays posted hours are often wrong: { known:false, holiday:true }, say "Holiday, call first".
+ *  place.shut = when somebody stood at a closed door (db/truth.js). That beats the posted hours for 3 hours, or until the next opening on the sign: { ..., open:false, told:true }. */
 export function openState(place, now) {
-  const week = now.holiday ? null : parseHours(place?.hours); if (!week) return { known: false }
+  const st = posted(place, now), ago = place?.shut ? Date.now() - place.shut : -1
+  return ago >= 0 && ago < SHUT && !(st.open && st.since < ago / 6e4) ? { known: true, open: false, left: 0, told: true, label: `Someone found it closed at ${clockAt(place.shut)}` } : st
+}
+function posted(place, now) {
+  if (now.holiday) return { known: false, holiday: true }
+  const week = parseHours(place?.hours); if (!week) return { known: false }
   const spans = []
   for (let o = -1; o < 8; o++) week[(now.day + o + 7) % 7].forEach(([a, b]) => spans.push([a + o * 1440, b + o * 1440]))
   spans.sort((x, y) => x[0] - y[0])
@@ -80,7 +91,7 @@ export function openState(place, now) {
   const cur = joined.find(([a, b]) => now.mins >= a && now.mins < b)
   if (cur) {
     const left = cur[1] - now.mins
-    return { known: true, open: true, left, label: left > 1440 ? 'Open now' : left <= 45 ? `Closes soon, ${clock(cur[1])}` : `Open until ${clock(cur[1])}` }
+    return { known: true, open: true, left, since: now.mins - cur[0], label: left > 1440 ? 'Open now' : left <= 45 ? `Closes soon, ${clock(cur[1])}` : `Open until ${clock(cur[1])}` }
   }
   const next = joined.find(([a]) => a > now.mins); if (!next) return { known: true, open: false, left: 0, label: 'Closed' }
   const inDays = Math.floor(next[0] / 1440)
