@@ -1,0 +1,30 @@
+/* pick.css: "Help me pick" (Pick.jsx). Two colour fields that push each other. Only transform and opacity move. */
+@layer components {
+  .duel { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--color-gold); contain: layout paint; }
+  .duel-side { position: absolute; left: 0; top: 0; color: var(--color-on-gold); transition: translate 200ms var(--ease-out); will-change: transform; }
+  .duel-hit { position: absolute; left: 0; top: 0; display: block; overflow: visible; text-align: left; -webkit-touch-callout: none; }
+  .duel-hit:active { scale: none; }
+  .duel-hit:focus-visible { outline: 3px solid currentColor; outline-offset: -9px; border-radius: 26px; }
+  .duel-in { position: absolute; inset: 0; will-change: transform; transition: translate 200ms var(--ease-out); }
+  .duel-word { position: absolute; line-height: 1; white-space: nowrap; transition: scale 260ms var(--spring-snap); transform-origin: 0 100%; }
+  .duel-food { position: absolute; display: block; transition: scale 260ms var(--spring-snap), rotate 260ms var(--spring-snap); }
+  .duel-lift { position: absolute; inset: 0; display: grid; place-items: center; }
+
+  /* Held: that half goes to 62%, the other gives way. */
+  .duel[data-axis=y][data-lean='0'] .duel-b, .duel[data-axis=y][data-lean='0'] .duel-mid { translate: 0 var(--lean); }
+  .duel[data-axis=y][data-lean='1'] .duel-b, .duel[data-axis=y][data-lean='1'] .duel-mid { translate: 0 calc(-1 * var(--lean)); }
+  .duel[data-axis=x][data-lean='0'] .duel-b, .duel[data-axis=x][data-lean='0'] .duel-mid { translate: var(--lean) 0; }
+  .duel[data-axis=x][data-lean='1'] .duel-b, .duel[data-axis=x][data-lean='1'] .duel-mid { translate: calc(-1 * var(--lean)) 0; }
+  .duel[data-axis=y][data-lean='0'] [data-side='0'] .duel-in { translate: 0 var(--half); } .duel[data-axis=y][data-lean='1'] [data-side='1'] .duel-in { translate: 0 var(--half); }
+  .duel[data-axis=x][data-lean='0'] [data-side='0'] .duel-in { translate: var(--half) 0; } .duel[data-axis=x][data-lean='1'] [data-side='1'] .duel-in { translate: var(--half) 0; }
+  .duel[data-lean='0'] [data-side='0'] .duel-food, .duel[data-lean='1'] [data-side='1'] .duel-food { scale: 1.09; rotate: -4deg; }
+  .duel[data-lean='0'] [data-side='1'] .duel-food, .duel[data-lean='1'] [data-side='0'] .duel-food { scale: .9; }
+
+  .duel-mid { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: grid; place-items: center; transition: translate 200ms var(--ease-out); z-index: 3; }
+  .duel-pill { display: grid; place-items: center; min-width: 104px; min-height: 48px; padding: 0 20px; border-radius: 24px; background: #fff; color: #22130C; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; box-shadow: var(--shadow-float); }
+  .duel-top { position: absolute; z-index: 4; inset: max(8px, env(safe-area-inset-top)) 16px auto; display: flex; justify-content: space-between; color: var(--color-on-gold); }
+  .duel-ask { position: absolute; z-index: 4; left: 20px; font-size: 28px; line-height: 32px; color: var(--color-on-gold); pointer-events: none; }
+  .duel-ask[data-page] { left: 72px; top: calc(max(8px, env(safe-area-inset-top)) + 6px); }
+  .duel-none { position: absolute; z-index: 5; inset: auto 20px 24px; display: grid; justify-items: start; gap: 12px; padding: 18px; border-radius: 22px; background: #FFFBF2; color: #22130C; }
+}
+@media (prefers-reduced-motion: reduce) { .duel-side, .duel-in, .duel-food, .duel-mid, .duel-word { transition: none !important; } .duel[data-lean] :is(.duel-side, .duel-in, .duel-mid, .duel-food) { translate: none !important; scale: none !important; rotate: none !important; } }
