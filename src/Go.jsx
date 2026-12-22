@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from './store'
 import { mapsUrl, driveMins, walkMins, miText, nextOpen, locationSteps, metersTo, REACH } from './places'
 import { arrival, openState } from './hours'
+import { useShopPage, withHours } from './db/shops'
 import { getRoute } from './live'
 import { isDemo } from './demo'
 import { visible, coverUrl, mediaUrl } from './feed'
@@ -52,7 +53,7 @@ function RealGo({ p }) {
   useEffect(() => { if (!touched.current) setMode(way.mode) }, [way.mode]) // the position came later: the better way comes first, until you choose
   const near4 = `${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`
   useEffect(() => { if (!spot.real) { setR({}); return undefined } let on = true; ['walk', 'drive'].forEach(m => getRoute(spot, p, m).then(x => on && setR(o => ({ ...o, [m]: x })))); return () => { on = false } }, [near4, spot.real, p.key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const w = r.walk?.mins ?? walkMins(way.mi), d = r.drive?.mins ?? driveMins(way.mi), mins = mode === 'walk' ? w : d, miles = r[mode]?.miles ?? way.mi, st = openState(p, now), eta = arrival(p, now, spot.real ? mins : 0), at = spot.real ? metersTo(spot, p) <= REACH : false
+  const w = r.walk?.mins ?? walkMins(way.mi), d = r.drive?.mins ?? driveMins(way.mi), mins = mode === 'walk' ? w : d, miles = r[mode]?.miles ?? way.mi, page = useShopPage(p), at2 = withHours(p, page, now), st = openState(at2, now), eta = arrival(at2, now, spot.real ? mins : 0), at = spot.real ? metersTo(spot, p) <= REACH : false
   const late = !eta.ok && !trip, other = late ? nextOpen(p, spot, now) : null, saved = isSaved(p), food = cutOf(p)
   // The clip: the one this trip began with, else the newest one from here.
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.place_id === p.id), [feed, blocks, p.id]), clip = clips.find(c => c.id === trip?.clip?.id) || clips[0] || null, pic = !!(clip || trip?.clip?.cover)

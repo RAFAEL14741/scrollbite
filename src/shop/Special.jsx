@@ -27,7 +27,7 @@ export default function Special({ t, place, page, onClose, onDone }) {
     <Sheet title="Today&#8217;s special" onClose={onClose}>
       <div className="flex gap-3 items-stretch">
         <label className="flex-1 min-w-0"><span className="sr-only">What is it?</span><textarea rows={2} value={f.title} maxLength={40} onChange={e => put({ title: e.target.value.replace(/\n/g, ' ') })} placeholder="Oxtail pizza" className="sp-what field display" /></label>
-        <button type="button" className="sp-pic" onClick={() => pick.current.click()} aria-label={src ? 'Another photo' : 'Add a photo'}>{busy === 'photo' ? <Dots /> : src ? <img src={src} alt="" /> : <><Icon.Camera size={28} /><span>Photo</span></>}</button>
+        <button type="button" className="spe-pic" onClick={() => pick.current.click()} aria-label={src ? 'Another photo' : 'Add a photo'}>{busy === 'photo' ? <Dots /> : src ? <img src={src} alt="" /> : <><Icon.Camera size={28} /><span>Photo</span></>}</button>
         <input ref={pick} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={photo} />
       </div>
       {src && <Button variant="text" onClick={() => { setPic(null); put({ photo: null }) }}>Without a photo</Button>}

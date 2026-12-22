@@ -44,9 +44,9 @@ export function Dishes({ p, list, className = '', title = 'What to get here' }) 
     <div className={className} data-testid="dishes">
       <h2 className="human text-say2 px-5">{title}</h2>
       <ul className="dish-row hide-scroll">{list.map(d => { const on = mine === d.name; return (
-        <li key={d.name}><button type="button" aria-pressed={on} aria-label={`${d.name}${on ? ', you are getting this' : ''}`} onClick={() => { tick(); setStay(p, { dish: on ? '' : d.name }) }} className="dish">
-          <span className="dish-pic">{d.photo ? <img src={d.photo} alt="" loading="lazy" decoding="async" /> : <FoodTile place={p} className="absolute inset-0" />}</span>{on && <span aria-hidden className="dish-ok"><Icon.Check size={18} /></span>}
-          <span className="dish-name">{d.name}</span></button></li>) })}</ul>
+        <li key={d.name}><button type="button" aria-pressed={on} aria-label={`${d.name}${on ? ', you are getting this' : ''}`} onClick={() => { tick(); setStay(p, { dish: on ? '' : d.name }) }} className="eat">
+          <span className="eat-pic">{d.photo ? <img src={d.photo} alt="" loading="lazy" decoding="async" /> : <FoodTile place={p} className="absolute inset-0" />}</span>{on && <span aria-hidden className="eat-ok"><Icon.Check size={18} /></span>}
+          <span className="eat-name">{d.name}</span></button></li>) })}</ul>
     </div>)
 }
 

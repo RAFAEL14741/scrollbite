@@ -24,12 +24,12 @@
 /* ---- Arrived.jsx: what to get here ---- */
 .dish-row { display: flex; gap: 12px; overflow-x: auto; padding: 12px 20px 6px; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
 .dish-row > li { flex-shrink: 0; scroll-snap-align: start; }
-.dish { position: relative; display: block; width: 122px; text-align: left; }
-.dish-pic { position: relative; display: block; width: 122px; height: 122px; border-radius: 22px; overflow: hidden; background: var(--color-raised); }
-.dish-pic img { width: 100%; height: 100%; object-fit: cover; }
-.dish[aria-pressed=true] .dish-pic { -webkit-mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); } /* picked = bitten */
-.dish-ok { position: absolute; right: -7px; top: -7px; width: 38px; height: 38px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; animation: checkpop var(--dur-pop) var(--spring-pop) both; }
-.dish-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 8px; font-size: var(--text-ui); line-height: calc(18px * var(--ts, 1)); font-weight: 700; overflow-wrap: anywhere; }
+.eat { position: relative; display: block; width: 122px; text-align: left; }
+.eat-pic { position: relative; display: block; width: 122px; height: 122px; border-radius: 22px; overflow: hidden; background: var(--color-raised); }
+.eat-pic img { width: 100%; height: 100%; object-fit: cover; }
+.eat[aria-pressed=true] .eat-pic { -webkit-mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); } /* picked = bitten */
+.eat-ok { position: absolute; right: -7px; top: -7px; width: 38px; height: 38px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; animation: checkpop var(--dur-pop) var(--spring-pop) both; }
+.eat-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 8px; font-size: var(--text-ui); line-height: calc(18px * var(--ts, 1)); font-weight: 700; overflow-wrap: anywhere; }
 .here-foot { position: sticky; bottom: 0; z-index: 5; background: #fff; padding: 10px 20px max(12px, env(safe-area-inset-bottom)); }
 
 /* ---- Create.jsx ---- */
@@ -57,6 +57,6 @@ input.on-card-2 { margin-top: 4px; font-size: 16px; line-height: 21px; font-weig
 .new-card .bite { --bite: var(--color-gold); --on-bite: var(--color-on-gold); }
 
 /* ---- TableCard.jsx ---- */
-.table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 16px; } .table-grid .dish, .table-grid .dish-pic { width: 100%; } .table-grid .dish-pic { height: auto; aspect-ratio: 1; border-radius: 26px; } .table-grid[data-n="1"] { grid-template-columns: 1fr; }
-.table-grid .dish-ok { right: -5px; top: -5px; }
+.table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 16px; } .table-grid .eat, .table-grid .eat-pic { width: 100%; } .table-grid .eat-pic { height: auto; aspect-ratio: 1; border-radius: 26px; } .table-grid[data-n="1"] { grid-template-columns: 1fr; }
+.table-grid .eat-ok { right: -5px; top: -5px; }
 [data-layout=land] .go-sheet { margin-top: 0; border-radius: 0; padding-top: 26px; } [data-layout=land] .go-clip { top: 16px; } [data-layout=land] .go-food { top: 4px; right: 0; }
