@@ -29,7 +29,7 @@ export function DemoGo({ p }) {
         <div className="mt-2 flex items-center gap-2 text-cap font-semibold text-soft">Made up place<DemoTag onClick={() => setSheet({ type: 'demo' })} /></div>
         <p className="mt-4 text-ui">This is practice. At a real place you get the route and your arrival time here, and your phone&#8217;s location proves you came.</p>
         <Bite className="mt-5" icon={<Icon.Here />} sub="Here you can just tap" aria-label={`I\u2019m here, check in at ${p.name}`} onClick={() => doCheckIn(p)}>I&#8217;m here, check in</Bite>
-        <div className="mt-1 flex justify-center"><Button variant="text" onClick={() => setSheet({ type: 'share', place: p, note: 'Come with me' })}>Bring a friend</Button></div>
+        <div className="mt-1 flex justify-center"><Button variant="text" onClick={() => setSheet({ type: 'share', place: p, note: 'Come with me' })}>Ask friends</Button></div>
       </div>
     </div>)
 }

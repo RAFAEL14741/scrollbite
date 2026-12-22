@@ -173,7 +173,7 @@ export function Provider({ children }) {
     if (row && osm && !p.hours) loadOsm(key).then(x => x && touch(), () => {}) // our own table has no hours: ask the map, without waiting
     if (p) touch(); return p
   }
-  useEffect(() => { up.setHooks({ ensure, done: j => { success(); setPhone(o => ({ ...o, posted: o.posted + 1, filmed: true })); say(`Your clip from ${j.place.name} is on Watch`); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { up.setHooks({ ensure, done: j => { success(); setPhone(o => ({ ...o, posted: o.posted + 1, filmed: true })); setTimeout(() => say(`Your ${j.kind === 'image' ? 'photo' : 'clip'} from ${j.place.name} is on Watch`), document.querySelector('[data-testid=sent]') ? 2300 : 0); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- taps that show at once. One line per item so quick on-off-on taps reach the server in order.
   const line = useRef({})
@@ -245,7 +245,7 @@ export function Provider({ children }) {
     if (check.key && WAITS[check.state] && !given) return { ok: false, state: 'busy' }
     const run = ++checkRun.current, mineStill = () => run === checkRun.current, last = lastVisit(place)
     const stop = (state, r = {}) => { if (mineStill()) setCheck(auto ? IDLE : checkSay(state, place, r.meters, r.code)); return { ...r, ok: false, state, reason: r.reason || state } }
-    if (!given && last && new Date(last).toDateString() === new Date().toDateString()) { setCheck(checkSay('done', place)); show(); return { ok: true, state: 'done', again: true } }
+    if (!given && last && new Date(last).toDateString() === new Date().toDateString()) { if (live.current.phone.trip?.place.key === place.key) closeTrip(true); setCheck(checkSay('done', place)); show(); return { ok: true, state: 'done', again: true } }
     setCheck({ ...IDLE, key: place.key, ...waitSay('working') }); if (!auto) buzz(6)
     const waits = [['slow', 2000], ['slower', 8000]].map(([s, ms]) => setTimeout(() => mineStill() && setCheck(o => ({ ...o, ...waitSay(s) })), ms))
     try {
@@ -285,7 +285,7 @@ export function Provider({ children }) {
   const setStay = (p, x) => setP('stay', o => { const l = Object.entries({ ...o, [p.key]: { ...o[p.key], ...x } }).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)); return Object.fromEntries(l.slice(0, 12)) }) // an entry without `at` is a dish picked before the check-in
   const seenClip = useRef({}) // the clip of each place you really looked at last: what made you go
   /** One answer to the server, now or the next time there is a connection. went = true | false | null (just closed). */
-  const tellTrip = async (id, went) => { if (!id || !live.current.uid) return; setP('tripEnd', { id, went }); if (await visits.tripAnswer(id, went)) setP('tripEnd', o => (o?.id === id ? null : o)) }
+  const tellTrip = async (id, went) => { if (!id) return; setP('tripEnd', { id, went }); if (live.current.uid && await visits.tripAnswer(id, went)) setP('tripEnd', o => (o?.id === id ? null : o)) }
   const sendTrip = async t => {
     if (!live.current.uid) { visits.guestGo(t.place.id); return }
     try {

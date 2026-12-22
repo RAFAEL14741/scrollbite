@@ -84,11 +84,11 @@ function Here({ p, at = null }) {
     if (!fresh) return undefined
     queueMicrotask(() => page.current && openFrom(page.current))
     // The name comes down, the table comes up, the food lands on the table and the table feels it. All of it inside a second.
-    rise(hi.current, { delay: stack ? 700 : 240 }); stampIn(name.current, { delay: 170 }); rise(when.current, { delay: stack ? 780 : 420, y: 8 })
+    rise(hi.current, { delay: stack ? 700 : 170 }); stampIn(name.current, { delay: 130 }); rise(when.current, { delay: stack ? 780 : 420, y: 8 })
     run(table.current, [{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 380, delay: 90, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards', id: 'table' })
     const hit = 560; drop(dish.current, { delay: 250, hit: hit - 250, tilt: -13 })
     if (!stack) { run(table.current, [{ translate: '0 0', easing: 'cubic-bezier(.2,.8,.3,1)' }, { translate: '0 9px', offset: 0.3, easing: 'cubic-bezier(.4,0,.4,1)' }, { translate: '0 -2px', offset: 0.68 }, { translate: '0 0' }], { duration: 300, delay: hit, id: 'thud' }); give(name.current, { delay: hit, k: 0.97 }) }
-    ;[...(table.current?.querySelectorAll('.dish, [data-late]') || [])].slice(0, 6).forEach((s, i) => rise(s, { delay: 520 + i * 45, y: 16, ms: 300 }))
+    ;[...(table.current?.querySelectorAll('.dish, [data-late]') || [])].slice(0, 6).forEach((s, i) => rise(s, { delay: 230 + i * 50, y: 22, ms: 320 }))
     const t = stack ? 0 : setTimeout(() => { impact() }, hit); return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => clearCheck, []) // eslint-disable-line react-hooks/exhaustive-deps

@@ -37,8 +37,8 @@ function useSendOff(card, word) {
     const bites = c.querySelectorAll('[data-chomp]'); bites.forEach((b, i) => run(b, [{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(1.12)', offset: 0.6, opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], { duration: 130, delay: 320 + i * 130, fill: 'both', easing: 'ease-out', id: 'chomp' }))
     setTimeout(() => impact(), 330); setTimeout(() => impact(), 460)
     run(c.parentNode, [{ transform: 'none', easing: 'cubic-bezier(.3,0,.6,0)' }, { transform: 'translateY(3%)', offset: 0.24, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'translateY(-125%) rotate(-7deg)' }], { duration: 520, delay: 640, fill: 'forwards', id: 'send-2' })
-    requestAnimationFrame(() => { stampIn(word.current?.firstElementChild, { delay: 1010 }); rise(word.current?.lastElementChild, { delay: 1200 }) })
-    setTimeout(success, 1130); setTimeout(() => end.current(), 2650)
+    requestAnimationFrame(() => { const w = word.current; if (!w) return; stampIn(w.querySelector('.display'), { delay: 960 }); rise(w.querySelector('.human'), { delay: 1140 }); run(w.querySelector('.sent-food'), [{ transform: 'translateY(70%) rotate(16deg)' }, { transform: 'translateY(-3%) rotate(-2deg)', offset: 0.7 }, { transform: 'none' }], { duration: 460, delay: 900, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards', id: 'sent-food' }) })
+    setTimeout(success, 1130); setTimeout(() => end.current(), 2250)
   }
   return [on, go, () => end.current?.()]
 }
@@ -101,7 +101,7 @@ export default function Create({ start }) {
   const like = said.trim().toLowerCase(), tips = known.filter(d => d.name.toLowerCase() !== like && (!typing || d.name.toLowerCase().includes(like))).slice(0, 6)
   return (
     <div className="on-food relative h-full min-h-[540px] overflow-clip" data-testid="create" style={toneOfFood(food.id)} onClick={gone ? skip : undefined}>{inputs}
-      {gone && <div ref={word} className="absolute inset-0 grid content-center px-6" role="status" data-testid="sent"><p className="display text-[min(27cqw,128px)] leading-[.95]">{fast ? <>Now<br />eat.</> : <>On its<br />way.</>}</p><p className="human text-say mt-4 max-w-[300px]">{demo ? 'Only you can see this one.' : 'It goes up by itself. You can put the phone away.'}</p></div>}
+      {gone && <div ref={word} className="absolute inset-0 grid content-start pt-[22vh] px-6 overflow-hidden" role="status" data-testid="sent"><p className="display text-[min(27cqw,128px)] leading-[.95]">{fast ? <>Now<br />eat.</> : <>On its<br />way.</>}</p><p className="human text-say mt-4 max-w-[300px]">{demo ? 'Only you can see this one.' : 'It goes up by itself. You can put the phone away.'}</p><Food id={food.id} px={Math.min(330, tall * 0.36)} eager shadow className="sent-food absolute -right-10 -bottom-6" /></div>}
       <div className="absolute inset-0" inert={gone || undefined}><div ref={card} className="new-card" data-sent={gone || undefined} data-over data-testid="preview">
         {m.kind === 'video' ? <video key={m.url} src={m.url} poster={m.cover} muted loop playsInline autoPlay className="absolute inset-0 w-full h-full object-cover" /> : <img src={m.url} alt="Your photo" className="absolute inset-0 w-full h-full object-cover" />}
         <div aria-hidden className="shade-top" />

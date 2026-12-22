@@ -63,7 +63,7 @@ function RealGo({ p }) {
   const locate = () => findMe().catch(() => {})
   const head = planned ? <><h1 className="human text-say2 line-clamp-2" style={{ maxWidth: name }}>{p.name}</h1><p className="mt-1"><BigName as="span" name={at12(trip.when, now)} max={88} lines={1} width={name + 20} className="block" /></p></>
     : at && going ? <><p className="human text-say2">You made it to</p><BigName name={p.name} max={64} lines={3} width={name} className="mt-1" /></>
-    : spot.real ? <><h1 className="human text-say2 line-clamp-2" style={{ maxWidth: name }}>{going ? 'On your way to' : 'To'} {p.name}</h1><p aria-live="polite" className="go-num mt-2" aria-label={`${mins} minutes, ${mode === 'walk' ? 'walking' : 'driving'}${going ? ' left' : ''}`}><b aria-hidden>{mins}</b><span aria-hidden>min<br />{going ? 'left' : mode}</span></p></>
+    : spot.real ? <><h1 className="human text-say2 line-clamp-2" style={{ maxWidth: name }}>{going ? 'On your way to' : 'To'} {p.name}</h1><p aria-live="polite" className="go-num mt-2"><i className="sr-only">{`${mins} minutes ${mode === 'walk' ? 'on foot' : 'by car'}${going ? ' left' : ''}`}</i><b aria-hidden>{mins}</b><span aria-hidden>min<br />{going ? 'left' : mode}</span></p></>
     : <><p className="human text-say2">{going ? 'On your way to' : 'Go to'}</p><BigName name={p.name} max={64} lines={3} width={name} className="mt-1" /></>
   return (
     <div className="min-h-full land:h-full flex flex-col land:flex-row" data-testid="go" data-state={planned ? 'later' : at && going ? 'door' : going ? 'going' : late ? 'late' : 'before'}>

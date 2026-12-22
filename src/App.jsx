@@ -66,7 +66,7 @@ function page(path) {
 }
 
 // Every page tells the browser, the history list and a screen reader what it is: a title, and the focus on its own headline.
-const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password' }
+const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop' }
 function usePageNews(route) {
   const prev = useRef(route.path), from = useRef([])
   const at = route.key && byKey(route.key), name = at ? (route.page === 'go' ? `Go to ${at.name}` : at.name) : route.username ? '@' + route.username : TITLES[route.page || route.tab] || 'Nothing here'

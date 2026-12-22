@@ -16,7 +16,7 @@ export function Later({ sheet, onClose }) {
   const { now, startTrip, spot, trip, nav, route } = useApp(), p = sheet.place, more = sheet.more || {}, mins = more.mins || (spot.real ? wayOf(p, spot, now).mins : 0), l = useMemo(() => slots(p, now, mins), []) // eslint-disable-line react-hooks/exhaustive-deps
   const [t, setT] = useState(() => l.find(x => x.ms === trip?.when) || l[Math.min(l.length - 1, now.mins < 1080 ? Math.max(0, l.findIndex(x => x.mins >= 1140)) : 1)] || l[0])
   if (!t) return <Sheet title="When?" onClose={onClose}><p className="text-body">Too late for today. Save it for tomorrow.</p><Bite className="mt-6" icon={<Icon.Check />} onClick={onClose}>OK</Bite></Sheet>
-  const plan = { when: t.ms, mins, mode: more.mode || 'walk' }, go = () => { success(); startTrip(p, { ...more, ...plan }); onClose(); if (route.page !== 'go') nav(`/go/${p.key}`) }
+  const plan = { when: t.ms, mins, mode: more.mode || 'walk' }, go = () => { success(); startTrip(p, { ...more, ...plan }); if (route.page === 'go') onClose(); else nav(`/go/${p.key}`) }
   return (
     <Sheet title={laterWord(now)} cut={cutOf(p).id} onClose={onClose}>
       <div className="flex flex-wrap gap-2" role="group" aria-label="When you want to eat">{l.map(x => <Chip key={x.ms} on={x === t} onClick={() => { tick(); setT(x) }}>{clock(x.mins)}</Chip>)}</div>
@@ -28,14 +28,14 @@ export function Later({ sheet, onClose }) {
 
 /** You stand at a locked door. The next place comes first, what happened here is one tap under it. */
 export function Closed({ sheet, onClose }) {
-  const { spot, now, ensure, closeTrip, nav, say, touch, uid, need, setP } = useApp(), p = sheet.place, [what, setWhat] = useState('shut'), [busy, setBusy] = useState(false), W = Math.min(useFrame(), 480) - 40
+  const { spot, now, ensure, closeTrip, nav, say, touch, uid, need } = useApp(), p = sheet.place, [what, setWhat] = useState('shut'), [busy, setBusy] = useState(false), W = Math.min(useFrame(), 480) - 40
   const next = useMemo(() => instead(p, openNear(spot, now, 40, undefined, 3), x => cutOf(x).id), []) // eslint-disable-line react-hooks/exhaustive-deps
   const n = next?.place, food = n && cutOf(n), way = n && wayOf(n, spot, now)
   const done = async go => {
     if (busy) return; setBusy(true)
     if (uid) { let r; try { r = await placeTell({ ...p, id: await ensure(p) }, what) } catch { r = { ok: false, reason: 'network' } }
       if (!r.ok) say(r.reason === 'slow' ? 'That is a lot of closed doors for one day. Rafael will look.' : 'Your note did not go through.') }
-    closeTrip(false); setP('stay', o => o); touch(); onClose(); if (go) nav(`/go/${n.key}`, { replace: true }); else nav('/pick', { replace: true })
+    closeTrip(false); touch(); nav(go ? `/go/${n.key}` : '/pick') // a page takes the place of the open sheet: closing it first would step back over it
   }
   useEffect(() => { if (!uid && !n) need('say that a place is closed', null) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (

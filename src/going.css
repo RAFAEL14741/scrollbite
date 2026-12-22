@@ -53,6 +53,7 @@ input.on-card-2 { margin-top: 4px; font-size: 16px; line-height: 21px; font-weig
 .shrink-line { position: absolute; z-index: 12; left: 50%; translate: -50% 0; top: calc(env(safe-area-inset-top) + 60px); max-width: calc(100% - 40px); min-height: 44px; padding: 4px 6px 4px 16px; border-radius: 22px; display: flex; align-items: center; gap: 9px; background: rgb(34 19 12 / .82); color: #FFFBF2; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 700; } .shrink-line > span:last-child { padding-right: 12px; }
 .shrink-line button { min-width: 56px; min-height: 44px; text-decoration: underline 2px; text-underline-offset: 4px; font-weight: 700; }
 [data-testid=extra] .chip { padding-inline: 12px; }
+.new-card[data-sent] input:placeholder-shown { opacity: 0; } .new-card[data-sent] .tips { visibility: hidden; }
 .new-card .bite { --bite: var(--color-gold); --on-bite: var(--color-on-gold); }
 
 /* ---- TableCard.jsx ---- */
