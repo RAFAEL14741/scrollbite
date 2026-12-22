@@ -5,7 +5,7 @@ import { useApp } from './store'
 import * as db from './db'
 import { isDemo, from } from './demo'
 import { byDbId, legOf } from './places'
-import { visible, covers, coverUrl } from './feed'
+import { visible, covers, coverUrl, dayOnly } from './feed'
 import { ClipGrid, GuestPanel, GoPill } from './rows'
 import { shareUrl } from './invite'
 import { toneFor } from './cuts'
@@ -18,7 +18,7 @@ export function PersonRow({ p, right }) {
   return <li className="flex items-center pr-5" data-testid="person-row"><button type="button" onClick={() => { setSheet(null); nav(`/u/${p.username}`) }} className="row-press flex-1 min-w-0 min-h-[72px] pl-5 pr-2 py-2 flex items-center gap-4 text-left"><Face p={p} size={48} /><span className="min-w-0"><Who p={p} className="text-t4 font-bold" /><span className="block mt-0.5 text-cap font-semibold text-muted truncate">@{p.username}</span></span></button>{right === undefined ? <FollowBtn p={p} /> : right}</li>
 }
 const at = x => (isDemo(x) || !x.at ? null : ago(x.at))
-const when = x => { const t = at(x); return t && (t === 'now' ? 'just now' : /[mhd]$/.test(t) ? `${t} ago` : t) }
+const when = x => { if (x.day) return dayOnly(Date.parse(x.created_at)); const t = at(x); return t && (t === 'now' ? 'just now' : /[mhd]$/.test(t) ? `${t} ago` : t) }
 
 /** A friend sent you a place: their picture of it, their words, your answer. lead = the newest you said yes to: the way there is the button. */
 function Sent({ m, cover, lead }) {
