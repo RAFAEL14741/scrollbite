@@ -47,7 +47,7 @@ function Clips({ real, demo, been }) {
 function Start({ say = 'Nothing here yet.' }) {
   const { spot, now, isSaved, toggleSave, go } = useApp(), { adult } = useAge(), near = useNear(1000), rows = openNear(spot, now, 12).filter(r => (adult || r.place.kind !== 'bars') && !((now.mins >= 1260 || now.mins < 300) && openKind(r.place, now) === 'unknown')).slice(0, 3), cov = useCovers()
   if (!rows.length && near.state === 'busy') return <div className="mt-9"><RowBones n={3} /></div>
-  if (!rows.length) return <Empty cut="pretzel" line={`${say} Save a place and it waits for you.`} action={<Bite onClick={() => go('discover')}>Find a place</Bite>} />
+  if (!rows.length) return <section className="mt-9 px-5" style={wear('orange')} data-testid="start"><p className="human text-say2 max-w-[330px]">{say} Save a place and it waits for you.</p><Bite className="mt-5" onClick={() => go('discover')}>Find a place</Bite></section>
   return (
     <section className="mt-9" data-testid="start"><p className="px-5 human text-say2 max-w-[330px]">{say} Keep one of these for {now.mins >= 960 ? 'tonight' : 'later'}.</p>
       <ul className="mt-3">{rows.map(({ place: p }) => <PlaceRow key={p.key} place={p} cover={cov[p.id]} right={<IconButton square label={isSaved(p) ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={isSaved(p)} size={48} onClick={() => toggleSave(p)}><Icon.Save on={isSaved(p)} size={23} /></IconButton>} />)}</ul>
