@@ -21,10 +21,10 @@ function AddPlaceSheet({ sheet, onClose }) {
   }
   return (
     <Sheet title="Add this place" cut="tomato" onClose={onClose}>
-      <p className="text-ui text-soft">Only if you are there right now. We put it where you are standing.</p>
+      <p className="human text-say3 text-soft">Only if you are standing in it.</p>
       <div className="mt-5 space-y-4"><Field label="Name on the sign" value={name} onChange={e => { setName(e.target.value); setErr({}) }} error={err.name} maxLength={80} autoCapitalize="words" /><Field label="Street (optional)" value={street} onChange={e => setStreet(e.target.value)} maxLength={80} autoCapitalize="words" /></div>
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What kind of place">{KINDS.map(([k, t]) => <Chip key={k} on={kind === k} onClick={() => { tick(); setKind(k) }}>{t}</Chip>)}</div>
-      {err.all && <p role="alert" className="mt-4 rounded-md bg-raised px-4 py-3 text-ui font-semibold">{err.all}</p>}
+      {err.all && <p role="alert" className="mt-4 text-ui font-semibold text-danger">{err.all}</p>}
       <Bite className="mt-6" busy={busy} icon={<Icon.Here />} onClick={add}>Add it and check in</Bite>
     </Sheet>)
 }
