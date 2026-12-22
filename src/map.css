@@ -1,0 +1,30 @@
+/* map.css — pins and the row under the map (LiveMap.jsx, Map.jsx). The old pin rules in index.css stay the base. */
+.sb-pin.sb-cut, .sb-pin.sb-photo { width: 52px; height: 52px; }
+.sb-pin.sb-cut > span, .sb-pin.sb-photo > span { position: relative; width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3.5px solid var(--color-gold); box-shadow: 0 2px 7px rgb(60 30 0 / .3); overflow: visible; transition: width 180ms var(--ease-out), height 180ms var(--ease-out); }
+.sb-pin.sb-photo > span { width: 50px; height: 50px; overflow: hidden; box-shadow: 0 0 0 2.5px #fff, 0 3px 9px rgb(60 30 0 / .35); }
+.sb-pin.sb-cut img { width: 44px; height: 44px; margin: -4px; max-width: none; object-fit: contain; }
+.sb-pin.sb-photo img { width: 100%; height: 100%; object-fit: cover; }
+.sb-pin[data-st=u]:is(.sb-cut, .sb-photo) > span { border-color: #E3CDA8; }
+.sb-pin[data-st=c]:is(.sb-cut, .sb-photo) { width: 44px; height: 44px; }
+.sb-pin[data-st=c]:is(.sb-cut, .sb-photo) > span { width: 32px; height: 32px; border: 2px solid #E3CDA8; background: #FBF3E3; box-shadow: none; }
+.sb-pin[data-st=c] img { width: 26px; height: 26px; margin: 0; filter: grayscale(.85); opacity: .6; }
+.sb-pin[data-st=c].sb-photo img { width: 100%; height: 100%; }
+.sb-pin[data-st=c]:not(.sb-cut, .sb-photo) > span { width: 12px; height: 12px; background: #D3C0A0; border-width: 2px; box-shadow: none; }
+.sb-pin[data-on]:is(.sb-cut, .sb-photo) { width: 78px; height: 78px; }
+.sb-pin[data-on]:is(.sb-cut, .sb-photo) > span { width: 72px; height: 72px; border: 4px solid #22130C; background: var(--color-gold); box-shadow: 0 8px 18px rgb(60 30 0 / .34); }
+.sb-pin[data-on].sb-cut img { width: 74px; height: 74px; margin: -8px; filter: none; opacity: 1; } .sb-pin[data-on].sb-photo img { filter: none; opacity: 1; }
+.sb-you { width: 46px; height: 46px; } .sb-you::after { box-shadow: 0 2px 6px rgb(0 40 120 / .35); }
+.maplibregl-map { font-family: inherit; background: #FBF1DC; }
+@media (prefers-reduced-motion: reduce) { .sb-pin > span { transition: none; } }
+/* ---- the map screen ---- */
+.map-top { pointer-events: none; } .map-top :is(button, a) { pointer-events: auto; box-shadow: var(--shadow-float); }
+.map-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; padding: 4px 20px; border-radius: 22px; background: #22130C; color: #FFFBF2; font-size: var(--text-ui); line-height: calc(20px * var(--ts, 1)); font-weight: 700; box-shadow: var(--shadow-float); max-width: 100%; }
+.map-pill[data-quiet] { background: #fff; color: #22130C; padding-right: 14px; }
+.map-off { background: linear-gradient(#FFFBF2 0 0) 40px 0 / 100% 14px no-repeat, #FBF1DC; }
+.map-cards { display: flex; gap: 12px; padding: 22px 20px 24px; margin-bottom: -24px; overflow-x: auto; scroll-snap-type: x mandatory; pointer-events: auto; position: relative; }
+.map-card { position: relative; scroll-snap-align: center; flex-shrink: 0; width: min(312px, calc(100cqw - 56px)); height: 96px; border-radius: 28px; background: #fff; box-shadow: var(--shadow-float); display: flex; align-items: center; }
+.map-art { position: relative; flex-shrink: 0; width: 84px; height: 96px; border-radius: 28px 0 0 28px; background: var(--color-gold); display: grid; place-items: center; }
+.map-art img { max-width: none; } .map-art > .map-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.map-art .food-shadow { filter: none; } .map-art > img:not(.map-photo) { margin: -14px -4px 0 -14px; transition: transform 260ms var(--ease-out); }
+.map-card[data-on] .map-art > img:not(.map-photo) { transform: scale(1.12) rotate(-4deg); }
+.map-art[data-dim] { background: #F0E3C8; } .map-art[data-dim] img { filter: saturate(.5); opacity: .8; }
