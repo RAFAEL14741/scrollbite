@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useApp } from './store'
 import * as db from './db'
 import { inviteUrl, resetUrl } from './invite'
-import { useSure } from './Sheets'
+import { useSure } from './sheets/parts'
 import { Icon, BackBtn, BigName, Bite, Button, Dots, Face, Failed, Field, FoodTile, RowBones, SearchField, Seg, Switch, useCopy, ago } from './ui'
 
 const Num = ({ n, t }) => <div className="flex items-center gap-4 py-3"><span className="display text-[44px] leading-[46px] tabular w-[84px] shrink-0">{n}</span><span className="text-[16px] font-bold">{t}</span></div>

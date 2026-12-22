@@ -1,7 +1,8 @@
 // Tiny router.
 // Routes:
 //   /  /discover  /friends  /you   tabs        /map /saved   under Discover and You, also depth 0
-//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin  /owner  /reset   pages (depth 1)
+//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin  /owner  /reset
+//   /pick  /settings(/:part)  /edit  /help/remove  /terms  /about   pages (depth 1)
 //   A password link is /#reset=TOKEN (older ones: /reset/TOKEN). The token leaves the address and the history at once and is only kept here.
 //   key = "node-123" (OpenStreetMap id) or the place's row id. Pages can open each other, Back always goes one step.
 // Three modes, picked once at start:
@@ -28,13 +29,17 @@ export function parse(p = '/') {
   if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', key: m[1] || null, depth: 1 }
   if (p === '/owner') return { page: 'owner', depth: 1 }
   if (p === '/reset') return { page: 'reset', key: token, depth: 1 } // key '' = opened again without the link: it says the link is used up
+  if (p === '/pick') return { page: 'pick', depth: 1 }
+  if ((m = /^\/settings(?:\/([a-z]+))?$/.exec(p))) return { page: 'settings', key: m[1] || '', depth: 1 }
+  if (p === '/edit' || p === '/terms' || p === '/about') return { page: p.slice(1), depth: 1 }
+  if (p === '/help/remove') return { page: 'remove', depth: 1 }
   if (p === '/privacy') return { page: 'privacy', depth: 1 }
   if (p === '/join' || p === '/signin') return { page: p.slice(1), depth: 1 }
   return { page: 'notfound', depth: 1 }
 }
 const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
-const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset'])
+const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset', 'pick', 'settings', 'edit', 'help', 'terms', 'about', 't', 'at', 'run', 'shop', 'ask'])
 /** The folder the app is hosted in: '' or '/scrollbite'. */
 export const appBase = () => { try { return findBase(location) } catch { return '' } }
 const HASH = /(?:^#|&)reset=([a-f0-9]{64})(?=&|$)/i, OLD = /^\/reset\/([a-f0-9]{64})$/i

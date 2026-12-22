@@ -3,6 +3,7 @@ import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import { waiting } from './waiting'
 import { later, loadRest } from './later'
+import Safe from './Safe'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
 import { Provider, Still, useApp } from './store'
@@ -14,7 +15,7 @@ import { useLayout } from './layout'
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets'.split(' ').map(later)
+const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About'.split(' ').map(later)
 addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
@@ -42,6 +43,12 @@ function page(path) {
     case 'owner': return <Ready><Owner /></Ready>
     case 'reset': return <Reset key={r.key} token={r.key} />
     case 'privacy': return <Privacy />
+    case 'pick': return <Pick />
+    case 'settings': return <Settings sub={r.key} />
+    case 'edit': return <Ready><EditMe /></Ready>
+    case 'remove': return <Remove />
+    case 'terms': return <Terms />
+    case 'about': return <About />
     case 'join': case 'signin': return <Door key={r.page} start={r.page} />
     default: return <NotFound />
   }
@@ -69,15 +76,15 @@ function Shell() {
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
-            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Still on={on && !covered}><C active={on} /></Still></div>) })}
+            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && !covered}><C active={on} /></Still></Safe></div>) })}
           {!rail && <TabBar hot={hot} tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
-          {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}>{page(p)}</div>)}
+          {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}><Safe where={p.split('/')[1]}>{page(p)}</Safe></div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>
-        <Sheets />
+        <Safe where="sheet"><Sheets /></Safe>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
     </div>)
 }
-export default function App() { return <Provider><Shell /></Provider> }
+export default function App() { return <Safe where="app"><Provider><Shell /></Provider></Safe> }
