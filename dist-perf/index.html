@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" style="background:#FFFBF2">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+    <meta name="theme-color" content="#FFB81C" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="preload" href="/scrollbite/assets/anton-caps-_hRPWmzI.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/scrollbite/assets/archivo-D_9KS9zV.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="http://localhost:5545" crossorigin />
+    <script>
+      // Signed out: ask for the clips while the app itself is still on its way (db.js picks the answers up, once).
+      try { if (!localStorage.getItem('scrollbite-auth')) { var u = 'http://localhost:5545/rest/v1/', h = { apikey: 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp', 'content-type': 'application/json' }, j = function (r) { if (!r.ok) throw 0; return r.json() }
+        window.sbEarly = { feed: fetch(u + 'rpc/guest_feed', { method: 'POST', headers: h, body: '{}' }).then(j), places: fetch(u + 'places?select=id%2Cosm_id%2Cname%2Ccuisine%2Ckind%2Cstreet%2Carea%2Clat%2Clng%2Chours%2Cwebsite%2Cphone&limit=1000', { headers: h }).then(j), demo: fetch(u + 'rpc/demo_on', { method: 'POST', headers: h, body: '{}' }).then(function (r) { return r.ok ? r.json() : null }) }
+        for (var k in sbEarly) sbEarly[k].catch(function () {}) } } catch (e) {}
+    </script>
+    <meta name="color-scheme" content="light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ScrollBite" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/scrollbite/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/scrollbite/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/scrollbite/icons/icon-192.png" />
+    <title>ScrollBite</title>
+    <meta name="description" content="See food near you, pick a place, go tonight. No account needed to look around." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ScrollBite" />
+    <meta property="og:description" content="See food near you, pick a place, go tonight. No account needed to look around." />
+    <meta property="og:url" content="https://rafael14741.github.io/scrollbite/" />
+    <meta property="og:image" content="https://rafael14741.github.io/scrollbite/icons/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" crossorigin src="/scrollbite/assets/index-C8kcUlTf.js"></script>
+    <link rel="stylesheet" crossorigin href="/scrollbite/assets/index-CIqr3P1k.css">
+  </head>
+  <body style="background:#FFFBF2">
+    <!-- The first thing you see, before any script: the same orange and mark as the boot screen in App.jsx (mark: src/mark.js). -->
+    <div id="root"><div style="position:fixed;inset:0;display:grid;place-items:center;background:#FFB81C;color:#22130C"><svg width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ScrollBite"><mask id="sbm"><circle cx="32" cy="32" r="27" fill="#fff"/><circle cx="51.5" cy="8" r="9.2"/><circle cx="60" cy="21.5" r="7.6"/><path d="M26 24.5L42 34L26 43.5Z" stroke="#000" stroke-width="5" stroke-linejoin="round"/></mask><rect width="64" height="64" fill="currentColor" mask="url(#sbm)"/></svg></div></div>
+  </body>
+</html>

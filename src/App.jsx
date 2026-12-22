@@ -1,16 +1,16 @@
 // App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import { waiting } from './waiting'
-import { later, loadRest } from './later'
+import { later, loadRest, restIn } from './later'
 import Safe from './Safe'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
-import { Provider, Still, useApp, useSeen } from './store'
+import { Provider, Still, useApp } from './store'
 import { byKey } from './places'
 import { foodById, foodOf, PAGE, tone } from './crave'
 import { trail, parse } from './router'
-import { Logo, setBar, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
+import { Logo, setBar, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './kit'
 import { useLayout } from './layout'
 import { installText } from './fx'
 installText()
@@ -74,18 +74,23 @@ function usePageNews(route) {
   useEffect(() => { const f = e => { const b = e.target.closest?.('button,a'), d = trail().length; if (b) from.current = [...from.current.slice(0, d), b] }; addEventListener('click', f, true); return () => removeEventListener('click', f, true) }, [])
 }
 
+const SHOWN = { discover: 'burger', friends: 'dumplings', you: 'steak', saved: 'croissant' } // the food at the top of each tab
 function Shell() {
-  const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app, food = useSeen()
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app
   const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), covered = route.depth > 0
-  const alive = useRef(new Set()); alive.current.add(tab); usePageNews(route)
+  // A tap on a tab shows that tab at once, as you left it; what changed meanwhile is worked out right after, in small steps (late). Discover is
+  // made ready in a quiet moment, so the first tap on it is not the slow one.
+  const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); alive.current.add(tab); usePageNews(route)
+  useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
   // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages, a tab's own colour. Else warm orange.
-  const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'watch' ? food : tab === 'discover' ? crave : null) || PAGE[tab]
+  const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'discover' ? crave : null) || PAGE[tab]
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
   useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
   // The middle button: PICK, or I'M HERE while you are on your way or at the door of a place (hereNow in store.jsx).
-  const here = app.hereNow, pick = { here, seen: wear?.id, mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
+  const here = app.hereNow, pick = { here, seen: (tab === 'discover' && crave) || SHOWN[tab], // never the same food twice on one screen
+    mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
   if (auth === 'loading') return <div className={`${frame} !bg-[#FFB81C]`} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} className="text-[#22130C]" /></div></div>
   // Watch and the Map run on 48px behind the tab bar, so you see them through its bite (--under in index.css).
   const pages = trail(), under = k => !rail && !dock.h && (k === 'watch' || k === 'map'), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
@@ -96,7 +101,7 @@ function Shell() {
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
-            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && !covered}><C active={on} /></Still></Safe></div>) })}
+            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}
           {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app)} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}><Safe where={p.split('/')[1]}>{page(p)}</Safe></div>)}

@@ -6,12 +6,13 @@
   .shade-top { position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) + 128px); background: linear-gradient(rgb(20 11 7 / .66) 0, rgb(20 11 7 / .58) 46%, rgb(20 11 7 / 0)); pointer-events: none; }
   /* The foot carries its own shade, so it is always exactly as high as the words. */
   .foot { position: absolute; left: 16px; right: 16px; bottom: calc(36px + var(--under)); pointer-events: none; color: #FFFBF2; }
-  .foot::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -104px; bottom: calc(-36px - var(--under)); background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .46) 104px, rgb(20 11 7 / .6) 150px, rgb(20 11 7 / .74) calc(100% - 120px), rgb(20 11 7 / .8)); }
+  .foot::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -104px; bottom: calc(-36px - var(--under)); background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .3) 52px, rgb(20 11 7 / .6) 104px, rgb(20 11 7 / .62) 150px, rgb(20 11 7 / .74) calc(100% - 120px), rgb(20 11 7 / .8)); }
   .foot-text { position: relative; padding-right: 56px; } .foot-rail { position: absolute; right: -8px; bottom: -8px; display: flex; flex-direction: column; align-items: center; } /* the icons may stand higher than the words: the shade does not follow them */
-  .foot[data-crave]::before { top: -90px; background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .4) 90px, rgb(20 11 7 / .46) calc(100% - 270px), rgb(20 11 7 / .64) calc(100% - 215px), rgb(20 11 7 / .8)); }
+  .foot[data-crave]::before { top: -90px; background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .48) 84px, rgb(20 11 7 / .5) calc(100% - 270px), rgb(20 11 7 / .64) calc(100% - 215px), rgb(20 11 7 / .8)); }
   .foot { z-index: 1; isolation: isolate; } .foot :is(button, a) { pointer-events: auto; }
   .foot p, .on-clip { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
 
+  .foot-rail::before { content: ''; position: absolute; z-index: -1; inset: -56px -8px 0 -44px; background: linear-gradient(to left, rgb(20 11 7 / .56) 56px, rgb(20 11 7 / 0)); -webkit-mask: linear-gradient(#0000, #000 64px, #000 40%, #0000); mask: linear-gradient(#0000, #000 64px, #000 40%, #0000); } .foot[data-crave] .foot-rail::before { display: none; } /* for the small numbers, on a white plate */
   .rail-act { width: 48px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; font-size: calc(12px * min(var(--ts, 1), 1.2)); line-height: 14px; font-weight: 700; }
   .rail-act svg, .on-clip svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
   .rail-act[aria-pressed=true] { color: var(--liked, #FFB81C); }

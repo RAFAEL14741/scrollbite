@@ -167,7 +167,7 @@ export function Provider({ children }) {
     if (row && osm && !p.hours) loadOsm(key).then(x => x && touch(), () => {}) // our own table has no hours: ask the map, without waiting
     if (p) touch(); return p
   }
-  useEffect(() => { up.setHooks({ ensure, done: j => { success(); setPhone(o => ({ ...o, posted: o.posted + 1 })); say(`Your clip from ${j.place.name} is on Watch`); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { up.setHooks({ ensure, done: j => { success(); setPhone(o => ({ ...o, posted: o.posted + 1, filmed: true })); say(`Your clip from ${j.place.name} is on Watch`); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- taps that show at once. One line per item so quick on-off-on taps reach the server in order.
   const line = useRef({})

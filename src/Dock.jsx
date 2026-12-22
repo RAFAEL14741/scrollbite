@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp, useUploads } from './store'
 import { legOf } from './places'
 import { retry, drop } from './uploads'
-import { Icon, Button, Dots, PlaceArt } from './ui'
+import { Icon, Button, Dots, PlaceArt } from './kit'
 import { run, EASE } from './motion'
 
 export const BAR_H = 62
