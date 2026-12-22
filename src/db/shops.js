@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { sb, call, ask, fileUrl, must, noNet, uploadFile } from '../db.js'
 import { isDemo } from '../demo.js'
 import { byDbId } from '../places.js'
-import { clock, openState, weekRows } from '../hours.js'
+import { clock, openState, parseHours, weekRows } from '../hours.js'
 
 const uuid = id => /^[0-9a-f-]{36}$/i.test(id || '')
 export const shopFile = path => fileUrl('shops', path)
@@ -35,16 +35,19 @@ const NAMES = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], hhmm = m => `${String(
 export const weekText = week => (week ? week.map((d, i) => `${NAMES[i]} ${d.length ? d.map(([a, b]) => `${hhmm(a)}-${hhmm(b >= 1440 ? b - 1440 : b)}`).join(',') : 'off'}`).join('; ') : null)
 /** The day it is in Philadelphia, n days from now: '2026-12-24'. */
 export const dayKey = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
-/** Open now? Same answer as openState in hours.js, with the shop's own hours and days in it. */
+/** The coming days as one week text: a special day takes the place of its weekday. null = the shop never said. */
+function shopHours(page, now) {
+  if (!page?.week && !page?.days?.length) return null
+  const week = (page.week || parseHours(page.map) || null)?.map(d => d); if (!week) return null
+  for (let i = -1; i < 6; i++) { const s = page.days?.find(d => d.day === dayKey(i)), n = (now.day + i + 7) % 7; if (s) week[n] = s.closed ? [] : s.ranges || week[n] }
+  return weekText(week)
+}
+/** The place with the shop's own hours in it, so that every rule of the app (open, too tight, closed) counts with them. */
+export const withHours = (place, page, now) => { const h = page && shopHours({ ...page, map: place.hours }, now); return h ? { ...place, hours: h } : place }
+/** Open now? Same answer as openState in hours.js, with the shop's own hours and days in it. A day the shop spoke about is known, holiday or not. */
 export function shopState(place, page, now) {
-  if (!page?.week && !page?.days?.length) return openState(place, now)
-  const today = page.days?.find(d => d.day === dayKey()), base = page.week ? { ...place, hours: weekText(page.week) } : place
-  if (!page.days?.length) return openState(base, now)
-  // The next days as a week: a special day takes the place of its weekday.
-  const week = (page.week || [[], [], [], [], [], [], []]).map(d => d); if (!page.week && !today) return openState(place, now)
-  for (let i = -1; i < 6; i++) { const s = page.days.find(d => d.day === dayKey(i)); if (s) week[(now.day + i + 7) % 7] = s.closed ? [] : s.ranges || week[(now.day + i + 7) % 7] }
-  const st = openState({ ...place, hours: weekText(week) }, today ? { ...now, holiday: false } : now)
-  return today?.closed && !st.open ? { ...st, label: page.week && st.label !== 'Closed' ? st.label.replace('Closed', 'Closed today') : 'Closed today' } : st
+  const today = page?.days?.find(d => d.day === dayKey()), st = openState(withHours(place, page, now), today ? { ...now, holiday: false } : now)
+  return today?.closed && !st.open ? { ...st, known: true, label: 'Closed today' } : st
 }
 export const shopWeek = (place, page) => weekRows(page?.week ? { hours: weekText(page.week) } : place)
 /** [{ day, when: 'Thu, Dec 24', text: 'Closed' }]: the special days of the next two weeks. */
