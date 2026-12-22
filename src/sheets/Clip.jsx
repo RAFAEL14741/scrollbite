@@ -22,14 +22,14 @@ function ClipSheet({ sheet, onClose }) {
     </Sheet>)
   const act = (Ic, label, n, onClick, on) => <button type="button" onClick={onClick} aria-label={label} className="q-act"><Ic size={25} on={on} />{n > 0 && <span className="tabular">{n}</span>}</button>
   return (
-    <Sheet title={sheet.play ? p?.name || 'Clip' : undefined} label="This clip" onClose={onClose}>
+    <Sheet title={sheet.play ? p?.name || 'Clip' : c.dish || 'This clip'} onClose={onClose}>
       {sheet.play && <>
         <div className="q-clip">{coverUrl(c) && <img src={coverUrl(c)} alt={c.dish || ''} className="absolute inset-0 w-full h-full object-cover" />}{c.kind === 'video' && !bad && <video src={mediaUrl(c)} poster={coverUrl(c) || undefined} autoPlay loop playsInline muted ref={el => { if (el) { el.muted = false; el.play().catch(() => { el.muted = true; el.play().catch(() => {}) }) } }} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" />}{bad && <p className="absolute inset-x-3 bottom-3 text-center text-cap font-semibold bg-ink text-white rounded-md p-2.5">This phone cannot play this clip.</p>}
           <div className="q-acts" data-over>{act(Icon.Heart, likes[c.id] ? 'Unlike' : 'Like', c.likes, () => toggleLike(c), !!likes[c.id])}{act(Icon.Chat, 'Comments', c.comments, () => setSheet({ type: 'comments', clip: c }))}{p && act(Icon.Share, 'Send to a friend', 0, () => setSheet({ type: 'share', place: p, clip: c }))}</div></div>
         {(c.dish || c.caption) && <div className="mt-4">{c.dish && <p className="human text-say2">{c.dish}</p>}{c.caption && <p className="mt-1 text-ui text-soft [overflow-wrap:anywhere]">{c.caption}</p>}</div>}
         {!c.anon && !(made && own) && <button type="button" onClick={() => nav(`/u/${c.author.username}`)} className="mt-3 min-h-11 flex items-center gap-3 text-ui font-bold"><Face p={c.author} size={32} />Filmed by {own ? 'you' : who}</button>}
       </>}
-      <div className={`-mx-[18px] ${sheet.play ? 'mt-3 border-t border-hair pt-2' : '-mt-4'}`}>
+      <div className={`-mx-[18px] ${sheet.play ? 'mt-3 border-t border-hair pt-2' : ''}`}>
         {sheet.play && p && <Row icon={Icon.Pin} title={`Open ${p.name}`} onClick={() => { onClose(); openPlace(p) }} />}
         {made && <Row icon={Ask} title="About this demo" onClick={() => setSheet({ type: 'demo' })} />}
         {own ? <Row icon={Bin} title="Delete clip" danger plain onClick={() => setAsk('del')} /> : !made && <>

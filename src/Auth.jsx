@@ -29,9 +29,9 @@ function Password({ label = 'Password', ...p }) {
 }
 const Err = ({ children }) => children ? <p role="alert" className="mt-5 text-ui font-semibold text-danger">{children}</p> : null
 /** A quiet page with a form in it. The button stands right under the last field, and stays above the keyboard when there is no room. */
-const Page = ({ onBack, title, human, food, tone, children, foot, onSubmit }) => (
+const Page = ({ onBack, title, human, food, tone, children, foot, under, onSubmit }) => (
   <Quiet back={onBack} title={title} human={human} food={food} tone={tone} max={84}>
-    <form noValidate onSubmit={e => { e.preventDefault(); onSubmit?.() }}>{children}{foot && <div className="q-foot">{foot}</div>}</form>
+    <form noValidate onSubmit={e => { e.preventDefault(); onSubmit?.() }}>{children}{foot && <div className="q-foot">{foot}</div>}{under}</form>
   </Quiet>)
 
 /** Where a code goes in: "Paste my code" first looks at what you copied, then shows a field. onCode(code) with something that can be one. */
@@ -62,7 +62,7 @@ function Join({ onBack, onSignIn }) {
   const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 60)); useBar('#FFB81C')
   useEffect(() => { seen = true; countIt('join_open') }, [])
   // The poster: letters as wide as the page, the burger takes the room that is left under them.
-  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 90) / 3.2 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.86, (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 2.3 : 999)), small = Math.round(Math.min(w * 0.46, 196))
+  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 90) / 3.2 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.94, (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 2.3 : 999)), small = Math.round(Math.min(w * 0.46, 196))
   useLayoutEffect(() => { // everything you can press is there at once; the name takes its bite meanwhile
     if (play === null) return
     if (form) rise(panel.current, { delay: 0, y: 60, ms: 420 }); else { rise(say.current, { delay: 0, y: 12 }); rise(low.current, { delay: 80, y: 20, ms: 300 }) }
@@ -153,12 +153,12 @@ function SignIn({ onBack, email: start, note, onJoin }) {
   }
   if (lost && mail) return <Forgot email={email} onBack={() => setLost(false)} />
   return (
-    <Page tone="coffee" food="c2" human="Your usual?" title={'Welcome\nback'} onBack={onBack} onSubmit={go} foot={<Bite type="submit" busy={busy}>Sign in</Bite>}>
+    <Page tone="coffee" food="c2" human="Your usual?" title={'Welcome\nback'} onBack={onBack} onSubmit={go} foot={<Bite type="submit" busy={busy}>Sign in</Bite>} under={<>
+      <div className="mt-2 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={() => setLost(true)}>Forgot your password?</Button>{onJoin && <Button variant="text" onClick={onJoin}>I am new here</Button>}</div>
+      {lost && !mail && <p className="mt-2 text-ui text-soft fade-up" data-testid="lost">Ask Rafael, or whoever invited you, for a new password link. It works once, and you pick the new password yourself.</p>}</>}>
       {note && <p className="mt-9 -mb-3 text-body font-semibold">{note}</p>}
       <div className="mt-9 space-y-4"><Field label="Email" type="email" inputMode="email" name="email" value={email} onChange={e => { setEmail(e.target.value); setErr({}) }} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="username" enterKeyHint="next" /><Password name="password" value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="current-password" enterKeyHint="go" /></div>
       <Err>{err.all}</Err>
-      <div className="mt-2 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={() => setLost(true)}>Forgot your password?</Button>{onJoin && <Button variant="text" onClick={onJoin}>I am new here</Button>}</div>
-      {lost && !mail && <p className="mt-2 text-ui text-soft fade-up" data-testid="lost">Ask Rafael, or whoever invited you, for a new password link. It works once, and you pick the new password yourself.</p>}
     </Page>)
 }
 

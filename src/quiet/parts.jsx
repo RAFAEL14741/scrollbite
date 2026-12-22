@@ -12,7 +12,7 @@ import '../quiet.css'
 /** One quiet page. tone = colour name, human = the spoken line over the word, title = the giant word, food = cut-out on its last letter.
  *  small = the letters stay smaller (long words). lap = the first card climbs onto the colour. */
 export function Quiet({ title, human, food, tone = 'butter', back, right, lap, max = 100, testid, children, className = '' }) {
-  const app = useApp(), f = useFrame(), wide = f - 40 - (food ? f * 0.16 : 0), words = title.split('\n'), size = Math.floor(Math.min(max, wide / Math.max(...words.map(ems))))
+  const app = useApp(), f = useFrame(), px = Math.round(Math.min(178, f * 0.43)), wide = food ? f - 20 - px + 26 + px * 0.13 : f - 40, words = title.split('\n'), size = Math.floor(Math.min(max, wide / Math.max(...words.map(ems))))
   useBar((TONES[tone] || TONES.butter)[0])
   return (
     <div className={`q-page ${className}`} data-testid={testid} style={wear(tone)}>
@@ -21,7 +21,7 @@ export function Quiet({ title, human, food, tone = 'butter', back, right, lap, m
         <div className="q-col relative">
           {human && <p className="human text-say">{human}</p>}
           <h1 className="display whitespace-pre" style={{ fontSize: size, lineHeight: 1.03, marginLeft: `${hang(title)}em` }}>{title}</h1>
-          {food && <span aria-hidden className="q-food food-in"><Food id={food} px={Math.round(Math.min(178, f * 0.43))} eager shadow rotate={8} /></span>}
+          {food && <span aria-hidden className="q-food food-in"><Food id={food} px={px} eager shadow rotate={8} /></span>}
         </div>
       </header>
       <div className="q-col q-body">{children}</div>
@@ -53,7 +53,7 @@ export function Toggle({ on, onChange, title, sub, food, icon, busy }) {
 export const Note = ({ children, className = '' }) => <p className={`q-note text-cap font-medium text-soft ${className}`}>{children}</p>
 /** Two answers under a question, the one that changes nothing first. The words of the red one say what happens. */
 export function Question({ text, yes, no = 'Keep it', onYes, onNo, busy }) {
-  return <>{text && <p className="text-body">{text}</p>}<Bite className="mt-6" onClick={onNo}>{no}</Bite><Button full variant="delete" className="mt-3" busy={busy} onClick={onYes}>{yes}</Button></>
+  return <>{text && <p className="text-body">{text}</p>}<Bite className="mt-6" icon={<Icon.Check />} onClick={onNo}>{no}</Bite><Button full variant="delete" className="mt-3" busy={busy} onClick={onYes}>{yes}</Button></>
 }
 /** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). */
 export function Plates({ list, covers = {}, onOpen, className = '' }) {

@@ -66,7 +66,7 @@ export default function You({ active }) {
   const photo = !!me?.photo_path, plated = four.length > 0
   return (
     <div style={wear(tone)}>
-      <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} pad={photo ? 152 : 128} height={plated ? 232 : 186} sub={me && `@${me.username}`} food={photo ? undefined : { id: foodOfTone(tone), px: 150, top: 34, right: -44 }}
+      <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} pad={photo ? 152 : 128} height={plated ? 232 : 186} sub={me && `@${me.username}`} food={photo ? undefined : { id: foodOfTone(tone), px: 146, top: 18, right: -36 }}
         top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-0 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button></>}>
         {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
           {plated && <Plates className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}

@@ -19,6 +19,7 @@
 .q-card { background: #fff; border-radius: 24px; box-shadow: var(--shadow-float); overflow: clip; }
 .q-lap { margin-top: -52px; position: relative; z-index: 6; }
 .q-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 11px 18px; text-align: left; text-decoration: none; color: inherit; transition: background-color .15s; }
+.q-row.text-danger { color: var(--color-danger); }
 .q-row:active { background: #FFF3DA; scale: none; }
 .q-row + .q-row::before, .q-line + .q-row::before { content: ''; position: absolute; top: 0; right: 18px; left: 18px; height: 1px; background: #F1E3C8; }
 .q-row:has(.q-tile, .q-ic) + .q-row::before { left: 80px; }
@@ -119,7 +120,7 @@
 .q-faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 4px; margin: 12px -8px 0; }
 .q-send-to { display: block; width: 100%; text-align: center; }
 .q-ring { position: relative; display: grid; place-items: center; width: 84px; max-width: 100%; aspect-ratio: 1; margin-inline: auto; } .q-ring > :not(svg, .q-pick) { width: 83% !important; height: 83% !important; }
-.q-ring svg { position: absolute; inset: 0; rotate: -90deg; overflow: visible; } .q-ring circle { fill: none; stroke: #22130C; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 246; stroke-dashoffset: 246; }
+.q-ring > svg { position: absolute; inset: 0; rotate: -90deg; overflow: visible; } .q-ring > svg circle { fill: none; stroke: #22130C; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 246; stroke-dashoffset: 246; }
 [data-s=ring] .q-ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 900ms linear; } [data-s=busy] .q-ring circle, [data-s=ok] .q-ring circle { stroke-dashoffset: 0; }
 .q-send-to .q-pick { right: 0; top: auto; bottom: 2px; box-shadow: 0 0 0 3px #fff; }
 .q-ways { display: grid; grid-template-columns: repeat(3, 1fr); margin: 22px -20px 0; padding: 18px 12px 0; border-top: 1px solid var(--color-hair); }
@@ -136,3 +137,5 @@
 .q-look > button { position: absolute; inset: 0; display: grid; place-items: center; } .q-look > button > span { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 12px; border-radius: 24px; background: #fff; color: #22130C; font-size: 14px; font-weight: 700; }
 .q-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid #F1E3C8; font-size: var(--text-body); font-weight: 500; } .q-stats dd { font: 400 24px/1 var(--font-display); }
 .q-table { width: 100%; border-collapse: collapse; font-size: var(--text-body); } .q-table th { text-align: left; font-weight: 500; padding: 9px 0; } .q-table thead th { padding: 0 0 6px; font-size: var(--text-cap); font-weight: 600; color: var(--color-muted); } .q-table :is(td, thead th:not(:first-child)) { text-align: right; width: 76px; } .q-table td { font: 400 24px/1 var(--font-display); } .q-table tbody tr { border-top: 1px solid #F1E3C8; }
+[data-idle-drum] .q-item[data-on] { opacity: .5; }
+.q-alarm.q-lap { margin-top: -52px; }

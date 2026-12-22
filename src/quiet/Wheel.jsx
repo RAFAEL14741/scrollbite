@@ -17,7 +17,7 @@ function Drum({ items, value, start, onChange, label, className = '' }) {
     mark(n); if (performance.now() < quiet.current) return; tick(); onChange(items[n][0])
   }
   return (
-    <div className={`q-drum ${className}`}>
+    <div className={`q-drum ${className}`} data-idle-drum={value === null || undefined}>
       <div ref={box} aria-hidden onScroll={roll} className="q-roll"><span className="q-pad" />{items.map(([v, t], n) => <span key={v ?? 'none'} className="q-item" data-none={v === null || undefined} onClick={() => { onChange(v); to(n, true) }}>{t}</span>)}<span className="q-pad" /></div>
       <select aria-label={label} value={value ?? ''} onChange={e => onChange(e.target.value ? +e.target.value : null)} className="q-select"><option value="">{label}</option>{items.filter(x => x[0] !== null).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
     </div>)

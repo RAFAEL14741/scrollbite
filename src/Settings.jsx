@@ -9,7 +9,7 @@ import { wipe } from './uploads'
 import { usePrompt, canInstall } from './Install'
 import { Icon, Bite, Button, Face, Field, Dots } from './ui'
 import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
-import { account, foodOfTone, useShare, useTone } from './quiet/state'
+import { account, foodOfTone, useShare, useTone, wear } from './quiet/state'
 import Edit from './quiet/Edit'
 
 const T = { eat: { name: 'taco' }, sound: { name: 'pretzel' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
@@ -30,7 +30,7 @@ function Home() {
       {me?.is_admin && <Card><Row food={T.desk} title="Your desk" sub="Reports, people, places, invites" onClick={() => nav('/owner')} /></Card>}
       <Card>
         <Row food={T.eat} title="Eating" sub={[`Near ${where === 'Where you are' ? 'you' : where}`, skip, phone.localFirst && 'local places first'].filter(Boolean).join(', ')} onClick={() => nav('/settings/eating')} />
-        <Toggle food={T.sound} title="Sounds" on={phone.fxSound} onChange={v => setP('fxSound', v)} />
+        <Toggle food={T.sound} title="Clips with sound" on={phone.sound} onChange={v => setP('sound', v)} />
         {!guest && <Row food={T.privacy} title="Privacy" sub={known ? (share ? 'Friends can see where you went' : 'Only you see where you went') : 'Your data, and who you blocked'} onClick={() => nav('/settings/privacy')} />}
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />
@@ -43,7 +43,7 @@ function Home() {
 function Eating() {
   const { phone, setP, setSheet } = useApp(), where = useWhere(), n = (phone.skip || []).length
   return (
-    <Quiet testid="settings-eating" tone="orange" human="What lands on your plate" title="Eating" food="wrap" lap>
+    <Quiet testid="settings-eating" tone="orange" human="On your plate" title="Eating" food="wrap" lap>
       <Card className="q-lap"><Row title="Eating near" value={where} onClick={() => setSheet({ type: 'area' })} /><Row title="What I skip" value={n ? skipWords(phone.skip).slice(9).replace(/^w/, 'W').replace(/^m/, 'M') : 'Nothing'} onClick={() => setSheet({ type: 'skip' })} /></Card>
       <Card><Toggle title="Local places first" sub={phone.localFirst ? 'Big chains come after everybody else.' : 'Off: every place is treated the same.'} on={!!phone.localFirst} onChange={v => setP('localFirst', v)} /></Card>
       <Note>All of this stays on this phone. Nobody can pay to come first.</Note>
@@ -115,14 +115,14 @@ function Leave() {
   }
   return (
     <Quiet testid="settings-delete" tone="red" human="This one is for good" title={'Delete\naccount?'} max={92}>
-      <h2 className="mt-7 text-t4 font-bold">What goes, right away</h2>
+      <div style={wear('orange')}><h2 className="mt-7 text-t4 font-bold">What goes, right away</h2>
       <ul className="mt-3 q-goes">{goes.map(g => <li key={g}>{g}</li>)}<li>your comments, likes, notes and the people you follow</li><li>your name, photo, email and password</li></ul>
       <p className="mt-4 text-ui font-medium text-soft">Nobody can bring it back, not even Rafael. A place you added stays on the map, without your name.</p>
       <Bite className="mt-7" icon={<Icon.Check />} onClick={back}>Keep my account</Bite>
       <form className="mt-9 pt-7 border-t border-hair" onSubmit={e => { e.preventDefault(); kill() }} noValidate>
         <Field label={<>To delete it, type <b className="select-text">{me?.username}</b></>} value={t} onChange={e => { setT(e.target.value); setErr('') }} error={err} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="done" />
         <button type="submit" disabled={!ok || busy} className="btn btn-delete w-full mt-3">{busy ? <Dots /> : 'Delete everything'}</button>
-      </form>
+      </form></div>
     </Quiet>)
 }
 
