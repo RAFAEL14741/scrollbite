@@ -3,6 +3,7 @@
 
   python3 tour.py                 builds, starts the fake server and the app, runs everything
   python3 tour.py --only=fit      every screen at every size: no console errors, no sideways scroll, text 12px+, taps 44px+, nothing covered
+  python3 tour.py --only=find     Watch, Discover, Map, Place, Go: demo, direct check-in, closed places, search (also part of flows)
   python3 tour.py --only=flows    join, check in, post, like, friends, sends, reviews, blocks, offline, service worker...
   python3 tour.py --out=DIR --sizes=390x844 --nobuild
 Exit code 1 when anything fails. Real server, maps, GPS and phones are NOT covered here."""
@@ -32,7 +33,8 @@ JS_TAP = '''[...document.querySelectorAll('button,a[href],[role=switch],[role=ta
  if(!r.width||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;
  const cx=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),cy=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1),h=document.elementFromPoint(cx,cy);
  if(!h||!(e.contains(h)||h.contains(e)))return false; /* covered or clipped away: not tappable now */
- return r.width<43.5||r.height<43.5}).map(e=>((e.getAttribute('aria-label')||e.textContent).trim().slice(0,24))+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height)).slice(0,8)'''
+ const a=getComputedStyle(e,'::after'),x=a.position==='absolute'&&a.content!=='none',g=k=>x?Math.max(0,-parseFloat(a[k])||0):0; /* a larger invisible area to tap */
+ return r.width+g('left')+g('right')<43.5||r.height+g('top')+g('bottom')<43.5}).map(e=>((e.getAttribute('aria-label')||e.textContent).trim().slice(0,24))+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height)).slice(0,8)'''
 JS_OVER = '''(()=>{const o=[];if(document.documentElement.scrollWidth>innerWidth+1)o.push('page '+document.documentElement.scrollWidth);
  document.querySelectorAll('.screen,.layer,.feed,[data-content]').forEach(e=>{if(e.closest('[inert]')&&!e.matches('[data-content]'))return;if(e.scrollWidth>e.clientWidth+1)o.push((e.className||'').toString().split(' ')[0]+' '+e.scrollWidth+'>'+e.clientWidth)});return o.slice(0,4)})()'''
 JS_TEXT = '''(()=>{const items=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
@@ -55,7 +57,7 @@ JS_TEXT = '''(()=>{const items=[];const w=document.createTreeWalker(document.bod
 
 def post(path, body): return urllib.request.urlopen(urllib.request.Request(FAKE + path, json.dumps(body).encode(), {'content-type': 'application/json'})).read()
 def data(): return json.loads(urllib.request.urlopen(FAKE + '/__db').read())
-def reset(scene): post('/__reset', {'scene': scene})
+def reset(scene, demo=False): post('/__reset', {'scene': scene, 'demo': demo})
 def start():
     env = {**os.environ, 'VITE_SB_URL': FAKE, 'VITE_OVERPASS': f'{FAKE}/overpass-down,{FAKE}/overpass', 'VITE_TILES': FAKE + '/tiles-down', 'VITE_MAP_STYLE': FAKE + '/style', 'VITE_ROUTER': FAKE}
     if '--nobuild' not in opt: subprocess.run(['npx', 'vite', 'build', '--mode', 'fake', '--logLevel', 'error'], check=True, env=env)
@@ -88,7 +90,8 @@ def check(pg, label, touch, skip_text=False):
     over = pg.evaluate(JS_OVER)
     if over: fail(f'{label}: horizontal overflow {over}')
     if not skip_text:
-        x = pg.evaluate(JS_TEXT)
+        # Text that lets taps through to the video ([data-pass]) must count as solid here, or everything under it looks like it covers it.
+        pg.evaluate("document.head.insertAdjacentHTML('beforeend','<style id=t-pass>[data-pass],[data-pass] *{pointer-events:auto!important}</style>')"); x = pg.evaluate(JS_TEXT); pg.evaluate("document.getElementById('t-pass').remove()")
         if x: fail(f'{label}: text {x}')
 
 def contact(files, path, n=6):
@@ -111,9 +114,13 @@ def fit():
                 for r in ('/discover', '/friends', '/you', '/place/node-104', '/checkin'): pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1000); shot('guest_' + r.strip('/').replace('/', '_'))
                 pg.goto(BASE + '/join'); pg.wait_for_timeout(400); shot('join1')
                 pg.get_by_label('Invite code').fill('X'); pg.get_by_label('Your name').fill('Q'); pg.get_by_label('Username').fill('qqq'); B(pg, 'Next').click(); shot('join2'); pg.goto(BASE + '/privacy'); pg.wait_for_timeout(300); shot('privacy')
+                if scene == 'empty':
+                    reset(scene, True)
+                    for r in ('/', '/discover', '/place/demo-pizza', '/go/demo-pizza'): pg.goto('about:blank'); pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1100); shot('demo_' + r.strip('/').replace('/', '_'))
+                    pg.goto(BASE + '/#now=18:30'); pg.wait_for_timeout(900); pg.evaluate("document.querySelector('[data-k=real-next]')?.scrollIntoView({behavior:'instant'})"); pg.wait_for_timeout(700); shot('demo_realnext'); reset(scene); pg.goto('about:blank')
                 login(pg); pg.wait_for_timeout(900); shot('watch')
                 key = 'node-101'
-                for r in ('/discover', '/map', '/friends', '/you', '/saved', '/place/' + key, '/place/node-106', '/go/' + key, '/checkin', '/checkin/done/node-104', '/create', '/u/test.ana', '/nonsense', '/place/node-999'):
+                for r in ('/discover', '/map', '/friends', '/you', '/saved', '/place/' + key, '/place/node-106', '/go/' + key, '/go/node-104', '/checkin', '/checkin/done/node-104', '/create', '/u/test.ana', '/nonsense', '/place/node-999'):
                     pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1100)
                     if r == '/discover' and B(pg, 'Use my location').count(): B(pg, 'Use my location').click(); pg.wait_for_timeout(600)
                     shot(r.strip('/').replace('/', '_'), skip=r == '/map')
@@ -138,9 +145,9 @@ def flows():
                 time.sleep(.1)
             return False
         # ---- no account: look at everything, asked only when you want to do something, and that thing then happens
-        reset('empty'); c = ctx_of(b); pg = page_of(c, 'guest'); pg.goto(BASE + '/?invite=test-code#now=18:30'); pg.wait_for_selector('[data-crave=burger]'); step('invite' not in pg.url, 'the invite code leaves the address'); B(pg, 'Near me').first.click()
+        reset('empty'); c = ctx_of(b); pg = page_of(c, 'guest'); pg.goto(BASE + '/?invite=test-code#now=18:30'); pg.wait_for_selector('[data-crave=pizza]'); step('invite' not in pg.url, 'the invite code leaves the address')
         pg.evaluate("document.querySelector('[data-crave=pizza]').scrollIntoView({behavior:'instant'})"); pg.locator('[data-crave=pizza]').get_by_text('No Hours Test Pizza').wait_for(); step('Example clip' in pg.locator('[data-crave=pizza]').inner_text(), 'stock clips say so'); shot(pg, 'guest_crave')
-        pg.locator('[data-crave=pizza]').get_by_role('button', name='See places').click(); pg.get_by_text('Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
+        step(pg.locator('[data-crave=burger]').count() == 0, 'a craving nobody sells close by is not shown'); B(pg, 'Discover', True).click(); B(pg, 'Use my location').click(); pg.get_by_test_id('location-ask').wait_for(state='detached'); pg.get_by_test_id('craves').get_by_role('button', name='Pizza').click(); pg.get_by_role('heading', name='Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
         pg.get_by_test_id('place-row').get_by_role('button').first.click(); pg.wait_for_selector('[data-testid=place]'); step(pg.get_by_test_id('example').count() == 1, 'an example photo is labelled'); shot(pg, 'guest_place')
         B(pg, re.compile('^Save No Hours')).click(); pg.get_by_text('Join to save No Hours Test Pizza').wait_for(); pg.wait_for_timeout(400); shot(pg, 'gate'); step(not data()['saves'], 'nothing saved yet'); B(pg, 'Join', True).click(); pg.wait_for_selector('text=You are invited'); step(pg.get_by_label('Invite code').count() == 0, 'an invite link fills the code in'); shot(pg, 'join_invited')
         pg.get_by_label('Your name').fill('Guest Gina'); pg.get_by_label('Username').fill('gina.g'); B(pg, 'Next').click(); pg.get_by_label('Email').fill('gina@example.com'); pg.get_by_label('Password').fill('password1'); pg.get_by_role('checkbox').click(); B(pg, 'Join', True).click()
@@ -159,9 +166,9 @@ def flows():
         post('/__fail', {'match': 'functions/v1/account', 'times': 1}); one('TEST-CODE', 'new.tester'); B(pg, 'Join', True).click(); pg.get_by_text('did not go through').wait_for(); step(not any(x['username'] == 'new.tester' for x in data()['profiles']), 'a failed join creates nothing')
         B(pg, 'Join', True).click(); pg.wait_for_selector('[data-crave]'); step(True, 'joined and signed in')
         # ---- empty app: one clear next step that leads to a real place
-        pg.wait_for_timeout(1200); pg.evaluate("(()=>{const e=document.querySelector('.feed');e.scrollTo({top:e.scrollHeight,behavior:'instant'})})()"); B(pg, 'Find places near me').click(); pg.get_by_text('nobody has filmed it').wait_for(); shot(pg, 'first_clip'); B(pg, 'Go there', True).click(); pg.wait_for_selector('[data-testid=go]')
+        pg.wait_for_timeout(1200); pg.evaluate("(()=>{const e=document.querySelector('.feed');e.scrollTo({top:e.scrollHeight,behavior:'instant'})})()"); B(pg, 'Use my location').last.click(); pg.get_by_text('nobody has filmed it').wait_for(); shot(pg, 'first_clip'); B(pg, 'Go there', True).click(); pg.wait_for_selector('[data-testid=go]')
         step('There by 6:3' in pg.get_by_test_id('eta').inner_text(), 'arrival time'); pg.wait_for_selector('[data-testid=live-map] .sb-pin'); step(pg.evaluate("(()=>{const r=document.querySelector('.sb-pin').getBoundingClientRect(),h=document.elementFromPoint(r.x+22,r.y+22);return !!h.closest('.sb-pin,.sb-you')&&document.querySelector('[data-testid=live-map]').clientHeight>150})()"), 'the map draws with a pin you can see'); pg.wait_for_timeout(500); shot(pg, 'go')
-        with c.expect_page() as pop: pg.get_by_role('link', name='Open in Maps').click()
+        with c.expect_page() as pop: pg.get_by_role('link', name='Start walking').click()
         pop.value.close(); step(B(pg, 'here, check in').count() == 1, 'after opening Maps, arriving leads'); pg.go_back(); pg.wait_for_timeout(400); step(pg.get_by_test_id('trip-bar').count() == 1, 'trip bar')
         step(len(data()['places']) == 0, 'looking at places does not write them')
         # ---- check in: too far, then there
@@ -254,7 +261,49 @@ def flows():
         iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
         c = ctx_of(b, user_agent=iphone); pg = page_of(c, 'iphone'); pg.goto(BASE + '/you'); B(pg, 'Put ScrollBite on your Home Screen').click(); pg.wait_for_timeout(400); step('Add to Home Screen' in pg.get_by_role('dialog').inner_text(), 'iPhone guide'); shot(pg, 'install_iphone'); c.close(); b.close()
 
+def find():
+    """Find and go: the demo on Watch, Discover, Place and Go, checking in from the place itself, closed places, food words in search."""
+    os.makedirs(OUT + '/flows', exist_ok=True)
+    with sync_playwright() as p:
+        b = p.chromium.launch(); shot = lambda pg, n: pg.screenshot(path=f'{OUT}/flows/{n}.png'); txt = lambda pg: pg.evaluate('document.body.innerText')
+        def until(f, s=8):
+            t = time.time()
+            while time.time() - t < s:
+                if f(): return True
+                time.sleep(.1)
+            return False
+        sent = lambda: [x for x in json.loads(urllib.request.urlopen(FAKE + '/__log').read()) if 'demo-' in x['url'] + x['body']]
+        at = lambda pg, sel: pg.evaluate("s=>document.querySelector(s).scrollIntoView({behavior:'instant'})", sel)
+        # ---- a guest with the demo on
+        reset('empty', True); c = ctx_of(b); pg = page_of(c, 'demo'); pg.goto(BASE + '/#now=18:30'); r = pg.locator('[data-place=demo-pizza]'); r.wait_for(); step('Made up place' in r.inner_text() and r.get_by_text('Demo', exact=True).count() == 1, 'demo clips say so')
+        step('Mayfair' in pg.get_by_role('group', name='Which places').inner_text(), 'without a location the area is named, not Near you'); step(until(lambda: 'Real pizza near Mayfair: 1 place' in r.inner_text()), 'a demo clip points at the real thing')
+        r.get_by_role('button', name='Like', exact=True).click(); step(until(lambda: r.get_by_role('button', name='Unlike').inner_text().strip() == '6'), 'a demo like needs no account'); r.get_by_role('button', name='Save Demo Pizza').click(); step(until(lambda: r.get_by_role('button', name='Remove Demo Pizza from Saved').count() == 1), 'a demo place can be saved')
+        step('1 of 2' in r.inner_text(), 'it says how many clips'); pg.mouse.click(300, 250); step(until(lambda: '2 of 2' in r.inner_text()), 'a tap on the right: next clip'); pg.mouse.click(40, 250); step(until(lambda: '1 of 2' in r.inner_text()), 'a tap on the left: the one before')
+        pg.mouse.click(200, 250); pg.wait_for_timeout(350); step(r.locator('video').first.evaluate('v=>v.paused') and '1 of 2' in r.inner_text(), 'a tap in the middle pauses')
+        at(pg, '[data-k=real-next]'); pg.wait_for_timeout(400); at(pg, '[data-k=real-next]'); n = pg.get_by_test_id('real-next'); n.wait_for(); step('Test Taqueria' in n.inner_text() and n.get_by_role('button', name='Join').count() == 1, 'after the practice: real places, and Join'); shot(pg, 'real_next')
+        B(pg, 'Discover', True).click(); step(pg.get_by_test_id('with-clips').get_by_text('Made up place').count() >= 1 and pg.get_by_test_id('near').get_by_text('Demo ').count() == 0, 'demo is on video, never in the list of places')
+        pg.goto(BASE + '/map#now=18:30'); pg.get_by_test_id('map-cards').get_by_role('button').first.wait_for(); step('Demo ' not in txt(pg), 'no demo on the map')
+        pg.goto(BASE + '/place/demo-pizza#now=18:30'); pg.get_by_test_id('reviews').get_by_role('article').first.wait_for(); step('OpenStreetMap' not in txt(pg) and 'from ' not in pg.get_by_test_id('reviews').inner_text() and pg.get_by_test_id('clip-grid').count() == 1, 'a demo place: clips and ratings, no average, no map credit')
+        B(pg, 'Go there: Demo Pizza').click(); pg.locator('[data-testid=go][data-demo]').wait_for(); step(pg.get_by_test_id('map').count() == 0 and pg.get_by_role('link', name=re.compile('Maps|Start')).count() == 0 and 'This is practice' in txt(pg), 'practice route: drawn, no Maps'); shot(pg, 'demo_go')
+        B(pg, 'here, check in').click(); pg.wait_for_function("/checkin.done.demo-pizza/.test(location.pathname)"); step(not sent(), f'the server never hears about the demo {sent()[:2]}'); c.close()
+        # ---- check in from the place itself: too far stays here and says how far, then it works without a list
+        reset('empty'); c = ctx_of(b, geo={**HOME, 'latitude': 40.0462}); pg = page_of(c, 'direct'); login(pg); pg.goto(BASE + '/place/node-101#now=18:30'); B(pg, 'Check in at Test Taqueria').click(); pg.locator('[data-testid=check-note][data-state=far]').wait_for(); step('miles away' in pg.get_by_test_id('check-note').inner_text() and '/place/' in pg.url and not data()['checkins'], 'too far: stays on the place and says how far'); shot(pg, 'place_far')
+        c.set_geolocation(HOME); post('/__fail', {'match': 'rpc/check_in', 'times': 1}); B(pg, 'Check in at Test Taqueria').click(); pg.locator('[data-testid=check-note]:is([data-state=error],[data-state=offline])').wait_for(); step(not data()['checkins'], 'a dropped check-in is not shown as done')
+        B(pg, 'Check in at Test Taqueria').click(); pg.wait_for_function("/checkin.done.node-101/.test(location.pathname)"); step(len(data()['checkins']) == 1, 'checked in at this place, no list in between'); c.close()
+        c = ctx_of(b, geo=None); pg = page_of(c, 'denied'); login(pg); pg.goto(BASE + '/go/node-104#now=18:30'); pg.get_by_role('link', name='Start walking').wait_for(); step(B(pg, 'Use my location').count() == 0, 'Go does not ask for the location'); pg.goto(BASE + '/place/node-104#now=18:30'); B(pg, 'Check in at').click(); pg.locator('[data-testid=check-note][data-state=nolocation] li').first.wait_for(); step(pg.locator('[data-testid=check-note] li').count() == 2, 'location off: two steps to turn it on'); c.close()
+        # ---- half past eleven at night
+        reset('full'); c = ctx_of(b); c.add_init_script("if(location.protocol!='about:')localStorage['sb-phone-v1'] ||= '{\"loc\":true}'"); pg = page_of(c, 'late'); login(pg, hash_='#now=23:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(600); names = pg.locator('.reel[data-place]').evaluate_all('l=>l.map(e=>e.dataset.place)')
+        step(names[0] == 'node-103' and names.index('node-104') < names.index('node-101'), f'Watch: open, then hours unknown, then closed {names}')
+        at(pg, '[data-place=node-101]'); pg.wait_for_timeout(500); r = pg.locator('[data-place=node-101]'); step(r.locator('.bite').inner_text().strip() == 'Save for tomorrow' and r.inner_text().lower().count('closed') == 1, 'a closed place: save it, and closed is said once'); shot(pg, 'watch_closed')
+        r.get_by_text('Open now: Night Owl').count(); r.locator('.bite').click(); step(until(lambda: r.locator('.bite').inner_text().strip() == 'Saved'), 'saved for tomorrow')
+        pg.goto('about:blank'); pg.goto(BASE + '/discover#now=23:30'); pg.get_by_text('Closed right now').wait_for(); t = pg.get_by_test_id('near').inner_text(); step(t.index('Night Owl') < t.index('Hours not listed') < t.index('Closed right now') < t.index('Test Taqueria'), 'Discover: the same order, closed last')
+        pg.goto(BASE + '/go/node-101#now=23:30'); pg.get_by_test_id('eta-warn').wait_for(); step(pg.get_by_test_id('go').inner_text().lower().count('closed') == 1 and pg.locator('[data-testid=go] .bite').count() == 1, 'Go: closed said once, one main button'); shot(pg, 'go_closed')
+        # ---- food words
+        pg.goto('about:blank'); pg.goto(BASE + '/discover#now=18:30'); f = pg.get_by_label('Find a place by name'); f.fill('tacos'); step(until(lambda: 'Test Taqueria' in pg.get_by_test_id('results').inner_text()), 'tacos finds the Mexican place'); f.fill('steak plate'); step(until(lambda: 'Steak plate, on video' in pg.get_by_test_id('results').inner_text()), 'a dish on a clip finds the place')
+        f.fill('curry'); pg.get_by_test_id('no-hits').wait_for(); step('No curry found close by' in txt(pg) and pg.get_by_test_id('no-hits').get_by_test_id('place-row').count() >= 3, 'nothing found: places open now instead'); shot(pg, 'search_none'); c.close(); b.close()
+
 start(); only = opt.get('--only')
-if only != 'flows': fit()
-if only != 'fit': flows()
+if only in (None, 'fit'): fit()
+if only in (None, 'flows', 'find'): find()
+if only in (None, 'flows'): flows()
 print('STEPS:', steps[0]); print('CONSOLE ERRORS:', json.dumps(errs[:20], indent=1)); print('FAILS:', len(fails)); sys.exit(1 if fails or errs else 0)

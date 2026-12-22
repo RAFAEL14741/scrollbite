@@ -429,7 +429,7 @@ export function Hero({ word, name, as: T = 'h1', max = 76, lines = 2, pad, human
   return (
     <section className={`on-food bleed relative ${className}`} style={{ minHeight: `calc(${h}px + ${from})`, paddingTop: from, marginTop: bar ? `calc(-1 * (48px + env(safe-area-inset-top)))` : undefined, marginBottom: field ? 28 : undefined, ...style }}>
       {food && circle && <div aria-hidden className="absolute inset-0 overflow-clip pointer-events-none" style={fade}><span className="absolute rounded-full bg-circle" style={{ width: ring, height: ring, ...at((ring - fw * k) / 2, (ring - fh * k) / 2) }} /></div>}
-      <div className={`relative px-5 ${name ? 'pb-4' : ''}`} style={fade} inert={collapsed || undefined}>
+      <div className={`${collapsed ? 'absolute' : 'relative'} px-5 ${name ? 'pb-4' : ''}`} style={fade} inert={collapsed || undefined}>
         {human && <p className="human text-say land:text-say3 -mt-[5px]">{human}</p>}
         {word && <T className={`display whitespace-nowrap ${first ? 'word-in' : ''}`} style={{ fontSize: giant, lineHeight: 1, marginTop: human ? 1 : 0, marginLeft: `${hang(word)}em` }}>{word}</T>}
         {name && <BigName as={T} name={name} max={land ? 44 : max} lines={lines} pad={pad ?? (end ? 160 : 40)} className={first ? 'word-in' : ''} />}

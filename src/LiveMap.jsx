@@ -4,7 +4,8 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_STYLE } from './live'
 import { reduced } from './fx'
-const GOLD = '#FFB81C', INK = '#22130C', PAPER = '#FBF3E3'
+import { cutOf } from './cuts'
+const INK = '#22130C', PAPER = '#FBF3E3'
 
 function tint(map) {
   for (const l of map.getStyle().layers || []) {
@@ -18,10 +19,11 @@ function tint(map) {
     } catch { /* a layer without that property */ }
   }
 }
-// Pins are plain DOM: a photo pin for places with clips, a small dot for the rest.
-function pin(p, onTap) {
-  const el = document.createElement('button'); el.type = 'button'; el.className = p.cover ? 'sb-pin sb-photo' : 'sb-pin'; el.setAttribute('aria-label', p.place.name)
-  const dot = document.createElement('span'); if (p.cover) { const im = new Image(); im.src = p.cover; im.alt = ''; dot.appendChild(im) } el.appendChild(dot)
+// Pins are plain DOM: the photo of its newest clip, its food, or a dot in the food's colour. The picked one always shows its food.
+const kindOf = (p, selected) => (p.cover ? '*' : p.cut || p.place.key === selected ? '+' : '.')
+function pin(p, kind, onTap) {
+  const c = cutOf(p.place), el = document.createElement('button'); el.type = 'button'; el.className = `sb-pin ${{ '*': 'sb-photo', '+': 'sb-cut', '.': '' }[kind]}`; el.setAttribute('aria-label', p.place.name); el.style.setProperty('--color-gold', c.tone[0])
+  const dot = document.createElement('span'); if (kind !== '.') { const im = new Image(); im.src = kind === '*' ? p.cover : c.s; im.alt = ''; dot.appendChild(im) } el.appendChild(dot)
   el.addEventListener('click', e => { e.stopPropagation(); onTap(p.place.key) }); return el
 }
 
@@ -37,7 +39,7 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
       loaded = true; clearTimeout(t); tint(m)
       m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       const layout = { 'line-join': 'round', 'line-cap': 'round' }
-      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': INK, 'line-width': 10 } }); m.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': GOLD, 'line-width': 5 } })
+      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': INK, 'line-width': 10 } }); m.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': cutOf(pins[0]?.place).tone[0], 'line-width': 6 } })
       setReady(true)
     })
     m.on('dragend', () => { const c = m.getCenter(); cb.current.onMoved?.({ lat: c.lat, lng: c.lng }) })
@@ -45,14 +47,15 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
     const ro = new ResizeObserver(() => m.resize()); ro.observe(box.current)
     return () => { dead = true; clearTimeout(t); ro.disconnect(); m.remove(); map.current = null; mk.current = {}; you.current = null }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const ids = pins.map(p => p.place.key + (p.cover ? '*' : '')).join()
+  const ids = pins.map(p => p.place.key + kindOf(p, selected)).join()
   useEffect(() => {
     const m = map.current; if (!m || !ready) return
-    const want = new Map(pins.map(p => [p.place.key + (p.cover ? '*' : ''), p]))
+    const want = new Map(pins.map(p => [p.place.key + kindOf(p, selected), p]))
     Object.entries(mk.current).forEach(([k, x]) => { if (!want.has(k)) { x.remove(); delete mk.current[k] } })
-    want.forEach((p, k) => { if (!mk.current[k]) mk.current[k] = new maplibregl.Marker({ element: pin(p, key => cb.current.onPin?.(key)) }).setLngLat([p.place.lng, p.place.lat]).addTo(m) })
-  }, [ids, ready]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { Object.entries(mk.current).forEach(([k, x]) => { const on = k.replace('*', '') === selected; x.getElement().toggleAttribute('data-on', on); x.getElement().style.zIndex = on ? 5 : k.endsWith('*') ? 2 : 1 }); const p = pins.find(x => x.place.key === selected); if (p && map.current && !still) map.current.easeTo({ center: [p.place.lng, p.place.lat], padding: pad, duration: reduced() ? 0 : 380 }) }, [selected, ids, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+    want.forEach((p, k) => { if (!mk.current[k]) mk.current[k] = new maplibregl.Marker({ element: pin(p, k.slice(-1), key => cb.current.onPin?.(key)) }).setLngLat([p.place.lng, p.place.lat]).addTo(m) })
+    Object.entries(mk.current).forEach(([k, x]) => { const on = k.slice(0, -1) === selected; x.getElement().toggleAttribute('data-on', on); x.getElement().style.zIndex = on ? 5 : { '*': 3, '+': 2, '.': 1 }[k.slice(-1)] })
+  }, [ids, ready, selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const p = pins.find(x => x.place.key === selected); if (p && map.current && ready && !still && !route) map.current.easeTo({ center: [p.place.lng, p.place.lat], padding: pad, duration: reduced() ? 0 : 380 }) }, [selected, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = map.current; if (!m || !ready || !user.real) return
     if (!you.current) { const el = document.createElement('div'); el.className = 'sb-you'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'You are here'); you.current = new maplibregl.Marker({ element: el }).setLngLat([user.lng, user.lat]).addTo(m) } else you.current.setLngLat([user.lng, user.lat])
