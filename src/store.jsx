@@ -315,7 +315,7 @@ export function Provider({ children }) {
   useEffect(() => { if (phone.trip && phase === 'over') closeTrip(null) }, [phase, !!phone.trip]) // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving for the place: put it on the Maps link (onClick). That is what starts the trip.
   const leaveFor = (p, more) => { if (isDemo(p)) return; log('maps_open', p); countIt('go'); startTrip(p, { ...more, when: undefined }) }
-  const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (kind === 'clip_view' && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
+  const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
   const signOut = async force => {

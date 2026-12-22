@@ -1,6 +1,6 @@
 // You.jsx — the You tab: your name on your colour, your four plates, then the places you kept, where you have been, what you posted.
 // Demo things you did are in a group of their own, always under the real ones.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useApp } from './store'
 import { isDemo } from './demo'
 import { byDbId, openNear, sortOpen } from './places'
@@ -16,6 +16,7 @@ import { Plates } from './quiet/parts'
 import { plateList } from './quiet/Edit'
 import { foodOfTone, plates, useAge, useTone, wear } from './quiet/state'
 import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord, useBar } from './ui'
+import { saidVisits } from './db/visits'
 
 const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <div className="px-5 flex items-center gap-3"><h2 className="display text-t3">{children}</h2>{demo && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div> }
 const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
@@ -35,8 +36,9 @@ function BeenGrid({ list, cov }) {
 const once = l => l.filter((c, i) => byDbId(c.place_id) && l.findIndex(x => x.place_id === c.place_id) === i) // the last visit of each place, newest first
 function Been({ real, demo }) {
   const { nav } = useApp(), cov = useCovers()
-  if (!real.length && !demo.length) return <Empty cut="pancakes" line="Nowhere yet." action={<Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in</Bite>} />
-  return <>{real.length > 0 && <BeenGrid list={real} cov={cov} />}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><BeenGrid list={demo} cov={cov} /></section>}</>
+  const { uid } = useApp(), [said, setSaid] = useState([]); useEffect(() => { let on = true; if (uid) saidVisits(uid, real).then(l => on && setSaid(l || []), () => {}); return () => { on = false } }, [uid, real.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!real.length && !demo.length && !said.length) return <Empty cut="pancakes" line="Nowhere yet." action={<Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in</Bite>} />
+  return <>{real.length > 0 && <BeenGrid list={real} cov={cov} />}{said.length > 0 && <section className="mt-8"><Head>You said so</Head><BeenGrid list={once(said)} cov={cov} /></section>}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><BeenGrid list={demo} cov={cov} /></section>}</>
 }
 function Clips({ real, demo, been }) {
   const { nav } = useApp()

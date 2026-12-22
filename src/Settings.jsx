@@ -12,7 +12,7 @@ import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
 import { account, foodOfTone, useShare, useTone, wear } from './quiet/state'
 import Edit from './quiet/Edit'
 
-const T = { eat: { name: 'taco' }, sound: { name: 'pretzel' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
+const T = { eat: { name: 'taco' }, go: { name: 'burger' }, sound: { name: 'pretzel' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
 export const SKIPS = { meat: 'meat', nothalal: 'what is not halal', notkosher: 'what is not kosher' }
 /** "skipping meat", or '' */
 export const skipWords = l => { const w = (l || []).map(s => SKIPS[s]).filter(Boolean); return w.length ? `skipping ${w.join(' and ')}` : '' }
@@ -30,6 +30,7 @@ function Home() {
       {me?.is_admin && <Card><Row food={T.desk} title="Your desk" sub="Reports, people, places, invites" onClick={() => nav('/owner')} /></Card>}
       <Card>
         <Row food={T.eat} title="Eating" sub={[`Near ${where === 'Where you are' ? 'you' : where}`, skip, phone.localFirst && 'local places first'].filter(Boolean).join(', ')} onClick={() => nav('/settings/eating')} />
+        {!guest && <Row food={T.go || T.eat} title="Check me in" sub={{ trip: 'By itself, where you are heading', any: 'By itself, every place you are in' }[phone.autoHere] || 'You tap I’m here yourself'} onClick={() => setSheet({ type: 'autohere' })} />}
         <Toggle food={T.sound} title="Clips with sound" on={phone.sound} onChange={v => setP('sound', v)} />
         {!guest && <Row food={T.privacy} title="Privacy" sub={known ? (share ? 'Friends can see where you went' : 'Only you see where you went') : 'Your data, and who you blocked'} onClick={() => nav('/settings/privacy')} />}
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}

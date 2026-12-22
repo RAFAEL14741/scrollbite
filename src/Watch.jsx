@@ -92,7 +92,7 @@ const whereOf = (p, leg) => (leg.real ? leg.arrive || leg.dist : p.street || leg
 // ============================================================ a place with clips
 /** The words, the icons and the button. A part of its own: it does not change when the clip starts, stops or the next card comes. */
 const Foot = memo(function Foot({ row, c }) {
-  const { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, whereLabel, friendsAt, go, setCrave } = useApp(), { place, demo } = row, heart = useRef(null), mark = useRef(null), layout = useLayout()
+  const { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, whereLabel, friendsAt, go, setCrave, log } = useApp(), { place, demo } = row, heart = useRef(null), mark = useRef(null), layout = useLayout()
   const W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), leg = legOf(place, spot, now), st = openState(place, now), shut = !demo && !leg.ok
   const liked = !!likes[c.id], saved = isSaved(place), friends = friendsAt(place).filter(f => f.person.id !== c.user_id) // whoever filmed it is named already
   useOnChange(liked, (p, v) => { pop(heart.current, v ? 1.35 : 0.85) }); useOnChange(saved, (p, v) => { if (v) drop(mark.current) })
@@ -120,7 +120,7 @@ const Foot = memo(function Foot({ row, c }) {
       </div>
       <div className="mt-3.5 land:max-w-[min(400px,100cqw-300px)]">
         {shut ? <Bite icon={<span ref={mark}><Icon.Save solid /></span>} done={saved} onClick={() => toggleSave(place)} aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} sub={st.open ? 'Closes before you get there' : undefined}>{saved ? 'Saved' : saveFor(st)}</Bite>
-          : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : !st.known && LATE(now.mins) ? (st.holiday ? 'Holiday, call first' : 'Hours not listed, call first') : whereOf(place, leg)} onClick={() => { chose(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
+          : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : !st.known && LATE(now.mins) ? (st.holiday ? 'Holiday, call first' : 'Hours not listed, call first') : whereOf(place, leg)} onClick={() => { chose(); if (!demo) log('clip_go', place, c); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
       </div>
       {(shut || real) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
         {shut && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
