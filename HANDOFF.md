@@ -59,3 +59,14 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Tests: tour.py --only=flows (139 steps) and --only=fit (7 sizes), test/store.py, node test/{logic,demo,hours}.test.mjs.
 - NOT RUN on the database yet: guest privacy, limits, ban and delete rules, demo switch.
 - Not proven: real iPhone (camera, keyboard, GPS), pins on the real map. Photographer credits for the demo and cut-out photos (Unsplash) still to be looked up.
+
+## Dec 22 2026, evening: Pick, shops, chats, plans (live)
+- Pick (src/Pick.jsx, pick.js): three taps, one open place. No money in the order. `localFirst` switch, off by default.
+- Going (Go, trip.js, Nudge, sheets/Going): trips live on the server; "Check me in" when the app opens at the place, off by default; table cards /at#code.
+- People: vote links /t#secret work without an account, friends are asked and accept, chats /chat (switch `chat`).
+- Shops: /run#token hands a page over, /shop/:key is the owner's side (src/shop/, a file of its own), editor on the page itself. /ask/:id = questions to a shop (switch `ask`). Month = proven guests.
+- Switches sit on the owner's desk: chat, ask, push. All off on live.
+- Database: every migration incl. fix_going, fix_people, fix_shop, fix_tonight, fix_main is live. Nightly jobs: sweep, drop_trips; ask_clock every minute.
+- Tests against the real SQL: `SB_REAL=1 SB_TEMPLATE=.. python3 tour.py --only=flows` (test/real-server.mjs), plus test/{going,people,shop,tonight,you,look,pick}.py.
+- Not done: push keys, our own places file (scripts/places.py is ready, the export is missing), an email address (CONTACT in src/quiet/removal.js), cut-outs of cheesesteak, hoagie, gyro, curry.
+- Not proven: a real iPhone.
