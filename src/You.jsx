@@ -29,7 +29,7 @@ function BeenGrid({ list, cov }) {
   const { openPlace } = useApp()
   return <ul className="mt-3 grid grid-cols-2 min-[640px]:grid-cols-3 gap-x-[3px] gap-y-5" data-testid="been-list">{list.map(c => { const p = byDbId(c.place_id); return <li key={c.place_id}><button type="button" onClick={e => openPlace(p, cov[p.id] ? e.currentTarget.firstElementChild : null)} className="block w-full text-left"><FoodTile place={p} cover={cov[p.id]} big className="!block w-full aspect-[4/5]" /><span className="block mt-2.5 px-4 text-[16px] leading-5 font-bold line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span><span className="block mt-0.5 px-4 text-cap font-semibold text-muted">{dayWord(c.at)}</span></button></li> })}</ul>
 }
-const once = l => [...new Map(l.filter(c => byDbId(c.place_id)).map(c => [c.place_id, c])).values()]
+const once = l => l.filter((c, i) => byDbId(c.place_id) && l.findIndex(x => x.place_id === c.place_id) === i) // the last visit of each place, newest first
 function Been({ real, demo }) {
   const { nav } = useApp(), cov = useCovers()
   if (!real.length && !demo.length) return <Empty cut="pancakes" line="Nowhere yet." action={<Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in</Bite>} />
@@ -67,11 +67,10 @@ export default function You({ active }) {
   return (
     <div style={wear(tone)}>
       <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} pad={photo ? 152 : 128} height={plated ? 232 : 186} sub={me && `@${me.username}`} food={photo ? undefined : { id: foodOfTone(tone), px: 146, top: 18, right: -36 }}
-        top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-0 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button></>}>
+        top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-2 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button>{plated && <div className="h-[46px]" />}</>}>
         {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
           {plated && <Plates className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}
-          {first || pick ? tabs : <Start />}
-          <InstallRow className="mt-8" />
+          <div style={wear('orange')}>{first || pick ? tabs : <Start />}<InstallRow className="mt-8" /></div>
         </>}
       </Screen>
     </div>)

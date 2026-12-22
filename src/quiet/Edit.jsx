@@ -9,7 +9,7 @@ import { byDbId } from '../places'
 import { visible, covers } from '../feed'
 import { usernameProblem } from '../invite'
 import { photoBlob } from '../media'
-import { fitName, useFrame } from '../fit'
+import { ems, useFrame } from '../fit'
 import { success, tick, impact, reduced } from '../fx'
 import { run, shake } from '../motion'
 import { Icon, BackBtn, Button, Dots, Face, Food, FoodTile, useBar } from '../ui'
@@ -51,7 +51,7 @@ export default function Edit() {
       patch('me', o => ({ ...o, ...next })); patch('people', o => ({ ...o, [uid]: { ...me, ...next } })); success(); say('Your page is saved'); refresh(true); back()
     } catch (e) { if (e.code === '23505') no({ user: `Someone has @${U}. Try another.` }); else setBad({ all: db.why(e, 'Not saved. Try again.') }); setBusy(false) }
   }
-  const px = fitName(N || 'Your name', f - 40 - 116, 72, 1), shown = gone ? { ...me, photo_path: null } : me
+  const px = Math.max(20, Math.min(72, Math.floor((f - 48) / ems(N || 'Your name')))), shown = gone ? { ...me, photo_path: null } : me
   const swap = (i, id) => { const l = list.map(p => p.id), j = l.indexOf(id); if (!id) l.splice(i, 1); else { if (j >= 0 && i < l.length) l[j] = l[i]; l[i] = id } setMineP(l.slice(0, 4)) }
   const plate = i => setSheet({ type: 'plate', at: i, now: list[i] || null, has: list.map(p => p.id), visits, onPick: id => swap(i, id) })
   return (
