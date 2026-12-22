@@ -3,8 +3,10 @@
 import { isDemo } from '../demo.js'
 import { put, keyOf } from '../places.js'
 const K = 'sb-guest-saves', MAX = 100, SNAP = ['osm_id', 'id', 'name', 'cuisine', 'kind', 'street', 'area', 'lat', 'lng', 'hours', 'website', 'phone', 'diet', 'brand']
-const read = () => { try { const l = JSON.parse(localStorage.getItem(K) || '[]'); return Array.isArray(l) ? l.filter(x => x?.key && x.place?.name && Number.isFinite(x.place.lat)) : [] } catch { return [] } }
-const write = l => { try { if (l.length) localStorage.setItem(K, JSON.stringify(l)); else localStorage.removeItem(K); return true } catch { return false } }
+let kept = null // read from the phone once: every row on screen asks guestSaved
+const read = () => (kept ||= fetchAll())
+const fetchAll = () => { try { const l = JSON.parse(localStorage.getItem(K) || '[]'); return Array.isArray(l) ? l.filter(x => x?.key && x.place?.name && Number.isFinite(x.place.lat)) : [] } catch { return [] } }
+const write = l => { kept = l; try { if (l.length) localStorage.setItem(K, JSON.stringify(l)); else localStorage.removeItem(K); return true } catch { kept = null; return false } }
 /** The places a guest saved, newest first, ready for a list. Call it at start: it also makes the places known (byKey). */
 export const guestSaves = () => read().map(x => ({ place: put(x.place), key: x.key, at: x.at }))
 export const guestSaved = place => { const k = place.key || keyOf(place); return read().some(x => x.key === k) }
