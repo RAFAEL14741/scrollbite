@@ -46,8 +46,23 @@ function SignIn({ onBack, email: start, note }) {
       {note && <p className="mt-2 text-ui text-soft">{note}</p>}
       <F label="Email" type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /><F label="Password" type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="current-password" enterKeyHint="go" />
       {err && <p role="alert" className="mt-4 text-ui font-semibold text-danger">{err}</p>}
-      <button type="button" onClick={() => setLost(true)} className="btn-tertiary !px-0 mt-2">Forgot your password?</button>{lost && <p className="text-ui text-soft fade-up" data-testid="lost">We cannot send emails yet. Ask Rafael and he will help you get back in.</p>}
+      <button type="button" onClick={() => setLost(true)} className="btn-tertiary !px-0 mt-2">Forgot your password?</button>{lost && <p className="text-ui text-soft fade-up" data-testid="lost">Ask Rafael, or whoever invited you, for a new password link. It works once, and you pick the new password yourself.</p>}
     </Page>)
+}
+
+/** /reset/:token, the one-time link the owner sends someone who forgot their password. */
+export function Reset({ token }) {
+  const { nav, go: tab, say } = useApp(), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [dead, setDead] = useState(false)
+  const go = async () => {
+    setBusy(true); setErr('')
+    try {
+      const r = await db.setPassword(token, pw)
+      if (!r?.ok) { setBusy(false); if (r?.reason === 'link') setDead(true); else setErr(r?.reason === 'password' ? 'Pick a longer or less common password, 8 characters or more.' : 'Something broke on our side. Your password did not change, so try again.'); return }
+      try { await db.signIn(r.email, pw); say('New password saved'); tab('watch') } catch { nav('/signin') }
+    } catch (e) { setErr(db.why(e, 'That did not go through. Try again.')); setBusy(false) }
+  }
+  if (dead) return <Page title="This link is used up" onBack={() => tab('watch')} foot={<Button full type="button" onClick={() => nav('/signin')}>Sign in</Button>}><p className="mt-2 text-ui text-soft">It works once and lasts 24 hours. Ask for a new one.</p></Page>
+  return <Page title="Pick a new password" onBack={() => tab('watch')} foot={<Button full type="submit" disabled={busy || pw.length < 8} onClick={go}>{busy ? <Dots /> : 'Save and sign in'}</Button>}><F label="New password" type="password" hint="8 characters or more." value={pw} onChange={e => { setPw(e.target.value); setErr('') }} autoComplete="new-password" enterKeyHint="done" />{err && <p role="alert" className="mt-4 text-ui font-semibold text-danger">{err}</p>}</Page>
 }
 
 /** The join and sign-in pages. Opened from the "join to ..." sheet or from You; Back goes right back to looking around. */
@@ -66,7 +81,7 @@ export function Privacy() {
       <P t="Just looking"><p>You can look around without an account. We keep nothing about you then, only settings on your own phone.</p></P>
       <P t="What we keep"><p>Your email, name, username and photo. The clips, photos, comments, ratings and notes you send. Places you save and check in at, with the time. Who you follow, block or report.</p><p>A few taps, so we can tell if the app gets people out to eat: opening the app, watching a clip, Go there, Open in Maps, starting a trip, and I&#8217;m here.</p></P>
       <P t="Your location"><p>Checking in sends your exact position once. The server measures how far you are from the place and does not save the position.</p><p>To show places and routes, your phone asks map services directly: OpenStreetMap&#8217;s Overpass gets a rounded position (about 100 meters), the routing service gets your start and the place, and OpenFreeMap sends the map pictures. They see your internet address, like any website.</p></P>
-      <P t="Who sees what"><p>Anyone who opens ScrollBite can watch your clips and read your ratings, with your name, username and photo. They do not need an account.</p><p>Only members see your profile page and your comments.</p><p>Only friends (you follow each other) see where you checked in. Only you see what you saved. People you report are not told.</p></P>
+      <P t="Who sees what"><p>Anyone who opens ScrollBite can watch your clips and read your ratings, with your name, username and photo. They do not need an account.</p><p>Only members see your profile page and your comments.</p><p>Rafael, who runs the test, can see your name, username, how many check-ins and clips you have, when you last opened the app, your feedback, and anything that was reported. He can take posts down and make you a new password link. He cannot see your password.</p><p>Only friends (you follow each other) see where you checked in. Only you see what you saved. People you report are not told.</p></P>
       <P t="Leaving"><p>You can delete any clip, comment or rating. You, Settings, Delete my account removes your account and everything you posted.</p></P>
       <P t="Age"><p>You need to be 13 or older.</p></P>
       <P t="Questions"><p>Use Send feedback in Settings, or ask Rafael.</p></P>

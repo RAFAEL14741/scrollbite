@@ -10,7 +10,7 @@ const PORT = +(process.argv[2] || 5440), HERE = fileURLToPath(new URL('.', impor
 const HOME = { lat: 40.0362, lng: -75.0465 }, CODE = 'TEST-CODE'
 const COLS = {
   places: 'osm_id name cuisine kind street area lat lng hours website phone created_by', clips: 'id user_id place_id kind media_path poster_path dish caption', likes: 'user_id clip_id', comments: 'user_id clip_id body', saves: 'user_id place_id',
-  follows: 'follower followee', blocks: 'blocker blocked', reviews: 'user_id place_id stars body', sends: 'from_id to_id place_id clip_id note', reports: 'user_id clip_id comment_id reported_user reason', events: 'user_id kind place_id clip_id', feedback: 'user_id body screen',
+  follows: 'follower followee', blocks: 'blocker blocked', reviews: 'user_id place_id stars body', sends: 'from_id to_id place_id clip_id note', reports: 'user_id clip_id comment_id reported_user review_id reason', events: 'user_id kind place_id clip_id', feedback: 'user_id body screen',
 }
 const UNIQ = { places: ['osm_id'], clips: ['id'], likes: ['user_id', 'clip_id'], saves: ['user_id', 'place_id'], follows: ['follower', 'followee'], blocks: ['blocker', 'blocked'], reviews: ['user_id', 'place_id'] }
 const OWN = { clips: 'user_id', likes: 'user_id', comments: 'user_id', saves: 'user_id', follows: 'follower', blocks: 'blocker', reviews: 'user_id', sends: 'from_id', reports: 'user_id', events: 'user_id', feedback: 'user_id', places: 'created_by' }
@@ -83,7 +83,16 @@ const RPC = { guest_feed: () => feed().filter(c => !c.hidden).sort((a, b) => (a.
   const mine = db.checkins.filter(c => c.user_id === u && c.place_id === p.id); if (mine.some(c => Date.parse(c.created_at) > Date.now() - 20 * 36e5 && new Date(c.created_at).toDateString() === new Date().toDateString())) return { ok: false, reason: 'today' }
   db.checkins.push({ id: uuid(), user_id: u, place_id: p.id, test, created_at: new Date().toISOString() }); return { ok: true, first: !mine.length, test }
 } }
+const own = u => { if (!db.profiles.find(p => p.id === u)?.is_admin) throw er('42501', 'owner only', 403) }, resets = new Map(), invites = [{ code: CODE, label: null, uses: 3, max_uses: 50, active: true }], T = { clip: 'clips', comment: 'comments', review: 'reviews', person: 'profiles' }, key = r => (r.clip_id ? ['clip', r.clip_id] : r.comment_id ? ['comment', r.comment_id] : r.review_id ? ['review', r.review_id] : ['person', r.reported_user])
+Object.assign(RPC, {
+  owner_desk(a, u) { own(u); const seen = {}; db.reports.filter(r => !r.handled_at).forEach(r => { const [kind, id] = key(r), x = db[T[kind]].find(y => y.id === id), p = db.profiles.find(y => y.id === (x.user_id || id)); const g = seen[id] ||= { kind, id, n: 0, last: r.created_at, reasons: [], username: p.username, author: p.id, body: x.body || x.caption, media_path: x.media_path, poster_path: x.poster_path, media: x.kind, hidden: !!x.hidden, by_owner: !!p.is_admin }; g.n++; g.reasons.push(r.reason) })
+    return { stats: { members: db.profiles.length - 1, active7: 2, back: 1, went: 3, checkins: db.checkins.length, clips: db.clips.length }, reports: Object.values(seen), feedback: db.feedback.map(f => ({ ...f, username: who(f.user_id).username })), people: db.profiles.map(p => ({ ...p, banned: !!p.banned, seen: null, clips: 0, checkins: 0 })), invites } },
+  owner_act(a, u) { own(u); const x = db[T[a.p_kind]].find(y => y.id === a.p_id); if (/ban/.test(a.p_do)) x.banned = a.p_do === 'ban'; else if (a.p_kind !== 'person') x.hidden = a.p_do === 'hide'; db.reports.forEach(r => { if (key(r)[1] === a.p_id) r.handled_at = at(0) }); return null },
+  owner_invite(a, u) { own(u); invites.unshift({ code: 'BITE-NEWLINK', label: a.p_label, uses: 0, max_uses: a.p_max, active: true }); return 'BITE-NEWLINK' }, owner_invite_off(a, u) { own(u); invites.find(i => i.code === a.p_code).active = false; return null },
+})
 function account(b, u) {
+  if (b.action === 'resetlink') { own(u); const t = (uuid() + uuid()).replace(/-/g, ''); resets.set(t, b.user); return [200, { ok: true, token: t }] }
+  if (b.action === 'reset') { const id = resets.get(b.token), x = users.find(y => y.id === id); if (!x) return [200, { ok: false, reason: 'link' }]; resets.delete(b.token); x.password = b.password; return [200, { ok: true, email: x.email }] }
   if (b.action === 'delete') { if (!u) return [401, { ok: false, reason: 'signin' }]; Object.keys(db).forEach(t => { db[t] = db[t].filter(r => ![r.user_id, r.follower, r.followee, r.blocker, r.blocked, r.from_id, r.to_id, t === 'profiles' && r.id].includes(u)) }); users = users.filter(x => x.id !== u); return [200, { ok: true }] }
   const no = reason => [400, { ok: false, reason }]
   if (b.age13 !== true) return no('age'); if (!/.+@.+\..+/.test(b.email || '')) return no('email'); if ((b.password || '').length < 8) return no('password'); if (!/^[a-z0-9._]{3,24}$/.test(b.username || '')) return no('username'); if (!b.name || b.name.length > 30) return no('name')
@@ -99,7 +108,7 @@ http.createServer(async (req, res) => {
   const js = () => { try { return JSON.parse(raw.toString() || '{}') } catch { return {} } }
   let u = null; try { u = JSON.parse(Buffer.from(req.headers.authorization.split('.')[1], 'base64url').toString()).sub } catch { /* public key */ } if (u && !users.some(x => x.id === u)) u = null
   try {
-    if (p === '/__reset') { reset(js().scene); return out(200, { ok: true }) } if (p === '/__fail') { fails.push(js()); return out(200, {}) } if (p === '/__db') return out(200, { ...db, files: [...files.keys()] })
+    if (p === '/__reset') { reset(js().scene); return out(200, { ok: true }) } if (p === '/__owner') { db.profiles[0].is_admin = true; return out(200, {}) } if (p === '/__fail') { fails.push(js()); return out(200, {}) } if (p === '/__db') return out(200, { ...db, files: [...files.keys()] })
     const f = fails.find(x => x.times > 0 && (req.method + ' ' + p).includes(x.match)); if (f) { f.times--; if (f.status) return out(f.status, { message: 'injected' }); return req.socket.destroy() }
     if (p === '/style') return out(200, { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#222' } }] })
     if (p.startsWith('/routed-')) { const [a, b] = p.split('/').pop().split(';').map(x => x.split(',').map(Number)); const d = meters({ lng: a[0], lat: a[1] }, { lng: b[0], lat: b[1] }) * 1.3; return out(200, { routes: [{ distance: d, duration: d / (p.includes('foot') ? 1.3 : 7), geometry: { coordinates: [a, [a[0], b[1]], b] } }] }) }

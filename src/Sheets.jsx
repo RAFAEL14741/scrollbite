@@ -13,7 +13,7 @@ import { Sheet, Button, Chip, Icon, Face, PlaceArt, Switch, Dots, Failed, RowBon
 
 const Row = ({ icon: Ic, children, onClick, danger, disabled }) => <button type="button" onClick={onClick} disabled={disabled} className={`row-press w-full min-h-[54px] -mx-1 px-1 rounded-md flex items-center gap-3.5 text-left text-ui font-semibold ${danger ? 'text-danger' : ''}`}><Ic size={21} className={danger ? '' : 'text-soft'} /><span className="flex-1">{children}</span></button>
 // Two taps for things that cannot be undone: the first one changes the words.
-function useSure() { const [s, set] = useState(''), t = useRef(); useEffect(() => () => clearTimeout(t.current), []); return [s, (k, fn) => { if (s === k) { clearTimeout(t.current); set(''); fn() } else { set(k); clearTimeout(t.current); t.current = setTimeout(() => set(''), 4000) } }] }
+export function useSure() { const [s, set] = useState(''), t = useRef(); useEffect(() => () => clearTimeout(t.current), []); return [s, (k, fn) => { if (s === k) { clearTimeout(t.current); set(''); fn() } else { set(k); clearTimeout(t.current); t.current = setTimeout(() => set(''), 4000) } }] }
 const area = 'field w-full rounded-md px-4 py-3 outline-none resize-none'
 
 function AreaSheet({ onClose }) {
@@ -169,7 +169,7 @@ function SettingsSheet({ onClose }) {
   const box = 'rounded-lg bg-bg divide-y divide-hair overflow-hidden'
   return (
     <Sheet title="Settings" onClose={onClose}>
-      <div className={box}><Link onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Link><Link onClick={() => setSheet({ type: 'feedback', screen: 'settings' })}>Send feedback</Link><Link onClick={() => nav('/privacy')}>What we keep, and why</Link></div>
+      <div className={box}>{me?.is_admin && <Link onClick={() => nav('/owner')}>Your desk</Link>}<Link onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Link><Link onClick={() => setSheet({ type: 'feedback', screen: 'settings' })}>Send feedback</Link><Link onClick={() => nav('/privacy')}>What we keep, and why</Link></div>
       <div className={`${box} mt-4`}><Switch label="App sounds" hint="The check-in chime and small taps" on={phone.fxSound} onChange={v => setP('fxSound', v)} /><Link onClick={() => setSheet({ type: 'area' })}>Where you start from</Link></div>
       {list.length > 0 && <div className="mt-5"><p className="eyebrow">Blocked</p>{list.map(id => people[id] && <div key={id} className="min-h-[56px] flex items-center gap-3"><Face p={people[id]} size={36} /><span className="flex-1 min-w-0 text-ui truncate">{people[id].name}</span><Button size="md" variant="outline" onClick={() => setBlock(people[id], false)}>Unblock</Button></div>)}</div>}
       <p className="mt-5 text-cap text-muted">Motion follows your phone&#8217;s Reduce Motion setting.{me?.is_admin ? ' You are an admin: you can check in from anywhere, and those check-ins are marked as tests.' : ''}</p>

@@ -46,3 +46,8 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Replaces look C (black and gold). Tokens in src/index.css, food colours (tone) in src/crave.js, applied on the app frame in App.jsx: the food on Watch, the craving on Discover, the place on its pages.
 - gold = fill, accent = same colour for text. `.night` / [data-over] = dark values over video and photos and on Checked in.
 - One food colour per screen; only the craving row shows them all. Logo: src/mark.js, icons: python3 scripts/icons.py.
+
+## Dec 22 2026: the owner's desk and forgotten passwords
+- `/owner` (src/Owner.jsx, Settings > Your desk, admins only): test numbers, feedback, reports (take down, keep, remove person), people, invite links. Server: owner_desk, owner_act, owner_invite, owner_invite_off, each checks private.admin().
+- Forgotten password: no email service. The owner makes a one-time link (/reset/:token, 24 h) and sends it. Only the hash is stored (private.resets). Server: account function actions `resetlink` and `reset`.
+- Ratings can be reported too (reports.review_id). Two open reports hide a clip, comment or rating; "Keep it" closes them.

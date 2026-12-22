@@ -9,7 +9,8 @@ import Place from './Place'
 import Go from './Go'
 import { CheckIn, CheckedIn } from './CheckIn'
 import Create from './Create'
-import Door, { Privacy } from './Auth'
+import Door, { Privacy, Reset } from './Auth'
+import Owner from './Owner'
 import NotFound from './NotFound'
 import Sheets from './Sheets'
 import EdgeBack from './Edge'
@@ -44,6 +45,8 @@ function page(path) {
     case 'checkin': return <CheckIn />
     case 'create': return <Ready><Create start={r.key} /></Ready>
     case 'person': return <Person username={r.username} />
+    case 'owner': return <Ready><Owner /></Ready>
+    case 'reset': return <Reset key={r.key} token={r.key} />
     case 'privacy': return <Privacy />
     case 'join': case 'signin': return <Door key={r.page} start={r.page} />
     default: return <NotFound />

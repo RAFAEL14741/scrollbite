@@ -25,6 +25,16 @@ export const signIn = async (email, password) => { const { error } = await sb.au
 export const signOut = () => sb.auth.signOut({ scope: 'local' })
 export const deleteAccount = async () => { const r = await account({ action: 'delete' }); if (!r?.ok) throw new Error('delete failed') }
 
+// Forgotten password: the owner makes a one-time link (24 hours) and sends it. No email service needed.
+export const resetLink = user => account({ action: 'resetlink', user })
+export const setPassword = (token, password) => account({ action: 'reset', token, password })
+
+// ---- the owner's page. The server refuses everyone else.
+export const ownerDesk = () => must(sb.rpc('owner_desk'))
+export const ownerAct = (what, kind, id) => must(sb.rpc('owner_act', { p_do: what, p_kind: kind, p_id: id }))
+export const ownerInvite = (label, max) => must(sb.rpc('owner_invite', { p_label: label, p_max: max }))
+export const ownerInviteOff = code => must(sb.rpc('owner_invite_off', { p_code: code }))
+
 // ---- people
 const PCOLS = 'id,username,name,photo_path'
 export const getMe = id => must(sb.from('profiles').select(PCOLS + ',is_admin').eq('id', id).maybeSingle())
@@ -75,7 +85,7 @@ export const save = (me, id) => add(sb.from('saves').insert({ user_id: me, place
 export const unsave = (me, id) => must(sb.from('saves').delete().eq('user_id', me).eq('place_id', id))
 export const getCheckins = () => must(sb.from('checkins').select('user_id,place_id,created_at').order('created_at', { ascending: false }).limit(300))
 export const checkIn = (id, g) => must(sb.rpc('check_in', { p_place: id, p_lat: g.lat, p_lng: g.lng, p_accuracy: g.accuracy }))
-export const getReviews = id => must(sb.from('reviews').select('user_id,stars,body,created_at').eq('place_id', id).order('created_at', { ascending: false }).limit(200))
+export const getReviews = id => must(sb.from('reviews').select('id,user_id,stars,body,created_at').eq('place_id', id).order('created_at', { ascending: false }).limit(200))
 export async function addReview(me, id, stars, body) {
   try { await must(sb.from('reviews').insert({ user_id: me, place_id: id, stars, body })) } catch (e) { if (!dup(e)) throw e; await must(sb.from('reviews').update({ stars, body }).eq('user_id', me).eq('place_id', id)) }
 }

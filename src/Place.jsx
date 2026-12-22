@@ -62,7 +62,7 @@ export default function Place({ p }) {
             {rev.state === 'ok' && reviews.length === 0 && <p className="text-ui text-soft py-2">No ratings yet.</p>}
             {reviews.map(r => { const who = people[r.user_id]; return (
               <article key={r.user_id} className="py-3.5 flex gap-3 border-b border-hair last:border-0"><Face p={who} size={36} /><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><span className="text-ui font-bold truncate">{r.user_id === uid ? 'You' : who?.name || 'Someone'}</span><span className="text-mini text-muted shrink-0">{ago(Date.parse(r.created_at))}</span></div><Stars n={r.stars} size={13} />{r.body && <p className="mt-1 text-ui text-soft [overflow-wrap:anywhere]">{r.body}</p>}
-                {r.user_id === uid && <button type="button" className="h-11 text-cap font-semibold text-muted" onClick={async () => { try { await db.deleteReview(uid, p.id); loadRev() } catch (e) { oops(e, 'Could not delete your rating.') } }}>Delete</button>}</div></article>) })}
+                {r.user_id === uid && <button type="button" className="h-11 text-cap font-semibold text-muted" onClick={async () => { try { await db.deleteReview(uid, p.id); loadRev() } catch (e) { oops(e, 'Could not delete your rating.') } }}>Delete</button>}{r.user_id !== uid && r.id && <button type="button" className="h-11 text-cap font-semibold text-muted" onClick={() => setSheet({ type: 'report', target: { review_id: r.id }, what: 'rating' })}>Report</button>}</div></article>) })}
           </div>
           <OsmCredit className="px-5 mt-5 pb-6" />
         </section>
