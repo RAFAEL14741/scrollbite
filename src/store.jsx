@@ -317,10 +317,6 @@ export function Provider({ children }) {
   const leaveFor = (p, more) => { if (isDemo(p)) return; log('maps_open', p); countIt('go'); startTrip(p, { ...more, when: undefined }) }
   const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
-  // A tapped notification turns the open app to its page. Links with a secret behind the # load instead (sw.js does that).
-  const navRef = useRef(nav); navRef.current = nav
-  useEffect(() => { const f = e => { if (String(e.detail).includes('#')) return; e.preventDefault(); navRef.current(e.detail) }; addEventListener('sb:go', f); return () => removeEventListener('sb:go', f) }, [])
-
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
   const signOut = async force => {
     const n = up.waiting(live.current.uid); if (n && force !== true) { say(`${n === 1 ? 'One clip is' : `${n} clips are`} still being posted. Signing out deletes ${n === 1 ? 'it' : 'them'}.`, () => signOut(true), 'Sign out'); return false }
@@ -416,6 +412,9 @@ export function Provider({ children }) {
     run(p, 'tab', dir, () => (cur.path === '/' ? router.push(p) : router.replace(p)))
   }
   const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
+  // A tapped notification turns the open app to its page. Links with a secret behind the # load instead (sw.js does that).
+  const navRef = useRef(nav); navRef.current = nav
+  useEffect(() => { const f = e => { if (String(e.detail).includes('#')) return; e.preventDefault(); navRef.current(e.detail) }; addEventListener('sb:go', f); return () => removeEventListener('sb:go', f) }, [])
   const openPlace = (place, from = null) => {
     const p = `/place/${place.key}`; if (routeRef.current.path === p) { setSheet(null); return }
     if (from) { from.dataset.heroSrc = place.key; heroSrc.current = from }

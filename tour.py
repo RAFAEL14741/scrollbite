@@ -250,6 +250,7 @@ def flows():
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x0, 'y': y0}]})
             for i in range(1, n + 1): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + (x1 - x0) * i / n, 'y': y0 + (y1 - y0) * i / n}]}); pg.wait_for_timeout(ms)
             if not hold: cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        pg.wait_for_timeout(900); B(pg, 'Not now').count() and B(pg, 'Not now').click(); pg.wait_for_timeout(500)
         pg.locator('.reel [data-place-name]').first.click(); pg.wait_for_timeout(700); B(pg, 'Go there: Test Taqueria').last.click(); pg.wait_for_timeout(700); step(pg.get_by_test_id('place').count() == 1, 'the page under stays alive')
         swipe(6, 400, 236, 400, hold=True); x = pg.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('[data-page^=\"/go\"]')).transform).m41"); step(190 < x < 260, f'the page follows the finger from the edge ({x})'); shot(pg, 'edge'); cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(800); step('/place/' in pg.url and pg.get_by_test_id('go').count() == 0, 'letting go past half goes back one page')
         swipe(6, 400, 60, 400, ms=40); pg.wait_for_timeout(700); step('/place/' in pg.url, 'a short pull springs back'); pg.go_back(); pg.wait_for_timeout(700); step(pg.get_by_test_id('place').count() == 0, 'the phone back button works too')
