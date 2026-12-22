@@ -315,6 +315,8 @@ export default function Pick() {
   const empty = () => { if (cur.view !== 'duel' || past.length) return; if (k.rows.length) answer(k.foods[0]?.f || null, {}, { keep: false, up: false }); else { count('pick_none'); show({ view: 'shut' }, { keep: false, up: false }) } }
   const again = () => { setPast([]); setDepth(0); show({ view: 'duel', memo: { current: null } }, { keep: false }) }
 
+  const skipKey = k.ctx.skip.join(), skipWas = useRef(skipKey)
+  useEffect(() => { if (skipWas.current !== skipKey) { skipWas.current = skipKey; if (!sheet) again(); else skipWas.current = '?' } }, [skipKey, !!sheet]) // what you skip changed: ask again, with what is left
   useEffect(() => { if (cur.view === 'shut' && !cur.tried && k.rows.length) again() }) // another area, or the map came back
 
   const draw = (c, live) => {
