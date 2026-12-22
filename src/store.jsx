@@ -317,10 +317,15 @@ export function Provider({ children }) {
   const leaveFor = (p, more) => { if (isDemo(p)) return; log('maps_open', p); countIt('go'); startTrip(p, { ...more, when: undefined }) }
   const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
+  // A tapped notification turns the open app to its page. Links with a secret behind the # load instead (sw.js does that).
+  const navRef = useRef(nav); navRef.current = nav
+  useEffect(() => { const f = e => { if (String(e.detail).includes('#')) return; e.preventDefault(); navRef.current(e.detail) }; addEventListener('sb:go', f); return () => removeEventListener('sb:go', f) }, [])
+
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
   const signOut = async force => {
     const n = up.waiting(live.current.uid); if (n && force !== true) { say(`${n === 1 ? 'One clip is' : `${n} clips are`} still being posted. Signing out deletes ${n === 1 ? 'it' : 'them'}.`, () => signOut(true), 'Sign out'); return false }
     await Promise.all([up.wipe(), demo.wipe()]).catch(() => {}) // first, while demo.js still knows whose practice it is
+    await import('./push').then(m => Promise.race([m.turnOff(), new Promise(r => setTimeout(r, 3000))])).catch(() => {}) // the next person on this phone must not hear your news
     try { await db.signOut() } catch { /* offline: the phone forgets you anyway */ }
     forgetAreas(); clearDraft(); pend.current = null; checkRun.current++; setCheck(IDLE)
     live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, tripEnd: null, table: null, stay: {}, you: null, posted: 0, mode: 'near' })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true

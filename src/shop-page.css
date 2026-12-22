@@ -1,0 +1,82 @@
+/* shop-page.css — a shop's own page: the photo top, the dish top, four signs, the menu. The colour comes from wear(tone) on the page. */
+/* Shop names from everywhere: Phở Cô Ba, Łukasz. Each file is only fetched when one of its letters is on the screen. Small letters are capitals in it too, like the first Anton file. */
+@font-face { font-family: 'Anton'; font-display: swap; src: url('./assets/fonts/anton-viet.woff2') format('woff2'); ascent-override: 98%; descent-override: 12%; line-gap-override: 0%; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9; }
+@font-face { font-family: 'Anton'; font-display: swap; src: url('./assets/fonts/anton-ext.woff2') format('woff2'); ascent-override: 98%; descent-override: 12%; line-gap-override: 0%; unicode-range: U+0100-0101, U+0104-010F, U+0112-0127, U+012A-0167, U+016A-017F; }
+@font-face { font-family: 'Archivo'; font-weight: 400 800; font-display: swap; src: url('@fontsource-variable/archivo/files/archivo-vietnamese-wght-normal.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+1EA0-1EF9; }
+.shop-page { position: relative; } .shop-page .btn-text { text-decoration-color: var(--color-accent); }
+/* ---- the sign: one shape per shop. It carries the name, today's special, and cuts the lower edge of the colour block. */
+.sg { position: relative; display: inline-block; max-width: 92%; padding: 15px 24px 12px 20px; background: var(--color-gold); color: var(--color-on-gold); }
+.sg[data-sign=slab] { border-radius: 0 20px 20px 0; }
+.sg[data-sign=awning] { padding-bottom: 8px; border-radius: 0 7px 0 0; margin-bottom: 20px; }
+.sg[data-sign=awning]::after, .hd[data-sign=awning]::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 21px;
+  background: radial-gradient(circle 12px at 12px 8px, var(--color-gold) 11.5px, #0000 12px) 0 0/48px 100% repeat-x, radial-gradient(circle 12px at 36px 8px, #FFFBF2 11.5px, #0000 12px) 0 0/48px 100% repeat-x, linear-gradient(90deg, var(--color-gold) 24px, #FFFBF2 0) 0 0/48px 9px repeat-x; filter: drop-shadow(0 3px 3px rgb(34 19 12 / .2)); }
+.sg[data-sign=board] { padding: 20px 28px 17px 20px; border-radius: 0 12px 12px 0; }
+.sg[data-sign=board]::before { content: ''; position: absolute; inset: 6px 6px 6px -3px; border: 2px solid currentColor; border-radius: 0 7px 7px 0; opacity: .8; }
+.sg[data-sign=bite] { padding-right: 56px; border-radius: 0 12px 12px 0; -webkit-mask: radial-gradient(circle 32px at 100% 50%, #0000 31.3px, #000 32px); mask: radial-gradient(circle 32px at 100% 50%, #0000 31.3px, #000 32px); }
+
+/* ---- photo on top */
+.hp { position: relative; }
+.hp-photo { position: relative; height: clamp(290px, 56dvh, 500px); overflow: clip; background: var(--color-raised); }
+[data-layout=land] .hp-photo { height: 220px; }
+.hp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hp-sign { position: absolute; z-index: 5; left: 0; right: 0; bottom: -36px; line-height: 0; } .hp-sign .sg { line-height: normal; }
+.hp-play { position: absolute; right: 16px; bottom: 20px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #22130C; box-shadow: var(--shadow-float); }
+.shop-top { position: absolute; z-index: 20; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 16px 0; }
+
+/* ---- their dish on their colour */
+.hd { position: relative; padding-top: calc(58px + env(safe-area-inset-top)); box-sizing: content-box; }
+.hd-rings { position: absolute; inset: 0; overflow: clip; border-radius: inherit; } .hd-ring { position: absolute; border-radius: 50%; background: var(--color-circle); }
+.hd-clip { position: absolute; inset: 0 0 -260px; overflow: clip; pointer-events: none; } .hd-dish { position: absolute; }
+.hd[data-sign=bite]::after { content: ''; position: absolute; left: 0; bottom: 0; width: 120px; height: 60px; background: radial-gradient(circle 34px at 12px 38px, var(--color-bg) 33.4px, #0000 34px), radial-gradient(circle 30px at 58px 58px, var(--color-bg) 29.4px, #0000 30px); }
+.hd[data-sign=slab] { border-radius: 0 0 0 28px; }
+.hd-line { position: absolute; inset: calc(env(safe-area-inset-top) + 7px) 7px 7px; border: 2px solid currentColor; border-radius: 12px; opacity: .75; pointer-events: none; }
+.plate-photo { display: block; border-radius: 50%; padding: 9px; background: #fff; box-shadow: 0 16px 26px rgb(34 19 12 / .3), inset 0 0 0 1px rgb(34 19 12 / .08); }
+.plate-photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgb(34 19 12 / .14); }
+/* The photo stays a little behind the page while it scrolls, and the plate turns. Phones that cannot do it show it still. */
+@supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) {
+  @keyframes lag { to { transform: translateY(110px) scale(1.06); } } @keyframes roll-off { to { transform: rotate(26deg); } }
+  .hp-img { animation: lag linear both; animation-timeline: scroll(nearest); animation-range: 0 480px; }
+  .hd-dish .plate-photo img, .hd-dish > img { animation: roll-off linear both; animation-timeline: scroll(nearest); animation-range: 0 520px; }
+} }
+
+.line-say { font-size: calc(19px * var(--ts, 1)); line-height: 1.38; font-weight: 500; text-wrap: pretty; max-width: 34ch; }
+.line-by { margin-top: 6px; font: italic 400 calc(26px * var(--td, 1))/1.1 var(--font-human); color: var(--color-accent); rotate: -2deg; transform-origin: 0 100%; width: fit-content; }
+.sp { max-width: 78%; min-width: 216px; } .sp[data-sign=awning] { width: 240px; } .sp-pic { width: 104px; height: 130px; margin-left: -18px; border-radius: 20px; object-fit: cover; rotate: 5deg; box-shadow: 0 0 0 5px var(--color-bg), 0 10px 18px rgb(34 19 12 / .25); }
+
+/* ---- the menu on the page */
+.shelf { display: flex; gap: 12px; margin-top: 14px; padding: 0 20px 2px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 20px; }
+.shelf > li { flex: 0 0 auto; width: 196px; scroll-snap-align: start; } .shelf > li:first-child { width: 236px; }
+.shelf-card { display: block; width: 100%; text-align: left; } .shelf-pic { position: relative; display: block; height: 272px; border-radius: 22px; overflow: clip; background: var(--color-raised); }
+.shelf-pic img { width: 100%; height: 100%; object-fit: cover; } [data-off] > .shelf-pic img, .dish[data-off] .dish-pic img { filter: grayscale(.85) opacity(.75); }
+.shelf-why { display: block; margin-top: 6px; font: italic 400 calc(20px * var(--td, 1))/1.15 var(--font-human); color: var(--color-ink); text-wrap: balance; }
+.shelf-tab { position: absolute; left: 0; top: 16px; padding: 7px 14px 7px 12px; border-radius: 0 12px 12px 0; background: var(--color-gold); color: var(--color-on-gold); font-size: var(--text-cap); line-height: 18px; font-weight: 700; }
+.menu-line { display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 56px; padding: 14px 0; text-align: left; border-bottom: 1px solid var(--color-hair); }
+
+/* ---- one dish a screen */
+.dishes { position: absolute; inset: 0; background: #22130C; overflow: clip; }
+.dishes-row { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; touch-action: pan-x; background: var(--color-gold); }
+.dish-cell { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: clip; }
+.dish { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--color-gold); color: var(--color-on-gold); }
+.dish-pic { position: relative; flex: 0 0 auto; height: min(118vw, 56dvh); overflow: clip; background: rgb(34 19 12 / .16); } .dish-pic img { width: 100%; height: 100%; object-fit: cover; }
+.dish-pic .shelf-why { display: block; margin-top: 6px; font: italic 400 calc(20px * var(--td, 1))/1.15 var(--font-human); color: var(--color-ink); text-wrap: balance; }
+.shelf-tab { top: auto; bottom: 22px; }
+.dish-say { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px 20px max(10px, env(safe-area-inset-bottom)); max-width: 520px; width: 100%; margin-inline: auto; }
+.dish .btn-text { color: inherit; text-decoration-color: currentColor; } .dish .bite { --bite: #FFFBF2; --on-bite: #22130C; }
+.dish-foot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; min-height: 44px; font-size: var(--text-mini); line-height: var(--text-mini--line-height); font-weight: 600; } .dish-foot > span { flex: 0 1 auto; }
+.dish[data-bare] .dish-say { padding-top: calc(120px + env(safe-area-inset-top)); }
+.dish-clip { position: relative; width: 48px; height: 64px; border-radius: 12px; overflow: clip; background: #22130C; color: #fff; display: grid; place-items: center; } .dish-clip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .dish-clip svg { position: relative; filter: drop-shadow(0 1px 4px #000); }
+.dishes-top { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 16px 0; pointer-events: none; } .dishes-top > button { pointer-events: auto; }
+.dishes-n { height: 32px; padding: 0 14px; border-radius: 16px; background: rgb(34 19 12 / .62); color: #fff; font-size: 14px; line-height: 32px; font-weight: 700; }
+.dishes-sec { position: absolute; z-index: 5; top: calc(max(14px, env(safe-area-inset-top)) + 54px); left: 0; right: 0; display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; } .dishes-sec .chip { box-shadow: none; }
+.dishes-prev, .dishes-next { position: absolute; z-index: 5; top: 38%; } .dishes-prev { left: 16px; } .dishes-next { right: 16px; }
+[data-layout=wide] .dish, [data-layout=land] .dish { flex-direction: row; align-items: stretch; } [data-layout=wide] .dish-pic, [data-layout=land] .dish-pic { height: 100%; flex: 0 0 54%; } [data-layout=wide] .dish-say, [data-layout=land] .dish-say { padding-top: 88px; overflow-y: auto; }
+/* The name comes a little after its photo while you swipe. */
+@supports (animation-timeline: view(inline)) { @media (prefers-reduced-motion: no-preference) {
+  .dish-cell { view-timeline: --dish inline; }
+  @keyframes trail { from { transform: translateX(90px); } to { transform: translateX(-90px); } } .dish-say h2 { animation: trail linear both; animation-timeline: --dish; }
+  @keyframes drift { from { transform: translateX(-46px) scale(1.12); } to { transform: translateX(46px) scale(1.12); } } .dish-pic img { animation: drift linear both; animation-timeline: --dish; }
+} }
+/* ---- "I have a food allergy", held up at the counter (sheets/Allergy.jsx) */
+.allergy-card { position: absolute; inset: 0; z-index: 70; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 22px calc(max(22px, env(safe-area-inset-bottom)) + var(--kb, 0px)); overflow-y: auto; background: #FFFBF2; color: #22130C; }
+.allergy-what { display: block; width: 100%; margin-top: 4px; padding: 6px 0; border: 0; border-bottom: 3px solid #22130C; background: none; outline: none; resize: none; font-size: 30px !important; line-height: 36px; font-weight: 800; } .allergy-what::placeholder { color: #75604F; font-weight: 500; }
+.reply { margin-top: 10px; padding: 10px 14px 11px; border-radius: 4px 18px 18px 18px; background: #fff; box-shadow: inset 3px 0 0 var(--color-gold); }

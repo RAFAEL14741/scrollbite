@@ -1,0 +1,22 @@
+/* ask.css — a guest asks a shop: the sheet with three questions, and the page where the answer comes in. */
+.aq { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 10px 16px 10px 10px; border-radius: 22px; background: #fff; color: #22130C; text-align: left; box-shadow: inset 0 0 0 1.5px #8A6F55; }
+.aq:active { background: #FFF3DA; scale: .985; }
+.aq-ic { display: grid; place-items: center; flex-shrink: 0; width: 54px; height: 54px; border-radius: 50%; background: var(--color-gold); color: var(--color-on-gold); }
+.aq-mine { background: var(--color-gold); color: var(--color-on-gold); box-shadow: none; } .aq-mine .aq-ic { background: #FFFBF2; color: #22130C; }
+.aq-people { display: flex; align-items: center; justify-content: space-between; max-width: 330px; margin: 6px auto 0; } .aq-people p { text-align: center; min-width: 118px; } .aq-people b { display: block; font-size: 104px; line-height: 1; font-weight: 400; } .aq-people span { font-size: var(--text-body); font-weight: 700; }
+.aq-step { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: #22130C; color: #FFFBF2; } .aq-step i { width: 21px; height: 4px; border-radius: 2px; background: currentColor; } .aq-step:disabled { background: #FFE9BF; color: #75604F; }
+.aq-chips { display: flex; gap: 8px; margin: 8px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; } .aq-chips::-webkit-scrollbar { display: none; } .aq-chips .chip { min-height: 48px; }
+.aq-ask { display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 18px; background: #22130C; color: #FFFBF2; font-size: 16px; font-weight: 700; }
+
+.ap { min-height: 100%; background: var(--color-bg); }
+.ap-top { position: relative; padding-bottom: 26px; overflow-x: clip; transition: background-color .4s; } .ap-top .name { transition: none; }
+.ap-top > div:last-child, .ap-body { max-width: 640px; margin-inline: auto; }
+.ap-body { padding: 24px 20px calc(28px + env(safe-area-inset-bottom)); }
+/* the counter: the food slides from Sent to Seen to Answered */
+.at { --x: 0%; position: relative; height: 128px; margin-top: 26px; } .at[data-at="1"] { --x: 50%; } .at[data-at="2"] { --x: 100%; }
+.at-line { position: absolute; left: 0; right: 0; top: 84px; height: 8px; border-radius: 4px; background: rgb(34 19 12 / .22); overflow: clip; } [style*="#FFFBF2"] .at-line { background: rgb(255 251 242 / .34); }
+.at-line > i { position: absolute; inset: 0; border-radius: 4px; background: currentColor; transform-origin: left; scale: .12 1; transition: scale 800ms var(--ease-in-out); } .at[data-at="1"] i { scale: .5 1; } .at[data-at="2"] i { scale: 1 1; }
+.at-food { position: absolute; left: 42px; right: 42px; top: 8px; height: 84px; pointer-events: none; } .at-food > img { position: absolute; bottom: 0; left: var(--x); translate: -50% 0; transition: left 800ms var(--ease-in-out); }
+.at ol { position: absolute; left: 0; right: 0; top: 102px; display: flex; justify-content: space-between; } .at li { width: 84px; text-align: center; font-size: var(--text-ui); line-height: 20px; font-weight: 600; opacity: .72; } .at li[data-on] { opacity: 1; font-weight: 800; } .at li:first-child { text-align: left; } .at li:last-child { text-align: right; }
+.at[data-at="0"] .at-food > img { animation: at-wait 2.400s ease-in-out infinite; } @keyframes at-wait { 50% { rotate: 5deg; transform: translateY(-5px) } }
+@media (prefers-reduced-motion: reduce) { .at-food > img { animation: none !important; } .at-line > i, .at-food > img { transition: none !important; } }

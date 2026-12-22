@@ -25,7 +25,7 @@ export function put(p) {
   out.diet = p.diet?.length ? p.diet : old?.diet || []
   Object.assign(out, toldOf(out)); PLACES.set(key, out); stamp++; return out
 }
-export const byKey = key => PLACES.get(key) || placeOf(key)
+export const byKey = key => PLACES.get(key) || placeOf(key) || (/^[0-9a-f-]{36}$/.test(key || '') ? byDbId(key) : undefined) // links in notifications carry the row's id
 const idx = new Map()
 export const byDbId = id => { const k = idx.get(id); if (k) return PLACES.get(k); for (const p of PLACES.values()) if (p.id === id) { idx.set(id, p.key); return p } return placeOf(id) }
 

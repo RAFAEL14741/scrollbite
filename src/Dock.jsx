@@ -51,10 +51,22 @@ function PausedBar({ onClose }) {
       <button type="button" onClick={onClose} aria-label="Close this message" className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button>
     </div>)
 }
+/** A question to a shop that is still open. */
+function AskBar({ ask }) {
+  const { nav } = useApp(), box = useIn()
+  return (
+    <div ref={box} data-testid="ask-bar" data-float role="status" className={cls} style={ask.place ? toneOfFood(cutOf(ask.place).id) : undefined}>
+      <button type="button" onClick={() => nav('/ask/' + ask.id)} className="flex-1 min-w-0 h-full flex items-center gap-2.5 text-left">
+        {ask.place && <PlaceArt place={ask.place} size={44} className="scale-[.88]" />}
+        <span className="min-w-0"><span className="block text-cap font-bold truncate">{ask.place?.name || 'Your question'}</span><span className="block text-mini text-soft truncate">{ask.text}</span></span>
+      </button>
+      {ask.waiting && <span className="mr-3"><Dots /></span>}
+    </div>)
+}
 /** Which bars show, and how much room they need. */
 export function useDock() {
   const { trip: t, uid, posting, tripNear, stay } = useApp(), trip = t && t.phase !== 'ask' && !(tripNear && stay[t.place.key]?.no !== new Date().toDateString()) ? t : null, // at the door the card says it (Nudge.jsx)
-     [read, setRead] = useState(false), jobs = useUploads().filter(j => j.me === uid), off = !posting && !read && !jobs.length && !trip
-  return { trip: !!trip, jobs, off, read: () => setRead(true), h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) + (off ? BAR_H : 0) }
+     [read, setRead] = useState(false), [ask, setAsk] = useState(null), jobs = useUploads().filter(j => j.me === uid), off = !posting && !read && !jobs.length && !trip
+  return { trip: !!trip, jobs, off, ask, setAsk, read: () => setRead(true), h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) + (off ? BAR_H : 0) + (ask ? BAR_H : 0) }
 }
-export default function Dock({ dock }) { return <>{dock.off && <PausedBar onClose={dock.read} />}{dock.jobs.length > 0 && <UploadBar jobs={dock.jobs} />}{dock.trip && <TripBar />}</> }
+export default function Dock({ dock }) { return <>{dock.off && <PausedBar onClose={dock.read} />}{dock.jobs.length > 0 && <UploadBar jobs={dock.jobs} />}{dock.ask && <AskBar ask={dock.ask} />}{dock.trip && <TripBar />}</> }

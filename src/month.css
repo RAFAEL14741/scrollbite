@@ -1,0 +1,17 @@
+/* month.css — the month of a shop, and the paper it can print. */
+.sh-body:has(> .mo) { max-width: none; }
+.mo-top { position: relative; padding-bottom: 26px; overflow: clip; } .mo-top > * { max-width: 720px; margin-inline: auto; }
+.mo-nav { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 0; } .mo-nav .icon-btn:disabled { opacity: 0; }
+.mo-food { position: absolute; right: -58px; top: 6px; }
+.mo-n { font-size: clamp(150px, 48cqw, 210px); line-height: .98; margin-left: -.035em; } .mo-w { font-size: calc(46px * var(--td, 1)); line-height: 1.05; margin-top: 4px; } .mo-new { font-size: calc(28px * var(--td, 1)); line-height: 1.15; margin-top: 8px; }
+.mo-body { max-width: 720px; margin-inline: auto; padding: 0 20px; } .mo-body > section { margin-top: 34px; } .mo-body > section:first-child { margin-top: 26px; }
+.mo-how { margin-top: 6px; } .mo-how > li { position: relative; padding: 7px 0 7px 20px; font-size: var(--text-body); line-height: 1.4; } .mo-how > li::before { content: ''; position: absolute; left: 0; top: 15px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-ink); }
+.mo-weeks { margin-top: 10px; } .mo-weeks > li { display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--color-hair); } .mo-weeks > li:first-child { border-top: 0; }
+.mo-when { font-size: var(--text-cap); font-weight: 700; } .mo-num { display: flex; align-items: baseline; gap: 8px; } .mo-num b { font-size: 28px; line-height: 1; font-weight: 400; } .mo-num small { font-size: var(--text-cap); font-weight: 600; white-space: nowrap; }
+.mo-bar { height: 22px; } .mo-bar > i { display: block; height: 100%; min-width: 3px; border-radius: 4px 11px 11px 4px; background: #E3CDA8; overflow: clip; } .mo-bar b { display: block; height: 100%; background: #22130C; border-radius: 4px 11px 11px 4px; }
+.mo-key { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border-radius: 4px; background: #22130C; vertical-align: -1px; }
+.mo-clips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; max-width: 480px; } .mo-clips p { display: grid; gap: 2px; font-size: var(--text-cap); line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; } .mo-clips p > b { font-weight: 400; }
+.mo-ticket { padding: 16px 18px; border-radius: 24px; background: #fff; box-shadow: var(--shadow-float); }
+.pp-view { position: relative; margin: 16px auto 0; max-width: 250px; border-radius: 10px; overflow: hidden; background: #FFE9BF; box-shadow: 0 10px 26px rgb(60 30 0 / .2); aspect-ratio: 105 / 148; } .pp-view[data-kind=door] { aspect-ratio: 1; } .pp-view canvas { display: block; width: 100%; height: 100%; }
+.tm-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 10px 0; border-top: 1px solid var(--color-hair); } .tm-row:first-child { border-top: 0; }
+@container (min-width: 520px) { .mo-food { right: 40px; scale: 1.4; transform-origin: top right; } .mo-weeks > li { grid-template-columns: 120px 1fr 120px; } }

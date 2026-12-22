@@ -1,0 +1,11 @@
+// icons.jsx — glyphs only the shop side needs, drawn like Icon in kit.jsx (24 grid, solid).
+const S = ({ size = 24, children, ...p }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" strokeLinecap="round" strokeLinejoin="round" {...p}>{children}</svg>
+const L = { fill: 'none', stroke: 'currentColor' }
+export const Moon = p => <S {...p}><path d="M20.600 14.700A9.300 9.300 0 1 1 10 3.200c.8-.2 1.300.7.800 1.300a7 7 0 0 0 8.600 10c.700-.4 1.500-.6 1.200.2z" /></S>
+export const Plate = p => <S {...p}><path d="M5.200 2.600c.6 0 1 .4 1 1v4h1V3.600a1 1 0 0 1 2 0v5.200a3.400 3.400 0 0 1-1.900 3l.4 8a1.500 1.500 0 0 1-3 0l.4-8a3.400 3.400 0 0 1-1.900-3V3.600a1 1 0 0 1 2 0v4h0v-4c0-.6.4-1 1-1zM17.600 2.600c.7 0 1.200.5 1.200 1.200v16a1.500 1.500 0 0 1-3 0l.2-5h-1.300a1.400 1.400 0 0 1-1.400-1.500c.2-5 1.500-10.700 4.300-10.700z" /></S>
+export const Phone = p => <S {...p}><path fillRule="evenodd" d="M7.700 1.800h8.600A2.900 2.900 0 0 1 19.200 4.700v14.600a2.900 2.900 0 0 1-2.900 2.900H7.700a2.900 2.900 0 0 1-2.900-2.900V4.700a2.900 2.900 0 0 1 2.900-2.900zM8 4.600a.6.600 0 0 0-.6.600v6.400c0 .3.300.6.600.6h8a.6.600 0 0 0 .6-.6V5.200a.6.600 0 0 0-.6-.6zm.300 10a.9.900 0 0 0 0 1.800h7.400a.9.900 0 0 0 0-1.800zm0 3a.9.900 0 0 0 0 1.800h4a.9.900 0 0 0 0-1.800z" /></S>
+export const Undo = p => <S {...p}><path {...L} strokeWidth="2.800" d="M8.500 4.500L4 9l4.500 4.500M4.500 9h9a6 6 0 0 1 0 12H9" /></S>
+export const Grip = p => <S {...p}><path {...L} strokeWidth="2.800" d="M5 9h14M5 15h14" /></S>
+export const Pen = p => <S {...p}><path d="M15.900 3.400a2.500 2.500 0 0 1 3.500 0l1.200 1.200a2.500 2.500 0 0 1 0 3.500L9 19.700l-5 1.500a1 1 0 0 1-1.200-1.200l1.500-5z" /></S>
+export const Pics = p => <S {...p}><path fillRule="evenodd" d="M5.500 3.500h13a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3zm2.800 3.700a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800zM5 17.300c0 .4.300.7.700.7h12.600c.4 0 .7-.3.700-.7v-2.700l-3.300-3.300a1 1 0 0 0-1.400 0L10.700 15l-1.500-1.500a1 1 0 0 0-1.400 0L5 16.300z" /></S>
+export const Clock = p => <S {...p}><path fillRule="evenodd" d="M12 2.200a9.800 9.800 0 1 1 0 19.600 9.800 9.800 0 0 1 0-19.600zm0 4a1.300 1.300 0 0 0-1.300 1.300V12c0 .3.1.700.4.900l3 3a1.300 1.300 0 0 0 1.800-1.800l-2.600-2.600v-4A1.300 1.300 0 0 0 12 6.200z" /></S>
