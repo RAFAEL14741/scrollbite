@@ -17,7 +17,7 @@ installText()
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard'.split(' ').map(n => (/Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
+const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
 addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
 const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
@@ -113,6 +113,7 @@ function Shell() {
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}
           {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app)} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
+          <div className="absolute inset-x-0 z-[25] flex justify-center pointer-events-none" style={{ bottom: rail ? 14 : 'calc(var(--navfull) + 34px)' }} inert={off(covered)}><Safe where="nudge"><Nudge quiet={covered || !!sheet} /></Safe></div>
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}><Safe where={p.split('/')[1]}>{page(p)}</Safe></div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>

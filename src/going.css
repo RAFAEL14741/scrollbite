@@ -1,0 +1,22 @@
+/* going.css — the way there, the moment you arrive, posting (Go, CheckIn, Nudge, TableCard, Create). Parts of ui.jsx stay the base. */
+
+/* ---- Nudge.jsx: one card over the tabs, in the place's colour, its food climbing out of it ---- */
+.nudge { position: relative; width: calc(100% - 24px); max-width: 440px; border-radius: 28px; background: var(--color-gold); color: var(--color-on-gold); padding: 18px 16px 8px; box-shadow: 0 14px 34px rgb(60 30 0 / .3); touch-action: none; pointer-events: auto; }
+.nudge-food { position: absolute; right: -6px; top: -46px; pointer-events: none; }
+.nudge-stars { --star: 1; margin: 6px -6px 0; }
+
+/* ---- Go.jsx ---- */
+.go-sheet { position: relative; z-index: 10; flex-shrink: 0; margin-top: -28px; border-radius: 32px 32px 0 0; background: #fff; padding: 22px 20px max(14px, env(safe-area-inset-bottom)); }
+.go-num { display: flex; align-items: flex-end; gap: 10px; }
+.go-num b { font: 400 calc(104px * var(--td, 1))/.86 var(--font-display); letter-spacing: -.01em; margin-left: -.03em; }
+.go-num span { font: 400 calc(26px * var(--td, 1))/1 var(--font-display); padding-bottom: .12em; }
+/* The clip you chose comes along: a small upright picture at the right, half over the map. */
+.go-clip { position: absolute; right: 20px; top: -44px; width: 104px; height: 148px; border-radius: 22px; overflow: hidden; background: var(--color-gold); box-shadow: 0 0 0 5px #fff, 0 12px 26px rgb(60 30 0 / .28); rotate: 3deg; }
+.go-clip :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.go-food { position: absolute; right: -22px; top: -56px; }
+/* The way as a line: you walk along it to the food. */
+.go-line { position: relative; height: 40px; margin: 16px 0 2px; }
+.go-line::before, .go-line > i { content: ''; position: absolute; left: 0; top: 16px; height: 8px; border-radius: 4px; }
+.go-line::before { right: 24px; background: #F3E4C6; } .go-line > i { background: var(--color-gold); width: calc((100% - 24px) * var(--k)); transition: width .7s var(--ease-out); }
+.go-line > u { position: absolute; top: 5px; left: calc((100% - 54px) * var(--k)); width: 30px; height: 30px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; box-shadow: 0 0 0 3px #fff; transition: left .7s var(--ease-out); }
+.go-line > img { position: absolute; right: -6px; top: -8px; }

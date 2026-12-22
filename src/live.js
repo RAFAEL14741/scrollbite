@@ -27,3 +27,9 @@ export function locate({ fresh = false } = {}) {
       e => (e.code === 1 ? bad('denied', 'Location is off for ScrollBite.') : bad('lost', 'Your phone could not find where you are.')), { enableHighAccuracy: true, timeout: 12000, maximumAge: fresh ? 0 : 60000 })
   })
 }
+/** The same, again and again while you move: cb({ lat, lng, accuracy, at }). -> stop. */
+export function follow(cb) {
+  if (!navigator.geolocation) return () => {}
+  const id = navigator.geolocation.watchPosition(p => cb({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy), at: Date.now() }), () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 })
+  return () => navigator.geolocation.clearWatch(id)
+}

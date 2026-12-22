@@ -1,5 +1,6 @@
 // rest.js — every screen but Watch, in one file of its own. It is fetched in the quiet after the first clip plays (App.jsx).
 export { default as Discover } from './Discover'
+export { default as Nudge } from './Nudge'
 export { default as MapScreen } from './Map'
 export { default as Friends, Person } from './Friends'
 export { default as You, Saved } from './You'
