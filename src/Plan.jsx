@@ -20,7 +20,7 @@ import { Bite, Bone, Button, Failed, Food, Icon, IconButton, Logo, useBar } from
 import './plan.css'
 
 const NO = { name: 'Letters only, like a first name.', slow: 'That was a lot of changes. Wait a minute and try again.', full: 'Twelve people voted already, that is the most. Tell them in your chat.', server: 'That did not go through. Try again.', off: 'Plans are not working right now. Try again later.' }
-const first = n => String(n || '').trim().split(/\s+/)[0].replace(/[^\p{L}' \u2019-]/gu, '').slice(0, 20)
+const first = n => String(n || '').trim().split(/\s+/)[0].replace(/[^\p{L}' \u2019-]/gu, '').slice(0, 20).replace(/^./u, c => c.toUpperCase())
 
 /** The top row: back when you came from the app, our name when the link is the first thing you ever saw of us. */
 function Top({ p, menu, light }) {
@@ -60,6 +60,7 @@ export default function Plan() {
   const [token] = useState(() => db.planToken(hashKey())), [p, setP] = useState(null), [bad, setBad] = useState(''), [picks, setPicks] = useState([]), [edit, setEdit] = useState(false), [step, setStep] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ghost, setGhost] = useState(null), [late, setLate] = useState(() => !!db.waitingVote(token))
   const box = useRef(null), root = useRef(null), cur = useRef(null), from = useRef(null), run_ = useRef(0); cur.current = p
   useEffect(() => { countIt('plan_open'); document.title = 'Where are we eating?'; return () => db.closePlan(token) }, [token])
+  useEffect(() => { if (app.route.path !== '/t') db.closePlan(token) }, [app.route.path]) // eslint-disable-line react-hooks/exhaustive-deps -- another page over this one: the secret is not in its address
   // Everything the server says comes in here. When it settles while you look, we keep the old page for half a second and grow the winner out of it.
   const take = r => {
     if (!r?.options) { if (r?.reason === 'gone' || r?.reason === 'signin') setBad('gone'); else if (!cur.current) setBad(r?.reason || 'server'); return r }
@@ -105,7 +106,8 @@ export default function Plan() {
   const menu = p.yours ? () => setSheet({ type: 'share', what: 'plan', plan: p, take, askNow, pick, off: async () => { await db.planOff(p.id); get() }, drop: async n => { await db.planDrop(p.id, n); get() } }) : null
   const said = p.votes.filter(v => v.answer === 'vote'), out = p.votes.filter(v => v.answer === 'out'), none = p.votes.filter(v => v.answer === 'none')
   const settled = p.state === 'settled', win = settled && p.options.find(o => o.place_id === p.winner)
-  const going = (() => { const l = named(p, said); return l.includes(host) || p.yours ? (p.yours && !l.includes('You') ? ['You', ...l.filter(n => n !== host)] : l) : p.mine?.name === host ? l : l[0] === 'You' ? ['You', host, ...l.slice(1)] : [host, ...l] })()
+  // Who eats: everybody who said yes, and whoever asked, unless they cannot come themselves. You first.
+  const going = (() => { const l = named(p, said), rest = l.filter(n => n !== 'You' && n !== host), you = l[0] === 'You' || (p.yours && p.mine?.answer !== 'out'), asker = !p.yours && p.mine?.name !== host && !out.some(v => v.name === host); return [...(you ? ['You'] : []), ...(asker ? [host] : []), ...rest] })()
   const props = { p, tones, W, box, picks, setPicks, edit, setEdit, step, setStep, vote, busy, err, late, menu, who, said, out, none, askNow, pick, host, anew: () => setSheet({ type: 'share', what: 'ask', again: p, take, places: [] }) }
   if (settled && win) return <div ref={root} className="pl-stage">{ghost && <div className="pl-page" inert aria-hidden><Vote {...props} p={ghost} frozen={p.winner} /></div>}<Big key="big" {...props} o={win} tone={tones[p.options.indexOf(win)]} going={going} from={from.current} settled /></div>
   if (one) return <div ref={root} className="pl-stage"><Big key="big" {...props} o={p.options[0]} tone={tones[0]} going={going} /></div>

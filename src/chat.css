@@ -35,7 +35,7 @@
 .ch-chip { flex-shrink: 0; min-height: 46px; padding: 6px 17px; border-radius: 23px; background: #22130C; color: #FFFBF2; font-size: calc(16px * var(--ts, 1)); line-height: 1.2; font-weight: 700; } .ch-chip:active { scale: .93; background: #4A3428; }
 .ch-write { display: flex; align-items: flex-end; gap: 10px; padding-inline: 14px; } .ch-plus { box-shadow: inset 0 0 0 1.5px #8A6F55; margin-bottom: 4px; }
 .ch-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; min-height: 52px; padding: 2px 4px 2px 18px; border-radius: 26px; background: #fff; border: 1.5px solid #8A6F55; } .ch-field:focus-within { border-color: #22130C; }
-.ch-field textarea { flex: 1; min-width: 0; padding: 12px 0; resize: none; outline: 0; background: none; font-size: max(16px, var(--text-body)); line-height: 22px; max-height: 118px; field-sizing: content; } .ch-field .q-send { margin-bottom: 1px; }
+.ch-field textarea { flex: 1; min-width: 0; padding: 12px 0; resize: none; outline: 0; background: none; font-size: max(16px, var(--text-body)); line-height: 22px; max-height: 118px; field-sizing: content; } .ch-field .q-send { margin-bottom: 1px; scale: 1; }
 .ch-why { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 2px; text-align: left; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 600; color: var(--color-soft); }
 
 /* a message held up */

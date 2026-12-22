@@ -15,7 +15,7 @@ import './friends.css'
 function Item({ c, plan, uid }) {
   const { nav, setSheet, people } = useApp(), hold = useHold(() => setSheet({ type: 'share', what: 'thread', chat: c, plan })), l = c.last, k = c.people, w = plan?.options.find(o => o.place_id === plan.winner)
   const from = !l ? '' : l.from_id === uid ? 'You: ' : c.kind === 'plan' ? `${first(k.find(p => p.id === l.from_id)?.name || people[l.from_id]?.name || '')}: ` : '', place = l?.place_id && byDbId(l.place_id)?.name
-  const says = !l ? (c.kind === 'plan' ? `${k.length ? `${names(k.map(p => first(p.name)))}. ` : ''}${plan?.state === 'open' ? `Vote by ${timeOf(plan.closes)}` : ''}` : 'Say hi with a place') : `${from.replace(/^: /, '')}${l.kind === 'place' ? `${place || 'a place'}${l.body ? `. ${l.body}` : ''}` : l.body}`, title = c.kind === 'plan' ? planTitle(plan) : k[0]?.name || 'Somebody'
+  const says = !l ? (c.kind === 'plan' ? `${k.length ? `${names(k.map(p => first(p.name)))}. ` : ''}${plan?.state === 'open' ? `Vote by ${timeOf(plan.closes)}` : ''}` : 'Say hi with a place') : `${from.replace(/^: /, '')}${l.kind === 'place' ? `${place || 'a place'}${l.body ? `. ${l.body}` : ''}` : String(l.body).replace(/'/g, '\u2019')}`, title = c.kind === 'plan' ? planTitle(plan) : k[0]?.name || 'Somebody'
   return (
     <li><button type="button" className="ch-item row-press" onClick={() => nav(`/chat/${c.id}`)} {...hold} data-testid="chat-row">
       {w ? <span className="relative shrink-0"><FoodTile place={w.place} size={58} className="!rounded-full" /></span> : k.length ? <Faces people={k} size={58} /> : <span className="shrink-0 w-[58px] h-[58px] rounded-full bg-raised grid place-items-center"><Icon.FriendsTab size={26} /></span>}

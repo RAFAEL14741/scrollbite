@@ -37,7 +37,7 @@ export function PlaceCard({ m, lead, state, answered, onAnswer, still }) {
     <div className="ch-card" data-testid="place-card" data-key={p.key}>
       <button type="button" className="block w-full text-left" onClick={() => !still && openPlace(p, pic.current)} aria-label={`Open ${p.name}`}>
         <span ref={pic} className="block relative h-[156px]"><FoodTile place={p} cover={cover} big className="absolute inset-0" /></span>
-        <span className="block px-4 pt-3 pb-1">{note && <span className="human text-say3 block mb-1">{note}</span>}<BigName as="span" name={p.name} width={206} max={30} lines={3} className="block" /><span className="block mt-1 text-cap"><OpenStatus place={p} />{!leg.demo && <span className="font-semibold text-muted block">{leg.real ? leg.text : leg.dist}</span>}</span></span></button>
+        <span className="block px-4 pt-3 pb-1">{note && <span className="human text-say3 block mb-1">{note.replace(/'/g, '\u2019')}</span>}<BigName as="span" name={p.name} width={206} max={30} lines={3} className="block" /><span className="block mt-1 text-cap"><OpenStatus place={p} />{!leg.demo && <span className="font-semibold text-muted block">{leg.real ? leg.text : leg.dist}</span>}</span></span></button>
       {!still && <div className="px-3 pb-3 pt-2" data-act>
         {state === 'ask' && !answered ? (lead ? <Bite mins={mins} icon={<Icon.Check />} onClick={() => onAnswer('in')} aria-label={`I\u2019m in for ${p.name}`}>I&#8217;m in</Bite> : <Button size="md" full onClick={() => onAnswer('in')}>I&#8217;m in</Button>)
           : lead ? <Bite mins={mins} icon={<Icon.Go />} onClick={() => nav(`/go/${p.key}`)} aria-label={`Go there: ${p.name}`}>Go there</Bite> : null}
@@ -46,7 +46,7 @@ export function PlaceCard({ m, lead, state, answered, onAnswer, still }) {
     </div>)
 }
 /** Words. last = the last one of a row by the same person: it has the crumbs. */
-export const Words = ({ m, last, mine, big }) => <span className="ch-bubble select-text" data-mine={mine || undefined} data-last={last || undefined} data-big={big || undefined} data-wait={m.st === 'wait' && m.tries > 0 ? '' : undefined}>{m.body}</span>
+export const Words = ({ m, last, mine, big }) => <span className="ch-bubble select-text" data-mine={mine || undefined} data-last={last || undefined} data-big={big || undefined} data-wait={m.st === 'wait' && m.tries > 0 ? '' : undefined}>{String(m.body || '').replace(/'/g, '\u2019')}</span>
 /** The people of a thread as one picture: a face, or the faces of a plan. */
 export function Faces({ people, size = 56 }) {
   if (people.length < 2) return <Face p={people[0]} size={size} />

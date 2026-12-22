@@ -59,7 +59,7 @@ function Sent({ m, cover, lead }) {
     <li data-testid="send"><div className="pp-sent">
       <span className="relative block"><button type="button" onClick={() => openPlace(p)} aria-label={`Open ${p.name}`} className="block w-full"><span className="pp-pic"><FoodTile place={p} cover={cover} big className="absolute inset-0" /></span></button><button type="button" className="pp-from" aria-label={`Open ${who.name}`} onClick={() => nav(`/u/${who.username}`)}><Face p={who} size={52} /></button></span>
       <div className="px-4 pt-3 pb-3.5"><p className="pl-[62px] flex items-center gap-1.5 flex-wrap text-cap font-semibold text-muted min-h-[18px]"><span className="truncate">{who.name}</span>{isDemo(m) ? <DemoTag onClick={() => setSheet({ type: 'demo' })} /> : <span>{when(m)}</span>}</p>
-        {m.note && <p className="human text-say2 mt-3 [overflow-wrap:anywhere]">{m.note}</p>}
+        {m.note && <p className="human text-say2 mt-3 [overflow-wrap:anywhere]">{m.note.replace(/'/g, '\u2019')}</p>}
         <h3 className={m.note ? 'mt-0.5' : 'mt-3'}><button type="button" onClick={() => openPlace(p)} className="text-left min-h-11 flex items-center"><BigName as="span" name={p.name} width={300} max={40} lines={2} className="block" /></button></h3>
         <p className="text-cap"><OpenStatus place={p} /></p>
         <div className="mt-3">{inn ? (lead ? <Bite mins={mins} icon={<Icon.Go />} sub={leg.demo ? 'Practice, no walking' : leg.arrive || undefined} aria-label={`Go there: ${p.name}`} onClick={() => nav(`/go/${p.key}`)}>Go there</Bite> : <Button size="md" onClick={() => nav(`/go/${p.key}`)}>Go there</Button>)
