@@ -33,7 +33,7 @@ def wait(f, ms=4000):
     return False
 class Phone:
     def __init__(s, p, w=390, h=844, **k):
-        s.b = p.chromium.launch(); s.c = s.b.new_context(viewport={'width': w, 'height': h}, reduced_motion='reduce', has_touch=True, is_mobile=True, service_workers='block', geolocation={'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}, permissions=['geolocation', 'clipboard-read', 'clipboard-write'], **k); s.c.set_default_timeout(7000); s.g = s.c.new_page()
+        s.br = p.chromium.launch(); s.c = s.br.new_context(viewport={'width': w, 'height': h}, reduced_motion='reduce', has_touch=True, is_mobile=True, service_workers='block', geolocation={'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}, permissions=['geolocation', 'clipboard-read', 'clipboard-write'], **k); s.c.set_default_timeout(7000); s.g = s.c.new_page()
         s.g.on('console', lambda m: m.type == 'error' and 'Failed to load' not in m.text and errs.append(m.text[:200])); s.g.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)[:200]))
     def go(s, path, t=600): s.g.goto('about:blank'); s.g.goto(A + path + '#now=18:30'); s.g.wait_for_timeout(t)
     def b(s, name, exact=False): return s.g.get_by_role('button', name=name, exact=exact).and_(s.g.locator('button:not([inert] button)')).first
@@ -42,7 +42,7 @@ class Phone:
         s.go('/signin'); s.g.get_by_label('Email').fill(who + '@example.com'); s.g.locator('input[name=password]').fill('password1'); s.g.locator('button[type=submit]').click(); s.g.wait_for_function("!/signin|join/.test(location.pathname)"); s.g.wait_for_timeout(500)
     def shot(s, name):
         if SHOTS: s.g.screenshot(path=f'{SHOTS}/{name}.png')
-    def close(s): s.b.close()
+    def close(s): s.br.close()
 
 def join(p):
     post('/__reset', {'scene': 'empty'}); s = Phone(p); g = s.g; s.go('/join?invite=TEST-CODE'); g.wait_for_timeout(400)
@@ -83,8 +83,8 @@ def settings(p):
 
 def remove(p):
     post('/__reset', {'scene': 'full'}); s = Phone(p); g = s.g; s.go('/help/remove'); s.b('Send it').click(); ok('Pick what it is first.' in s.text(), 'it says what is missing'); s.close()
-    s = Phone(p); g = s.g; s.go('/', 1200); clip = data()['clips'][0]
-    g.mouse.move(200, 300); g.mouse.down(); g.wait_for_timeout(650); g.mouse.up(); s.b('Report clip').click(); g.get_by_test_id('remove').wait_for(); ok('This clip' in s.text(), 'a guest reports from the clip, without an account'); s.shot('remove')
+    s = Phone(p); g = s.g; s.go('/place/node-101', 1200)
+    g.get_by_test_id('clip-grid').get_by_role('button').first.click(); g.wait_for_timeout(500); s.b('Report clip').click(); g.get_by_test_id('remove').wait_for(); ok('This clip' in s.text(), 'a guest reports from the clip, without an account'); s.shot('remove')
     g.get_by_role('radio', name='An intimate picture').click(); g.get_by_label('Your email or phone').fill('x@example.com'); s.b('Send it').click(); ok('Tick this' in s.text(), 'the box has to be ticked'); g.get_by_role('checkbox', name='What I wrote is true').click(); s.b('Send it').click(); g.get_by_test_id('removed').wait_for(); s.shot('removed')
     ok('1001' in s.text() and '48 hours' in s.text(), 'a number comes back'); r = data()['removals'][0]; ok(r['clip_id'] and next(c for c in data()['clips'] if c['id'] == r['clip_id']).get('hidden') is True, 'and the clip is hidden at once')
     post('/__fail', {'match': 'rpc/ask_removal', 'times': 1, 'status': 500}); s.go('/help/remove'); ok('1001' in s.text(), 'the last number is still there'); g.get_by_role('radio', name='Something else').click(); g.get_by_label('Which one').fill('Hello'); g.get_by_label('Your email or phone').fill('x@example.com'); g.get_by_role('checkbox').click(); s.b('Send it').click(); g.get_by_text('Nothing was sent').wait_for(); ok(len(data()['removals']) == 1, 'a failed form never says sent')

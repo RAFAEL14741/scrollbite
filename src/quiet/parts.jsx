@@ -19,7 +19,7 @@ export function Quiet({ title, human, food, tone = 'butter', back, right, lap, m
       <div className="q-top"><BackBtn light onClick={back || app.back} />{right}</div>
       <header className="on-food q-head" data-lap={lap || undefined}>
         <div className="q-col relative">
-          {human && <p className="human text-say">{human}</p>}
+          {human && <p className="human text-say text-balance" style={food ? { maxWidth: `calc(100% - ${px - 44}px)` } : undefined}>{human}</p>}
           <h1 className="display whitespace-pre" style={{ fontSize: size, lineHeight: 1.03, marginLeft: `${hang(title)}em` }}>{title}</h1>
           {food && <span aria-hidden className="q-food food-in"><Food id={food} px={px} eager shadow rotate={8} /></span>}
         </div>
@@ -46,7 +46,7 @@ export function Toggle({ on, onChange, title, sub, food, icon, busy }) {
     <label className="q-row" data-on={on || undefined}>
       <Inside food={food} icon={icon} title={title} sub={sub && <span id={id}>{sub}</span>} />
       <span className="q-switch" aria-hidden><span className="q-knob">{on && <Icon.Check size={13} />}</span></span>
-      <input type="checkbox" role="switch" switch="" className="real-switch" aria-label={title} aria-describedby={sub ? id : undefined} aria-busy={busy || undefined} aria-checked={!!on} checked={!!on} onChange={e => { tick(); onChange(e.target.checked) }} />
+      <input data-float type="checkbox" role="switch" switch="" className="real-switch" aria-label={title} aria-describedby={sub ? id : undefined} aria-busy={busy || undefined} aria-checked={!!on} checked={!!on} onChange={e => { tick(); onChange(e.target.checked) }} />
     </label>)
 }
 /** Something to say under a card. */

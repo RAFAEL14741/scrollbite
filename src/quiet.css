@@ -139,3 +139,8 @@
 .q-table { width: 100%; border-collapse: collapse; font-size: var(--text-body); } .q-table th { text-align: left; font-weight: 500; padding: 9px 0; } .q-table thead th { padding: 0 0 6px; font-size: var(--text-cap); font-weight: 600; color: var(--color-muted); } .q-table :is(td, thead th:not(:first-child)) { text-align: right; width: 76px; } .q-table td { font: 400 24px/1 var(--font-display); } .q-table tbody tr { border-top: 1px solid #F1E3C8; }
 [data-idle-drum] .q-item[data-on] { opacity: .5; }
 .q-alarm.q-lap { margin-top: -52px; }
+
+/* fixes for the odd sizes */
+.q-plate.q-empty { display: grid !important; place-items: center; }
+.q-plates { max-width: 420px; }
+[data-layout=land] [data-testid=join].on-food > .q-top { position: absolute; left: 0; right: 0; }

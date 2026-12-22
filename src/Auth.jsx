@@ -59,10 +59,10 @@ const Stop = ({ onBack }) => {
 }
 function Join({ onBack, onSignIn }) {
   const { nav, back, setSheet } = useApp(), [code, setCode] = useState(savedInvite), [f, setF] = useState(() => ({ ...joinDraft(), password: '', born: null })), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [badCode, setBadCode] = useState(false), [young, setYoung] = useState(wasTooYoung)
-  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 60)); useBar('#FFB81C')
+  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 200)); useBar('#FFB81C')
   useEffect(() => { seen = true; countIt('join_open') }, [])
   // The poster: letters as wide as the page, the burger takes the room that is left under them.
-  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 90) / 3.2 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.94, (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 2.3 : 999)), small = Math.round(Math.min(w * 0.46, 196))
+  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 60) / 3.3 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.94, side ? 999 : (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 1.75 : 999)), small = Math.round(Math.min(w * 0.46, 196))
   useLayoutEffect(() => { // everything you can press is there at once; the name takes its bite meanwhile
     if (play === null) return
     if (form) rise(panel.current, { delay: 0, y: 60, ms: 420 }); else { rise(say.current, { delay: 0, y: 12 }); rise(low.current, { delay: 80, y: 20, ms: 300 }) }
@@ -98,7 +98,7 @@ function Join({ onBack, onSignIn }) {
     <div ref={root} className="on-food min-h-full flex flex-col land:flex-row land:items-center overflow-clip" data-testid="join">
       <div className="q-top"><BackBtn light onClick={onBack} /></div>
       <div className="flex-1 flex flex-col pt-[calc(60px+env(safe-area-inset-top))] land:pt-4 land:pl-16 w-full max-w-[480px] mx-auto px-5">
-        <p ref={say} className="human text-say land:hidden">See it on video. Eat there tonight.</p>
+        <p ref={say} className="human text-say text-balance land:hidden">See it on video. Eat there tonight.</p>
         <div className="mt-3 land:mt-0"><div ref={art}><Lockup s={s} burger={big} play={play} onBite={i => (i ? tick() : impact())} /></div></div></div>
       <div ref={low} className="relative z-10 w-full max-w-[480px] mx-auto px-5 pt-4 pb-[max(14px,env(safe-area-inset-bottom))] land:flex-1 land:pb-0">
         <p className="mb-3.5 text-body font-semibold max-w-[320px]">You need an invite to join. Looking around is free.</p>
