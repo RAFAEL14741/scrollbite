@@ -29,16 +29,16 @@ const PARTS = { '': Tonight, tonight: Tonight, answers: Answers, menu: Menu, mon
 const LAST = 'sb-shop', stay = key => { try { if (key) localStorage.setItem(LAST, key); else localStorage.removeItem(LAST) } catch { /* it opens on Watch then */ } }
 
 const Door = ({ label, sub, onClick }) => <button type="button" className="sh-door row-press" onClick={onClick}><span className="flex-1 min-w-0"><span className="block text-t4 font-bold">{label}</span><span className="block mt-0.5 text-cap font-medium text-soft">{sub}</span></span><Icon.ChevronRight size={18} className="text-muted" /></button>
-/** Which shop, and what is behind it. */
+/** Which shop, and what is behind it. Going somewhere replaces the sheet's own step in the history, so it is not closed first. */
 function Doors({ shop, shops, owner, onClose, go, leave }) {
   const { nav } = useApp()
   return (
     <Sheet title={shops.length > 1 ? 'Your shops' : shop.name} onClose={onClose}>
-      {shops.length > 1 && <ul className="-mx-5">{shops.map(s => <li key={s.key}><button type="button" aria-current={s.key === shop.key || undefined} onClick={() => { onClose(); if (s.key !== shop.key) nav(`/shop/${s.key}`, { replace: true }) }} className="row-press w-full min-h-20 px-5 py-2 flex items-center gap-4 text-left"><span style={wear(shopTone(s, s))} className="sh-pip"><FoodTile place={s} size={56} /></span><span className="flex-1 min-w-0"><span className="block text-t4 font-bold [overflow-wrap:anywhere]">{s.name}</span><span className="block mt-0.5 text-cap font-medium text-soft">{s.role === 'owner' ? 'You run it' : 'You help here'}{s.live ? '' : ', not live yet'}</span></span>{s.key === shop.key && <Icon.Check size={20} />}</button></li>)}</ul>}
+      {shops.length > 1 && <ul className="-mx-5">{shops.map(s => <li key={s.key}><button type="button" aria-current={s.key === shop.key || undefined} onClick={() => (s.key === shop.key ? onClose() : nav(`/shop/${s.key}`, { replace: true }))} className="row-press w-full min-h-20 px-5 py-2 flex items-center gap-4 text-left"><span style={wear(shopTone(s, s))} className="sh-pip"><FoodTile place={s} size={56} /></span><span className="flex-1 min-w-0"><span className="block text-t4 font-bold [overflow-wrap:anywhere]">{s.name}</span><span className="block mt-0.5 text-cap font-medium text-soft">{s.role === 'owner' ? 'You run it' : 'You help here'}{s.live ? '' : ', not live yet'}</span></span>{s.key === shop.key && <Icon.Check size={20} />}</button></li>)}</ul>}
       <div className="sh-doors">
-        {owner && <Door label="This month" sub="Who came because of ScrollBite" onClick={() => { onClose(); go('month') }} />}
-        <Door label="Your team" sub={owner ? 'Add someone, or take someone off' : 'Who works on this page'} onClick={() => { onClose(); go('team') }} />
-        <Door label="See your page as a guest" sub={shop.live ? 'What hungry people see' : 'Only your team can open it until it is live'} onClick={() => { onClose(); nav(`/place/${shop.key}`) }} />
+        {owner && <Door label="This month" sub="Who came because of ScrollBite" onClick={() => go('month')} />}
+        <Door label="Your team" sub={owner ? 'Add someone, or take someone off' : 'Who works on this page'} onClick={() => go('team')} />
+        <Door label="See your page as a guest" sub={shop.live ? 'What hungry people see' : 'Only your team can open it until it is live'} onClick={() => nav(`/place/${shop.key}`)} />
       </div>
       <Button variant="text" className="mt-3" onClick={leave}>Back to ScrollBite</Button>
     </Sheet>)
@@ -51,7 +51,7 @@ export default function Shop({ k, part = '' }) {
   useEffect(() => { if (!place) load() }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
   const onTeam = !!mine; useEffect(() => { if (onTeam) stay(k) }, [onTeam, k])
   const tone = shopTone(place || shop, page || shop); useBar(TONES[tone]?.[0])
-  const go = p => nav(`/shop/${k}${p ? '/' + p : ''}`, { replace: true }), leave = () => { stay(''); setDoors(false); tab('you') }, reload = () => Promise.all([place?.id && getPage(place.id), myShops(uid, true)])
+  const go = p => p === part ? setDoors(false) : nav(`/shop/${k}${p ? '/' + p : ''}`, { replace: true }), leave = () => { stay(''); setDoors(false); tab('you') }, reload = () => Promise.all([place?.id && getPage(place.id), myShops(uid, true)])
   if (guest) return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="shop-guest"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Quiet>
   if (bad === 'none' || (shops && place && !shop)) return <Quiet title={'Kitchen\nonly'} tone="orange" food="pancakes" back={back} testid="shop-closed"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team. If you were on it, somebody took you off or the page was given back.</p><Bite className="mt-6" onClick={() => (place ? nav(`/place/${k}`, { replace: true }) : tab('watch'))}>{place ? 'See what guests see' : 'Back to ScrollBite'}</Bite></Quiet>
   if (!shop || !place) return <div className="min-h-full px-5 pt-[calc(env(safe-area-inset-top)+72px)]" aria-busy="true">{bad === 'net' ? <Failed className="!px-0" text="Your shop could not load." onRetry={load} /> : <><Bone className="h-16 w-3/4" /><Bone className="h-52 w-full mt-6" /></>}</div>

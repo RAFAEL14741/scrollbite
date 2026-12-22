@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROO
 P = int(os.environ.setdefault('SB_PORT', '5740')); F, A = f'http://localhost:{P}', f'http://localhost:{P + 1}'
 import shop_scene as S
 SHOTS = next((a.split('=')[1] for a in sys.argv if a.startswith('--shots=')), None); ONLY = next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('--only=')), None)
-FIX = os.environ.get('SB_FIX', '/home/claude/plan2/sql/fix_shop.sql')
+FIX = os.environ.get('SB_FIX', '/home/claude/plan2/sql')
 fails, errs, n = [], [], [0]
 def ok(x, m):
     n[0] += 1
@@ -23,7 +23,10 @@ def start():
     for _ in range(80):
         if up(F + '/__db') and up(A + '/'): break
         time.sleep(.3)
-    if os.path.exists(FIX) and not S.sql("select 1 x from pg_proc where proname='dish_order'"): S.run(open(FIX).read() + "\nnotify pgrst,'reload schema';"); time.sleep(1.5)
+    if not S.sql("select 1 x from pg_proc where proname='dish_order'"):
+        for f in ('going', 'people', 'shop', 'tonight'): # the order they run in on live
+            q = f'{FIX}/fix_{f}.sql'; os.path.exists(q) and S.run('set role app; ' + open(q).read()) # app owns everything in the test database, as postgres does on live
+        S.run("notify pgrst,'reload schema'"); time.sleep(1.5)
 def log(): return json.loads(urllib.request.urlopen(F + '/__log').read())
 def wait(f, ms=5000):
     t = time.time() + ms / 1000
@@ -125,7 +128,7 @@ def states(p):
     ids = S.scene(); s = Phone(p); g = s.g
     S.run(f"update public.shop_pages set cover_path=null,cover_kind=null where place_id='{ids['pizza']}'"); s.go('/place/node-9001', 1400); ok(g.get_by_test_id('example').count() == 1, 'no photo: the food is called an example'); s.shot('state_nophoto')
     S.run(f"update public.places set name='Papa Giuseppe and Daughters Old Neighborhood Tomato Pie Kitchen' where id='{ids['bakery']}'; update public.places set name='Antonopoulos Family Restaurant and Grill' where id='{ids['halal']}'"); s.go('/place/node-9004', 1400); s.shot('state_long_photo'); s.go('/place/node-9002', 1400); s.shot('state_long_dish')
-    S.run(f"insert into private.place_told(place_id,user_id,what) select '{ids['pho']}',id,'gone' from public.profiles where username in ('test.ana','test.bo')") if S.sql("select 1 x from pg_tables where tablename='place_told'") else S.run(f"update public.places set gone_at=now() where id='{ids['pho']}'"); s.go('/place/node-9003', 2500); s.shot('state_gone'); ok(g.get_by_test_id('gone').count() == 1, 'closed for good says so'); s.close()
+    S.run(f"update public.places set gone_at=now() where id='{ids['pho']}'"); s.go('/place/node-9003', 2500); s.shot('state_gone'); ok(g.get_by_test_id('gone').count() == 1, 'closed for good says so'); s.close()
     t = Phone(p, who='testme'); t.go('/shop/node-9002', 1300); t.shot('frame_tonight'); t.g.get_by_role('button', name=re.compile('switch shop')).click(); t.g.get_by_role('dialog').wait_for(); t.shot('frame_switch', 600); t.g.get_by_role('dialog').get_by_text('Slice Brothers').click(); ok(wait(lambda: 'node-9001' in t.g.url), 'switch to the other shop')
     S.run(f"delete from public.place_team where place_id='{ids['pizza']}'; delete from public.shop_pages where place_id='{ids['pizza']}'"); t.go('/shop/node-9001', 1300); ok(t.g.get_by_test_id('shop-closed').count() == 1, 'a page that was given back is closed'); t.shot('state_back'); t.close()
     for w, h in ((320, 568), (430, 932), (1280, 800)):

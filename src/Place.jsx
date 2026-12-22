@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp } from './store'
 import * as db from './db'
 import { from, isDemo } from './demo'
-import { legOf, nextOpen } from './places'
-import { weekRows, openState } from './hours'
+import { legOf, mapsUrl, nextOpen } from './places'
+import { parseHours, openState } from './hours'
 import { fitName, useFrame } from './fit'
 import { breakName } from './fit2'
 import { visible, coverUrl, dayOnly } from './feed'
@@ -15,7 +15,8 @@ import { useShopPage, shopState, withHours } from './db/shops'
 import { placeTell } from './db/truth'
 import { wear } from './quiet/state'
 import { shopTone } from './shop/Hero'
-import PageView, { Fact } from './shop/PageView'
+import PageView from './shop/PageView'
+import Find from './shop/PageFind'
 import { MenuSwipe } from './shop/Menu'
 import Pop from './shop/Pop'
 import Allergy from './sheets/Allergy'
@@ -52,7 +53,7 @@ export default function Place({ p, menu }) {
 }
 function Front({ p, page, onAllergy }) {
   useBar(page ? TONES[shopTone(p, page)][0] : null)
-  const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, demo, doCheckIn, check, openPlace, myRating, removeRating, flags } = useApp(), fake = isDemo(p), layout = useLayout()
+  const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, demo, doCheckIn, check, openPlace, myRating, removeRating, flags, leaveFor } = useApp(), fake = isDemo(p), layout = useLayout()
   const [rev, setRev] = useState({ state: 'busy', list: [] })
   const loadRev = async () => {
     if (!p.id) { setRev({ state: 'ok', list: [] }); return }
@@ -63,7 +64,7 @@ function Front({ p, page, onAllergy }) {
   }
   useEffect(() => { loadRev(); const f = e => e.detail === p.key && loadRev(); addEventListener('sb:reviews', f); return () => removeEventListener('sb:reviews', f) }, [p.id, uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useMemo(() => (fake ? [...demo.mine, ...demo.clips] : visible(feed, blocks)).filter(c => c.place_id === p.id), [feed, blocks, p.id, fake, demo])
-  const at = useMemo(() => withHours(p, page, now), [p, page, now]), leg = legOf(at, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), hero = clips.map(coverUrl).find(Boolean), food = cutOf(p), week = weekRows(p), st = page ? shopState(p, page, now) : openState(p, now), shut = !fake && (!leg.ok || !!p.gone), other = shut ? nextOpen(p, spot, now) : null
+  const at = useMemo(() => withHours(p, page, now), [p, page, now]), leg = legOf(at, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), hero = clips.map(coverUrl).find(Boolean), food = cutOf(p), st = page ? shopState(p, page, now) : openState(p, now), shut = !fake && (!leg.ok || !!p.gone), other = shut ? nextOpen(p, spot, now) : null
   const reviews = rev.list.filter(r => !blocks[r.user_id]), avg = reviews.length ? reviews.reduce((a, r) => a + r.stars, 0) / reviews.length : 0, own = r => r.mine || (!!uid && r.user_id === uid), mine = myRating(p) || reviews.find(own)
   const kind = (p.cuisine || '').split(',')[0], busy = checking(check, p)
   const open = st.known ? st.label : null, W = Math.min(useFrame(), 480), land = layout === 'land', small = W < 360, px = land ? 180 : small ? 200 : 270, pad = small ? 150 : 190 // pad = what the food takes of the width
@@ -119,13 +120,8 @@ function Front({ p, page, onAllergy }) {
         </div>
 
         {clipsPart}
-        {(!fake || p.street) && <section className={`px-5 ${clips.length || been ? 'mt-9' : 'mt-6'}`} data-testid="place-info">
-          {fake ? <Fact label="Address">{p.street}</Fact> : <>
-            <Fact label={p.street || p.area ? 'Address' : 'Distance'}>{[p.street, p.area].filter(Boolean).join(', ') || leg.dist}{p.street && <span className="block mt-0.5 text-cap font-semibold text-muted">{leg.dist}</span>}</Fact>
-            {week && <Fact label="Open">{week.map(([d, t]) => <span key={d} className="flex flex-wrap justify-between gap-x-4">{week.length > 1 && <span className="font-medium text-soft">{d}</span>}<span className={`tabular ${week.length > 1 ? 'ml-auto text-right' : ''}`}>{t}</span></span>)}{!st.known && <span className="block mt-0.5 text-cap font-semibold text-muted">Holiday today, hours may be different.</span>}</Fact>}
-            {p.phone && <Fact label="Phone" act="Call" href={`tel:${p.phone.split(/[;,]/)[0].replace(/[^+\d]/g, '')}`} aria={`Call ${p.name}`}>{p.phone.split(/[;,]/)[0]}</Fact>}
-            {p.website && /^https?:\/\//.test(p.website) && <Fact label="Website" act="Open" href={p.website} aria={`${p.name} website`}>{p.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 40)}</Fact>}</>}
-        </section>}
+        {fake ? p.street && <p className="px-5 pt-9 display name text-t2" data-testid="place-info">{p.street}</p>
+          : <Find place={p} dist={leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist} map={mapsUrl(p)} onMap={() => leaveFor(p)} week={parseHours(p.hours)} now={now} links={{ phone: p.phone?.split(/[;,]/)[0], site: p.website }} />}
 
         {ratings}</>}
       </div>

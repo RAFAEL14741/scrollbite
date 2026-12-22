@@ -2,3 +2,4 @@ node_modules
 dist
 dist-pages
 dist-fake
+__pycache__/
