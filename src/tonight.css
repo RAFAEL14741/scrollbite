@@ -2,6 +2,9 @@
    numbers 88px and up, words on switches 26px and up, nothing to press under 60px, 10px and more between two things to press. */
 .sh-body:has(> .tn) { max-width: none; }
 .tn { --n: clamp(120px, 40cqw, 176px); }
+.tn { display: flex; flex-direction: column; } .tn-left, .tn-right { display: contents; }
+.tn-asks { order: -1; padding: 6px 16px 18px; background: var(--color-gold); } /* somebody waits: on a phone that comes before every number */
+.tn-asks .ak { box-shadow: none; } .tn-asks .ak[data-state=sent] { box-shadow: inset 0 0 0 3px currentColor; }
 .tn-way { position: relative; overflow: clip; padding: 4px 20px 20px; min-height: 214px; }
 .tn-way[data-none] { min-height: 168px; }
 .tn-food { position: absolute; right: -52px; top: 2px; }
@@ -29,7 +32,6 @@
 [aria-busy=true] > .tn-knob { opacity: .5; }
 .tn-note { margin: 14px 20px 0; font-size: var(--text-ui); line-height: 1.4; font-weight: 600; }
 .tn-lost { padding: 11px 20px; background: #22130C; color: #FFFBF2; font-size: var(--text-ui); line-height: 1.35; font-weight: 700; }
-.tn-asks { padding: 0 16px 14px; }
 .tn-next { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 60px; margin-top: 8px; padding: 8px 20px; border-radius: 20px; background: #22130C; color: #FFFBF2; font: 400 calc(22px * var(--td, 1))/1.1 var(--font-display); }
 
 /* ---- a question */
@@ -71,6 +73,7 @@
   .an-open { grid-template-columns: 1fr; } .sh-body:has(> .an) { max-width: 760px; } .gs { padding-inline: 28px; }
 }
 @container (min-width: 780px) {
-  .tn { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: calc(100dvh - 132px); } .tn-left { display: flex; flex-direction: column; } .tn-way { flex: 1; } .tn-right { padding-top: 22px; }
+  .tn { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: calc(100dvh - 132px); } .tn-left { display: flex; flex-direction: column; position: sticky; top: calc(56px + env(safe-area-inset-top)); align-self: start; height: calc(100dvh - 132px); } .tn-way { flex: 1; } .tn-right { display: block; padding-top: 22px; } .tn-asks { padding: 0 22px 16px; background: none; } .tn-asks .ak { box-shadow: 0 0 0 3px #22130C; }
   .tn { --n: 270px; } .tn-two { gap: 36px; } .tn-two b { font-size: 112px; } .tn-food { right: -46px; } .tn-times { font-size: 32px; }
 }
+@container (max-width: 350px) { .tn-word { font-size: 22px; } .tn-ic { width: 48px; height: 48px; } .tn-slab { gap: 12px; padding-inline: 12px 14px; } .tn-knob { width: 68px; } .tn-knob[data-on] > span { translate: 24px 0; } .tn-times { font-size: 24px; } .ak-round { grid-template-columns: repeat(4, minmax(0, 66px)); } .ak-round > span { grid-column: 1 / -1; } .ak-round br { display: none; } .ak-b { font-size: 20px; padding-inline: 8px; } }

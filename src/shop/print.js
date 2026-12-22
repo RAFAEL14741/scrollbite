@@ -39,7 +39,7 @@ export async function drawCard(c, { place, page, url }) {
   await fonts(); const [fill, on] = TONES[shopTone(place, page)], g = start(c, 1240, 1748, fill), [img, logo] = await Promise.all([load(cut(cutOf(place).id, 'l')), mark(INK)])
   human(g, `At ${place.name}`, 84, 158, Math.min(78, 78 * 1000 / Math.max(1000, (g.font = 'italic 78px "Instrument Serif"', g.measureText(`At ${place.name}`).width))), on)
   ;['Not sure', 'what', 'to get?'].forEach((w, i) => big(g, w, 84, 370 + i * 226, 232, on))
-  food(g, img, 940, 640, 640, 10)
+  food(g, img, 1000, 610, 580, 10)
   g.fillStyle = PLATE; g.beginPath(); g.roundRect(0, 1000, 1240, 900, [90, 90, 0, 0]); g.fill()
   const size = code(g, url, 84, 1096, 500), x = 84 + size + 66
   big(g, 'Point your', x, 1186, 88, INK); big(g, 'camera here', x, 1290, 88, INK); g.font = 'italic 62px "Instrument Serif"'; wrap(g, 'See the dishes people filmed at this place.', 1240 - x - 60).forEach((r, i) => human(g, r, x, 1386 + i * 66, 62, INK))

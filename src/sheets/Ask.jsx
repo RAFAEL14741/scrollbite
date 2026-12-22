@@ -1,7 +1,7 @@
 // Ask.jsx — a guest asks a shop one of three things: a table, how long the wait is, is this dish on. No free text: a question with a shape gets an
 // answer with one tap, and there is nothing to be rude with. Allergies never go this way (Allergy.jsx). The answer is waited for on /ask/:id.
 //   import { AskButton } from './sheets/Ask'      <AskButton place={p} page={page} />      draws nothing unless the server says somebody there hears it
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../store'
 import { put } from '../places'
 import { askNew, askSay, askState, useEvery, useMyAsk } from '../db/ask'
@@ -10,9 +10,10 @@ import { getPage, small } from '../db/shops'
 import { clockAt } from '../hours'
 import { success, tick } from '../fx'
 import { Bite, Chip, Dots, FoodTile, Icon, Sheet } from '../ui'
+import Allergy from './Allergy'
 import '../ask.css'
 
-const HALF = 30 * 60000, allergy = import.meta.glob('./Allergy.jsx'), Allergy = allergy['./Allergy.jsx'] ? lazy(allergy['./Allergy.jsx']) : null
+const HALF = 30 * 60000
 /** What we know about how fast they are, and only that. Under five answers we know nothing. */
 export const speedSay = s => (s?.mins ? `They usually answer in ${s.mins === 1 ? 'a minute' : `${s.mins} minutes`}.` : s?.speed === 'slow' ? 'They are often slow to answer. Calling is faster.' : s?.speed === 'new' ? 'They are new here. If it is urgent, call.' : s?.speed ? `They usually answer in about ${s.speed} minutes.` : '')
 const slots = () => { const out = [], first = Math.ceil((Date.now() + 40 * 60000) / HALF) * HALF; for (let i = 0; i < 8; i++) out.push(first + i * HALF); return out }
@@ -33,7 +34,7 @@ export default function AskSheet({ sheet, onClose }) {
     if (!r.ok) { setBusy(''); const x = askSay(r); if (step) setBad(x); else say(x); return }
     if (q.kind === 'table') setP('tableName', name.trim().slice(0, 20)); success(); nav(`/ask/${r.ask}`)
   }
-  if (danger && Allergy) return <Suspense fallback={null}><Allergy place={place} page={page} onClose={onClose} /></Suspense>
+  if (danger) return <Allergy key="a" sheet={{ place, phone: page?.phone }} onClose={onClose} />
   if (step === 'table') return (
     <Sheet key="t" title="A table" onClose={onClose}>
       <div className="aq-people"><button type="button" className="aq-step" aria-label="One less" disabled={n <= 1} onClick={() => { tick(); setN(n - 1) }}><i aria-hidden /></button><p aria-live="polite"><b className="display">{n}</b><span>{n === 1 ? 'person' : 'people'}</span></p><button type="button" className="aq-step" aria-label="One more" disabled={n >= 12} onClick={() => { tick(); setN(n + 1) }}><Icon.Plus size={28} /></button></div>
@@ -54,10 +55,10 @@ export default function AskSheet({ sheet, onClose }) {
       <p className="human text-say3 min-h-6">{speedSay(s)}</p>
       <div className="grid gap-2.5 mt-4">
         {s?.tables !== false && <Ask1 icon={Table} title="A table" sub="For how many, and when" onClick={() => setStep('table')} />}
-        {s?.tables !== false && <Ask1 icon={Watch} title="How long is the wait?" sub="One tap, they answer with minutes" busy={busy === 'wait'} onClick={() => send('wait', { kind: 'wait' })} />}
+        {s?.tables !== false && <Ask1 icon={Watch} title="The wait" sub="How long it takes right now" busy={busy === 'wait'} onClick={() => send('wait', { kind: 'wait' })} />}
         {dishes.length > 0 && <Ask1 icon={Dish} title="Is a dish on today?" sub={dishes.slice(0, 2).map(d => d.name).join(', ') + (dishes.length > 2 ? ' and more' : '')} onClick={() => setStep('dish')} />}
       </div>
-      <p className="mt-5 text-ui font-semibold">Allergy? Ask a person, not an app.{Allergy && <> <button type="button" className="q-inline" onClick={() => setDanger(true)}>What to say</button></>}</p>
+      <p className="mt-5 text-ui font-semibold">Allergy? Ask a person, not an app. <button type="button" className="q-inline" onClick={() => setDanger(true)}>What to say</button></p>
       <p className="mt-1.5 text-cap font-medium text-soft">The shop&#8217;s team sees your question, never who you are. Gone after 30 days.</p>
     </Sheet>)
 }
