@@ -1,5 +1,6 @@
-// media.js — getting a clip or photo ready on the phone: length, size, cover picture. Nothing is uploaded here.
-export const MAX_SECS = 30, MAX_MB = 40
+// media.js — getting a clip or photo ready on the phone: small, 15 seconds, cover picture, nothing hidden in it. Nothing is uploaded here.
+// For a screen: prepare(file, { onProgress, signal }). Show the real percent while it runs ("Getting your clip ready, 40%") and m.note under the preview.
+export const MAX_SECS = 15, MAX_MB = 25 // MAX_MB is only for clips this phone could not make small (small ones are about 4)
 const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' }
 const typeOf = f => (EXT[f.type] ? f.type : /\.mov$/i.test(f.name) ? 'video/quicktime' : /\.(mp4|m4v)$/i.test(f.name) ? 'video/mp4' : null)
 
@@ -18,12 +19,14 @@ export function photoBlob(file, max = 1440, square = false) {
     im.src = url
   })
 }
+// The cover: 720 wide for an upright clip and about 60 KB, because every place on Watch loads one before its clip.
+async function cover(v) { const c = draw(v, v.videoWidth, v.videoHeight, 1280); let b = null; for (const q of [0.72, 0.6, 0.48, 0.36]) { b = await toBlob(c, q); if (b.size <= 62000) break } return b }
 // Length and a cover frame from the video itself. iPhones only decode a frame once the video has really started.
 function look(file) {
   return new Promise(ok => {
     const v = document.createElement('video'), url = URL.createObjectURL(file); let done = false
     const end = poster => { if (done) return; done = true; clearTimeout(t); const secs = Number.isFinite(v.duration) ? v.duration : null; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); ok({ secs, poster }) }
-    const grab = async () => { if (done) return; if (!v.videoWidth) return end(null); try { end(await toBlob(draw(v, v.videoWidth, v.videoHeight, 1080), 0.8)) } catch { end(null) } }
+    const grab = async () => { if (done) return; if (!v.videoWidth) return end(null); try { end(await cover(v)) } catch { end(null) } }
     const t = setTimeout(() => (v.readyState >= 2 ? grab() : end(null)), 7000)
     v.muted = true; v.playsInline = true; v.preload = 'auto'
     v.onerror = () => end(null)
@@ -75,16 +78,28 @@ function samples(b, i, n, ends) {
     ends.push([co ? v.getUint32(co + 16 + c * 4) : Number(v.getBigUint64(big + 16 + c * 8)), len])
   }
 }
-/** -> { kind, blob, type, ext, poster, url } or throws an Error whose message can be shown as it is. */
-export async function prepare(file) {
+const mb = n => Math.max(1, Math.round(n / 1048576)), mins = s => (s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`)
+const halted = () => Object.assign(new Error('stopped'), { name: 'AbortError', code: 'stopped' })
+/** -> { kind, blob, type, ext, poster, url, note, secs } or throws an Error whose message can be shown as it is (code 'stopped': the person left, show nothing).
+ *  note = one line for under the preview, or null: only the first 15 seconds were kept, or the clip is big because this phone could not make it smaller.
+ *  onProgress(0..1): only while a video is made smaller. signal: an AbortSignal, to stop it. */
+export async function prepare(file, { onProgress, signal } = {}) {
   if (/^image\//.test(file.type) || /\.(jpe?g|png|webp|heic)$/i.test(file.name)) {
-    const blob = await photoBlob(file); return { kind: 'image', blob, type: 'image/jpeg', ext: 'jpg', poster: null, url: URL.createObjectURL(blob) }
+    const blob = await photoBlob(file); return { kind: 'image', blob, type: 'image/jpeg', ext: 'jpg', poster: null, note: null, url: URL.createObjectURL(blob) }
   }
   if (/webm|matroska/i.test(file.type) || /\.(webm|mkv)$/i.test(file.name)) throw new Error('This kind of video does not work here. Film it with your phone\u2019s camera, or pick a photo.')
-  const type = typeOf(file); if (!type) throw new Error('Pick a video or a photo')
-  const { secs, poster } = await look(file)
-  if (secs && secs > MAX_SECS + 0.9) throw new Error(`That video is ${Math.round(secs)} seconds. Trim it to ${MAX_SECS} in your Photos app and pick it again.`)
-  if (file.size > MAX_MB * 1048576) throw new Error(`That video is ${Math.round(file.size / 1048576)} MB and the limit is ${MAX_MB}. A shorter one will fit.`)
-  const blob = await scrubVideo(file, type)
-  return { kind: 'video', blob, type, ext: EXT[type], poster, url: URL.createObjectURL(blob) }
+  let type = typeOf(file); if (!type) throw new Error('Pick a video or a photo')
+  const small = await import('./shrink.js').then(s => s.shrink(file, { onProgress, signal }), () => ({ ok: false, why: 'nocodec' })) // no signal and never loaded: the clip as it is
+  if (small.why === 'stopped' || signal?.aborted) throw halted()
+  if (small.why === 'long') throw new Error(`That video is ${mins(small.secs)}. Cut the best ${MAX_SECS} seconds in your Photos app and pick it again.`)
+  let blob = small.ok ? small.blob : null, note = small.cut ? `That was ${mins(small.cut)}. We kept the first ${MAX_SECS}.` : null; if (blob) type = 'video/mp4'
+  const seen = await look(blob || file), secs = small.secs ?? seen.secs
+  if (!blob) {
+    if (small.why === 'broken' && !seen.poster) throw new Error(REFUSED)
+    if (secs > MAX_SECS + 0.9) throw new Error(`That video is ${mins(secs)} and this phone cannot cut it here. Trim it to ${MAX_SECS} seconds in your Photos app and pick it again.`)
+    if (file.size > MAX_MB * 1048576) throw new Error(`That video is ${mb(file.size)} MB, this phone could not make it smaller, and the limit is ${MAX_MB}. A shorter one will fit.`)
+    if (small.why !== 'fine' && file.size > 6 * 1048576) note = `This phone could not make your clip smaller. It is ${mb(file.size)} MB, so posting may take a while.`
+  }
+  blob = await scrubVideo(blob || file, type); if (signal?.aborted) throw halted()
+  return { kind: 'video', blob, type, ext: EXT[type], poster: seen.poster, note, secs, url: URL.createObjectURL(blob) }
 }

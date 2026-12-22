@@ -2,6 +2,7 @@
 // tabs, losing signal or closing the app never loses a clip. job = { id, me, key, place, kind, blob, type, ext, poster, dish, caption, state, pct, msg }
 //   state: 'up' uploading | 'stuck' failed, can be tried again | gone from the list = it is on the server.
 import { addClip, uploadFile } from './db.js'
+import { flags } from './db/account.js'
 import { isDemo } from './demo.js'
 
 const DB = 'scrollbite-uploads', T = 'jobs'
@@ -28,8 +29,8 @@ async function run(id) {
     await addClip({ id: j.id, user_id: j.me, place_id: placeId, kind: j.kind, media_path: path, ...(cover && { poster_path: cover }), ...(j.dish && { dish: j.dish }), ...(j.caption && { caption: j.caption }) })
     await store.del(id); jobs = jobs.filter(x => x.id !== id); tell(); hooks.done?.(j)
   } catch (e) {
-    const denied = e.code === '42501' || e.status === 403
-    patch(id, { state: 'stuck', msg: denied ? `Check in at ${j.place.name} first, then try again.` : e.code === 'big' ? 'The server says this clip is too big.' : e.code === 'type' ? 'The server does not take this kind of video.' : e.code === 'auth' ? 'Sign in again, then try again.' : 'It did not go through. It is safe on this phone.' })
+    const denied = e.code === '42501' || e.status === 403, paused = denied && !(await flags()).posting // Rafael's red switch looks like any other "no"
+    patch(id, { state: 'stuck', msg: paused ? 'Posting is paused for everyone right now. Your clip is safe on this phone.' : denied ? `Check in at ${j.place.name} first, then try again.` : e.code === 'big' ? 'The server says this clip is too big.' : e.code === 'type' ? 'The server does not take this kind of video.' : e.code === 'auth' ? 'Sign in again, then try again.' : 'It did not go through. It is safe on this phone.' })
   } finally { running.delete(id) }
 }
 export async function enqueue(job) { if (isDemo(job.place)) throw new Error('demo stays on this phone'); jobs = [...jobs, { ...job, state: 'up', pct: 0, msg: '' }]; tell(); await store.put(job); run(job.id) }
