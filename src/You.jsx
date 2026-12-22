@@ -5,6 +5,7 @@ import { useApp } from './store'
 import { isDemo } from './demo'
 import { byDbId, openNear, sortOpen } from './places'
 import { visible, covers } from './feed'
+import { openKind } from './hours'
 import { useNear } from './near'
 import { guestSaves } from './db/guest'
 import { isApple } from './inapp'
@@ -44,7 +45,7 @@ function Clips({ real, demo, been }) {
 }
 /** Somebody new, or nothing kept yet: not an empty tab, but three places that are open and a way to keep them. */
 function Start({ say = 'Nothing here yet.' }) {
-  const { spot, now, isSaved, toggleSave, go } = useApp(), { adult } = useAge(), near = useNear(1000), rows = openNear(spot, now, 12).filter(r => adult || r.place.kind !== 'bars').slice(0, 3), cov = useCovers()
+  const { spot, now, isSaved, toggleSave, go } = useApp(), { adult } = useAge(), near = useNear(1000), rows = openNear(spot, now, 12).filter(r => (adult || r.place.kind !== 'bars') && !((now.mins >= 1260 || now.mins < 300) && openKind(r.place, now) === 'unknown')).slice(0, 3), cov = useCovers()
   if (!rows.length && near.state === 'busy') return <div className="mt-9"><RowBones n={3} /></div>
   if (!rows.length) return <Empty cut="pretzel" line={`${say} Save a place and it waits for you.`} action={<Bite onClick={() => go('discover')}>Find a place</Bite>} />
   return (

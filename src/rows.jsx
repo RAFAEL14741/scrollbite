@@ -35,7 +35,7 @@ export function PlaceRow({ place, cover, onOpen, right, sub, tag }) {
         <span ref={ref} className="shrink-0"><FoodTile place={place} cover={cover} size={64} /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2"><span className="text-t4 font-bold line-clamp-2 [overflow-wrap:anywhere]">{place.name}</span><StatusTag small visited={visited(place)} />{tag}</span>
-          <span className="mt-0.5 block text-cap font-semibold text-muted truncate">{sub || [(place.cuisine || '').split(',')[0], st.known ? low(st.label) : leg.dist].filter(Boolean).join(', ')}</span>
+          <span className="mt-0.5 block text-cap font-semibold text-muted line-clamp-2 text-pretty">{/* two lines: the hour at the end is what you need */}{sub || [(place.cuisine || '').split(',')[0], st.known ? low(st.label) : leg.dist].filter(Boolean).join(', ')}</span>
         </span>
       </button>{right === undefined ? <GoPill place={place} /> : right}</li>)
 }

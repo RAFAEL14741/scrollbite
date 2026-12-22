@@ -133,7 +133,7 @@ def member(b): # a friend went, a clip exists: that is the reason, and their cli
 @part
 def watchcard(b):
     for W, Hh in ((390, 844), (320, 568)):
-        c = T.ctx_of(b, W, Hh); town(c); pg = T.page_of(c, f'card {W}'); go(pg, '/', wait=3000); n = pg.locator('[data-testid=duel-card]').count(); T.step(n == 1, 'the duel stands on Watch')
+        c = T.ctx_of(b, W, Hh); town(c); c.add_init_script("if(location.protocol=='http:'&&!sessionStorage.n){sessionStorage.n=1;localStorage.setItem('sb-phone-v1',JSON.stringify({loc:true,locAsked:true}))}"); pg = T.page_of(c, f'card {W}'); go(pg, '/', wait=3000); n = pg.locator('[data-testid=duel-card]').count(); T.step(n == 1, 'the duel stands on Watch')
         pg.evaluate("document.querySelector('[data-testid=duel-card]')?.scrollIntoView({behavior:'instant'})"); pg.wait_for_timeout(1500); look(pg, f'w_{W}')
         for i in range(3): pg.locator('[data-testid=duel-card] .duel-hit').nth(i % 2).click(); pg.wait_for_timeout(700)
         pg.wait_for_timeout(600); T.step(pg.url.split('#')[0].endswith('/pick') and one(pg).count() == 1, 'and ends at one place'); look(pg, f'w2_{W}'); c.close()
