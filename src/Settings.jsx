@@ -22,7 +22,7 @@ function Home() {
   const { me, guest, nav, phone, setP, setSheet, signOut, demo, say } = useApp(), [tone] = useTone(), where = useWhere(), [share, , known] = useShare(), skip = skipWords(phone.skip), [out, setOut] = useState(false)
   const leave = async () => { setOut(true); if (await signOut()) say('Signed out'); else setOut(false) }
   return (
-    <Quiet testid="settings" tone={guest ? 'butter' : tone} human="Just how you like it" title="Settings" food={foodOfTone(guest ? 'butter' : tone)} lap>
+    <Quiet testid="settings" tone={guest ? 'butter' : tone} human="Just how you like it" title="Settings" food={foodOfTone(guest ? 'butter' : tone)} lap end="Made in Northeast Philadelphia">
       <Card className="q-lap">
         {guest ? <div className="p-[18px]"><p className="text-t4 font-bold">You are just looking around</p><p className="mt-1 text-cap font-medium text-soft">With an account you can save places, check in and post.</p><Bite className="mt-4" onClick={() => nav('/join')}>Join</Bite><div className="mt-1"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></div>
           : <button type="button" onClick={() => nav('/edit')} aria-label="Edit your profile" className="q-row !min-h-[92px]">{me ? <Face p={me} size={innerWidth < 360 ? 48 : 60} /> : <Dots />}<span className="flex-1 min-w-0"><span className={`block display name line-clamp-2 ${(me?.name || '').length > 14 ? 'text-[20px] leading-[23px] max-[359px]:text-[17px] max-[359px]:leading-[20px]' : 'text-t3'}`}>{me?.name}</span><span className="block mt-0.5 text-cap font-medium text-soft truncate">{me && `@${me.username}`}</span></span><span aria-hidden className="btn btn-ink" data-size="md">Edit</span></button>}
@@ -36,17 +36,16 @@ function Home() {
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />
       </Card>
       {!guest && <Card><Row title={out ? 'Signing out' : 'Sign out'} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out?', text: 'Your saves and check-ins stay in your account. You need your email and password to come back.', yes: 'Sign out', no: 'Stay', onYes: leave })} /><Row title="Delete account" danger onClick={() => nav('/settings/delete')} /></Card>}
-      <p className="mt-9 mb-2 human text-say3 text-soft px-1">Made in Northeast Philadelphia</p>
     </Quiet>)
 }
 
 function Eating() {
   const { phone, setP, setSheet } = useApp(), where = useWhere(), n = (phone.skip || []).length
   return (
-    <Quiet testid="settings-eating" tone="orange" human="On your plate" title="Eating" food="wrap" lap>
+    <Quiet testid="settings-eating" tone="orange" human="On your plate" title="Eating" food="wrap" lap end="Nobody can pay to come first.">
       <Card className="q-lap"><Row title="Eating near" value={where} onClick={() => setSheet({ type: 'area' })} /><Row title="What I skip" value={n ? skipWords(phone.skip).slice(9).replace(/^w/, 'W').replace(/^m/, 'M') : 'Nothing'} onClick={() => setSheet({ type: 'skip' })} /></Card>
       <Card><Toggle title="Local places first" sub={phone.localFirst ? 'Big chains come after everybody else.' : 'Off: every place is treated the same.'} on={!!phone.localFirst} onChange={v => setP('localFirst', v)} /></Card>
-      <Note>All of this stays on this phone. Nobody can pay to come first.</Note>
+      <Note>All of this stays on this phone.</Note>
     </Quiet>)
 }
 
@@ -84,7 +83,7 @@ function Privacy() {
 function Blocked() {
   const { blocks, people, setBlock, back } = useApp(), l = Object.keys(blocks).filter(b => blocks[b]).map(id => people[id] || { id, name: 'Someone' }), [busy, setBusy] = useState('')
   return (
-    <Quiet testid="settings-blocked" tone="salmon" title="Blocked" human="Out of your way" food="dumplings" lap>
+    <Quiet testid="settings-blocked" tone="salmon" title="Blocked" human="Out of your way" food="dumplings" lap end="Eat in peace.">
       <Card className="q-lap">{l.length ? l.map(p => <div key={p.id} className="q-row"><Face p={p} size={44} /><span className="flex-1 min-w-0 text-t4 font-bold truncate">{p.name}</span><Button size="md" variant="outline" disabled={!!busy} onClick={async () => { setBusy(p.id); await setBlock(p, false); setBusy('') }}>{busy === p.id ? <Dots /> : 'Unblock'}</Button></div>)
         : <div className="p-[18px]"><p className="human text-say2">Nobody.</p><p className="mt-1.5 text-ui font-medium text-soft">You can block someone from their profile, behind the three dots. You stop seeing each other, and they are not told.</p><Button size="md" variant="outline" className="mt-4" onClick={back}>Good</Button></div>}</Card>
     </Quiet>)
@@ -93,7 +92,7 @@ function Blocked() {
 function Help() {
   const { nav, setSheet, guest } = useApp(), p = usePrompt()
   return (
-    <Quiet testid="settings-help" tone="coffee" human="Rafael reads all of it" title="Help" food="c2" lap>
+    <Quiet testid="settings-help" tone="coffee" human="Rafael reads all of it" title="Help" food="c2" lap end="Made in Northeast Philadelphia">
       <Card className="q-lap">
         {!guest && <Row title="Tell Rafael what broke" sub="Or what you wish it did" onClick={() => setSheet({ type: 'feedback', screen: 'settings' })} />}
         {canInstall(p) && <Row title="Put it on your Home Screen" sub="Full screen, like your other apps" onClick={() => setSheet({ type: 'install' })} />}

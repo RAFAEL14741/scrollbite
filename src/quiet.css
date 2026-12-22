@@ -144,3 +144,6 @@
 .q-plate.q-empty { display: grid !important; place-items: center; }
 .q-plates { max-width: 420px; }
 [data-layout=land] [data-testid=join].on-food > .q-top { position: absolute; left: 0; right: 0; }
+.q-page { display: flex; flex-direction: column; } .q-page > * { flex-shrink: 0; }
+/* A short page ends on purpose: our mark and one line, at the foot of the screen. */
+.q-end { display: grid; justify-items: center; gap: 10px; width: 100%; max-width: 640px; margin: auto auto 0; padding: 48px 24px 4px; text-align: center; text-wrap: balance; }

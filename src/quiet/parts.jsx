@@ -5,14 +5,14 @@ import { useApp } from '../store'
 import { TONES } from '../cuts'
 import { ems, hang, useFrame } from '../fit'
 import { tick } from '../fx'
-import { Icon, Bite, Button, Food, BackBtn, FoodTile, useBar } from '../ui'
+import { Icon, Bite, Button, Food, BackBtn, FoodTile, Logo, useBar } from '../ui'
 import { wear } from './state'
 import '../quiet.css'
 
 /** One quiet page. tone = colour name, human = the spoken line over the word, title = the giant word, food = cut-out on its last letter.
- *  small = the letters stay smaller (long words). lap = the first card climbs onto the colour. */
-export function Quiet({ title, human, food, tone = 'butter', back, right, lap, max = 100, testid, children, className = '' }) {
-  const app = useApp(), f = useFrame(), px = Math.round(Math.min(178, f * 0.43)), wide = food ? f - 20 - px + 26 + px * 0.13 : f - 40, words = title.split('\n'), size = Math.floor(Math.min(max, wide / Math.max(...words.map(ems))))
+ *  lap = the first card climbs onto the colour. end = one spoken line at the foot of a short page, so it ends on purpose. */
+export function Quiet({ title, human, food, tone = 'butter', back, right, lap, end, max = 100, testid, children, className = '' }) {
+  const app = useApp(), f = useFrame(), px = Math.round(Math.min(178, f * 0.43)), wide = food ? f - 20 - px + 26 + px * 0.05 : f - 40, words = title.split('\n'), size = Math.floor(Math.min(max, wide / Math.max(...words.map(ems))))
   useBar((TONES[tone] || TONES.butter)[0])
   return (
     <div className={`q-page ${className}`} data-testid={testid} style={wear(tone)}>
@@ -24,7 +24,8 @@ export function Quiet({ title, human, food, tone = 'butter', back, right, lap, m
           {food && <span aria-hidden className="q-food food-in"><Food id={food} px={px} eager shadow rotate={8} /></span>}
         </div>
       </header>
-      <div className="q-col q-body">{children}</div>
+      <div className="q-col q-body" style={tone === 'butter' ? wear('orange') : undefined}>{children}</div>{/* a Bite in butter is too pale on the plate */}
+      {end && <p className="q-end"><Logo size={30} className="text-ink" /><span className="human text-say2">{end}</span></p>}
     </div>)
 }
 /** A white card with rows in it. title = a small Anton word above it. */

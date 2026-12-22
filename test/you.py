@@ -91,6 +91,16 @@ def remove(p):
     for r_, w in (('/terms', 'You need to be 13 or older.'), ('/about', 'For parents'), ('/privacy', 'deleted after 30 days')): s.go(r_); ok(w.lower() in s.text().lower(), f'{r_} works signed out')
     s.close()
 
+def sheets(p):
+    post('/__reset', {'scene': 'full'}); s = Phone(p); g = s.g; s.login(); s.go('/u/test.ana', 900); first = lambda: g.get_by_test_id('clip-grid').get_by_role('button').first
+    first().click(); g.wait_for_timeout(400); s.b('Comments').click(); s.b('How spicy is it?').click(); box = g.get_by_label('Write a comment'); ok(box.input_value() == 'How spicy is it?', 'a quick question goes into the box, it is not sent by itself')
+    post('/__fail', {'match': 'POST /rest/v1/comments', 'times': 1}); s.b('Post comment').click(); s.b('Not sent. Try again').click(); ok(wait(lambda: any(x['body'] == 'How spicy is it?' for x in data()['comments'])), 'a comment that failed can be sent again')
+    s.b('Delete', True).click(); g.wait_for_timeout(800); s.b('Tap again').click(); ok(wait(lambda: not any(x['body'] == 'How spicy is it?' for x in data()['comments'])), 'and deleted'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
+    first().click(); g.wait_for_timeout(400); s.b('Send to a friend').click(); a = s.b('Send to Test Ana'); a.click(); s.b('Sending to Test Ana').click(); g.wait_for_timeout(1200); ok(len(data()['sends']) == 1, 'a face tapped by mistake can be stopped'); s.b('Send to Test Ana').click(); ok(wait(lambda: any(x['note'] == 'Tonight?' and x['clip_id'] for x in data()['sends'])), 'a face, and it is sent with Tonight?'); g.keyboard.press('Escape'); g.wait_for_timeout(400)
+    n_ = g.get_by_test_id('clip-grid').get_by_role('button').count(); first().click(); g.wait_for_timeout(400); s.b('Report clip').click(); s.b('Send report').click(); ok('Pick what is wrong first.' in s.text() and not data()['reports'], 'one tap never sends a report'); g.get_by_role('radio', name='Rude or hateful').click(); s.b('Send report').click(); ok(wait(lambda: len(data()['reports']) == 1), 'a report'); s.b('Done').click()
+    s.go('/', 1200); ok(data()['reports'][0]['clip_id'] in g.evaluate("JSON.parse(localStorage['sb-phone-v1']).hid"), 'and this phone hides the clip')
+    s.go('/u/test.ana', 900); s.b('More about').click(); s.b('Block Test Ana').click(); g.wait_for_timeout(300); s.b('Never mind').click(); ok(not data()['blocks'], 'blocking asks first'); s.b('Block Test Ana').click(); g.wait_for_timeout(300); s.b('Block Test Ana').click(); ok(wait(lambda: len(data()['blocks']) == 1), 'then blocks'); s.close()
+
 def desk(p):
     post('/__reset', {'scene': 'full'}); s = Phone(p); g = s.g; s.login(); c = data()['clips'][1]
     urllib.request.urlopen(urllib.request.Request(F + '/rest/v1/rpc/ask_removal', json.dumps({'p_kind': 'me', 'p_contact': 'a@example.com', 'p_true': True, 'p_clip': c['id']}).encode(), {'content-type': 'application/json'})); post('/__owner'); s.go('/owner', 1200)
@@ -104,7 +114,7 @@ def inside(p):
 
 start()
 with sync_playwright() as p:
-    for f in (join, asked, settings, remove, desk, inside):
+    for f in (join, asked, settings, remove, sheets, desk, inside):
         try: f(p)
         except Exception as e: fails.append(f'{f.__name__}: {str(e)[:400]}'); print('  FAIL', f.__name__, str(e)[:400])
 for e in sorted(set(errs)): fails.append('console: ' + e); print('  FAIL console', e)
