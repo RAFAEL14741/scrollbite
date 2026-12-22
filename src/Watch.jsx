@@ -5,7 +5,7 @@ import { VolumeX, Volume2, Play } from 'lucide-react'
 import { useApp } from './store'
 import { legOf, byDbId } from './places'
 import { useNear } from './near'
-import { craveOrder, fits } from './crave'
+import { CRAVES, craveOrder, fits } from './crave'
 import { visible, byPlace, mediaUrl, coverUrl } from './feed'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
@@ -131,7 +131,8 @@ export default function Watch({ active }) {
   const orderKeys = useMemo(() => byPlace(visible(feed, blocks).filter(c => !friends || isFriend(c.user_id))).map(r => ({ k: r.place.key, ring: Math.min(20, Math.ceil(legOf(r.place, spot, app.now).mi / 0.5)), at: r.clips[0].at })).sort((a, b) => a.ring - b.ring || b.at - a.at).map(x => x.k), [ids, at, friends, app.follows.length, places.size]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => { const m = new Map(byPlace(visible(feed, blocks).filter(c => !friends || isFriend(c.user_id))).map(r => [r.place.key, r])); return orderKeys.map(k => m.get(k)).filter(Boolean) }, [feed, blocks, orderKeys]) // eslint-disable-line react-hooks/exhaustive-deps
   const want = !friends && !!feed, around = useNear(2600, active && want, 3), part = Math.floor(app.now.mins / 360)
-  const items = useMemo(() => [...rows.map(r => ({ k: r.place.key, row: r })), ...(want ? [...craveOrder(app.now.mins).map(c => ({ k: 'crave-' + c.id, crave: c })), ...(rows.length ? [] : [{ k: 'first' }])] : [])], [rows, want, part]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hits = around.state === 'ok' ? CRAVES.filter(c => around.rows.some(r => fits(c, r.place))).map(c => c.id).join() : '' // foods you can really get close by come first
+  const items = useMemo(() => [...rows.map(r => ({ k: r.place.key, row: r })), ...(want ? [...craveOrder(app.now.mins).sort((a, b) => hits.includes(b.id) - hits.includes(a.id)).map(c => ({ k: 'crave-' + c.id, crave: c })), ...(rows.length ? [] : [{ k: 'first' }])] : [])], [rows, want, part, hits]) // eslint-disable-line react-hooks/exhaustive-deps
   const list = items.map(r => r.k).join(), { pull, busy, drag } = usePull(ref, refresh, items.length > 0)
   useLayoutEffect(() => { const el = ref.current; if (!el) return; const i = Math.max(0, items.findIndex(r => r.k === KEEP)); el.scrollTop = i * el.clientHeight; setIdx(i) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = e => { if (e.detail === 'watch') ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])

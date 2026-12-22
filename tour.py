@@ -75,7 +75,7 @@ def page_of(c, tag):
     return pg
 B = lambda pg, name, exact=False: pg.get_by_role('button', name=name, exact=exact).and_(pg.locator('button:not([inert] button)')) # only what a person can tap right now
 def login(pg, who='testme', hash_='#now=18:30'):
-    pg.goto(BASE + '/signin' + hash_); pg.get_by_label('Email').fill(who + '@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_label('Password').wait_for(state='detached')
+    pg.goto(BASE + '/signin' + hash_); pg.get_by_label('Email').fill(who + '@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_function("!/signin|join/.test(location.pathname)"); pg.wait_for_timeout(250)
 
 def check(pg, label, touch, skip_text=False):
     bad = sorted(set(m.group(0) for m in BANNED.finditer(pg.evaluate('document.body.innerText'))))
@@ -211,7 +211,7 @@ def flows():
         pg.goto('about:blank'); post('/__fail', {'match': 'GET /rest/v1/feed', 'times': 1, 'status': 500}); pg.goto(BASE + '/'); pg.wait_for_selector('[data-testid=failed]'); B(pg, 'Try again').click(); pg.wait_for_selector('.reel'); step(True, 'a failed start can be retried')
         # sign out, wrong password, delete the account
         pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Sign out').click(); pg.wait_for_selector('.reel'); pg.goto(BASE + '/you'); pg.wait_for_selector('[data-testid=guest]'); B(pg, 'I have an account').click(); pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('nope'); B(pg, 'Sign in', True).click(); pg.get_by_text('do not match').wait_for(); B(pg, 'Forgot').click(); step('Ask Rafael' in txt(pg), 'lost password is honest')
-        pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_label('Password').wait_for(state='detached'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Delete my account').click(); B(pg, 'Tap again').click(); pg.wait_for_selector('.reel'); step(not any(x['id'] == me for x in data()['profiles']), 'account deleted'); c.close()
+        pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_function("!/signin|join/.test(location.pathname)"); pg.wait_for_timeout(250); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Delete my account').click(); B(pg, 'Tap again').click(); pg.wait_for_selector('.reel'); step(not any(x['id'] == me for x in data()['profiles']), 'account deleted'); c.close()
 
         # ---- how it moves (with motion on)
         reset('full'); c = ctx_of(b, motion='no-preference'); pg = page_of(c, 'motion'); login(pg); pg.wait_for_selector('.reel'); pg.wait_for_timeout(600); cdp = c.new_cdp_session(pg)
