@@ -159,7 +159,7 @@ const Hint = () => <p className="on-clip absolute z-[1] inset-x-0 top-[calc(env(
 // The clip is an example and says so. The place under the word is real, open if any is, and close. These open the app until people here have filmed.
 function CraveReel({ c, i, on, near, ready, around, rows, hint }) {
   const { spot, now, openPlace, nav, go, setCrave, setSheet, toggleSave, isSaved } = useApp(), layout = useLayout(), land = layout === 'land', W = Math.min(useFrame(), layout === 'wide' ? 430 : 480)
-  const fill = useRef(null), mark = useRef(null), [held, click] = useTaps(on ? c.id : null), word = `${c.short}?`, size = Math.floor(Math.min(land ? 76 : 124, (W - 34) / ems(word)))
+  const fill = useRef(null), mark = useRef(null), [held, click] = useTaps(on ? c.id : null), word = `${c.short}?`, size = Math.floor(Math.min(land ? 76 : innerHeight < 640 ? 84 : 124, (W - 34) / ems(word)))
   const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed', more = list.length - 1, busy = !best && around.state === 'busy', saved = p && isSaved(p)
   useOnChange(!!saved, (_p, v) => { if (v) drop(mark.current) })
   const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && [st.known ? (st.open ? st.label : st.label) : st.holiday ? 'Holiday, call first' : 'Hours not listed', leg.real ? null : null].filter(Boolean).join(', ')
@@ -197,7 +197,7 @@ function StopCard({ near, onMore }) {
     <div className="day h-full bg-bg flex flex-col pt-[calc(env(safe-area-inset-top)+56px)] pb-[calc(12px+var(--under))]" data-testid="stop-card">
       <div className="px-5 pb-3"><h2 className="display text-[clamp(44px,15cqw,60px)] leading-none">{late}</h2></div>
       <div className="relative flex-1 min-h-0">{near && <Duel compact on={near} title="Start with one of these" />}</div>
-      <div className="px-5 pt-1.5 flex justify-center"><Button variant="text" onClick={onMore}>Keep watching</Button></div>
+      <div className="px-5 pt-1.5"><Button variant="text" onClick={onMore}>Keep watching</Button></div>
     </div>)
 }
 function Skeleton() { return <div className="h-full flex flex-col justify-end px-4 pb-[calc(36px+var(--under))]" data-testid="watch-bones" aria-label="Loading" role="status"><Bone className="h-4 w-32 rounded-[8px]" /><Bone className="h-12 w-3/5 mt-2" /><Bone className="h-5 w-2/5 mt-3 rounded-[8px]" /><Bone className="h-[60px] w-full mt-6" /></div> }
@@ -279,7 +279,7 @@ export default function Watch({ active }) {
   const onHeard = useCallback(h => { if (h === 'refused') setLoud(false); else setHeard(h) }, [])
   const sound = (v, kind) => { mix(v ? kind : 'ambient'); if (v) wake(NOW); setLoud(v); if (NOW) { NOW.muted = !v; if (v && NOW.paused) NOW.play()?.catch(() => {}) } }
   // You had it on last time: the first tap of this visit brings it back, but then the phone's silent switch still counts.
-  const tapped = useRef(false), touch = () => { if (tapped.current) return; tapped.current = true; if (phone.clipSound && !loud) sound(true, 'ambient') }
+  const tapped = useRef(false), touch = e => { if (tapped.current) return; tapped.current = true; if (phone.clipSound && !loud) { sound(true, 'ambient'); if (!e.target.closest('button,a')) e.stopPropagation() } } // that tap did its work: it does not pause as well
   useEffect(() => { if (!loud) return undefined; if (!on) mix('ambient'); else if (phone.pressed) mix('playback'); return () => mix('ambient') }, [on, loud]) // eslint-disable-line react-hooks/exhaustive-deps
   const press = () => { tapped.current = true; const v = !loud; sound(v, 'playback'); setP('clipSound', v); buzz(5); popIn(spk.current, { from: 0.7 }) }, spk = useRef(null)
   useEffect(() => { if (!on || !wide) return undefined; const h = e => { if (e.key === 'm' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && heard) press() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }) // eslint-disable-line react-hooks/exhaustive-deps
