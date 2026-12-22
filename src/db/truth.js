@@ -7,19 +7,20 @@ import { setNews, tellHere } from '../places.js'
 /** what = 'gone' (closed for good) | 'shut' (closed just now) | 'wrong' (hours or spot). place needs its id: await ensure(place) first.
  *  This phone believes you at once: gone leaves your lists, shut counts as closed for 3 hours. Everybody else: gone after a second person or Rafael, shut at once. reason: slow (10 a day). */
 export async function placeTell(place, what) {
-  const r = await ask('place_tell', { p_place: place.id, p_what: what }); if (r.ok && what !== 'wrong') tellHere(place, what); return r
+  const r = await ask('place_tell', { p_place: place.id, p_what: what }); if (r.ok && what !== 'wrong') { tellHere(place, what); tellAll() } return r
 }
 /** Rafael only: closed for good (true), or back on the map (false). Throws. Everything people did there stays. Use this, never ownerPlaceOff, for a shop that closed. */
-export const ownerPlaceGone = async (place, gone) => { real(place); await call('owner_place_gone', { p_place: place.id, p_gone: !!gone }); tellHere(place, gone ? 'gone' : null); lastAt = 0; await loadNews() }
+export const ownerPlaceGone = async (place, gone) => { real(place); await call('owner_place_gone', { p_place: place.id, p_gone: !!gone }); tellHere(place, gone ? 'gone' : null); await loadNews(); tellAll() }
 
+const ears = new Set(), tellAll = () => ears.forEach(f => f())
 let lastAt = 0, busy = null, off = false
 /** Asks the server which places are gone or shut. Quiet: when it fails, what we last heard stays. true = something changed. */
 export function loadNews() {
   if (off) return Promise.resolve(false)
   return (busy ||= call('place_news').then(l => { lastAt = Date.now(); return setNews(l || []) }, e => { if (e.code === 'off') off = true; return false }).finally(() => { busy = null }))
 }
-const ears = new Set(), TEN = 6e5; let timer = null
-const look = () => { if (!document.hidden && Date.now() - lastAt > TEN - 5000) loadNews().then(changed => { if (changed) ears.forEach(f => f()) }) }
+const TEN = 6e5; let timer = null
+const look = () => { if (!document.hidden && Date.now() - lastAt > TEN - 5000) loadNews().then(changed => { if (changed) tellAll() }) }
 /** Keeps the news fresh while the app is open and on screen: now, every 10 minutes and when you come back. onChange runs when a list may look different. -> stop. Many screens may ask, it is one timer. near.js does this already. */
 export function watchNews(onChange) {
   ears.add(onChange); if (!timer) { timer = setInterval(look, TEN); document.addEventListener('visibilitychange', look); look() }
