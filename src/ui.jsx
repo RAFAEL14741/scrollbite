@@ -426,7 +426,7 @@ function PickDisc({ id, here, size }) {
   const old = useRef(id), box = useRef(null), [gone, setGone] = useState(null)
   useLayoutEffect(() => {
     const p = old.current; old.current = id; if (p === id || reduced()) return undefined
-    setGone(p); run(box.current, [{ transform: 'translateX(74%) rotate(70deg)' }, { transform: 'none' }], { duration: 420, easing: EASE.out, id: 'pick-in' })
+    setGone(p); run(box.current, [{ transform: 'translateX(104%) rotate(80deg)' }, { transform: 'none' }], { duration: 420, easing: EASE.out, id: 'pick-in' })
     const t = setTimeout(() => setGone(null), 420); return () => clearTimeout(t)
   }, [id])
   const px = Math.round(size * 1.06)

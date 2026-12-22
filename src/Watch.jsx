@@ -88,7 +88,7 @@ const whereOf = (p, leg) => (leg.real ? leg.arrive || leg.dist : p.street || leg
 
 // ============================================================ a place with clips
 function Reel({ row, i, on, near, ready, loud, onHeard, around, hint }) {
-  const app = useApp(), { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, gps, whereLabel, friendsAt, log, go, setCrave } = app
+  const app = useApp(), { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, gps, whereLabel, friendsAt, log, go, setCrave, guest } = app
   const { place, clips, demo } = row, [k, setK] = useState(0), box = useRef(null), fill = useRef(null), heart = useRef(null), mark = useRef(null)
   const W = Math.min(useFrame(), useLayout() === 'wide' ? 430 : 480), c = clips[Math.min(k, clips.length - 1)], leg = legOf(place, spot, now), st = openState(place, now), shut = !demo && !leg.ok
   const liked = !!likes[c.id], saved = isSaved(place), friends = friendsAt(place).filter(f => f.person.id !== c.user_id) // whoever filmed it is named already
@@ -99,7 +99,7 @@ function Reel({ row, i, on, near, ready, loud, onHeard, around, hint }) {
   const own0 = clips[0].mine && clips[0].fresh ? clips[0].id : 'row'
   useLayoutEffect(() => { setK(0) }, [own0])
   const step = d => { const el = box.current, to = k + d; if (!el || clips.length < 2 || to < 0) return; el.scrollTo({ left: (to % clips.length) * el.clientWidth, behavior: reduced() || to === clips.length ? 'auto' : 'smooth' }) }
-  const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) toggleLike(c) })
+  const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) guest && !demo ? setTimeout(() => toggleLike(c), 700) : toggleLike(c) }) // a guest sees the heart eaten before the app asks them to join
   const keys = useRef(null); keys.current = e => { if (/^Arrow(Left|Right)$/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1); else if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); setHeld(h => !h) } else if (e.key === 'l' && !e.metaKey && !e.ctrlKey) toggleLike(c) }
   useEffect(() => { if (!on) return undefined; const h = e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) keys.current(e) }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
   const lp = useLongPress(() => { buzz(10); setSheet({ type: 'clip', clip: c, place }) }, 450)
