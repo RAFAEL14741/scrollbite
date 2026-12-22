@@ -52,13 +52,13 @@ function Slide({ d, page, place, near, checked, clips, wanted, onWant, onGo, min
     </section>)
 }
 export function MenuSwipe({ place, page, start, onAllergy }) {
-  const { uid, back, nav, feed, blocks, isSaved, toggleSave, spot, now, setSheet } = useApp(), list = useMemo(() => dishesOf(page), [page]), box = useRef(null), first = Math.max(0, list.findIndex(d => d.id === start)), [i, setI] = useState(first), W = Math.min(useFrame(), 480), wide = useLayout() !== 'phone', want = useWants()[place.key]?.id, leg = legOf(place, spot, now), d = list[i] || list[0], g = useRef(null), checked = checkedOn(page)
+  const { uid, back, nav, feed, blocks, isSaved, toggleSave, spot, now, setSheet, setToast } = useApp(), list = useMemo(() => dishesOf(page), [page]), box = useRef(null), first = Math.max(0, list.findIndex(d => d.id === start)), [i, setI] = useState(first), W = Math.min(useFrame(), 480), wide = useLayout() !== 'phone', want = useWants()[place.key]?.id, leg = legOf(place, spot, now), d = list[i] || list[0], g = useRef(null), checked = checkedOn(page)
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.place_id === place.id), [feed, blocks, place.id]), of = x => clips.filter(c => c.dish_id === x.id || (c.dish || '').trim().toLowerCase() === x.name.toLowerCase())
   const sections = [...new Set(list.map(x => x.section).filter(Boolean))], to = (n, smooth = true) => box.current?.scrollTo({ left: n * box.current.clientWidth, behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   useLayoutEffect(() => { to(first, false) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = e => { const el = e.currentTarget, n = Math.round(el.scrollLeft / el.clientWidth); if (n !== i && n >= 0 && n < list.length) { setI(n); buzz(4) } }
   useEffect(() => { const f = e => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (n && !document.querySelector('[role=dialog]')) { e.preventDefault(); to(Math.max(0, Math.min(list.length - 1, i + n))) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [i, list.length])
-  const wish = x => { const on = want !== x.id; if (on) success(); else buzz(5); setWant(uid, place, on ? x : null); if (on && !isSaved(place)) toggleSave(place) }
+  const wish = x => { const on = want !== x.id; if (on) success(); else buzz(5); setWant(uid, place, on ? x : null); if (on && !isSaved(place)) toggleSave(place).then(() => setToast(null)) } // the line under the button says it already
   // Pull down to close, like a photo on an iPhone. Only a clear downward drag: sideways belongs to the dishes.
   const down = e => { g.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: null } }
   const move = e => { const s = g.current; if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y; if (s.on === null && Math.hypot(dx, dy) > 10) s.on = dy > Math.abs(dx) * 1.4; if (s.on) { s.dy = Math.max(0, dy); box.current.style.transform = `translate3d(0,${s.dy * 0.9}px,0) scale(${1 - Math.min(0.12, s.dy / 2600)})`; box.current.style.borderRadius = '32px' } }

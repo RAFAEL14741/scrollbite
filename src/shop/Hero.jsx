@@ -15,7 +15,7 @@ export const shopTone = (place, page) => (TONES[page?.tone] ? page.tone : nameOf
 export const SIGNS = [['slab', 'Slab'], ['awning', 'Awning'], ['board', 'Board'], ['bite', 'Bite']]
 /** Which top it is: 'photo', 'dish', or 'example' while they have no picture of their own. */
 export function heroOf(page) {
-  const dish = page?.cut_path || page?.dish_path, cover = page?.cover_path
+  const cover = page?.cover_path, dish = page?.cut_path || page?.dish_path || (page?.hero === 'dish' && page.cover_kind !== 'video' && cover) // one photo is enough for both
   return page?.hero === 'photo' && cover ? 'photo' : page?.hero === 'dish' && dish ? 'dish' : cover ? 'photo' : dish ? 'dish' : 'example'
 }
 /** Something on the shop's sign. */
@@ -24,7 +24,7 @@ export const ShopSign = ({ sign = 'slab', children, className = '', style }) => 
 /** Their dish: cut out, or the photo itself lying round on a white plate. Before they have one: the example food, always said to be one. */
 export function Dish({ page, place, px, className = '', style }) {
   if (page?.cut_path) return <img src={pic(page.cut_path)} alt="" aria-hidden draggable={false} className={`food-shadow object-contain max-w-none ${className}`} style={{ width: px, height: px, ...style }} />
-  if (page?.dish_path) return <span aria-hidden className={`plate-photo ${className}`} style={{ width: px, height: px, ...style }}><img src={pic(page.dish_path)} alt="" draggable={false} /></span>
+  if (page?.dish_path || (page?.hero === 'dish' && page.cover_path)) return <span aria-hidden className={`plate-photo ${className}`} style={{ width: px, height: px, ...style }}><img src={pic(page.dish_path || page.cover_path)} alt="" draggable={false} /></span>
   return <Food id={cutOf(place).id} px={px} eager shadow className={className} style={style} />
 }
 
@@ -57,7 +57,7 @@ export function ShopHero({ place, page, top, crop, cover }) {
     <header className="hd on-food" data-sign={sign} style={{ height: h }} data-testid="hero-dish">
       <span aria-hidden className="hd-rings"><span className="hd-ring" style={{ width: px * 1.3, height: px * 1.3, top: y - px * 0.15, right: px * -0.34 }} /></span>{sign === 'board' && <span aria-hidden className="hd-line" />}{top}
       <div className="relative z-10 px-5 mt-3.5"><Part id="look"><BigName name={place.name} max={size} lines={3} width={W - 40} /></Part>
-        <Part id="known" style={{ width: Math.max(120, W - px * 0.78 - 30) }} empty={<span className="ghost-say">Known for...</span>} on={!!known || !page.editing}><p className="human text-say2 text-balance pt-3" style={{ width: land ? undefined : Math.max(120, W - px * 0.78 - 30) }}>{say}</p></Part></div>
+        <Part id="known" text={{ cls: 'human text-say2 pt-3', before: 'Known for ' }} style={{ width: Math.max(120, W - px * 0.78 - 30) }} empty={<p className="human text-say2 pt-3">Known for...</p>} on={!!known || !page.editing}><p className="human text-say2 text-balance pt-3" style={{ width: land ? undefined : Math.max(120, W - px * 0.78 - 30) }}>{say}</p></Part></div>
       <div className="hd-clip" aria-hidden={!page.editing}><div className="hd-dish" style={{ top: `calc(${y}px + env(safe-area-inset-top))`, right: land ? 60 : Math.round(px * -0.19) }} data-hero={place.key}><Part id="photo" round>{crop || <Dish page={page} place={place} px={px} />}</Part></div></div>
     </header>)
 }
