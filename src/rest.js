@@ -15,3 +15,8 @@ export { default as Settings, EditMe } from './Settings'
 export { Remove, Terms, About } from './Legal'
 import * as P from './Pick'
 export const Pick = P.default, Duel = P['Duel'] // eslint-disable-line dot-notation
+export { default as Plan } from './Plan'
+export { default as Chats } from './Chats'
+export { default as Chat } from './Chat'
+export { default as AskPage } from './AskPage'
+export { default as TableCard } from './TableCard'

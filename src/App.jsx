@@ -2,7 +2,7 @@
 import { lazy, memo, Suspense, useDeferredValue, useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import { waiting } from './waiting'
-import { later, loadRest, restIn } from './later'
+import { later, laterFrom, laterPage, loadRest, restIn } from './later'
 import Safe from './Safe'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
@@ -17,8 +17,9 @@ installText()
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About'.split(' ').map(n => later(n))
+const [Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard] = 'Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard'.split(' ').map(n => (/Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
 addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
+const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
 // Pages about a place wait until the place is known (a shared link can point at one this phone has never seen).
@@ -45,6 +46,14 @@ function page(path) {
     case 'owner': return <Ready><Owner /></Ready>
     case 'reset': return <Reset key={r.key} token={r.key} />
     case 'privacy': return <Privacy />
+    case 't': return <Plan />
+    case 'run': return <Handover />
+    case 'at': return <TableCard />
+    case 'chats': return <Ready><Chats /></Ready>
+    case 'chat': return <Ready><Chat id={r.id} /></Ready>
+    case 'ask': return <Ready><AskPage id={r.id} /></Ready>
+    case 'shop': return <Ready><Shop k={r.key} part={r.part} /></Ready>
+    case 'menu': return <WithPlace k={r.key} C={Menu} />
     case 'pick': return <Pick />
     case 'settings': return <Settings sub={r.key} />
     case 'edit': return <Ready><EditMe /></Ready>
