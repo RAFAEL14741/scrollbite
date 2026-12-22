@@ -1,5 +1,5 @@
 // Dock.jsx — bars that sit above the tabs until they are done: a clip on its way up, and the place you are heading to.
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp, useUploads } from './store'
 import { legOf } from './places'
 import { retry, drop } from './uploads'
@@ -33,6 +33,15 @@ function UploadBar({ jobs }) {
         <button type="button" onClick={() => drop(j.id)} aria-label="Delete this clip instead of posting it" className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button></>}
     </div>)
 }
+/** Rafael turned posting off for everybody (the red switch on his desk). Said once per visit, then it is out of the way. */
+function PausedBar({ onClose }) {
+  const box = useIn()
+  return (
+    <div ref={box} data-testid="paused-bar" data-float role="status" className={cls}>
+      <span className="flex-1 min-w-0 pl-2.5"><span className="block text-cap font-bold truncate">Posting is paused</span><span className="block text-mini text-soft truncate">Looking around works.</span></span>
+      <button type="button" onClick={onClose} aria-label="Close this message" className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button>
+    </div>)
+}
 /** Which bars show, and how much room they need. */
-export function useDock() { const { trip, uid } = useApp(), jobs = useUploads().filter(j => j.me === uid); return { trip: !!trip, jobs, h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) } }
-export default function Dock({ dock }) { return <>{dock.jobs.length > 0 && <UploadBar jobs={dock.jobs} />}{dock.trip && <TripBar />}</> }
+export function useDock() { const { trip, uid, posting } = useApp(), [read, setRead] = useState(false), jobs = useUploads().filter(j => j.me === uid), off = !posting && !read && !jobs.length && !trip; return { trip: !!trip, jobs, off, read: () => setRead(true), h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) + (off ? BAR_H : 0) } }
+export default function Dock({ dock }) { return <>{dock.off && <PausedBar onClose={dock.read} />}{dock.jobs.length > 0 && <UploadBar jobs={dock.jobs} />}{dock.trip && <TripBar />}</> }
