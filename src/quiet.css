@@ -37,7 +37,6 @@
 [data-on] > .q-switch { background: #22130C; box-shadow: inset 0 0 0 2px #22130C; }
 [data-on] > .q-switch > .q-knob { translate: 22px 0; scale: 1.1; background: #fff; }
 
-.q-ask { padding: 18px; }
 
 /* ---- four plates, half on the colour and half on the page */
 .q-plates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -81,3 +80,52 @@
 /* what goes when you leave */
 .q-goes > li { position: relative; padding: 7px 0 7px 30px; font-size: var(--text-body); line-height: var(--text-body--line-height); font-weight: 600; }
 .q-goes > li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 14px; height: 4px; border-radius: 2px; background: #B3231B; }
+
+/* ---- our burger. Three mouthfuls out of its top left: three round holes, in steps, like teeth */
+.q-burger { display: block; filter: drop-shadow(0 14px 14px rgb(34 19 12 / .28)); pointer-events: none; }
+.q-burger img { display: block; width: 100%; height: 100%; max-width: none; --h: #0000 97%, #000 100%;
+  -webkit-mask: radial-gradient(circle var(--r1) at 11% 6%, var(--h)), radial-gradient(circle var(--r2) at 25% 15%, var(--h)), radial-gradient(circle var(--r3) at 8% 34%, var(--h)); -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle var(--r1) at 11% 6%, var(--h)), radial-gradient(circle var(--r2) at 25% 15%, var(--h)), radial-gradient(circle var(--r3) at 8% 34%, var(--h)); mask-composite: intersect; }
+.q-burger img { --r1: .1px; --r2: .1px; --r3: .1px; }
+.q-burger img:is([data-n="1"], [data-n="2"], [data-n="3"]) { --r1: calc(var(--w) * .175); }
+.q-burger img:is([data-n="2"], [data-n="3"]) { --r2: calc(var(--w) * .115); }
+.q-burger img[data-n="3"] { --r3: calc(var(--w) * .125); }
+
+/* The button of a form: right under the last field, and at the bottom edge (above the keyboard) when the page is longer than the screen. */
+.q-foot { position: sticky; bottom: 0; z-index: 8; margin: 14px -20px 0; padding: 12px 20px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(rgb(255 251 242 / 0), var(--color-bg) 12px); }
+.q-inline { position: relative; font-weight: 700; color: var(--color-ink); text-decoration: underline 2px var(--color-gold); text-underline-offset: 3px; }
+.q-inline::after { content: ''; position: absolute; inset: -14px -2px; } /* 44px to tap inside a sentence */
+
+/* ---- pages to read */
+.q-text { margin-top: 8px; font-size: var(--text-body); line-height: 1.5; font-weight: 450; color: #3B2A20; } .q-text > p + p { margin-top: 12px; }
+.q-short { margin-top: 38px; display: grid; gap: 16px; } .q-short > li { display: flex; align-items: center; gap: 18px; }
+.q-dot { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8A6F55; transition: box-shadow .15s; } [aria-checked=true] > .q-dot { box-shadow: inset 0 0 0 8px #22130C; }
+.q-num { padding: 16px 16px 14px; border-radius: 24px; background: #fff; box-shadow: var(--shadow-float); } .q-num dd { font-size: 64px; line-height: 1; } .q-num dt { margin-top: 6px; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 600; color: var(--color-soft); }
+
+/* ---- a clip that plays in a sheet, with its three buttons on it */
+.q-clip { position: relative; margin-inline: -4px; height: min(54dvh, 480px); border-radius: 24px; overflow: hidden; background: var(--color-raised); }
+.q-acts { position: absolute; right: 10px; bottom: 12px; display: grid; gap: 8px; }
+.q-act { min-width: 52px; min-height: 52px; border-radius: 26px; padding: 6px; display: grid; place-items: center; align-content: center; gap: 1px; background: rgb(34 19 12 / .55); color: #fff; font-size: 12px; line-height: 14px; font-weight: 700; }
+
+/* ---- comments: chips over a box with its button inside */
+.q-made { padding: 1px 8px; border-radius: 9px; background: var(--color-gold); color: var(--color-on-gold); font-size: 12px; line-height: 16px; font-weight: 700; }
+.q-write { position: sticky; bottom: 0; margin-inline: -20px; padding: 12px 0 4px; background: var(--color-surface); border-top: 1px solid var(--color-hair); }
+.q-chips { display: flex; gap: 8px; padding: 0 20px 12px; overflow-x: auto; scrollbar-width: none; } .q-chips::-webkit-scrollbar { display: none; }
+.q-send { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; color: #75604F; transition: background-color .16s, color .16s, scale .16s var(--ease-out); scale: .82; }
+.q-send[data-on] { background: #22130C; color: #fff; scale: .95; }
+
+/* ---- send a place: a ticket, faces with a ring, three ways out */
+.q-ticket { display: flex; align-items: center; gap: 16px; margin-top: 2px; }
+.q-faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 4px; margin: 12px -8px 0; }
+.q-send-to { display: block; width: 100%; text-align: center; }
+.q-ring { position: relative; display: grid; place-items: center; width: 84px; max-width: 100%; aspect-ratio: 1; margin-inline: auto; } .q-ring > :not(svg, .q-pick) { width: 83% !important; height: 83% !important; }
+.q-ring svg { position: absolute; inset: 0; rotate: -90deg; overflow: visible; } .q-ring circle { fill: none; stroke: #22130C; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 246; stroke-dashoffset: 246; }
+[data-s=ring] .q-ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 900ms linear; } [data-s=busy] .q-ring circle, [data-s=ok] .q-ring circle { stroke-dashoffset: 0; }
+.q-send-to .q-pick { right: 0; top: auto; bottom: 2px; box-shadow: 0 0 0 3px #fff; }
+.q-ways { display: grid; grid-template-columns: repeat(3, 1fr); margin: 22px -20px 0; padding: 18px 12px 0; border-top: 1px solid var(--color-hair); }
+.q-way { display: grid; justify-items: center; gap: 7px; font-size: var(--text-mini); line-height: var(--text-mini--line-height); font-weight: 700; color: inherit; text-decoration: none; }
+.q-out { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #8A6F55; } .q-way:active .q-out { background: #22130C; color: #fff; }
+
+/* ---- neighborhoods, two across, all the same size */
+.q-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.q-areas > button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 52px; padding: 6px 14px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px #D9BF96; font-size: 16px; line-height: 19px; font-weight: 700; text-align: left; } .q-areas > button[aria-pressed=true] { background: #22130C; color: #FFFBF2; box-shadow: none; }

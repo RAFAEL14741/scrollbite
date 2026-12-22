@@ -50,3 +50,7 @@ export function useKeepHidden() { const { feed, phone, patch } = useApp(), hid =
 // ---- birthday
 export const MONTHS = 'January February March April May June July August September October November December'.split(' ')
 export const monthYear = b => (b?.year ? `${MONTHS[b.month - 1]} ${b.year}` : '')
+
+// ---- the red switch: Rafael can stop new clips, comments and ratings for everybody
+/** true while posting is paused. Say: "Posting is paused. Looking around works." */
+export const usePaused = () => { const { me } = useApp(); return switches.use('app')?.posting === false && !me?.is_admin }

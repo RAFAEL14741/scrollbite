@@ -1,7 +1,10 @@
 // Sheets.jsx — the list of bottom sheets. Open one with setSheet({ type, ...props }). Each sheet is its own file in sheets/.
+import { useEffect } from 'react'
 import { useApp } from './store'
 import { DemoSheet } from './Demo'
 import { InstallSheet, useInstallOnce } from './Install'
+import { SafariSheet } from './quiet/Outside'
+import { account, useKeepHidden } from './quiet/state'
 import Area from './sheets/Area'
 import Comments from './sheets/Comments'
 import Clip from './sheets/Clip'
@@ -9,15 +12,24 @@ import Person from './sheets/Person'
 import Report from './sheets/Report'
 import Share from './sheets/Share'
 import Review from './sheets/Review'
-import EditProfile from './sheets/EditProfile'
-import Settings from './sheets/Settings'
 import Feedback from './sheets/Feedback'
 import AddPlace from './sheets/AddPlace'
 import PostPlace from './sheets/PostPlace'
 import Gate from './sheets/Gate'
+import Sure from './sheets/Sure'
+import Born from './sheets/Born'
+import Plate from './sheets/Plate'
+const Skip = Object.values(import.meta.glob('./sheets/Skip.jsx', { eager: true, import: 'default' }))[0] // made by PICK; until it is here the row in Settings does nothing worse than nothing
 
-const ALL = { area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, editprofile: EditProfile, settings: Settings, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet }
+const ALL = { area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet, safari: SafariSheet, sure: Sure, born: Born, plate: Plate, skip: Skip }
+export const hasSkip = !!Skip
+
+/** Members from before we asked for a birthday are asked once, on a quiet tab and never over a clip. After that it waits in Settings, Privacy. */
+function useBornOnce() {
+  const { uid, me, phone, setP, sheet, setSheet, route, tab } = useApp(), a = account.use(uid), due = !!me && a?.birthday === false && phone.bornAsk !== uid && !sheet && route.depth === 0 && tab !== 'watch'
+  useEffect(() => { if (!due) return undefined; const t = setTimeout(() => { setP('bornAsk', uid); setSheet({ type: 'born' }) }, 1800); return () => clearTimeout(t) }, [due]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 export default function Sheets() {
-  const { sheet, setSheet } = useApp(); useInstallOnce(); if (!sheet) return null; const C = ALL[sheet.type]
+  const { sheet, setSheet } = useApp(); useInstallOnce(); useBornOnce(); useKeepHidden(); if (!sheet) return null; const C = ALL[sheet.type]
   return C ? <C key={sheet.type} sheet={sheet} onClose={() => setSheet(null)} /> : null
 }

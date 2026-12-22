@@ -1,15 +1,23 @@
-// Auth.jsx — joining with an invite, signing in, and the privacy page. Nobody sees these until they want to do something.
+// Auth.jsx — joining with an invite, signing in, a new password. Nobody sees these until they want to do something.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import * as db from './db'
-import { savedInvite, saveInvite, readInvite, joinDraft, saveDraft, usernameProblem } from './invite'
-import { impact, reduced } from './fx'
+import { join, wasTooYoung, forgotPassword, resetWithCode } from './db/account'
+import { countIt } from './db/truth'
+import { savedInvite, saveInvite, readInvite, joinDraft, saveDraft, clearDraft, usernameProblem } from './invite'
+import { inApp } from './inapp'
+import { impact, tick, reduced } from './fx'
 import { useFrame } from './fit'
 import { useLayout } from './layout'
 import { run, shake } from './motion'
-import { Burger, burgerH, rise } from './Burger'
+import { rise } from './Burger'
 import { useTall } from './CheckIn'
-import { Icon, IconButton, Bite, Button, BigName, BackBtn, Dots, Field, Food, toneOfFood, useBar } from './ui'
+import { Quiet } from './quiet/parts'
+import { Bitten, Lockup } from './quiet/Lockup'
+import { monthYear, switches } from './quiet/state'
+import Outside from './quiet/Outside'
+import { Icon, IconButton, Bite, Button, BackBtn, Dots, Field, useBar } from './ui'
+export { Privacy } from './Legal'
 
 export const cleanUser = v => v.toLowerCase().replace(/[^a-z0-9._@]/g, '').slice(0, 40)
 const Svg = ({ children }) => <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
@@ -19,17 +27,12 @@ function Password({ label = 'Password', ...p }) {
   const [show, set] = useState(false)
   return <Field label={label} type={show ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={72} end={<IconButton variant="plain" label={show ? 'Hide what you typed' : 'Show what you typed'} aria-pressed={show} onClick={() => set(s => !s)}><Eye off={show} /></IconButton>} {...p} />
 }
-const Err = ({ children }) => children ? <p role="alert" className="mt-5 rounded-md bg-raised px-4 py-3 text-ui font-semibold">{children}</p> : null
-/** One page with a form: title, a small piece of food beside it, the button always in reach. */
-const Page = ({ onBack, title, cut, children, foot, onSubmit }) => {
-  const tall = useTall()
-  return (
-    <form className="min-h-full flex flex-col max-w-[480px] mx-auto" noValidate onSubmit={e => { e.preventDefault(); onSubmit?.() }}>
-      <div className="h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2 flex items-center shrink-0"><BackBtn onClick={onBack} /></div>
-      <div className="flex-1 px-5 relative"><BigName name={title} max={54} lines={2} pad={150} className="min-h-[96px]" />{cut && tall >= 640 && <span aria-hidden style={toneOfFood(cut)} className="absolute right-4 -top-3 w-[112px] h-[112px] rounded-full bg-gold grid place-items-center"><Food id={cut} px={118} eager shadow /></span>}{children}</div>
-      <div className="sticky bottom-0 z-10 bg-bg px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">{foot}</div>
-    </form>)
-}
+const Err = ({ children }) => children ? <p role="alert" className="mt-5 text-ui font-semibold text-danger">{children}</p> : null
+/** A quiet page with a form in it. The button stands right under the last field, and stays above the keyboard when there is no room. */
+const Page = ({ onBack, title, human, food, tone, children, foot, onSubmit }) => (
+  <Quiet back={onBack} title={title} human={human} food={food} tone={tone} max={84}>
+    <form noValidate onSubmit={e => { e.preventDefault(); onSubmit?.() }}>{children}{foot && <div className="q-foot">{foot}</div>}</form>
+  </Quiet>)
 
 /** Where a code goes in: "Paste my code" first looks at what you copied, then shows a field. onCode(code) with something that can be one. */
 export function CodeEntry({ onCode, onPlate }) {
@@ -47,22 +50,27 @@ export function CodeEntry({ onCode, onPlate }) {
 
 const SAY = {
   code: ['code', 'That invite code does not work. Check it with whoever invited you.'], username_taken: ['username', 'That username is taken. Try another one.'], username: ['username', 'Use 3 to 24 letters, numbers, dots or underscores.'], name: ['name', 'Add your name, up to 30 letters.'],
-  email: ['email', 'That email does not look right.'], email_taken: ['email', 'There is already an account with that email. Sign in instead.'], password: ['password', 'Pick a longer or less common password.'], age: ['age', 'You need to be 13 or older.'], server: ['all', 'Something broke on our side. Nothing was created, so try again.'],
+  email: ['email', 'That email does not look right.'], email_taken: ['email', 'There is already an account with that email. Sign in instead.'], password: ['password', 'Pick a longer or less common password.'], date: ['born', 'That month is not here yet.'], slow: ['all', 'Too many tries. Wait a few minutes and try again.'], network: ['all', 'No connection. Nothing was created, so try again.'], server: ['all', 'Something broke on our side. Nothing was created, so try again.'],
 }
-let shut = false // the burger closes once per visit
+let seen = false // the name bites its burger once per visit
+const Stop = ({ onBack }) => {
+  const { go } = useApp()
+  return <Quiet back={onBack} tone="butter" human="Not yet, but soon" title={'See you\nlater'} food="pancakes" max={92} testid="too-young"><p className="mt-10 text-body font-semibold max-w-[320px]">ScrollBite accounts are for people who are 13 or older.</p><p className="mt-3 text-body text-soft max-w-[320px]">Nothing you typed was kept or sent. You can still look around and find something to eat.</p><Bite className="mt-8" onClick={() => go('watch')}>Keep looking</Bite></Quiet>
+}
 function Join({ onBack, onSignIn }) {
-  const { nav, back } = useApp(), [code, setCode] = useState(savedInvite), [f, setF] = useState(() => ({ ...joinDraft(), password: '' })), [age, setAge] = useState(false), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [badCode, setBadCode] = useState(false)
-  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (shut ? null : 120)); useBar('#FFB81C')
-  useEffect(() => { shut = true }, [])
-  const full = Math.max(170, Math.min(w - 32, 380, side ? tall - 60 : (tall - 372) / 1.02)), W = Math.round(form ? Math.min(210, w * 0.54) : full)
-  useLayoutEffect(() => { // the words and the button come in once the bun is down
+  const { nav, back, setSheet } = useApp(), [code, setCode] = useState(savedInvite), [f, setF] = useState(() => ({ ...joinDraft(), password: '', born: null })), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [badCode, setBadCode] = useState(false), [young, setYoung] = useState(wasTooYoung)
+  const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 60)); useBar('#FFB81C')
+  useEffect(() => { seen = true; countIt('join_open') }, [])
+  // The poster: letters as wide as the page, the burger takes the room that is left under them.
+  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 90) / 3.2 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.86, (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 2.3 : 999)), small = Math.round(Math.min(w * 0.46, 196))
+  useLayoutEffect(() => { // everything you can press is there at once; the name takes its bite meanwhile
     if (play === null) return
-    if (form) rise(panel.current, { delay: 0, y: 60, ms: 420 }); else { rise(say.current, { delay: play + 720, y: 16 }); rise(low.current, { delay: play + 780, y: 26, ms: 380 }) }
+    if (form) rise(panel.current, { delay: 0, y: 60, ms: 420 }); else { rise(say.current, { delay: 0, y: 12 }); rise(low.current, { delay: 80, y: 20, ms: 300 }) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { // from the poster to the form: the burger moves up and the form comes from below
+  useLayoutEffect(() => { // from the poster to the form: the burger moves to its corner and the form comes from below
     const b = art.current?.getBoundingClientRect(), a = was.current; was.current = b; if (!a || !b || Math.abs(a.width - b.width) < 8 || !form) return
     const e = 'cubic-bezier(.32,.72,0,1)'; root.current?.closest('.layer')?.scrollTo(0, 0)
-    run(art.current, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: 460, easing: e, id: 'art' }); run(panel.current, [{ transform: `translateY(${innerHeight * 0.7}px)` }, { transform: 'none' }], { duration: 460, easing: e, id: 'panel' })
+    run(art.current, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: 460, easing: e, id: 'art' }); run(panel.current, [{ transform: `translateY(${innerHeight * 0.7}px)` }, { transform: 'none' }], { duration: 460, easing: e, id: 'panel' })
   }, [form])
   const up = (k, c = x => x) => e => { const v = c(e.target.value); setF(o => { const n = { ...o, [k]: v }; saveDraft(n); return n }); setErr(o => ({ ...o, [k]: '', all: '' })) }
   const point = k => { const el = root.current?.querySelector(`[data-f="${k}"]`); el?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); const i = el?.querySelector('input'); if (i) i.focus({ preventScroll: true }); else shake(el) }
@@ -72,65 +80,85 @@ function Join({ onBack, onSignIn }) {
     if (badCode && !readInvite(code) && !/^OWNER/i.test(code)) e.code = 'Paste the code you were given.'
     if (!f.name.trim()) e.name = 'Add your name.'
     const u = usernameProblem(f.username); if (u) e.username = f.username ? u : 'Pick a username.'
+    if (!f.born) e.born = 'Pick your month and year.'
     if (!/^\S+@\S+\.\S{2,}$/.test(f.email.trim())) e.email = f.email.trim() ? 'That email does not look right.' : 'Add your email.'
     if (left > 0) e.password = f.password ? `${left} more ${left === 1 ? 'character' : 'characters'}.` : 'Pick a password, 8 characters or more.'
-    if (!age) e.age = 'Tick this to join.'
-    setErr(e); const first = ['code', 'name', 'username', 'email', 'password', 'age'].find(k => e[k]); if (first) { impact(); setTimeout(() => point(first), 0); return }
+    setErr(e); const first = ['code', 'name', 'username', 'born', 'email', 'password'].find(k => e[k]); if (first) { impact(); setTimeout(() => point(first), 0); return }
     setBusy(true)
     try {
-      const body = { code: (readInvite(code) || code).trim(), name: f.name.trim(), username: f.username, email: f.email.trim().toLowerCase(), password: f.password }, r = await db.join(body)
+      const body = { code: (readInvite(code) || code).trim(), name: f.name.trim(), username: f.username, email: f.email.trim().toLowerCase(), password: f.password, year: f.born.year, month: f.born.month }, r = await join(body)
+      if (r?.reason === 'age') { clearDraft(); setF({ name: '', username: '', email: '', password: '', born: null }); setBusy(false); setYoung(true); return }
       if (!r?.ok) { const [k, m] = SAY[r?.reason] || SAY.server; if (k === 'code') setBadCode(true); setErr({ [k]: m }); setBusy(false); if (k !== 'all') setTimeout(() => point(k), 30); return }
       saveInvite(body.code)
       try { await db.signIn(body.email, body.password) } catch { onSignIn(body.email, 'Your account is ready. Sign in to start.') }
     } catch (x) { setErr({ all: db.why(x, 'That did not go through. Nothing was created, so try again.') }); setBusy(false) }
   }
-  const burger = <div ref={art} className="relative shrink-0"><Burger name="ScrollBite" width={W} max={form ? 54 : 96} play={was.current ? null : play} onShut={was.current || play === null ? undefined : impact} /></div>
+  if (young) return <Stop onBack={onBack} />
   if (!form) return (
-    <div ref={root} className="on-food min-h-full flex flex-col land:flex-row land:items-center overflow-x-clip" data-testid="join">
-      <div className="flex-1 flex flex-col land:h-full"><div className="h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-4 flex items-center shrink-0 land:absolute"><BackBtn light onClick={onBack} /></div>
-        <p ref={say} className="human text-[32px] leading-[34px] px-5 pt-1 land:hidden">See it on video.<br />Eat there tonight.</p>
-        <div className="flex-1 grid place-items-center py-3 relative"><span aria-hidden className="absolute rounded-full bg-circle" style={{ width: full * 1.06, height: full * 1.06 }} />{burger}</div></div>
-      <div ref={low} className="w-full max-w-[480px] mx-auto px-5 pb-[max(14px,env(safe-area-inset-bottom))] land:flex-1 land:pb-0">
-        <p className="mb-4 text-body font-semibold max-w-[320px]">You need an invite to join. Looking around is free.</p>
+    <div ref={root} className="on-food min-h-full flex flex-col land:flex-row land:items-center overflow-clip" data-testid="join">
+      <div className="q-top"><BackBtn light onClick={onBack} /></div>
+      <div className="flex-1 flex flex-col pt-[calc(60px+env(safe-area-inset-top))] land:pt-4 land:pl-16 w-full max-w-[480px] mx-auto px-5">
+        <p ref={say} className="human text-say land:hidden">See it on video. Eat there tonight.</p>
+        <div className="mt-3 land:mt-0"><div ref={art}><Lockup s={s} burger={big} play={play} onBite={i => (i ? tick() : impact())} /></div></div></div>
+      <div ref={low} className="relative z-10 w-full max-w-[480px] mx-auto px-5 pt-4 pb-[max(14px,env(safe-area-inset-bottom))] land:flex-1 land:pb-0">
+        <p className="mb-3.5 text-body font-semibold max-w-[320px]">You need an invite to join. Looking around is free.</p>
         <CodeEntry onCode={setCode} />
-        <div className="mt-1 flex flex-wrap justify-center gap-x-7"><Button variant="text" onClick={back}>Keep looking</Button><Button variant="text" onClick={onSignIn.bind(null, '', '')}>I have an account</Button></div>
+        <div className="mt-1 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={back}>Keep looking</Button><Button variant="text" onClick={onSignIn.bind(null, '', '')}>I have an account</Button></div>
       </div>
     </div>)
   return (
-    <form ref={root} className="on-food min-h-full flex flex-col land:grid land:grid-cols-[minmax(220px,38%)_1fr]" noValidate onSubmit={e => { e.preventDefault(); send() }} data-testid="join">
-      <div className="relative shrink-0 land:sticky land:top-0 land:h-dvh land:grid land:place-items-center"><div className="absolute z-10 left-2 top-[calc(6px+env(safe-area-inset-top))]"><BackBtn onClick={onBack} /></div>
-        <div className="pt-[calc(12px+env(safe-area-inset-top))] pb-4 flex justify-center" style={{ minHeight: burgerH('ScrollBite', W, 54) + 28 }}>{burger}</div></div>
-      <div ref={panel} data-plate className="flex-1 flex flex-col bg-bg text-ink rounded-t-xl land:rounded-t-none"><div className="w-full max-w-[480px] mx-auto flex-1 px-5 pt-6">
-        <h1 className="display text-t1">{badCode ? 'Almost in' : 'You\u2019re invited'}</h1><p className="mt-0.5 text-ui text-soft">Free, about a minute.</p>
-        <div className="mt-5 space-y-4">
+    <form ref={root} className="q-page" noValidate onSubmit={e => { e.preventDefault(); send() }} data-testid="join">
+      <div className="q-top"><BackBtn light onClick={onBack} /></div>
+      <header className="on-food q-head overflow-x-clip"><div className="q-col relative"><p className="human text-say">{badCode ? 'One more look at the code' : 'Free, about a minute'}</p><h1 className="display whitespace-pre" style={{ fontSize: Math.min(76, w * 0.195), lineHeight: 1.03 }}>{badCode ? 'Almost\nin' : 'You\u2019re\ninvited'}</h1><span ref={art} className="q-food"><Bitten px={small} /></span></div></header>
+      <div ref={panel} className="q-col bg-bg">
+        <div className="mt-9 space-y-4">
           {badCode && <div data-f="code"><Field label="Invite code" value={code} onChange={e => { setCode(e.target.value || ' '); setErr({}) }} error={err.code} autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" /></div>}
-          <div data-f="name"><Field label="Your name" value={f.name} onChange={up('name')} error={err.name} maxLength={30} autoComplete="name" autoCapitalize="words" enterKeyHint="next" /></div>
-          <div data-f="username"><Field label="Username" hint="Other members see this. Do not use your email." value={f.username} onChange={up('username', cleanUser)} error={err.username} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" /></div>
-          <div data-f="email"><Field label="Email" type="email" inputMode="email" hint="For signing in. Members never see it." value={f.email} onChange={up('email')} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /></div>
-          <div data-f="password"><Password value={f.password} onChange={up('password')} hint="8 characters or more." error={err.password} autoComplete="new-password" enterKeyHint="done" /></div>
-          <div data-f="age"><button type="button" role="checkbox" aria-checked={age} aria-invalid={!!err.age || undefined} onClick={() => { setAge(a => !a); setErr(o => ({ ...o, age: '' })) }} className="min-h-[52px] w-full flex items-center gap-3 text-left text-[16px] font-bold"><span className="tick">{age && <Icon.Check size={16} className="check-pop" />}</span>I am 13 or older</button>{err.age && <p role="alert" className="text-ui font-semibold text-danger">{err.age}</p>}</div>
+          <div data-f="name"><Field label="Your name" name="name" value={f.name} onChange={up('name')} error={err.name} maxLength={30} autoComplete="name" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" /></div>
+          <div data-f="username"><Field label="Username" hint="Other members see this. Do not use your email." name="handle" value={f.username} onChange={up('username', cleanUser)} error={err.username} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" /></div>
+          <div data-f="born"><p className="eyebrow" id="born-l">When were you born?</p><button type="button" aria-labelledby="born-l born-v" aria-describedby="born-n" aria-invalid={!!err.born || undefined} onClick={() => setSheet({ type: 'born', value: f.born, onPick: b => { setF(o => ({ ...o, born: b })); setErr(o => ({ ...o, born: '' })) } })} className="field mt-1.5 w-full px-4 flex items-center justify-between text-left !text-[16px]"><span id="born-v" className={f.born ? '' : 'text-muted'}>{f.born ? monthYear(f.born) : 'Month and year'}</span><Icon.ChevronDown size={20} /></button><p id="born-n" role={err.born ? 'alert' : undefined} className={`mt-1.5 ${err.born ? 'text-ui font-semibold text-danger' : 'text-cap text-muted'}`}>{err.born || 'So we can hide teens from strangers. Nobody sees it.'}</p></div>
+          <div data-f="email"><Field label="Email" type="email" inputMode="email" name="email" hint="For signing in. Members never see it." value={f.email} onChange={up('email')} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /></div>
+          <div data-f="password"><Password name="password" value={f.password} onChange={up('password')} hint="8 characters or more." error={err.password} autoComplete="new-password" enterKeyHint="go" /></div>
         </div>
-        <p className="mt-2 text-cap text-soft">Members see your name on what you post. Where you check in stays between friends. <button type="button" onClick={() => nav('/privacy')} className="btn-text !text-[14px] !min-h-11">What we keep, and why</button></p>
+        <p className="mt-5 text-cap text-soft">Everybody can see the clips and ratings you post. Where you check in stays between you and your friends. By joining you say yes to <button type="button" onClick={() => nav('/terms')} className="q-inline">the rules</button> and to <button type="button" onClick={() => nav('/privacy')} className="q-inline">what we keep</button>.</p>
         <Err>{err.all}</Err>
-      </div>
-        <div className="sticky bottom-0 z-10 bg-bg"><div className="max-w-[480px] mx-auto px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]"><Bite type="submit" busy={busy}>Join</Bite></div></div>
+        <div className="q-foot"><Bite type="submit" busy={busy}>Join</Bite></div>
+        <p className="mt-3 text-cap text-soft">Is there a picture of you here that should not be? <button type="button" onClick={() => nav('/help/remove')} className="q-inline">Take it down</button>, no account needed.</p>
       </div>
     </form>)
 }
+
+const WHY = { network: 'No connection. Try again.', slow: 'Too many tries. Wait a minute and try again.', code: 'That code does not work. Check the newest email.', password: 'Pick a longer or less common password.', same: 'That is your old password. Pick a new one.', server: 'That did not go through. Try again.' }
+/** Forgot it, once the app can send emails: a code, and a new password with it. */
+function Forgot({ email: start, onBack, onDone }) {
+  const [email, setEmail] = useState(start || ''), [sent, setSent] = useState(false), [code, setCode] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState({}), [busy, setBusy] = useState(false)
+  const ask = async () => { if (busy) return; if (!/^\S+@\S+\.\S{2,}$/.test(email.trim())) { setErr({ email: 'Type the email you signed up with.' }); impact(); return } setBusy(true); const r = await forgotPassword(email); setBusy(false); if (r.ok) { setSent(true); setErr({}) } else setErr({ all: WHY[r.reason] || WHY.server }) }
+  const save = async () => {
+    if (busy) return; const e = {}; if (code.replace(/\D/g, '').length < 6) e.code = 'Type the 6 digits from the email.'; if (pw.length < 8) e.pw = '8 characters or more.'; setErr(e); if (e.code || e.pw) { impact(); return }
+    setBusy(true); const r = await resetWithCode(email, code, pw); if (r.ok) { onDone?.(); return } setBusy(false); setErr(r.reason === 'code' ? { code: WHY.code } : ['password', 'same'].includes(r.reason) ? { pw: WHY[r.reason] } : { all: WHY[r.reason] || WHY.server })
+  }
+  if (!sent) return <Page onBack={onBack} tone="coffee" food="croissant" human="It happens" title={'New\npassword'} onSubmit={ask} foot={<Bite type="submit" busy={busy}>Send me a code</Bite>}><div className="mt-9"><Field label="Email" type="email" inputMode="email" name="email" value={email} onChange={e => { setEmail(e.target.value); setErr({}) }} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="go" /></div><Err>{err.all}</Err></Page>
+  return (
+    <Page onBack={() => setSent(false)} tone="coffee" food="croissant" human="It may sit in spam" title={'Check your\nemail'} onSubmit={save} foot={<Bite type="submit" busy={busy}>Save and sign in</Bite>}>
+      <p className="mt-9 text-body">If we know <b>{email.trim()}</b>, a code is on its way.</p>
+      <div className="mt-5 space-y-4"><Field label="The 6 digits" value={code} onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr({}) }} error={err.code} inputMode="numeric" autoComplete="one-time-code" enterKeyHint="next" /><Password label="New password" hint="8 characters or more." name="password" value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="new-password" enterKeyHint="go" /></div><Err>{err.all}</Err>
+    </Page>)
+}
+
 function SignIn({ onBack, email: start, note, onJoin }) {
-  const [email, setEmail] = useState(start || ''), [pw, setPw] = useState(''), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [lost, setLost] = useState(false)
+  const [email, setEmail] = useState(start || ''), [pw, setPw] = useState(''), [err, setErr] = useState({}), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), mail = switches.use('app')?.email
   const go = async () => {
     if (busy) return
     const e = {}; if (!email.trim()) e.email = 'Add your email.'; if (!pw) e.pw = 'Add your password.'; setErr(e); if (e.email || e.pw) { impact(); return }
-    setBusy(true); try { await db.signIn(email.trim().toLowerCase(), pw) } catch (x) { setErr({ all: x.status === 400 ? 'That email and password do not match.' : db.why(x, 'Sign in did not go through. Try again.') }); setBusy(false) }
+    setBusy(true); try { await db.signIn(email.trim().toLowerCase(), pw) } catch (x) { setErr(x.status === 400 ? { pw: 'That email and password do not match.' } : { all: db.why(x, 'Sign in did not go through. Try again.') }); setBusy(false) }
   }
+  if (lost && mail) return <Forgot email={email} onBack={() => setLost(false)} />
   return (
-    <Page title="Welcome back" cut="c2" onBack={onBack} onSubmit={go} foot={<Bite type="submit" busy={busy}>Sign in</Bite>}>
-      {note && <p className="mt-3 text-body font-semibold">{note}</p>}
-      <div className="mt-6 space-y-4"><Field label="Email" type="email" inputMode="email" value={email} onChange={e => { setEmail(e.target.value); setErr({}) }} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /><Password value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="current-password" enterKeyHint="go" /></div>
+    <Page tone="coffee" food="c2" human="Your usual?" title={'Welcome\nback'} onBack={onBack} onSubmit={go} foot={<Bite type="submit" busy={busy}>Sign in</Bite>}>
+      {note && <p className="mt-9 -mb-3 text-body font-semibold">{note}</p>}
+      <div className="mt-9 space-y-4"><Field label="Email" type="email" inputMode="email" name="email" value={email} onChange={e => { setEmail(e.target.value); setErr({}) }} error={err.email} autoCapitalize="none" autoCorrect="off" autoComplete="username" enterKeyHint="next" /><Password name="password" value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="current-password" enterKeyHint="go" /></div>
       <Err>{err.all}</Err>
-      <div className="mt-2 flex flex-wrap gap-x-7"><Button variant="text" onClick={() => setLost(true)}>Forgot your password?</Button>{onJoin && <Button variant="text" onClick={onJoin}>I am new here</Button>}</div>
-      {lost && <p className="mt-2 text-ui text-soft fade-up" data-testid="lost">Ask Rafael, or whoever invited you, for a new password link. It works once, and you pick the new password yourself.</p>}
+      <div className="mt-2 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={() => setLost(true)}>Forgot your password?</Button>{onJoin && <Button variant="text" onClick={onJoin}>I am new here</Button>}</div>
+      {lost && !mail && <p className="mt-2 text-ui text-soft fade-up" data-testid="lost">Ask Rafael, or whoever invited you, for a new password link. It works once, and you pick the new password yourself.</p>}
     </Page>)
 }
 
@@ -146,30 +174,14 @@ export function Reset({ token }) {
       try { await db.signIn(r.email, pw); say('New password saved'); tab('watch') } catch { nav('/signin') }
     } catch (e) { setErr({ all: db.why(e, 'That did not go through. Try again.') }); setBusy(false) }
   }
-  if (dead) return <Page title="This link is used up" cut="croissant" onBack={() => tab('watch')} foot={<Bite onClick={() => nav('/signin')}>Sign in</Bite>}><p className="mt-5 text-body font-medium max-w-[320px]">It works once and lasts 24 hours. Ask for a new one.</p></Page>
-  return <Page title="Pick a new password" cut="croissant" onBack={() => tab('watch')} onSubmit={go} foot={<Bite type="submit" busy={busy}>Save and sign in</Bite>}><div className="mt-6"><Password label="New password" hint="8 characters or more." value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="new-password" enterKeyHint="done" /></div><Err>{err.all}</Err></Page>
+  if (dead) return <Page tone="coffee" food="croissant" human="Somebody ate it" title={'This link is\nused up'} onBack={() => tab('watch')}><p className="mt-10 text-body font-medium max-w-[320px]">It works once and lasts 24 hours. Ask for a new one.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Page>
+  return <Page tone="coffee" food="croissant" human="A fresh start" title={'New\npassword'} onBack={() => tab('watch')} onSubmit={go} foot={<Bite type="submit" busy={busy}>Save and sign in</Bite>}><div className="mt-9"><Password label="New password" hint="8 characters or more." name="password" value={pw} onChange={e => { setPw(e.target.value); setErr({}) }} error={err.pw} autoComplete="new-password" enterKeyHint="go" /></div><Err>{err.all}</Err></Page>
 }
 
 /** The join and sign-in pages. Opened from the "join to ..." sheet or from You; Back goes right back to looking around. */
 export default function Door({ start }) {
   const { back, uid } = useApp(), [at, setAt] = useState({ k: start }), leave = () => (at.k === start ? back() : setAt({ k: start }))
   if (uid) return <div className="h-full grid place-items-center"><Dots /></div>
-  return at.k === 'join' ? <Join onBack={leave} onSignIn={(email, note) => setAt({ k: 'signin', email, note })} /> : <SignIn onBack={leave} email={at.email} note={at.note} onJoin={() => (start === 'join' ? setAt({ k: 'join' }) : setAt({ k: 'join' }))} />
-}
-
-const P = ({ t, children }) => <section className="mt-8"><h2 className="display text-t3">{t}</h2><div className="mt-2 text-ui leading-[22px] text-soft space-y-2.5">{children}</div></section>
-export function Privacy() {
-  const { back } = useApp(), top = useRef(null); useEffect(() => { top.current?.scrollIntoView() }, [])
-  return (
-    <div className="min-h-full max-w-[640px] mx-auto pb-12" data-testid="privacy" ref={top}><div className="sticky top-0 bg-bg h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2 flex items-center"><BackBtn onClick={back} /></div><div className="px-5">
-      <BigName name="What we keep, and why" max={48} lines={2} /><p className="mt-3 human text-say2 max-w-[330px]">A small test run by Rafael in Philadelphia. No ads, and nothing is sold.</p>
-      <P t="Just looking"><p>You can look around without an account. The app then keeps only settings on your own phone. The companies that host it, GitHub for the page and Supabase for clips and data, can log your internet address, like any website.</p></P>
-      <P t="What we keep"><p>Your email, name, username, photo and the day you joined. The clips, photos, comments, likes, ratings and notes you send. Places you save and check in at, with the time. Who you follow, block or report.</p><p>A few taps, so we can tell if the app gets people out to eat: opening the app, watching a clip, Go there, opening Maps, starting a trip, and I&#8217;m here.</p></P>
-      <P t="Your location"><p>Checking in sends your exact position once. The server measures how far you are from the place and does not save the position.</p><p>Posting a clip or rating shows people you were at that place, and when. The hidden location inside a photo or video is removed on your phone before it is sent.</p><p>To show places and routes, your phone asks map services directly: OpenStreetMap&#8217;s Overpass gets a rounded position (about 100 meters), the routing service gets your start and the place, and OpenFreeMap sends the map pictures. They see your internet address too.</p></P>
-      <P t="Who sees what"><p>Anyone who opens ScrollBite can watch your clips and read your ratings, with the place and the time. Without an account they see &#8220;A member&#8221; and the day.</p><p>Members also see your name, username and photo, your profile page, your comments, what you liked and when you joined.</p><p>Friends (you follow each other) see where you checked in.</p><p>In the app only you see what you saved. Rafael runs the database and could look, and will not unless something is broken or unsafe.</p><p>On his page Rafael sees your name, username, email, how many check-ins and clips you have, when you last opened the app, your feedback, and anything that was reported. He can take posts down for good, remove a person, and make you a new password link. He cannot see your password. People you report are not told.</p></P>
-      <P t="The demo"><p>Demo people and places are made up. What you do with them stays on your phone.</p></P>
-      <P t="Leaving"><p>You can delete any clip, comment or rating. You, Settings, Delete my account removes your account and everything you posted. A place you added stays on the map, without your name.</p></P>
-      <P t="Age"><p>You need to be 13 or older.</p></P>
-      <P t="Questions"><p>Use Send feedback in Settings, or ask Rafael.</p></P>
-    </div></div>)
+  if (inApp()) return <Outside why={at.k === 'join' ? 'join' : 'sign in'} onBack={back} />
+  return at.k === 'join' ? <Join onBack={leave} onSignIn={(email, note) => setAt({ k: 'signin', email, note })} /> : <SignIn onBack={leave} email={at.email} note={at.note} onJoin={() => setAt({ k: 'join' })} />
 }

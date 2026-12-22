@@ -1,4 +1,4 @@
-// You.jsx — the You tab: your name, the places you kept, where you have been, what you posted. And the Saved screen.
+// You.jsx — the You tab: your name on your colour, your four plates, then the places you kept, where you have been, what you posted.
 // Demo things you did are in a group of their own, always under the real ones.
 import { useMemo, useState } from 'react'
 import { useApp } from './store'
@@ -6,9 +6,13 @@ import { isDemo } from './demo'
 import { byDbId, openNear, sortOpen } from './places'
 import { visible, covers } from './feed'
 import { useNear } from './near'
+import { TONES } from './cuts'
 import { PlaceRow, ClipGrid, GuestPanel } from './rows'
 import { InstallRow } from './Install'
-import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord } from './ui'
+import { Plates } from './quiet/parts'
+import { plateList } from './quiet/Edit'
+import { foodOfTone, plates, useTone, wear } from './quiet/state'
+import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord, useBar } from './ui'
 
 const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <div className="px-5 flex items-center gap-3"><h2 className="display text-t3">{children}</h2>{demo && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div> }
 const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
@@ -34,7 +38,7 @@ function Been({ real, demo }) {
 function Clips({ real, demo, been }) {
   const { nav } = useApp()
   if (!real.length && !demo.length) return <Empty cut="fries" line="Nothing posted yet." action={been ? <Bite icon={<Icon.Camera />} onClick={() => nav('/create')}>Post a photo or clip</Bite> : <Bite icon={<Icon.Here />} onClick={() => nav('/checkin')}>Check in first</Bite>} />
-  return <>{real.length > 0 && <div className="mt-3"><ClipGrid clips={real} /></div>}{been > 0 && <div className="px-5 mt-5"><Bite icon={<Icon.Camera />} onClick={() => nav('/create')}>Post a photo or clip</Bite></div>}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><div className="mt-3"><ClipGrid clips={demo} /></div></section>}</>
+  return <>{real.length > 0 && <div className="mt-3"><ClipGrid clips={real} /></div>}{been > 0 && <div className="px-5 mt-5"><Bite icon={<Icon.Camera />} onClick={() => nav('/create')}>Post a photo or clip</Bite></div>}{demo.length > 0 && <section className="mt-8"><Head demo>Practice</Head><div className="mt-3"><ClipGrid clips={demo} lead={!real.length} /></div></section>}</>
 }
 /** Somebody new: not three empty tabs, but three places that are open and a way to keep them. */
 function Start() {
@@ -47,23 +51,28 @@ function Start() {
       <Button variant="text" className="mx-5 mt-3" onClick={() => go('discover')}>See more places</Button></section>)
 }
 
-export default function You() {
-  const { guest, me, uid, feed, blocks, mine, load, refresh, setSheet, nav, demo, demoOn, saves, youTab } = useApp()
+export default function You({ active }) {
+  const { guest, me, uid, feed, blocks, mine, load, refresh, setSheet, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.user_id === uid && !c.anon), [feed, blocks, uid]), real = guest ? [] : once(mine), dBeen = demoOn ? once(demo.checkins) : [], dClips = demoOn ? demo.mine : [], dSaved = demoOn && Object.keys(saves).some(k => saves[k] && isDemo(k))
-  const first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved'
-  const gear = <IconButton label="Settings" onClick={() => setSheet({ type: 'settings' })}><Icon.Gear size={24} /></IconButton>
+  const first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved', four = guest ? [] : plateList(chosen, real.map(c => c.place_id))
+  useBar(!guest && active && route.depth === 0 ? TONES[tone][0] : null)
+  const gear = <IconButton label="Settings" onClick={() => nav('/settings')}><Icon.Gear size={24} /></IconButton>
   if (guest && !first) return <Screen title="You" tab="you" testid="you" hero={false} right={gear}><GuestPanel title="Keep the places you find" text="Save spots for later, check in when you get there, and post what you ate." cut="st" /><InstallRow /></Screen>
-  const tabs = <><div className="mt-6 sticky top-[calc(48px+env(safe-area-inset-top))] z-10 bg-bg pt-1 pb-1"><Seg tabs={[['saved', 'Saved'], ['been', 'Been'], ['clips', 'Clips']]} value={t} onChange={setPick} /></div>
+  const tabs = <><div className="mt-5 sticky top-[calc(var(--barh)+env(safe-area-inset-top))] z-10 bg-bg pt-1 pb-1"><Seg tabs={[['saved', 'Saved'], ['been', 'Been'], ['clips', 'Clips']]} value={t} onChange={setPick} /></div>
     <div key={t} className="fade-up">{t === 'saved' ? <SavedList /> : t === 'been' ? <Been real={real} demo={dBeen} /> : <Clips real={clips} demo={dClips} been={real.length} />}</div></>
   if (guest) return (
     <Screen title="You" tab="you" testid="you" className="pb-10" right={gear} human="So far, only on this phone" word="You" food={{ id: 'st' }} height={150}>
       <div className="px-5 mt-6"><Button variant="outline" full onClick={() => nav('/join')}>Join to keep real places</Button><div className="mt-1 text-center"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></div>{tabs}<InstallRow className="mt-8" /></Screen>)
+  const photo = !!me?.photo_path, plated = four.length > 0
   return (
-    <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} height={142} sub={me && `@${me.username}`} end={me && <button type="button" onClick={() => setSheet({ type: 'editprofile' })} aria-label={me.photo_path ? 'Change your photo' : 'Add your photo'} className="relative block rounded-full ring-4 ring-bg"><Face p={me} size={96} />{!me.photo_path && <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-ink text-white grid place-items-center ring-[3px] ring-bg"><Icon.Plus size={16} /></span>}</button>}>
-      {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
-        <div className="px-5 mt-3"><Button variant="text" onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Button></div>
-        {first || pick ? tabs : <Start />}
-        <InstallRow className="mt-8" />
-      </>}
-    </Screen>)
+    <div style={wear(tone)}>
+      <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} pad={photo ? 152 : 128} height={plated ? 232 : 186} sub={me && `@${me.username}`} food={photo ? undefined : { id: foodOfTone(tone), px: 150, top: 34, right: -44 }}
+        top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-0 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button></>}>
+        {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
+          {plated && <Plates className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}
+          {first || pick ? tabs : <Start />}
+          <InstallRow className="mt-8" />
+        </>}
+      </Screen>
+    </div>)
 }

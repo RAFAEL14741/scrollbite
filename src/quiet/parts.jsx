@@ -5,7 +5,7 @@ import { useApp } from '../store'
 import { TONES } from '../cuts'
 import { ems, hang, useFrame } from '../fit'
 import { tick } from '../fx'
-import { Icon, Food, BackBtn, FoodTile, useBar } from '../ui'
+import { Icon, Bite, Button, Food, BackBtn, FoodTile, useBar } from '../ui'
 import { wear } from './state'
 import '../quiet.css'
 
@@ -51,10 +51,9 @@ export function Toggle({ on, onChange, title, sub, food, icon, busy }) {
 }
 /** Something to say under a card. */
 export const Note = ({ children, className = '' }) => <p className={`q-note text-cap font-medium text-soft ${className}`}>{children}</p>
-/** A question in the place of what asked it: two answers, the safe one first. */
-export function Question({ title, text, yes, no = 'Keep it', onYes, onNo, busy, children }) {
-  return <div className="q-ask" role="alertdialog" aria-label={title}><p className="display text-t3">{title}</p>{text && <p className="mt-1.5 text-ui font-medium text-soft">{text}</p>}{children}
-    <div className="mt-4 flex flex-wrap gap-2.5"><button type="button" autoFocus onClick={onNo} className="btn btn-outline flex-1 min-w-[120px]">{no}</button><button type="button" disabled={busy} onClick={onYes} className="btn btn-delete flex-1 min-w-[120px]">{busy ? 'One moment' : yes}</button></div></div>
+/** Two answers under a question, the one that changes nothing first. The words of the red one say what happens. */
+export function Question({ text, yes, no = 'Keep it', onYes, onNo, busy }) {
+  return <>{text && <p className="text-body">{text}</p>}<Bite className="mt-6" onClick={onNo}>{no}</Bite><Button full variant="delete" className="mt-3" busy={busy} onClick={onYes}>{yes}</Button></>
 }
 /** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). */
 export function Plates({ list, covers = {}, onOpen, className = '' }) {
