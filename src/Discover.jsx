@@ -2,7 +2,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from './store'
 import { legOf, searchOsm, sortOpen, findPlaces, craveNear } from './places'
-import { openState } from './hours'
+import { openKind, openState } from './hours'
+import { useAge } from './quiet/state'
 import { visible, covers, watchRows, demoRows, coverUrl } from './feed'
 import { useNear } from './near'
 import { craveOf, tone, craveAll, foodOf } from './crave'
@@ -35,8 +36,11 @@ const KINDS = [['food', 'Food'], ['cafes', 'Coffee and sweets'], ['bars', 'Bars'
 export default function Discover({ active }) {
   const { feed, blocks, spot, now, gps, gpsState, canAskLoc, setSheet, go, nav, touch, crave, setCrave, demo, demoPlaces } = useApp(), want = craveOf(crave)
   const [q, setQ] = useState(''), [kind, setKind] = useState(null), [n, setN] = useState(12), [find, setFind] = useState('idle'), [again, setAgain] = useState(0), [at, setAt] = useState(false) // at = the search is open, with or without a word in it
-  const near = useNear(1000, active || !!feed), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
-  const wider = useNear(2600, active, 3), foods = craveNear(craveAll(now.mins), wider.rows, wider.state, clips).filter(x => x.n || x.crave.id === crave || (wider.state !== 'ok' && x.crave.video))
+  const { minor } = useAge(), may = p => !(minor && p.kind === 'bars'), near = useNear(1000, active || !!feed), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
+  const wider = useNear(2600, active, 3)
+  // Foods you can get now stand first, then the ones whose hours nobody listed, then what is closed.
+  const foods = useMemo(() => { const at = x => (!x.n ? 1 : x.rows.some(r => openKind(r.place, now) === 'open') ? 0 : x.rows.some(r => openKind(r.place, now) === 'unknown') ? 1 : 2)
+    return craveNear(craveAll(now.mins), wider.rows, wider.state, clips).filter(x => x.n || x.crave.id === crave || (wider.state !== 'ok' && x.crave.video)).map(x => [at(x), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]) }, [wider.rows, wider.state, clips, crave, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const term = q.trim(), finding = at || !!term, field = useRef(null), leave = () => { setQ(''); setAt(false); field.current?.querySelector('input')?.blur() }
   // What the phone knows shows at once; the map is asked too, for places farther out.
   useEffect(() => {
@@ -46,11 +50,11 @@ export default function Discover({ active }) {
     return () => { clearTimeout(t); ctl.abort() }
   }, [term, again]) // eslint-disable-line react-hooks/exhaustive-deps
   const got = term ? findPlaces(term, spot, now, clips) : null, waiting = find === 'busy' && !got?.hits.length
-  const videos = useMemo(() => [...watchRows(feed, blocks, spot, now), ...demoRows(demo, demoPlaces)], [feed, blocks, spot, now.mins, demo, demoPlaces]).slice(0, 6), anyReal = videos.some(r => !r.demo) // eslint-disable-line react-hooks/exhaustive-deps
-  const src = want ? wider : near, pool = want ? foods.find(x => x.crave.id === crave)?.rows || [] : src.rows, rows = sortOpen(pool.map(r => r.place).filter(p => !kind || want || p.kind === kind), spot, now)
+  const videos = useMemo(() => [...watchRows(feed, blocks, spot, now), ...demoRows(demo, demoPlaces)].filter(r => may(r.place)), [feed, blocks, spot, now.mins, demo, demoPlaces, minor]).slice(0, 6), anyReal = videos.some(r => !r.demo) // eslint-disable-line react-hooks/exhaustive-deps
+  const src = want ? wider : near, pool = want ? foods.find(x => x.crave.id === crave)?.rows || [] : src.rows, rows = sortOpen(pool.map(r => r.place).filter(p => may(p) && (!kind || want || p.kind === kind)), spot, now)
   const pickCrave = id => { tick(); setN(12); setCrave(crave === id ? null : id) }, asking = !gps && (canAskLoc || ['busy', 'denied', 'lost', 'none'].includes(gpsState))
   const row = (r, why) => <Row key={r.place.key} r={r} why={why} now={now} cover={cov[r.place.id]} />
-  const openNow = finding && !term ? sortOpen(near.rows.slice(0, 40).map(r => r.place), spot, now).filter(r => r.kind === 'open').slice(0, 5) : []
+  const openNow = finding && !term ? sortOpen(near.rows.slice(0, 40).map(r => r.place).filter(may), spot, now).filter(r => r.kind === 'open').slice(0, 5) : []
   const day = part(now.mins), small = useFrame() < 350
   const undecided = <button key="cant" type="button" data-testid="cant-decide" onClick={() => nav('/pick')} aria-label="Can&#8217;t decide? Help me pick" className="cant"><span aria-hidden className="cant-a"><Food id="tacos" px={92} size="m" /></span><span aria-hidden className="cant-b"><Food id="p2" px={92} size="m" /></span><span className="cant-word display">Can&#8217;t<br />decide?</span></button>
   return (
@@ -84,7 +88,7 @@ export default function Discover({ active }) {
           <section className="mt-9" data-testid="near">
             <H2 action={want && <Button variant="text" className="-mb-1" onClick={() => setCrave(null)}>Show all</Button>}>{want ? `${want.many} near` : 'Near'} {spot.real ? 'you' : spot.label}</H2>
             {spot.far && <p className="px-5 mt-1.5 text-ui font-semibold" data-testid="far">You are far from Philly. Showing {spot.label}.</p>}
-            {!want && <div className="mt-3.5 flex gap-2 overflow-x-auto hide-scroll px-5" role="group" aria-label="Filters">{KINDS.map(([id, l]) => <Chip key={id} on={kind === id} onClick={() => { tick(); setN(12); setKind(k => (k === id ? null : id)) }}>{l}</Chip>)}</div>}
+            {!want && <div className="mt-3.5 flex gap-2 overflow-x-auto hide-scroll px-5" role="group" aria-label="Filters">{KINDS.filter(k => !minor || k[0] !== 'bars').map(([id, l]) => <Chip key={id} on={kind === id} onClick={() => { tick(); setN(12); setKind(k => (k === id ? null : id)) }}>{l}</Chip>)}</div>}
             <div className="mt-2.5">
               {rows.length === 0 && src.state === 'busy' ? <RowBones n={5} /> : <ul>{rows.slice(0, n).map((r, i) => <Fragment key={r.place.key}>{SAY[r.kind] && rows[i - 1]?.kind !== r.kind && <li className={`px-5 pb-1 text-cap font-bold text-soft ${i ? 'pt-5' : 'pt-2'}`}>{SAY[r.kind]}</li>}{row(r)}</Fragment>)}</ul>}
               {src.state === 'error' && <Failed text="The map did not answer, so some places are missing." onRetry={src.retry} />}

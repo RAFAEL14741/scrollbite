@@ -341,7 +341,8 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 .pick-pin { position: absolute; right: -5px; bottom: 1px; width: 38%; min-width: 22px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #fff; }
 .tab-pick:active { scale: none; } .tab-pick:active .pick-plate { scale: .95; --chomp: 8%; transition-duration: 120ms; }
 [data-dock] .tab .pick-disc { top: -3px; }
-.tab-pick .pick-word { white-space: nowrap; }
+.tab-pick .pick-word { white-space: nowrap; } .tab-pick { flex-basis: 6px; } /* a little wider: PICK FOR ME */
+@media (max-width: 359px) { .tab-pick .pick-word { font-size: 13px; letter-spacing: 0; } }
 @media (hover: hover) { .tab-pick:hover .pick-plate { scale: 1.03; } }
 .rail-btn [data-ic] { display: block; transition: scale var(--dur-snap) var(--spring-snap); }
 [data-kb] [data-navbar] { visibility: hidden; }

@@ -121,7 +121,7 @@ let LAST = null // height of the sheet that closed in this very moment: the next
 export function Sheet({ title, onClose, children, label, cut }) {
   const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null)
   const dlg = useLayout() === 'wide' // tablet / desktop: a centred dialog that fades and lifts 36px instead of a bottom sheet
-  const OFF = () => (dlg ? 36 : H())
+  const OFF = () => (dlg ? 36 : H()), born = useRef(performance.now())
   const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
   useLayoutEffect(() => { closeRef.current = onClose })
   const H = () => (box.current?.offsetHeight || 600) + (cut ? 60 : 0) // the food on top has to leave too
@@ -179,6 +179,13 @@ export function Sheet({ title, onClose, children, label, cut }) {
     const off = router.onLayerBack(() => close())
     return () => { window.removeEventListener('keydown', h); off(); anim.current?.cancel(); prev?.focus?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // What is in it got shorter or taller (a report sent, a row gone): the edge travels there, it never jumps.
+  useLayoutEffect(() => {
+    const el = box.current; if (!el || dlg || typeof ResizeObserver === 'undefined') return undefined
+    let h = el.offsetHeight
+    const o = new ResizeObserver(() => { const n = el.offsetHeight, d = n - h; h = n; if (Math.abs(d) < 24 || st.current || closing.current || yRef.current || reduced() || performance.now() - born.current < 300 || el.contains(document.activeElement?.closest?.('input,textarea') || null)) return; el.animate([{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 260, easing: EASE.drawer, id: 'sheet-size' }) })
+    o.observe(el); return () => o.disconnect()
+  }, [dlg])
   const down = e => {
     if (dlg || e.target.closest('button,a,input,textarea')) return
     anim.current?.cancel()
@@ -206,7 +213,7 @@ export function Sheet({ title, onClose, children, label, cut }) {
   }
   const x = <button ref={xb} onClick={() => close()} aria-label="Close" className="icon-btn !bg-raised"><Icon.Close size={20} /></button>
   return (
-    <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => close()}>
+    <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => performance.now() - born.current > 380 && close() /* the second half of a quick double tap opened it, it does not close it */}>
       <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(34 19 12 / .45)', opacity: 0 }} />
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none after:content-[''] after:absolute after:inset-x-0 after:top-[calc(100%-1px)] after:h-[60vh] after:bg-surface wide:after:hidden" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
         {cut && <Food id={cut} px={96} eager shadow className="food-land absolute z-20 -top-[42px] right-[72px]" />}

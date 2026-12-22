@@ -100,9 +100,9 @@ export function rank(food, rows, ctx, how = null) {
 }
 export const choose = (food, rows, ctx, how) => rank(food, rows, ctx, how).slice(0, 3)
 const PAID = ['', 'under $10', '$10 to 15', '$15 to 25', 'over $25']
-const NOUN = { pizza: 'pizza', burger: 'burger', cheesesteak: 'cheesesteak', pasta: 'pasta', sushi: 'sushi', coffee: 'coffee', curry: 'curry', breakfast: 'breakfast' }
-/** "The closest ... that is open": a word for one of these, or "one". */
-export const noun = food => (food && NOUN[food.id]) || 'one'
+const NOUN = { pizza: 'pizza', burger: 'burger', cheesesteak: 'cheesesteak', pasta: 'pasta', sushi: 'sushi', coffee: 'coffee', curry: 'curry', breakfast: 'breakfast', tacos: 'taco place', chicken: 'chicken place', noodles: 'noodle place', chinese: 'Chinese place', steak: 'grill' }
+/** "The closest ... that is open", "The only ... open near you": a word for one of these. Never a bare "one" for a food: that says nothing else is open at all. */
+export const noun = food => (food ? NOUN[food.id] || 'place like this' : 'place')
 /** One true sentence, the strongest we have. '' when there is nothing true to add. ctx.first = the key of the closest open place for this food. */
 export function reason(r, ctx, food) {
   const x = ctx.extra?.(r.place.key) || {}

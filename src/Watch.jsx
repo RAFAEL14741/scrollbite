@@ -15,11 +15,14 @@ import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
 import { pop, popIn, drop, run, useOnChange, EASE } from './motion'
 import { later } from './later'
+import { useAge } from './quiet/state'
 import { useLayout } from './layout'
 import { ems, useFrame } from './fit'
 import { Icon, Bite, Button, OpenStatus, BigName, Face, Food, Failed, Bone, FaceStack, ago, dayWord } from './kit'
 import './watch.css'
 
+/** After nine nobody is sent to a door we do not know to be open. The same clock as in Pick. */
+const LATE = m => m >= 1260 || m < 300
 const num = n => (n >= 10000 ? Math.round(n / 1000) + 'K' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n))
 const low = t => t.charAt(0).toLowerCase() + t.slice(1)
 /** What to call saving a place that is shut now. */
@@ -117,7 +120,7 @@ const Foot = memo(function Foot({ row, c }) {
       </div>
       <div className="mt-3.5 land:max-w-[min(400px,100cqw-300px)]">
         {shut ? <Bite icon={<span ref={mark}><Icon.Save solid /></span>} done={saved} onClick={() => toggleSave(place)} aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} sub={st.open ? 'Closes before you get there' : undefined}>{saved ? 'Saved' : saveFor(st)}</Bite>
-          : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : whereOf(place, leg)} onClick={() => { chose(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
+          : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : !st.known && LATE(now.mins) ? (st.holiday ? 'Holiday, call first' : 'Hours not listed, call first') : whereOf(place, leg)} onClick={() => { chose(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
       </div>
       {(shut || real) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
         {shut && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
@@ -160,40 +163,39 @@ function Still5({ fill, onEnd }) {
   return null
 }
 /** Until the first swipe ever. */
-const Hint = () => <p data-pass className="on-clip absolute z-[2] inset-x-0 top-[calc(env(safe-area-inset-top)+78px)] flex justify-center items-center gap-1 text-cap font-bold text-white pointer-events-none"><Icon.ChevronDown size={15} className="rotate-180" />Swipe up</p>
+const Hint = ({ className = 'absolute z-[2] right-4 bottom-[calc(9px+var(--under))]' }) => <p data-pass className={`on-clip flex items-center gap-1 text-cap font-bold text-white pointer-events-none ${className}`}><Icon.ChevronDown size={15} className="rotate-180" />Swipe up</p>
 
 // ============================================================ a food, and where to get it
 // The clip is an example and says so. The place under the word is real, open if any is, and close. These open the app until people here have filmed.
-const CraveFoot = memo(function CraveFoot({ c, state, rows }) {
-  const { spot, now, openPlace, nav, go, setCrave, setSheet, toggleSave, isSaved } = useApp(), layout = useLayout(), land = layout === 'land', W = Math.min(useFrame(), layout === 'wide' ? 430 : 480)
-  const mark = useRef(null), word = `${c.short}?`, size = Math.floor(Math.min(land ? 76 : innerHeight < 640 ? 84 : 124, (W - 34) / ems(word)))
-  const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed', more = list.length - 1, busy = !best && state === 'busy', saved = !!p && isSaved(p)
+const CraveFoot = memo(function CraveFoot({ c, state, rows, hint }) {
+  const { spot, now, openPlace, nav, go, setCrave, setSheet, toggleSave, isSaved } = useApp(), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), mark = useRef(null)
+  const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed' || (best?.kind === 'unknown' && LATE(now.mins)), more = list.length - 1, busy = !best && state === 'busy', saved = !!p && isSaved(p)
   useOnChange(saved, (_p, v) => { if (v) drop(mark.current) })
-  const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : 'Hours not listed')
+  const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : LATE(now.mins) ? 'Hours not listed, call first' : 'Hours not listed')
   return (
     <div data-over data-pass data-crave className="foot land:[&>*]:max-w-[440px]">
-      <h2 className="crave-word display w-max" style={{ fontSize: size }}>{word}</h2>
-      <div className="foot-text mt-1">
+      <div className="foot-text">
         <div className="min-w-0 min-h-[78px] flex flex-col justify-end">
-          {p ? <button type="button" onClick={() => { CHOSE = true; openPlace(p) }} className="block max-w-full text-left min-h-11" aria-label={`Open ${p.name}`}><BigName as="h3" name={p.name} max={34} lines={2} width={W - 92} className="!block line-clamp-2" /><span className="mt-1.5 flex items-center gap-1.5 text-cap font-semibold">{st.open && <span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />}<span className="truncate">{line}</span></span></button>
+          {p ? <button type="button" onClick={() => { CHOSE = true; openPlace(p) }} className="block max-w-full text-left min-h-11" aria-label={`Open ${p.name}`}><BigName as="h3" name={p.name} max={innerHeight < 640 ? 32 : 44} lines={2} width={W - 92} className="!block line-clamp-2" /><span className="mt-1.5 flex items-center gap-1.5 text-cap font-semibold">{st.open && <span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />}<span className="truncate">{line}</span></span></button>
             : busy ? <span aria-label="Looking for places near you" role="status"><Bone className="h-8 w-40 !bg-white/25 rounded-[10px]" /><Bone className="h-4 w-28 mt-2.5 !bg-white/25 rounded-[8px]" /></span>
             : <p className="text-body font-semibold">{state === 'error' ? 'The map did not answer, so no places yet.' : `No ${low(c.many)} close by.`}</p>}
         </div>
         {p && <div className="foot-rail"><Act label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={28} /></Act><Act label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} on={saved} hold={mark} onClick={() => toggleSave(p)}><Icon.Save solid size={27} /></Act></div>}
       </div>
-      <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite busy={busy} onClick={all}>{busy || shut ? `See ${low(c.many)}` : 'See what is open'}</Bite>}</div>
-      <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4 text-white"><span className="text-mini font-semibold" data-testid="stock">Example clip, not filmed here</span>{more > 0 && <button type="button" className="btn-text decoration-white text-white" onClick={all}>{more === 1 ? '1 more place' : `${more} more`}</button>}</div>
+      <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite busy={busy} onClick={all}>{busy || shut ? `See ${low(c.many.split(' and ')[0])}` : 'See what is open'}</Bite>}</div>
+      <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4 text-white"><span className="text-mini font-semibold" data-testid="stock">Example clip, not filmed here</span>{hint ? <Hint className="" /> : more > 0 && <button type="button" className="btn-text decoration-white text-white" onClick={all}>{more === 1 ? '1 more place' : `${more} more`}</button>}</div>
     </div>)
 })
 const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, hint }) {
-  const fill = useRef(null), [held, click] = useTaps(on ? c.id : null)
+  const fill = useRef(null), [held, click] = useTaps(on ? c.id : null), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), word = `${c.short}?`
+  const size = Math.floor(Math.min(layout === 'land' ? 76 : innerHeight < 640 ? 96 : 140, (W - 34) / ems(word)))
   return (
     <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title} style={tone(c, false)} onClick={click}>
       <Film src={c.video} cover={c.poster} show loop mode={on ? (held ? 'hold' : 'play') : near === 1 && ready ? 'ready' : 'off'} fill={fill} eager={on} />
-      <div aria-hidden className="shade-top" />
+      <div aria-hidden className="shade-top shade-word" />
       <Bars n={1} k={0} fill={fill} />
-      {hint && <Hint />}
-      <CraveFoot c={c} state={state} rows={rows} />
+      <h2 data-pass data-over className="crave-word display" style={{ fontSize: size }}>{word}</h2>
+      <CraveFoot c={c} state={state} rows={rows} hint={hint} />
     </section>)
 })
 
@@ -233,6 +235,7 @@ function FirstClip({ active }) {
 }
 
 export default function Watch({ active }) {
+  const { minor } = useAge(), may = r => !(minor && r.place.kind === 'bars') // a bar is not for somebody under 18
   const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, now, gps, whereLabel, route, sheet, setSheet, isFriend, places, demo, demoOn, demoPlaces } = app
   const ref = useRef(null), [ready, setReady] = useState(false), [idx, setIdx] = useState(0), [mid, setMid] = useState(0), nowRef = useRef(now), wide = useLayout() === 'wide'; nowRef.current = now
   const on = active && !route.depth && !sheet
@@ -241,17 +244,17 @@ export default function Watch({ active }) {
   const friends = phone.mode === 'friends' && hasFriends, who = friends ? isFriend : null
   // Open first, then the nearest half mile, then newest. The order changes only when the clips or your area do, or when you come back to Watch: never under your thumb.
   const ids = (feed || []).map(c => c.id).join() + Object.keys(blocks).filter(b => blocks[b]).join(), at = `${spot.lat.toFixed(2)},${spot.lng.toFixed(2)},${spot.real}`
-  const sort = useMemo(() => watchRows(feed, blocks, spot, nowRef.current, who).map(r => r.k), [ids, at, friends, app.follows.length, places.size, active, Math.floor(now.mins / 60)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sort = useMemo(() => watchRows(feed, blocks, spot, nowRef.current, who).filter(may).map(r => r.k), [ids, minor, at, friends, app.follows.length, places.size, active, Math.floor(now.mins / 60)]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => { const m = new Map(watchRows(feed, blocks, spot, nowRef.current, who).map(r => [r.k, r])); return sort.map(k => m.get(k)).filter(Boolean) }, [feed, blocks, sort]) // eslint-disable-line react-hooks/exhaustive-deps
-  const practice = useMemo(() => demoRows(demo, demoPlaces, who), [demo, demoPlaces, friends]) // eslint-disable-line react-hooks/exhaustive-deps
+  const practice = useMemo(() => demoRows(demo, demoPlaces, who).filter(may), [minor, demo, demoPlaces, friends]) // eslint-disable-line react-hooks/exhaustive-deps
   // The first food does not wait for the server: it plays while the clips are asked for. Only someone who saw real clips here last time waits for those.
   const [first] = useState(() => !phone.duelled), hold = !feed && !!phone.filmed && load.state !== 'error', want = !friends && !hold
   useEffect(() => { if (feed) setP('filmed', rows.length > 0) }, [!!feed, rows.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const around = useNear(2600, active && want, 3), part = Math.floor(now.mins / 360), far = around.rows.length + around.state
   const craves = useMemo(() => {
     if (!want) return []
-    const l = craveNear(craveOrder(nowRef.current.mins), around.rows, around.state, feed || []).filter(x => !x.empty), rank = x => (x.n ? sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind === 'closed' ? 2 : 0 : around.state === 'busy' ? 0 : 3)
-    return l.map(x => ({ ...x, rank: rank(x) })).sort((a, b) => a.rank - b.rank) // places you can go to now come first, the clock decides the rest
+    const l = craveNear(craveOrder(nowRef.current.mins), around.rows, around.state, feed || []).filter(x => !x.empty), rank = x => { if (!x.n) return around.state === 'busy' ? 0 : 3; const k = sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind; return k === 'open' ? 0 : k === 'closed' || LATE(nowRef.current.mins) ? 2 : 1 }
+    return l.map(x => ({ ...x, rank: rank(x) })).sort((a, b) => a.rank - b.rank) // known to be open first, then hours not listed, then closed; the clock decides the rest
   }, [want, far, part, Math.floor(now.mins / 15), at, !!feed]) // eslint-disable-line react-hooks/exhaustive-deps
   const was = useRef([]), idxRef = useRef(0); idxRef.current = idx
   const [noDuel, setNoDuel] = useState(false)

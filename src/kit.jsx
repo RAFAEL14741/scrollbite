@@ -1,7 +1,7 @@
 // kit.jsx — the parts Watch and the shell need at once (ui.jsx = these and pages.jsx together). "The Bite": real food cut out on flat food colour, one bite shape, big letters.
 // Food is a photo (cuts.js). Everything you can press is a plain solid shape. One Bite button per screen.
 import { MARK } from './mark'
-import { isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { fileUrl } from './db'
 import { openState } from './hours'
 import { useApp, useSeen } from './store'
@@ -95,10 +95,20 @@ export const CloseBtn = ({ onClick, label = 'Close', light }) => <IconButton var
 /** Minutes in a row. mins missing = the Go glyph. off = closed or too late. Give it an onClick and an aria-label. */
 export const MinDisc = ({ mins, off, className = '', ...p }) => <button type="button" className={`min-disc ${className}`} data-off={off ? '' : undefined} {...p}>{mins == null ? <Icon.Go size={22} /> : <Mins n={mins} />}</button>
 // ============================================================ food
+const WHOLE = new Set()
+/** The picture of a food. It shows when it is whole, never painted from the top down on a slow line. When it does not come (no signal), another size
+ *  of the same food does, or nothing at all: the colour under it stands by itself. Never a broken picture. */
+function Cut({ id, size, style, ...p }) {
+  const sizes = [...new Set([size, 'm', 's', 'l'].map(s => cutUrl(id, s)))].filter(Boolean), n = useRef(0), src = sizes[0]
+  const el = useCallback(e => { if (e && !WHOLE.has(src) && !(e.complete && e.naturalWidth)) e.style.visibility = 'hidden' }, [src])
+  useLayoutEffect(() => { n.current = 0 }, [src])
+  return <img key={src} ref={el} src={src} alt="" aria-hidden draggable={false} decoding="async" onLoad={e => { WHOLE.add(src); e.currentTarget.style.visibility = '' }}
+    onError={e => { const next = sizes[++n.current]; e.currentTarget.style.visibility = 'hidden'; if (next) e.currentTarget.src = next }} style={style} {...p} />
+}
 /** One cut-out. id from cuts.js, px = its longest side. Decoration only: the words beside it say what it is. */
 export function Food({ id, px, size, shadow, eager, rotate, className = '', style }) {
   const [w, h] = shape(id), k = px / Math.max(w, h)
-  return <img src={cutUrl(id, size || (px <= 84 ? 's' : 'm'))} alt="" aria-hidden draggable={false} decoding="async" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} width={Math.round(w * k)} height={Math.round(h * k)} className={`pointer-events-none max-w-none ${shadow ? 'food-shadow' : ''} ${className}`} style={{ width: Math.round(w * k), height: Math.round(h * k), ...(rotate && { transform: `rotate(${rotate}deg)` }), ...style }} />
+  return <Cut id={id} size={size || (px <= 84 ? 's' : 'm')} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} width={Math.round(w * k)} height={Math.round(h * k)} className={`pointer-events-none max-w-none ${shadow ? 'food-shadow' : ''} ${className}`} style={{ width: Math.round(w * k), height: Math.round(h * k), ...(rotate && { transform: `rotate(${rotate}deg)` }), ...style }} />
 }
 /** The square that stands for a place: the photo of its newest clip, else its food on its colour, a little bigger than the tile.
  *  Size comes from `size` (px) or from className. big = the whole block is the picture (grids, half-screen photos). tag = a node in the corner. */
@@ -107,8 +117,8 @@ export function FoodTile({ place, cover, size, big, tag, className = '' }) {
   return (
     <span className={`food-tile ${/\babsolute\b/.test(className) ? '' : 'relative'} grid place-items-center shrink-0 ${/\brounded/.test(className) || large ? '' : 'rounded-md'} ${photo || large ? 'overflow-hidden' : ''} ${className}`} style={{ background: photo ? undefined : c.tone[0], ...(size && { width: size, height: size }) }}>
       {photo ? <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(cover)} className="absolute inset-0 w-full h-full object-cover" />
-        : large ? <><span aria-hidden className="absolute left-1/2 top-[56%] w-[112%] aspect-square rounded-full -translate-x-1/2 -translate-y-1/2" style={{ background: c.tone[3] }} /><img src={c.m} alt="" aria-hidden draggable={false} decoding="async" loading="lazy" className="absolute left-[-4%] top-[8%] w-[120%] h-[96%] max-w-none object-contain pointer-events-none" /></>
-        : <img src={c.s} alt="" aria-hidden draggable={false} decoding="async" loading="lazy" className="absolute left-[-9.5%] top-[-9.5%] w-[119%] h-[119%] max-w-none object-contain pointer-events-none" />}
+        : large ? <><span aria-hidden className="absolute left-1/2 top-[56%] w-[112%] aspect-square rounded-full -translate-x-1/2 -translate-y-1/2" style={{ background: c.tone[3] }} /><Cut id={c.id} size="m" loading="lazy" className="absolute left-[-4%] top-[8%] w-[120%] h-[96%] max-w-none object-contain pointer-events-none" /></>
+        : <Cut id={c.id} size="s" loading="lazy" className="absolute left-[-9.5%] top-[-9.5%] w-[119%] h-[119%] max-w-none object-contain pointer-events-none" />}
       {tag && <span className="absolute left-1.5 bottom-1.5 flex">{tag}</span>}
     </span>)
 }
@@ -222,10 +232,12 @@ function PickDisc({ id, here, size }) {
       {here && <span className="pick-pin"><Icon.Here size={Math.round(size * 0.3)} /></span>}
     </span>)
 }
-const pickSays = here => (here ? [`I\u2019m here, check in at ${here.name}`, <>I&#8217;m here</>] : ['Pick my food', 'Pick'])
+// Until somebody used it once, it says what it does. After that one word is enough. (sb-pick-v1 is written by the first tap in Pick.jsx.)
+const used = () => { try { return !!JSON.parse(localStorage.getItem('sb-pick-v1'))?.seen } catch { return true } }
+const pickSays = (here, room) => (here ? [`I\u2019m here, check in at ${here.name}`, <>I&#8217;m here</>] : room && !used() ? ['Pick for me', 'Pick for me'] : ['Pick my food', 'Pick'])
 /** seen = the food on the screen now (its id in crave.js), mins = the clock, here = see PickDisc. */
 export function TabBar({ tab, go, onPick, unread = 0, inert, trip, here, seen, mins = 1100 }) {
-  const active = tabOf(tab), clip = useSeen(), next = usePickFood(tab === 'watch' ? clip || seen : seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here)
+  const active = tabOf(tab), clip = useSeen(), next = usePickFood(tab === 'watch' ? clip || seen : seen, mins), id = here ? cutOf(here).id : next, [say, word] = pickSays(here, true)
   return (
     <nav data-navbar data-dock={trip ? '' : undefined} aria-label="Main" inert={inert} className="navbar absolute bottom-0 inset-x-0 z-20">
       <div className="navbar-bg" aria-hidden />

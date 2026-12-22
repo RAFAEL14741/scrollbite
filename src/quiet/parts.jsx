@@ -21,7 +21,7 @@ export function Quiet({ title, human, food, tone = 'butter', back, right, lap, e
         <div className="q-col relative">
           {human && <p className="human text-say text-balance" style={food ? { maxWidth: `calc(100% - ${px - 44}px)` } : undefined}>{human}</p>}
           <h1 className="display whitespace-pre" style={{ fontSize: size, lineHeight: 1.03, marginLeft: `${hang(title)}em` }}>{title}</h1>
-          {food && <span aria-hidden className="q-food food-in"><Food id={food} px={px} eager shadow rotate={8} /></span>}
+          {food && <span aria-hidden className="q-food food-in" style={food === 'icetea' ? { right: 10 } : undefined}><Food id={food} px={px} eager shadow rotate={8} /></span>}
         </div>
       </header>
       <div className="q-col q-body" style={tone === 'butter' ? wear('orange') : undefined}>{children}</div>{/* a Bite in butter is too pale on the plate */}
@@ -56,9 +56,9 @@ export const Note = ({ children, className = '' }) => <p className={`q-note text
 export function Question({ text, yes, no = 'Keep it', onYes, onNo, busy }) {
   return <>{text && <p className="text-body">{text}</p>}<Bite className="mt-6" icon={<Icon.Check />} onClick={onNo}>{no}</Bite><Button full variant="delete" className="mt-3" busy={busy} onClick={onYes}>{yes}</Button></>
 }
-/** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). */
-export function Plates({ list, covers = {}, onOpen, className = '' }) {
-  return <ul className={`q-plates ${className}`} data-testid="plates">{[0, 1, 2, 3].map(i => { const p = list[i]; return <li key={p?.key || i} style={{ animationDelay: `${i * 45}ms` }}>{p
+/** The four plates on a page. list = places (up to 4), covers = their photos. onOpen(place, element). full = only plates with food on them: an empty ring looks like a picture that did not load. */
+export function Plates({ list, covers = {}, onOpen, full, className = '' }) {
+  return <ul className={`q-plates ${className}`} data-testid="plates">{[0, 1, 2, 3].slice(0, full ? list.length : 4).map(i => { const p = list[i]; return <li key={p?.key || i} style={{ animationDelay: `${i * 45}ms` }}>{p
     ? <button type="button" onClick={e => onOpen(p, e.currentTarget.firstElementChild)}><FoodTile place={p} cover={covers[p.id]} big className="q-plate" /><span className="block mt-1.5 text-mini font-bold line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span></button>
     : <span className="q-plate q-empty" aria-hidden />}</li> })}</ul>
 }

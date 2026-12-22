@@ -23,6 +23,7 @@ import { PlaceRow } from './rows'
 import { count, placeFacts } from './db/pick'
 import { foodById, foodsNow, foodsOf, pair, tap, start, widen, rank, reason, noun, goGet, firstOpen, howWePick, learn, loadTaste, saveTaste, passPlace, passedNow } from './pick'
 import * as router from './router'
+import { useAge } from './quiet/state'
 import { Icon, Bite, Button, IconButton, Food, OsmCredit, Dots, useBar } from './ui'
 import './pick.css'
 
@@ -37,7 +38,7 @@ let HAND = null // the food a Duel on another screen ended with: /pick opens at 
 
 /** Everything Pick knows: places you can go to now, foods worth asking about, and the facts behind a reason. */
 export function useKitchen(on = true) {
-  const app = useApp(), { spot, now, feed, blocks, phone, uid, me, mine, visitsOf, friendsAt, isSaved, likes, demoOn: _d } = app
+  const { adult } = useAge(), app = useApp(), { spot, now, feed, blocks, phone, uid, mine, visitsOf, friendsAt, isSaved, likes, demoOn: _d } = app
   const near = useNear(2600, on, 3.8), [facts, setFacts] = useState({}), day = new Date(Date.now() - 5 * 36e5).toDateString()
   const all = useMemo(() => P.sortOpen(near.rows.map(r => r.place), spot, now), [near.rows, spot, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useMemo(() => { const m = new Map(); visible(feed, blocks).forEach(c => { if (!/^demo-/.test(c.place_id)) m.set(c.place_id, [...(m.get(c.place_id) || []), c]) }); return m }, [feed, blocks])
@@ -49,7 +50,7 @@ export function useKitchen(on = true) {
     return { clips: l.length, clip: l[0], dish: l.map(c => c.dish).filter(Boolean).join(' '), saved: isSaved(p), visits: v.length, lastDays: v.length ? (Date.now() - v[0].at) / 864e5 : null, ...(p.id && facts[p.id]),
       friend: f && days < 60 ? { name: f.person.name, when: days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 7 ? DAY[(new Date(f.at).getDay() + 6) % 7] : days < 14 ? 'last week' : days < 31 ? `${Math.round(days / 7)} weeks ago` : 'last month' } : null }
   }
-  const ctx = { mins: now.mins, adult: me?.adult === true, skip: phone.skip || [], localFirst: !!phone.localFirst, member: !!uid, day, holiday: !!now.holiday, me: uid || phoneId(), passed: passedNow(), extra }
+  const ctx = { mins: now.mins, adult, skip: phone.skip || [], localFirst: !!phone.localFirst, member: !!uid, day, holiday: !!now.holiday, me: uid || phoneId(), passed: passedNow(), extra }
   // Taste: what you picked before (on this phone), plus what your visits and likes already say.
   const taste = useMemo(() => {
     let t = loadTaste(uid); const add = (p, by, at) => p && foodsOf(p).slice(0, 1).forEach(f => { t = learn(t, f.id, by * 0.5 ** ((Date.now() - at) / 2592e6), Date.now()) })
@@ -61,19 +62,19 @@ export function useKitchen(on = true) {
 
 // ============================================================ A. This or that
 // How big the word and the food are in a half of w x h. top = room for the buttons over it, foot = room under it.
-function fit(f, w, h, top, foot, side, clear) { // clear = a line of text stands above it: stay under that
+function fit(f, w, h, top, foot, side, clear, across) { // clear = a line of text stands above it: stay under that
   const wide = w > 480, x = wide ? 36 : 20, free = h - top - foot, len = ems(f.big), [sw, sh] = shape(f.cut), max = Math.max(sw, sh), even = Math.min(1.24, max / Math.sqrt(sw * sh)) // a flat pizza gets as much room as a round bowl
   const font = Math.floor(Math.min((w - x - (wide ? 36 : 30)) / len, free * 0.36, w * (wide ? 0.3 : 0.32), 168)), base = foot + Math.round(Math.min(40, h * 0.1)), end = x + len * font
   let px = Math.min(wide ? 430 : 330, w * 0.78, free * 0.86) * even, fw, fh, left
-  const size = () => { fw = (px * sw) / max; fh = (px * sh) / max; left = w - fw * 0.84 }
+  const size = () => { fw = (px * sw) / max; fh = (px * sh) / max; left = across && !side ? w - fw - 14 : w - fw * 0.84 } // side by side, the left food ends at the seam: it is never cut there
   size()
-  // The food bites into the word but the word stays readable: it lies over the last letter, or with its foot on the tops of the letters.
-  const letters = h - base - font, over = end - left < font * 0.4 ? 0.8 : 0.4, low = letters + font * over, high = clear ? top : side || top < 20 ? -h * 0.05 : top * 0.62
+  // You read the word before you see the food touch it: half over the last letter alone, or only its foot on the tops of the letters.
+  const letters = h - base - font, over = end - left < font * 0.4 ? 0.5 : 0.14, low = letters + font * over, high = clear ? top : side || top < 20 ? -h * 0.05 : top * 0.88
   if (fh > low - high) { px *= (low - high) / fh; size() }
   return { px: Math.round(px), font, x, base, left: Math.round(left), fw: Math.round(fw), fh: Math.round(fh), y: Math.round(Math.max(high, Math.min(low - fh, top + free * 0.5 - fh * 0.5))) }
 }
 function Half({ f, side, box, top, foot, clear, onPick, inRef, foodRef, btnRef }) {
-  const { w, h, across } = box, g = fit(f, w, h, top, foot, side, clear)
+  const { w, h, across } = box, g = fit(f, w, h, top, foot, side, clear, across)
   return (
     <button ref={btnRef} type="button" aria-label={f.many} data-food={f.id} data-side={side} onClick={onPick} className="duel-hit" style={{ color: 'var(--color-on-gold)', width: w, height: h }}>
       <span ref={inRef} className="duel-in" data-across={across || undefined}>
@@ -157,7 +158,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
         <div ref={el.b} className="duel-side duel-b" data-wait={!fb || undefined} style={{ ...paint(fb?.cut || 'bowl'), background: 'var(--color-gold)', width: box.W, height: box.H, [box.across ? 'left' : 'top']: seam }}>{fb && <Half key={fb.id} f={fb} side={1} box={box} top={box.across ? top : 12} foot={foot} onPick={() => pick(fb.id)} inRef={el.bin} foodRef={el.bfood} btnRef={el.bbtn} />}</div>
         <div ref={el.pill} className="duel-mid" style={{ [box.across ? 'left' : 'top']: seam }}>{st ? <button type="button" className="duel-pill" onClick={() => pick(null)}>Neither</button> : <span className="duel-pill" role="status">{empty ? 'Nothing to pick from yet' : <><span className="sr-only">Looking for food near you</span><Dots /></>}</span>}</div>
       </>}
-      {ask && box && <p data-pass className="human duel-ask" style={{ ...paint(fa?.cut || 'burger_2'), top: compact ? top + 14 : undefined }} data-page={!compact || undefined}>{typeof title === 'string' ? title : 'What sounds good?'}</p>}
+      {ask && box && <p data-pass className="human duel-ask" style={{ ...paint(fa?.cut || 'burger_2'), top: compact ? top + 14 : undefined }} data-solo={!compact || undefined}>{typeof title === 'string' ? title : 'What sounds good?'}</p>}
     </div>)
 }
 
@@ -176,7 +177,7 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
     const put = () => {
       const a = area.current, t = name.current?.firstChild; if (!a || !t) return
       const box = a.getBoundingClientRect(), z = document.createRange(), len = t.textContent.trimEnd().length; z.setStart(t, len - 1); z.setEnd(t, len); const l = z.getBoundingClientRect(), n = name.current.getBoundingClientRect()
-      const [sw, sh] = shape(id), wide = sw >= sh, base = clip ? Math.min(170, box.height * 0.62) : Math.min(box.width * 0.86, box.height * (wide ? 1.2 : 1.04), 380), long = Math.round(base * (wide ? Math.min(1.2, Math.sqrt(sw / sh)) : 1)), px = Math.round(Math.min(long, (box.height + size * 0.3) * (wide ? sw / sh : 1))), w = wide ? px : (px * sw) / sh, h = wide ? (px * sh) / sw : px
+      const [sw, sh] = shape(id), wide = sw >= sh, base = clip ? Math.min(190, box.height * 0.6) : Math.min(box.width * 0.86, box.height * (wide ? 1.2 : 1.04), 380), long = Math.round(base * (wide ? Math.min(1.2, Math.sqrt(sw / sh)) : 1)), px = Math.round(Math.min(long, (box.height + size * 0.3) * (wide ? sw / sh : 1))), w = wide ? px : (px * sw) / sh, h = wide ? (px * sh) / sw : px
       const left = box.width - w + (clip ? 8 : w * 0.13), beside = l.right - box.left < left + w * 0.18, up = beside ? size * 0.72 : size * 0.3
       setG({ px, w, h, left, top: Math.round(Math.min(-up + Math.max(0, box.height - h) * 0.1, box.height - h + 6)), hole: /[LZE2]$/i.test(t.textContent.trim()) ? { left: l.right - n.left - size * 0.12, top: l.bottom - n.top - size * 0.22, d: Math.round(size * 0.3) } : { left: l.right - n.left - size * 0.25, top: l.bottom - n.top - size * 0.35, d: Math.round(size * 0.58) } })
     }
@@ -192,7 +193,7 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
     root.current.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 20 + i * 24, easing: EASE_UI, fill: 'backwards' }))
   }, [!!g]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!clip || clip.kind !== 'video' || reduced()) return undefined; const v = vid.current, go = () => { if (document.hidden || v.closest('[inert]')) v.pause(); else v.play().catch(() => {}) }; go(); document.addEventListener('visibilitychange', go); const t = setInterval(go, 1500); return () => { clearInterval(t); document.removeEventListener('visibilitychange', go) } }, [clip?.id])
-  const open = st.known && st.open ? low(st.label) : now.holiday && p.hours ? 'holiday, call first' : 'hours not listed', call = r.kind === 'unknown' && telOf(p), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : r.leg.dist
+  const open = st.known && st.open ? low(st.label) : now.holiday && p.hours ? 'holiday, call first' : 'hours not listed', call = r.kind === 'unknown' && telOf(p), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : p.street || r.leg.dist // the street says where it is, "250 ft from Mayfair" does not
   const few = fewWord(k), why = reason(r, { ...k.ctx, first: null, member: false }, f) || few || (only && r.kind === 'open' ? `The only ${noun(f)} open near you.` : reason(r, k.ctx, f))
   return (
     <div ref={root} className="one on-food" style={paint(id)} data-testid="one" data-key={p.key}>

@@ -6,9 +6,11 @@
   .shade-top { position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) + 128px); background: linear-gradient(rgb(20 11 7 / .66) 0, rgb(20 11 7 / .58) 46%, rgb(20 11 7 / 0)); pointer-events: none; }
   /* The foot carries its own shade, so it is always exactly as high as the words. */
   .foot { position: absolute; left: 16px; right: 16px; bottom: calc(36px + var(--under)); pointer-events: none; color: #FFFBF2; }
-  .foot::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -104px; bottom: calc(-36px - var(--under)); background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .3) 52px, rgb(20 11 7 / .6) 104px, rgb(20 11 7 / .62) 150px, rgb(20 11 7 / .74) calc(100% - 120px), rgb(20 11 7 / .8)); }
+  .foot::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -96px; bottom: calc(-36px - var(--under)); background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .3) 52px, rgb(20 11 7 / .6) 104px, rgb(20 11 7 / .62) 150px, rgb(20 11 7 / .74) calc(100% - 120px), rgb(20 11 7 / .8)); }
   .foot-text { position: relative; padding-right: 56px; } .foot-rail { position: absolute; right: -8px; bottom: -8px; display: flex; flex-direction: column; align-items: center; } /* the icons may stand higher than the words: the shade does not follow them */
-  .foot[data-crave]::before { top: -90px; background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .48) 84px, rgb(20 11 7 / .5) calc(100% - 270px), rgb(20 11 7 / .64) calc(100% - 215px), rgb(20 11 7 / .8)); }
+  .foot[data-crave]::before { top: -88px; background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .26) 44px, rgb(20 11 7 / .56) 88px, rgb(20 11 7 / .62) calc(100% - 180px), rgb(20 11 7 / .8)); }
+  /* The word of a food stands at the top like the name of a magazine: the food itself is free, from under the word to the name of the place. */
+  .shade-word { height: calc(env(safe-area-inset-top) + 260px); background: linear-gradient(rgb(20 11 7 / .66) 0, rgb(20 11 7 / .56) 72px, rgb(20 11 7 / .4) 170px, rgb(20 11 7 / 0)); }
   .foot { z-index: 1; isolation: isolate; } .foot :is(button, a) { pointer-events: auto; }
   .foot p, .on-clip { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
 
@@ -27,7 +29,7 @@
   .bar[data-wait] { animation: dotp .6s ease-in-out infinite alternate; }
 
   /* The word of a craving, with one round bite out of its last letter. The clip shows through the hole. */
-  .crave-word { display: block; line-height: .98; white-space: nowrap; color: #FFFBF2; margin-left: -.03em;
+  .crave-word { position: absolute; z-index: 2; left: 16px; top: calc(env(safe-area-inset-top) + 82px); width: max-content; pointer-events: none; line-height: .98; white-space: nowrap; color: #FFFBF2; margin-left: -.03em;
     -webkit-mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); }
   @media (max-height: 640px) { .when-tall { display: none !important; } }
 
