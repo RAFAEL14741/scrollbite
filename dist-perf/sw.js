@@ -1,6 +1,6 @@
 // ScrollBite service worker (made by vite.config.js). Keeps the app shell on the phone so it opens at once and offline.
 // Only files of this app are ever kept. Supabase, maps and routes always go straight to the network.
-const V = 'sb-1ebac52bf2', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '/scrollbite/', FILES = ["index.html","assets/anton-caps-_hRPWmzI.woff2","assets/archivo-D_9KS9zV.woff2","assets/index-BWZKWQFs.js","assets/index-CIqr3P1k.css","assets/rest-BaKh1OUx.css","assets/rest-CxTBTXbZ.js","assets/serif-Dt6BnBOi.woff2","assets/sw-client-CRGPnK0z.js","manifest.webmanifest","icons/icon-192.png"]
+const V = 'sb-db36ba45cb', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '/scrollbite/', FILES = ["index.html","assets/anton-caps-_hRPWmzI.woff2","assets/archivo-D_9KS9zV.woff2","assets/index-C8kcUlTf.js","assets/index-CIqr3P1k.css","assets/rest-BaKh1OUx.css","assets/rest-DoAtsrsZ.js","assets/serif-Dt6BnBOi.woff2","assets/sw-client-7PSk8tJz.js","manifest.webmanifest","icons/icon-192.png"]
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, { cache: 'reload' }))))))
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))

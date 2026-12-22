@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 // Small feel helpers: reduced-motion check, haptics and page transitions.
 export const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 // Haptics: Android only (navigator.vibrate). iPhones have none for web pages: the hidden-switch trick stopped working in iOS 26.5, and a call
-// that does nothing is a lie in the code. What still ticks there is a finger on a real switch (Switch in ui.jsx).
+// that does nothing is a lie in the code. What still ticks there is a finger on a real switch (Switch in pages.jsx).
 let lastBuzz = 0
 export const buzz = (ms = 8) => {
   try {

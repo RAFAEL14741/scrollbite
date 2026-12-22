@@ -97,7 +97,7 @@ const Foot = memo(function Foot({ row, c }) {
   const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine, who = own ? 'You' : c.anon ? null : c.author.name, chose = () => { CHOSE = true }
   const when = own ? 'only on this phone' : demo ? '' : c.anon ? `Filmed ${dayOnly(c.at)}` : `${ago(c.at)}${/\d[mhd]$/.test(ago(c.at)) ? ' ago' : ''}`
   return (
-    <div data-over data-pass className="foot land:right-6">
+    <div data-over data-pass className="foot">
       <div className="foot-text">
         <div className="min-w-0">
           {!demo && <p><OpenStatus place={place} className="text-cap !text-white" /></p>}
@@ -160,7 +160,7 @@ function Still5({ fill, onEnd }) {
   return null
 }
 /** Until the first swipe ever. */
-const Hint = () => <p className="on-clip absolute z-[1] inset-x-0 top-[calc(env(safe-area-inset-top)+78px)] flex justify-center items-center gap-1 text-cap font-bold text-white pointer-events-none"><Icon.ChevronDown size={15} className="rotate-180" />Swipe up</p>
+const Hint = () => <p data-pass className="on-clip absolute z-[2] inset-x-0 top-[calc(env(safe-area-inset-top)+78px)] flex justify-center items-center gap-1 text-cap font-bold text-white pointer-events-none"><Icon.ChevronDown size={15} className="rotate-180" />Swipe up</p>
 
 // ============================================================ a food, and where to get it
 // The clip is an example and says so. The place under the word is real, open if any is, and close. These open the app until people here have filmed.
@@ -171,7 +171,7 @@ const CraveFoot = memo(function CraveFoot({ c, state, rows }) {
   useOnChange(saved, (_p, v) => { if (v) drop(mark.current) })
   const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : 'Hours not listed')
   return (
-    <div data-over data-pass data-crave className="foot land:max-w-[440px]">
+    <div data-over data-pass data-crave className="foot land:[&>*]:max-w-[440px]">
       <h2 className="crave-word display w-max" style={{ fontSize: size }}>{word}</h2>
       <div className="foot-text mt-1">
         <div className="min-w-0 min-h-[78px] flex flex-col justify-end">

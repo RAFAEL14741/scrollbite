@@ -117,6 +117,7 @@ export const OsmCredit = ({ className = '' }) => <p className={`text-mini text-m
 // Traps focus (Tab wraps inside), Escape closes, the phone's Back button closes it (router layer), and the app behind
 // it is inert (the shell sets `inert` while a sheet is open). Open one with setSheet({ type, ...props }).
 // cut = a cut-out id: food that sits on the top right corner. The outer box moves and never clips, the inner one scrolls.
+let LAST = null // height of the sheet that closed in this very moment: the next one starts from there, and the dark behind it never blinks
 export function Sheet({ title, onClose, children, label, cut }) {
   const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null)
   const dlg = useLayout() === 'wide' // tablet / desktop: a centred dialog that fades and lifts 36px instead of a bottom sheet
@@ -153,8 +154,14 @@ export function Sheet({ title, onClose, children, label, cut }) {
     else glide(dlg ? OFF() : H() + 8, () => closeRef.current())
   }
   useLayoutEffect(() => {
-    draw(OFF()); glide(0); document.documentElement.dataset.sheet = '1'
-    return () => { delete document.documentElement.dataset.sheet }
+    const prev = LAST && performance.now() - LAST.at < 120 ? LAST : null, el = box.current
+    if (prev && !dlg && !reduced()) {
+      const d = el.offsetHeight - prev.h; draw(0) // taller: it rises the missing part. Shorter: it sinks to its size, white under it meanwhile
+      el.animate([{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 260, easing: EASE.drawer, id: 'sheet-swap' })
+      ;[...el.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out', fill: 'backwards' }))
+    } else { draw(OFF()); glide(0) }
+    document.documentElement.dataset.sheet = '1'
+    return () => { LAST = closing.current ? null : { h: el.offsetHeight, at: performance.now() }; delete document.documentElement.dataset.sheet }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const prev = document.activeElement
@@ -201,7 +208,7 @@ export function Sheet({ title, onClose, children, label, cut }) {
   return (
     <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => close()}>
       <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(34 19 12 / .45)', opacity: 0 }} />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none after:content-[''] after:absolute after:inset-x-0 after:top-[calc(100%-1px)] after:h-[60vh] after:bg-surface wide:after:hidden" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
         {cut && <Food id={cut} px={96} eager shadow className="food-land absolute z-20 -top-[42px] right-[72px]" />}
         <div data-testid="sheet-grab" className="sheet-grab shrink-0 px-5 pt-2 wide:pt-5 pb-3" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto h-[5px] w-10 rounded-full bg-hair wide:hidden" aria-hidden />

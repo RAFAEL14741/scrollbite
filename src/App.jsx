@@ -74,6 +74,7 @@ function usePageNews(route) {
   useEffect(() => { const f = e => { const b = e.target.closest?.('button,a'), d = trail().length; if (b) from.current = [...from.current.slice(0, d), b] }; addEventListener('click', f, true); return () => removeEventListener('click', f, true) }, [])
 }
 
+const SHOWN = { discover: 'burger', friends: 'dumplings', you: 'steak', saved: 'croissant' } // the food at the top of each tab
 function Shell() {
   const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app
   const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), covered = route.depth > 0
@@ -88,7 +89,8 @@ function Shell() {
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
   useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
   // The middle button: PICK, or I'M HERE while you are on your way or at the door of a place (hereNow in store.jsx).
-  const here = app.hereNow, pick = { here, seen: wear?.id, mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
+  const here = app.hereNow, pick = { here, seen: (tab === 'discover' && crave) || SHOWN[tab], // never the same food twice on one screen
+    mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
   if (auth === 'loading') return <div className={`${frame} !bg-[#FFB81C]`} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} className="text-[#22130C]" /></div></div>
   // Watch and the Map run on 48px behind the tab bar, so you see them through its bite (--under in index.css).
   const pages = trail(), under = k => !rail && !dock.h && (k === 'watch' || k === 'map'), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined

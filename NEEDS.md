@@ -47,3 +47,33 @@ and in `Person` (the "Been to" row) `when({ at: ..., day: c.day, created_at: c.c
 - Offline saver must not download the clip shrinker (only the Post screen needs it): in vite.config.js `!/LiveMap/.test(f.fileName)` becomes `!/LiveMap|shrink/.test(f.fileName)`.
 
 # NEEDS from builder LOOK
+Data's text above is a copy from w1-data; its two LOOK parts are done.
+
+## Merger: tour.py (Watch changed on purpose). Tried in a throwaway copy: `find` 27 steps, 0 fails
+- Line "demo clips say so": `r.wait_for(state='attached'); pg.wait_for_timeout(900); at(pg, '[data-place=demo-pizza]'); r.locator('[data-place-name]').wait_for(); pg.wait_for_timeout(500); step('demo pizza' in r.inner_text().lower() and r.inner_text().lower().count('demo') == 1, 'demo clips say so, once')`
+- `'Real pizza near Mayfair: 1 place'` becomes `'Real pizza near Mayfair'`.
+- Taps at the edge are gone (a tap pauses everywhere, like TikTok and Reels). Replace the "1 of 2" line and the "tap in the middle" line by:
+  `step(r.locator('.bar').count() == 2, 'one bar per clip'); pg.keyboard.press('ArrowRight'); step(until(lambda: 'Margherita' in r.inner_text()), 'sideways: the next clip'); pg.keyboard.press('ArrowLeft'); step(until(lambda: 'Pepperoni' in r.inner_text()), 'and back')`
+  `pg.mouse.click(200, 250); pg.wait_for_timeout(450); step(r.locator('video').first.evaluate('v=>v.paused'), 'a tap pauses')`
+- Delete the `real-next` line: that page is gone (real places come first now). In `fit()`, shoot `[data-k=duel]` and `[data-k=stop]` instead, with skip=True: the food stands on the letters on purpose.
+- New test: `SB_PORT=.. python3 test/look.py` and `node test/look.test.mjs`.
+- perf.py looks for Like in card 1. Give its phones `'duelled': True, 'swiped': True, 'filmed': True` or card 1 is a food.
+
+## YOU
+- `phone.fxSound` does nothing any more (no app sounds). Replace the "Sounds" row by `phone.clipSound`: "Sound on clips", or drop the row.
+- `posting` (from useApp()) false = posting is off for everybody: Comments and Create should say so before somebody types. rate() and postClip() already refuse with a message.
+- Check in lost its place in the middle of the bar when the location is off. A row "Check in" on You (Been) helps: `nav('/checkin')`.
+- You.jsx sticky tabs: `top-[calc(48px+...)]` becomes `top-[calc(var(--barh)+...)]`.
+- Use text-ui, text-cap, text-t4 and not text-[16px]: only those grow with the phone's text size.
+
+## PICK
+- px sizes in pick.css (.duel-pill 15px, .duel-ask 28px): `calc(15px * var(--ts, 1))`, `calc(28px * var(--td, 1))`.
+- On a short wide screen (844x390, stop card) the "Neither" pill covers the word of the right food.
+- crave.js imports pick.js, so 3 KB of Pick is in the first file.
+
+## DATA
+- tiles.js: load pbf and vector-tile with import() when a tile is really needed: about 5 KB less in the first file.
+
+## Merger: CheckIn.jsx (nobody's file)
+- `chime` is now an empty function. Remove the import and the three calls, or put a real recording behind it in sound.js.
+- Files still using their own top padding instead of `<TopBar>`: CheckIn, Create, Go, Place, Person in Friends.
