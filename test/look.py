@@ -43,7 +43,7 @@ with sync_playwright() as pw:
         s('touchEnd', [])
     up = lambda p: (touch(p, [(195, 640 - 55 * i) for i in range(9)]), p.wait_for_timeout(900))
     B = lambda p, name: p.get_by_role('button', name=name).and_(p.locator('button:not([inert] button)'))
-    now = lambda p: p.evaluate("(()=>{const f=document.querySelector('.feed');return f.children[1+Math.round(f.scrollTop/f.clientHeight)].dataset})()")
+    now = lambda p: p.evaluate("(()=>{const f=document.querySelector('.feed');return f.children[Math.round(f.scrollTop/f.clientHeight)].dataset})()")
     vid = lambda p: p.evaluate("(()=>{const l=[...document.querySelectorAll('.feed video')],v=l.find(x=>{const r=x.getBoundingClientRect();return r.top>-9&&r.top<9&&r.left>-9&&r.left<9});return v&&{paused:v.paused,muted:v.muted,t:v.currentTime,n:l.length,id:(v.dataset.id||=String(Math.random()))}})()")
     until = lambda f, s=4: next((True for _ in range(int(s * 10)) if f() or time.sleep(.1)), False)
     login = lambda p, who='testme': (p.goto(BASE + '/signin#now=18:30'), p.get_by_label('Email').fill(who + '@example.com'), p.get_by_label('Password').fill('password1'), p.get_by_role('button', name='Sign in', exact=True).click(), p.wait_for_function("!/signin|join/.test(location.pathname)"), p.wait_for_timeout(400))

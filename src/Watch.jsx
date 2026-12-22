@@ -3,7 +3,7 @@
 // The order of the cards is in order.js, the video elements and the sound are in sound.js.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApp, setSeen } from './store'
-import { legOf, byDbId, nextOpen, openNear, sortOpen, craveNear } from './places'
+import { PLACES, miles, legOf, byDbId, nextOpen, openNear, sortOpen, craveNear } from './places'
 import { openState } from './hours'
 import { useNear } from './near'
 import { CRAVES, craveOrder, foodOf, tone } from './crave'
@@ -17,11 +17,11 @@ import { pop, popIn, drop, run, useOnChange, EASE } from './motion'
 import { later } from './later'
 import { useLayout } from './layout'
 import { ems, useFrame } from './fit'
-import { Icon, Bite, Button, OpenStatus, BigName, Face, Food, Failed, Bone, FaceStack, ago, dayWord } from './ui'
+import { Icon, Bite, Button, OpenStatus, BigName, Face, Food, Failed, Bone, FaceStack, ago, dayWord } from './kit'
 import './watch.css'
 
 const num = n => (n >= 10000 ? Math.round(n / 1000) + 'K' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n))
-const low = t => t.charAt(0).toLowerCase() + t.slice(1), plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+const low = t => t.charAt(0).toLowerCase() + t.slice(1)
 /** What to call saving a place that is shut now. */
 export const saveFor = st => (/tomorrow|day$/.test(st.label || '') || st.open || st.label === 'Closed' ? 'Save for tomorrow' : 'Save for later')
 // For this visit: the card you were on, the practice clip already shown first, whether you chose a place (then nobody asks "Hungry yet?"), what you have seen.
@@ -87,25 +87,59 @@ const Act = ({ label, n, on, hold, children, ...p }) => <button type="button" ar
 const whereOf = (p, leg) => (leg.real ? leg.arrive || leg.dist : p.street || leg.dist)
 
 // ============================================================ a place with clips
-function Reel({ row, i, on, near, ready, loud, onHeard, around, hint }) {
-  const app = useApp(), { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, gps, whereLabel, friendsAt, log, go, setCrave } = app
-  const { place, clips, demo } = row, [k, setK] = useState(0), box = useRef(null), fill = useRef(null), heart = useRef(null), mark = useRef(null)
-  const W = Math.min(useFrame(), useLayout() === 'wide' ? 430 : 480), c = clips[Math.min(k, clips.length - 1)], leg = legOf(place, spot, now), st = openState(place, now), shut = !demo && !leg.ok
+/** The words, the icons and the button. A part of its own: it does not change when the clip starts, stops or the next card comes. */
+const Foot = memo(function Foot({ row, c }) {
+  const { likes, toggleLike, toggleSave, isSaved, openPlace, setSheet, nav, now, spot, whereLabel, friendsAt, go, setCrave } = useApp(), { place, demo } = row, heart = useRef(null), mark = useRef(null), layout = useLayout()
+  const W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), leg = legOf(place, spot, now), st = openState(place, now), shut = !demo && !leg.ok
   const liked = !!likes[c.id], saved = isSaved(place), friends = friendsAt(place).filter(f => f.person.id !== c.user_id) // whoever filmed it is named already
   useOnChange(liked, (p, v) => { pop(heart.current, v ? 1.35 : 0.85) }); useOnChange(saved, (p, v) => { if (v) drop(mark.current) })
+  const food = demo && CRAVES.find(x => x.id === foodOf(place).id), real = useMemo(() => !!food && [...PLACES.values()].some(p => miles(spot, p) <= 3 && (food.re.test(p.name) || food.re.test(p.cuisine || ''))), [food, spot, PLACES.size]) // eslint-disable-line react-hooks/exhaustive-deps
+  const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine, who = own ? 'You' : c.anon ? null : c.author.name, chose = () => { CHOSE = true }
+  const when = own ? 'only on this phone' : demo ? '' : c.anon ? `Filmed ${dayOnly(c.at)}` : `${ago(c.at)}${/\d[mhd]$/.test(ago(c.at)) ? ' ago' : ''}`
+  return (
+    <div data-over data-pass className="foot land:right-6">
+      <div className="foot-text">
+        <div className="min-w-0">
+          {!demo && <p><OpenStatus place={place} className="text-cap !text-white" /></p>}
+          <h2 className="mt-1"><button type="button" onClick={() => { chose(); openPlace(place) }} className="block max-w-full text-left" aria-label={`Open ${place.name}`}><span data-place-name className="block"><BigName as="span" name={place.name} max={52} lines={2} width={W - 92} className="line-clamp-3 !block" /></span></button></h2>
+          {c.dish && <p className="human text-say2 mt-2 line-clamp-2">{c.dish}</p>}
+          {friends.length > 0 && <p className="when-tall mt-2 flex items-center gap-2 text-cap font-semibold"><FaceStack people={friends.map(f => f.person)} size={22} /><span className="truncate">{friends[0].person.name} was here{friends[0].demo ? '' : ' ' + dayWord(friends[0].at)}</span></p>}
+          <p className="mt-1.5 text-cap font-medium line-clamp-2 [overflow-wrap:anywhere]">{who && <b className="font-bold">{who}{own ? ',' : ''} </b>}{c.caption && <span className="when-tall">{c.caption} </span>}{when && <span>{when}</span>}</p>
+        </div>
+        <div className="foot-rail land:!flex-row land:!items-end land:gap-1">
+          {!c.anon && !own && <button type="button" onClick={() => nav(`/u/${c.author.username}`)} className="when-tall mb-2 rounded-full" aria-label={`Filmed by ${c.author.name}, open profile`}><Face p={c.author} size={44} ring /></button>}
+          <Act label={liked ? 'Unlike' : 'Like'} on={liked} n={c.likes} hold={heart} onClick={() => toggleLike(c)}><Icon.Heart solid on={liked} size={30} /></Act>
+          {c.comments > 0 && <Act label={`Comments, ${c.comments}`} n={c.comments} onClick={() => setSheet({ type: 'comments', clip: c })}><Icon.Chat size={27} /></Act>}
+          <Act label={`Send ${place.name} to a friend`} onClick={() => setSheet({ type: 'share', place, clip: c })}><Icon.Share size={28} /></Act>
+          {!shut && <Act label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} on={saved} hold={mark} onClick={() => toggleSave(place)}><Icon.Save solid size={27} /></Act>}
+          <Act label="More about this clip" onClick={() => setSheet({ type: 'clip', clip: c, place })}><Icon.More size={25} /></Act>
+        </div>
+      </div>
+      <div className="mt-3.5 land:max-w-[min(400px,100cqw-300px)]">
+        {shut ? <Bite icon={<span ref={mark}><Icon.Save solid /></span>} done={saved} onClick={() => toggleSave(place)} aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} sub={st.open ? 'Closes before you get there' : undefined}>{saved ? 'Saved' : saveFor(st)}</Bite>
+          : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : whereOf(place, leg)} onClick={() => { chose(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
+      </div>
+      {(shut || real) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
+        {shut && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
+        {other && <button type="button" className="btn-text min-w-0" onClick={() => { chose(); openPlace(other.place) }}><span className="truncate">Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</span></button>}
+        {real && <button type="button" className="btn-text" onClick={() => { setCrave(food.id); go('discover') }}>Real {low(food.many)} near {spot.real ? 'you' : whereLabel}</button>}
+      </div>}
+    </div>)
+})
+const Reel = memo(function Reel({ row, i, on, near, ready, loud, onHeard, hint }) {
+  const { likes, toggleLike, setSheet, log, guest } = useApp()
+  const { place, clips, demo } = row, [k, setK] = useState(0), box = useRef(null), fill = useRef(null)
+  const c = clips[Math.min(k, clips.length - 1)], liked = !!likes[c.id]
   // A view counts after two seconds on screen, once per clip per visit.
   useEffect(() => { if (!on || SEEN.has(c.id)) return undefined; const t = setTimeout(() => { SEEN.add(c.id); log('clip_view', place, c) }, 2000); return () => clearTimeout(t) }, [on, c.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // You just posted here: a fresh row, so yours plays first. (Any other new clip: the browser stays on the one you watch.)
   const own0 = clips[0].mine && clips[0].fresh ? clips[0].id : 'row'
   useLayoutEffect(() => { setK(0) }, [own0])
   const step = d => { const el = box.current, to = k + d; if (!el || clips.length < 2 || to < 0) return; el.scrollTo({ left: (to % clips.length) * el.clientWidth, behavior: reduced() || to === clips.length ? 'auto' : 'smooth' }) }
-  const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) toggleLike(c) })
+  const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) { if (guest && !demo) setTimeout(() => toggleLike(c), 700); else toggleLike(c) } }) // a guest sees the heart eaten before the app asks them to join
   const keys = useRef(null); keys.current = e => { if (/^Arrow(Left|Right)$/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1); else if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); setHeld(h => !h) } else if (e.key === 'l' && !e.metaKey && !e.ctrlKey) toggleLike(c) }
   useEffect(() => { if (!on) return undefined; const h = e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) keys.current(e) }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
   const lp = useLongPress(() => { buzz(10); setSheet({ type: 'clip', clip: c, place }) }, 450)
-  const food = demo && CRAVES.find(x => x.id === foodOf(place).id), real = food && around.rows.filter(r => food.re.test(r.place.name) || food.re.test(r.place.cuisine || '')).length
-  const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine, who = own ? 'You' : c.anon ? null : c.author.name, chose = () => { CHOSE = true }
-  const when = own ? 'only on this phone' : demo ? '' : c.anon ? `Filmed ${dayOnly(c.at)}` : `${ago(c.at)}${/\d[mhd]$/.test(ago(c.at)) ? ' ago' : ''}`
   return (
     <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} style={tone(foodOf(place), false)} onClick={click} {...lp}>
       <div key={own0} ref={box} tabIndex={-1} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); onHeard(null) } }}>
@@ -116,36 +150,9 @@ function Reel({ row, i, on, near, ready, loud, onHeard, around, hint }) {
       <div aria-hidden className="shade-top" />
       <Bars n={clips.length} k={k} fill={fill} />
       {hint && <Hint />}
-      <div data-over data-pass className="foot land:right-6">
-        <div className="foot-text">
-          <div className="min-w-0">
-            {!demo && <p><OpenStatus place={place} className="text-cap !text-white" /></p>}
-            <h2 className="mt-1"><button type="button" onClick={() => { chose(); openPlace(place) }} className="block max-w-full text-left" aria-label={`Open ${place.name}`}><span data-place-name className="block"><BigName as="span" name={place.name} max={52} lines={2} width={W - 92} className="line-clamp-3 !block" /></span></button></h2>
-            {c.dish && <p className="human text-say2 mt-2 line-clamp-2">{c.dish}</p>}
-            {friends.length > 0 && <p className="when-tall mt-2 flex items-center gap-2 text-cap font-semibold"><FaceStack people={friends.map(f => f.person)} size={22} /><span className="truncate">{friends[0].person.name} was here{friends[0].demo ? '' : ' ' + dayWord(friends[0].at)}</span></p>}
-            <p className="mt-1.5 text-cap font-medium line-clamp-2 [overflow-wrap:anywhere]">{who && <b className="font-bold">{who}{own ? ',' : ''} </b>}{c.caption && <span className="when-tall">{c.caption} </span>}{when && <span>{when}</span>}</p>
-          </div>
-          <div className="foot-rail land:!flex-row land:!items-end land:gap-1">
-            {!c.anon && !own && <button type="button" onClick={() => nav(`/u/${c.author.username}`)} className="when-tall mb-2 rounded-full" aria-label={`Filmed by ${c.author.name}, open profile`}><Face p={c.author} size={44} ring /></button>}
-            <Act label={liked ? 'Unlike' : 'Like'} on={liked} n={c.likes} hold={heart} onClick={() => toggleLike(c)}><Icon.Heart solid on={liked} size={30} /></Act>
-            {c.comments > 0 && <Act label={`Comments, ${c.comments}`} n={c.comments} onClick={() => setSheet({ type: 'comments', clip: c })}><Icon.Chat size={27} /></Act>}
-            <Act label={`Send ${place.name} to a friend`} onClick={() => setSheet({ type: 'share', place, clip: c })}><Icon.Share size={28} /></Act>
-            {!shut && <Act label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} on={saved} hold={mark} onClick={() => toggleSave(place)}><Icon.Save solid size={27} /></Act>}
-            <Act label="More about this clip" onClick={() => setSheet({ type: 'clip', clip: c, place })}><Icon.More size={25} /></Act>
-          </div>
-        </div>
-        <div className="mt-3.5 land:max-w-[min(400px,100cqw-300px)]">
-          {shut ? <Bite icon={<span ref={mark}><Icon.Save solid /></span>} done={saved} onClick={() => toggleSave(place)} aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} sub={st.open ? 'Closes before you get there' : undefined}>{saved ? 'Saved' : saveFor(st)}</Bite>
-            : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : whereOf(place, leg)} onClick={() => { chose(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
-        </div>
-        {(shut || real > 0) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
-          {shut && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
-          {other && <button type="button" className="btn-text min-w-0" onClick={() => { chose(); openPlace(other.place) }}><span className="truncate">Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</span></button>}
-          {real > 0 && <button type="button" className="btn-text" onClick={() => { setCrave(food.id); go('discover') }}>Real {low(food.many)} near {gps ? 'you' : whereLabel}</button>}
-        </div>}
-      </div>
+      <Foot row={row} c={c} />
     </section>)
-}
+})
 /** A photo stays 5 seconds, then the next clip comes, as after a video. */
 function Still5({ fill, onEnd }) {
   const end = useRef(onEnd); end.current = onEnd
@@ -157,33 +164,38 @@ const Hint = () => <p className="on-clip absolute z-[1] inset-x-0 top-[calc(env(
 
 // ============================================================ a food, and where to get it
 // The clip is an example and says so. The place under the word is real, open if any is, and close. These open the app until people here have filmed.
-function CraveReel({ c, i, on, near, ready, around, rows, hint }) {
+const CraveFoot = memo(function CraveFoot({ c, state, rows }) {
   const { spot, now, openPlace, nav, go, setCrave, setSheet, toggleSave, isSaved } = useApp(), layout = useLayout(), land = layout === 'land', W = Math.min(useFrame(), layout === 'wide' ? 430 : 480)
-  const fill = useRef(null), mark = useRef(null), [held, click] = useTaps(on ? c.id : null), word = `${c.short}?`, size = Math.floor(Math.min(land ? 76 : innerHeight < 640 ? 84 : 124, (W - 34) / ems(word)))
-  const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed', more = list.length - 1, busy = !best && around.state === 'busy', saved = p && isSaved(p)
-  useOnChange(!!saved, (_p, v) => { if (v) drop(mark.current) })
-  const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && [st.known ? (st.open ? st.label : st.label) : st.holiday ? 'Holiday, call first' : 'Hours not listed', leg.real ? null : null].filter(Boolean).join(', ')
+  const mark = useRef(null), word = `${c.short}?`, size = Math.floor(Math.min(land ? 76 : innerHeight < 640 ? 84 : 124, (W - 34) / ems(word)))
+  const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed', more = list.length - 1, busy = !best && state === 'busy', saved = !!p && isSaved(p)
+  useOnChange(saved, (_p, v) => { if (v) drop(mark.current) })
+  const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : 'Hours not listed')
+  return (
+    <div data-over data-pass data-crave className="foot land:max-w-[440px]">
+      <h2 className="crave-word display w-max" style={{ fontSize: size }}>{word}</h2>
+      <div className="foot-text mt-1">
+        <div className="min-w-0 min-h-[78px] flex flex-col justify-end">
+          {p ? <button type="button" onClick={() => { CHOSE = true; openPlace(p) }} className="block max-w-full text-left min-h-11" aria-label={`Open ${p.name}`}><BigName as="h3" name={p.name} max={34} lines={2} width={W - 92} className="!block line-clamp-2" /><span className="mt-1.5 flex items-center gap-1.5 text-cap font-semibold">{st.open && <span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />}<span className="truncate">{line}</span></span></button>
+            : busy ? <span aria-label="Looking for places near you" role="status"><Bone className="h-8 w-40 !bg-white/25 rounded-[10px]" /><Bone className="h-4 w-28 mt-2.5 !bg-white/25 rounded-[8px]" /></span>
+            : <p className="text-body font-semibold">{state === 'error' ? 'The map did not answer, so no places yet.' : `No ${low(c.many)} close by.`}</p>}
+        </div>
+        {p && <div className="foot-rail"><Act label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={28} /></Act><Act label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} on={saved} hold={mark} onClick={() => toggleSave(p)}><Icon.Save solid size={27} /></Act></div>}
+      </div>
+      <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite busy={busy} onClick={all}>{busy || shut ? `See ${low(c.many)}` : 'See what is open'}</Bite>}</div>
+      <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4 text-white"><span className="text-mini font-semibold" data-testid="stock">Example clip, not filmed here</span>{more > 0 && <button type="button" className="btn-text decoration-white text-white" onClick={all}>{more === 1 ? '1 more place' : `${more} more`}</button>}</div>
+    </div>)
+})
+const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, hint }) {
+  const fill = useRef(null), [held, click] = useTaps(on ? c.id : null)
   return (
     <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title} style={tone(c, false)} onClick={click}>
       <Film src={c.video} cover={c.poster} show loop mode={on ? (held ? 'hold' : 'play') : near === 1 && ready ? 'ready' : 'off'} fill={fill} eager={on} />
       <div aria-hidden className="shade-top" />
       <Bars n={1} k={0} fill={fill} />
       {hint && <Hint />}
-      <div data-over data-pass data-crave className="foot land:max-w-[440px]">
-        <h2 className="crave-word display w-max" style={{ fontSize: size }}>{word}</h2>
-        <div className="foot-text mt-1">
-          <div className="min-w-0 min-h-[78px] flex flex-col justify-end">
-            {p ? <button type="button" onClick={() => { CHOSE = true; openPlace(p) }} className="block max-w-full text-left min-h-11" aria-label={`Open ${p.name}`}><BigName as="h3" name={p.name} max={34} lines={2} width={W - 92} className="!block line-clamp-2" /><span className="mt-1.5 flex items-center gap-1.5 text-cap font-semibold">{st.open && <span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />}<span className="truncate">{line}</span></span></button>
-              : busy ? <span aria-label="Looking for places near you" role="status"><Bone className="h-8 w-40 !bg-white/25 rounded-[10px]" /><Bone className="h-4 w-28 mt-2.5 !bg-white/25 rounded-[8px]" /></span>
-              : <p className="text-body font-semibold">{around.state === 'error' ? 'The map did not answer, so no places yet.' : `No ${low(c.many)} close by.`}</p>}
-          </div>
-          {p && <div className="foot-rail"><Act label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={28} /></Act><Act label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} on={!!saved} hold={mark} onClick={() => toggleSave(p)}><Icon.Save solid size={27} /></Act></div>}
-        </div>
-        <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite busy={busy} onClick={all}>{busy || shut ? `See ${low(c.many)}` : 'See what is open'}</Bite>}</div>
-        <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4 text-white"><span className="text-mini font-semibold" data-testid="stock">Example clip, not filmed here</span>{more > 0 && <button type="button" className="btn-text decoration-white text-white" onClick={all}>{plural(more, 'more place')}</button>}</div>
-      </div>
+      <CraveFoot c={c} state={state} rows={rows} />
     </section>)
-}
+})
 
 // ============================================================ this or that, and enough for now
 /** Until Pick is on the phone: a way in that needs nothing. */
@@ -295,14 +307,14 @@ export default function Watch({ active }) {
           <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={bare && cur.k === 'duel' ? { opacity: 0 } : undefined} inert={(bare && cur.k === 'duel') || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
           {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}
         </div>
+        <h1 className="sr-only">Food near {spot.real ? 'you' : whereLabel}</h1>
         <PullIndicator pull={pull} busy={busy} drag={drag} top={70} />
         {down ? <div className="day h-full bg-bg grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} /></div> : !items.length ? <Skeleton />
           : <main ref={ref} tabIndex={-1} onClickCapture={touch} onScroll={scroll} className="feed !h-full outline-none" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
-              <h1 className="sr-only">Food near {gps ? 'you' : whereLabel}</h1>
               {items.map((r, i) => { const o = on && i === idx, n = active ? (i === idx + 1 ? 1 : i === idx - 1 || i === idx ? -1 : 0) : 0, h = i === 0 && !phone.swiped && items.length > 1
                 if (Math.abs(i - mid) > 1 && i !== idx) return <section key={r.k} className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} />
-                return r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} around={around} hint={h} />
-                  : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} ready={ready} around={around} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
+                return r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} hint={h} />
+                  : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} ready={ready} state={around.state} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
                   : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : <FirstClip active={active} />}</section> })}
             </main>}
       </div>

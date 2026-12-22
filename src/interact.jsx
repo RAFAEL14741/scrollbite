@@ -1,6 +1,6 @@
 // interact.jsx — shared gesture helpers (FOUNDATION-OWNED): useLongPress, SwipeRow.
 import { useEffect, useRef } from 'react'
-import { Icon } from './ui'
+import { Icon } from './kit'
 import { impact, success, springTo, rubber, velocity } from './fx'
 
 // ---------------- Long press ----------------

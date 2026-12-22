@@ -335,8 +335,8 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 .pick-plate { position: absolute; inset: 0; border-radius: 50%; background: var(--color-gold); overflow: hidden; transition: scale var(--dur-snap) var(--spring-snap), background-color 260ms var(--ease-out), --chomp 200ms var(--ease-out);
   -webkit-mask: radial-gradient(circle at 93% 15%, #0000 calc(18% + var(--chomp)), #000 calc(18% + .7px + var(--chomp))); mask: radial-gradient(circle at 93% 15%, #0000 calc(18% + var(--chomp)), #000 calc(18% + .7px + var(--chomp))); }
 .pick-food { position: absolute; inset: 0; display: grid; place-items: center; }
-@keyframes pick-out { to { transform: translateX(-90%) rotate(-70deg) } }
-.pick-out { animation: pick-out 300ms var(--ease-in-out) both; }
+@keyframes pick-out { to { transform: translateX(-104%) rotate(-80deg) } } /* the new one pushes the old one out: same time, same curve */
+.pick-out { animation: pick-out 420ms var(--ease-out) both; }
 .pick-word { font: 400 calc(15px * var(--td, 1))/calc(16px * var(--td, 1)) var(--font-display); letter-spacing: .02em; color: #22130C; }
 .pick-pin { position: absolute; right: -5px; bottom: 1px; width: 38%; min-width: 22px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #fff; }
 .tab-pick:active { scale: none; } .tab-pick:active .pick-plate { scale: .95; --chomp: 8%; transition-duration: 120ms; }
