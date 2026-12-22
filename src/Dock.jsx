@@ -52,5 +52,9 @@ function PausedBar({ onClose }) {
     </div>)
 }
 /** Which bars show, and how much room they need. */
-export function useDock() { const { trip: t, uid, posting } = useApp(), trip = t && t.phase !== 'ask' ? t : null, [read, setRead] = useState(false), jobs = useUploads().filter(j => j.me === uid), off = !posting && !read && !jobs.length && !trip; return { trip: !!trip, jobs, off, read: () => setRead(true), h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) + (off ? BAR_H : 0) } }
+export function useDock() {
+  const { trip: t, uid, posting, tripNear, stay } = useApp(), trip = t && t.phase !== 'ask' && !(tripNear && stay[t.place.key]?.no !== new Date().toDateString()) ? t : null, // at the door the card says it (Nudge.jsx)
+     [read, setRead] = useState(false), jobs = useUploads().filter(j => j.me === uid), off = !posting && !read && !jobs.length && !trip
+  return { trip: !!trip, jobs, off, read: () => setRead(true), h: (trip ? BAR_H : 0) + (jobs.length ? BAR_H : 0) + (off ? BAR_H : 0) }
+}
 export default function Dock({ dock }) { return <>{dock.off && <PausedBar onClose={dock.read} />}{dock.jobs.length > 0 && <UploadBar jobs={dock.jobs} />}{dock.trip && <TripBar />}</> }

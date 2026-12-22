@@ -34,7 +34,7 @@ const Card = memo(function Card({ p, cover, leg, st, on, onOpen, onGo }) {
       <MinDisc className="mx-3" mins={leg.real ? leg.mins : undefined} off={!leg.ok} onClick={() => onGo(p)} aria-label={`Go there: ${p.name}${leg.real ? `, ${leg.text}` : ''}`} /></div>)
 })
 export default function MapScreen({ active }) {
-  const { feed, blocks, spot, now, go, nav, openPlace, gps, gpsState, findMe, say, oops, touch, setSheet, phone, trip } = useApp()
+  const { feed, blocks, spot, now, go, nav, openPlace, gpsState, findMe, say, oops, touch, setSheet, phone, trip } = useApp()
   const [sel, setSel] = useState(null), [moved, setMoved] = useState(null), [from, setFrom] = useState(null), [fit, setFit] = useState(0), [busy, setBusy] = useState(false)
   const near = useNear(1000, active), cards = useRef(null), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
   const center = from || spot, at = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`, nowRef = useRef(now); nowRef.current = now

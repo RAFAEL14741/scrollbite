@@ -274,11 +274,11 @@ export function Provider({ children }) {
     if (isDemo(place)) { const ok = await local(() => demo.deleteReview(uid, place.id)); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return ok }
     try { await db.deleteReview(uid, place.id); patch('ratings', o => ({ ...o, [place.id]: undefined })); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return true } catch (e) { oops(e, 'Could not delete your rating.'); return false }
   }
-  /** Post m (from media.js prepare) from a place, or { sample: demo clip id } at a demo place. true = on its way (real) or kept (demo). */
+  /** Post m (from media.js prepare, or { raw, work, kind } while the phone is still making it small) from a place, or { sample: demo clip id } at a demo place. true = on its way (real) or kept (demo). */
   const postClip = async (place, m, { dish = '', caption = '' } = {}) => {
     if (isDemo(place)) return local(async () => { await demo.addClip({ place_id: place.id, kind: m.kind, blob: m.blob, poster: m.poster, sample: m.sample, dish: dish.trim(), caption: caption.trim() }); demo.finish(); success() }, 'That could not be kept on this phone.')
     if (paused() || need('post', null)) return false
-    up.enqueue({ id: crypto.randomUUID(), me: uid, key: place.key, place: { ...place }, kind: m.kind, blob: m.blob, type: m.type, ext: m.ext, poster: m.poster, dish: dish.trim(), caption: caption.trim() }).catch(() => {}); return true
+    up.enqueue({ id: crypto.randomUUID(), me: uid, key: place.key, place: { ...place }, kind: m.kind, blob: m.blob || null, raw: m.blob ? null : m.raw, type: m.type, ext: m.ext, poster: m.poster, dish: dish.trim(), caption: caption.trim() }, m.blob ? null : m.work).catch(() => {}); return true
   }
   // ---- the trip (trip.js). It lives on the phone at once and on the server a moment later, so it survives a closed app, a cleared Safari and a new phone.
   const phase = phaseOf(phone.trip, Date.now(), opened), trip = useMemo(() => (phase === 'over' ? null : { ...phone.trip, phase }), [phone.trip, phase])
@@ -323,7 +323,7 @@ export function Provider({ children }) {
     await Promise.all([up.wipe(), demo.wipe()]).catch(() => {}) // first, while demo.js still knows whose practice it is
     try { await db.signOut() } catch { /* offline: the phone forgets you anyway */ }
     forgetAreas(); clearDraft(); pend.current = null; checkRun.current++; setCheck(IDLE)
-    live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, tripEnd: null, stay: {}, you: null, posted: 0, mode: 'near' })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true
+    live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, tripEnd: null, table: null, stay: {}, you: null, posted: 0, mode: 'near' })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true
   }
 
   // ---- the demo. How many demo places are left is worked out once per app open, so nothing goes away under a thumb.
@@ -374,6 +374,13 @@ export function Provider({ children }) {
   }, [onWay, phone.loc, trip?.place.key]) // eslint-disable-line react-hooks/exhaustive-deps
   // Stars are asked for once, half an hour or more after you came (three days at most), and never while the trip card has something to ask.
   const rateDue = (() => { const c = mine.find(x => { const p = byDbId(x.place_id), a = Date.now() - x.at; return p && a > 18e5 && a < 3 * 864e5 && !d.ratings[x.place_id] && !phone.stay[p.key]?.asked }); return c && mine[0] === c ? byDbId(c.place_id) : null })()
+  // Somebody opened a card on a table without an account and joined later, somewhere else: the visit goes into their own list as "you said so".
+  useEffect(() => {
+    const t = phone.table; if (!uid || !t || load.state !== 'ok' || !d.me) return undefined
+    if (Date.now() - t.at > 864e5 || mine.some(c => c.place_id === t.id && c.at > t.at - 6e5)) { setP('table', null); return undefined }
+    const w = setTimeout(async () => { const n = live.current; if (n.d.checkins.some(c => c.user_id === uid && c.place_id === t.id && c.at > t.at - 6e5)) { setP('table', null); return } if (n.phone.trip || Date.now() - t.at < 12e5) return; const id = await visits.tripStart(t.id); if (id && await visits.tripAnswer(id, true)) setP('table', null) }, 9000)
+    return () => clearTimeout(w)
+  }, [uid, load.state, !!d.me, mine.length, now.mins]) // eslint-disable-line react-hooks/exhaustive-deps
   const imHere = async () => {
     if (!onWay) return nav('/checkin')
     if (check.key === trip.place.key && WAITS[check.state]) return undefined

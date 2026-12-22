@@ -19,7 +19,7 @@ export default function Nudge({ quiet }) {
   const app = useApp(), { trip, tripNear, sure, stay, rateDue, phone, check, load, guest, tab } = app
   const pick = (() => {
     if (load.state !== 'ok' && !guest) return null
-    if (tripNear && !(phone.autoHere && tripNear === 'door')) return { kind: 'here', p: trip.place }
+    if (tripNear && stay[trip.place.key]?.no !== day() && !(phone.autoHere && tripNear === 'door')) return { kind: 'here', p: trip.place }
     if (trip?.phase === 'ask' && !tripNear) return { kind: 'made', p: trip.place }
     if (!trip && rateDue && !guest) return { kind: 'rate', p: rateDue }
     if (!trip && sure && phone.autoHere !== 'any' && stay[sure.key]?.saw !== day() && (tab === 'watch' || tab === 'discover')) return { kind: 'at', p: sure }
@@ -46,7 +46,7 @@ function Card({ x, onGone, onKeep }) {
   const down = e => { if (e.target.closest('button,a,[role=radio]')) return; g.current = { y: e.clientY, s: [[performance.now(), e.clientY]] }; e.currentTarget.setPointerCapture?.(e.pointerId) }
   const move = e => { const s = g.current; if (!s) return; s.s.push([performance.now(), e.clientY]); const y = Math.max(0, e.clientY - s.y); box.current.style.transform = `translateY(${y}px)` }
   const up = e => { const s = g.current; g.current = null; if (!s) return; if (e.clientY - s.y > 60 || velocity(s.s) > 0.4) { no(); return } box.current.style.transform = '' }
-  const no = () => away(kind === 'made' ? () => { closeTrip(false) } : undefined)
+  const no = () => away(kind === 'made' ? () => { closeTrip(false) } : kind === 'here' ? () => setStay(p, { no: day() }) : undefined)
   const yes = () => away(() => { closeTrip(true); if (phone.autoHere === null) setSheet({ type: 'autohere', place: p, after: true }); else say('Good. Open it there next time and it counts.') })
   const T = { here: 'You made it to', made: 'Did you make it to', rate: 'How was', at: 'Looks like you are at' }[kind]
   return (

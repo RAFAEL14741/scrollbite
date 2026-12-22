@@ -1,6 +1,6 @@
 // db/visits.js — a trip on the server, what a check-in adds to it, and the card on the table. Names are 007_visits.sql and 0-missing.sql.
 // Nothing here throws. An action answers { ok, reason } or a plain value, and null when the server cannot say.
-import { call, ask, real, noNet } from '../db.js'
+import { sb, must, call, ask, real, noNet } from '../db.js'
 export { visitMore, placeSays, placeTell, PAID, GOOD } from './truth.js'
 
 const soft = (name, args) => call(name, args).catch(e => (noNet(e) ? undefined : null)) // undefined = no connection: try again later. null = the server said no
@@ -20,3 +20,8 @@ export const guestGo = placeId => { if (/^[0-9a-f-]{36}$/i.test(placeId || '')) 
 export const cardOpen = async code => { const r = await soft('card_open', { p_card: code }); return r === undefined ? { ok: false, reason: 'network' } : r?.ok ? r : { ok: false, reason: 'gone' } }
 /** The dishes a shop put on its own page: [{ id, name, photo_path, off }]. [] when it has none. */
 export const shopDishes = async placeId => { if (!/^[0-9a-f-]{36}$/i.test(placeId || '')) return []; const r = await soft('shop_page', { p_place: placeId }); return (r?.dishes || []).filter(d => !d.off) }
+/** Places you told us you went to, without a check-in there that day: [{ place_id, at }], newest first. For your own list, marked "you said so". Never counted, never rated. */
+export async function saidVisits(uid, mine = []) {
+  const l = await must(sb.from('trips').select('place_id,started_at').eq('user_id', uid).eq('answer', 'went').order('started_at', { ascending: false }).limit(60)).catch(() => [])
+  return l.map(t => ({ place_id: t.place_id, at: Date.parse(t.started_at) })).filter(t => !mine.some(c => c.place_id === t.place_id && Math.abs(c.at - t.at) < 864e5))
+}

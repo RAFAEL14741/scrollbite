@@ -68,7 +68,7 @@ function RealGo({ p }) {
   return (
     <div className="min-h-full land:h-full flex flex-col land:flex-row" data-testid="go" data-state={planned ? 'later' : at && going ? 'door' : going ? 'going' : late ? 'late' : 'before'}>
       <div className="relative flex-1 min-h-[240px] flex">
-        <PlaceMap className="flex-1 [&_.maplibregl-ctrl-bottom-right]:!bottom-7 land:[&_.maplibregl-ctrl-bottom-right]:!bottom-0" user={spot.real ? spot : { lat: p.lat, lng: p.lng, real: false }} pins={[{ place: p, cut: true, state: st.known && !st.open ? 'closed' : 'open' }]} route={{ coords: part.left, done: part.done }} selected={p.key} fitKey={mode + (going ? '' : near4)} pad={{ top: 104, bottom: 96, left: 60, right: 60 }} still={false} />
+        <PlaceMap className="flex-1 [&_.maplibregl-ctrl-bottom-right]:!bottom-7 land:[&_.maplibregl-ctrl-bottom-right]:!bottom-0" user={spot.real ? spot : { lat: p.lat, lng: p.lng, real: false }} pins={[{ place: p, cut: true, state: st.known && !st.open ? 'closed' : 'open' }]} route={{ coords: part.left, done: part.done }} selected={p.key} fitKey={`${mode} ${at} ${going}${going ? '' : near4}`} pad={{ top: 104, bottom: 96, left: 60, right: 60 }} still={false} />
         <TopBar float light onBack={back} className="map-top" right={!spot.real && gpsState !== 'denied' ? <button type="button" className="map-pill !m-0" data-quiet onClick={locate}>{gpsState === 'busy' ? 'Looking for you' : 'Where am I?'}</button> : null} /></div>
       <div className="go-sheet land:mt-0 land:w-[400px] land:overflow-y-auto land:rounded-none wide:w-full wide:max-w-[560px] wide:mx-auto">
         {pic ? <Chosen clip={clip} trip={trip} /> : <span aria-hidden className="go-food"><Food id={food.id} px={small ? 130 : 158} eager shadow rotate={6} /></span>}
@@ -78,7 +78,7 @@ function RealGo({ p }) {
           : <p className="mt-2.5 text-ui font-semibold text-soft flex flex-wrap items-center gap-y-0.5" style={{ maxWidth: pic || !going ? name : undefined }}>{spot.real && !at && going && <span data-testid="eta">{eta.text}</span>}{(!going || at) && <OpenStatus place={p} />}{!spot.real && !st.known && <span>{p.street || way.dist}</span>}</p>}
         {other && <button type="button" className="btn-text max-w-full" onClick={() => openPlace(other.place)}><span className="truncate">Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</span></button>}
         {going && spot.real && !at && <div className="go-line" aria-hidden style={{ '--k': Math.max(0, doneOf(way.mi, trip.mi)) }}><i /><u>{mode === 'walk' ? <Icon.Walk size={19} /> : <Icon.Car size={19} />}</u><img src={cut(food.id, 's')} alt="" width="54" height="54" className="object-contain" /></div>}
-        {!at && !planned && <div className="mt-4"><Segmented label="How you get there" value={mode} onChange={pick} options={[['walk', spot.real && mode !== 'walk' ? `Walk, ${w} min` : 'Walk', <Icon.Walk key="w" size={20} />], ['drive', spot.real && mode !== 'drive' ? `Drive, ${d} min` : 'Drive', <Icon.Car key="c" size={21} />]]} /></div>}
+        {!going && !planned && <div className="mt-4"><Segmented label="How you get there" value={mode} onChange={pick} options={[['walk', spot.real && mode !== 'walk' ? `Walk, ${w} min` : 'Walk', <Icon.Walk key="w" size={20} />], ['drive', spot.real && mode !== 'drive' ? `Drive, ${d} min` : 'Drive', <Icon.Car key="c" size={21} />]]} /></div>}
         <CheckNote place={p} className="mt-3" />
         <div className="mt-3.5 flex flex-col gap-2.5">
           {planned ? <><Bite icon={<Icon.Plus />} onClick={remind} sub="A file for your calendar">Remind me at {at12(leaveAt(trip), now)}</Bite><Button full variant="outline" {...maps}>Go now instead</Button></>
@@ -90,7 +90,7 @@ function RealGo({ p }) {
         <div className="mt-1.5 flex flex-wrap justify-center gap-x-7">
           {late && <a className="btn-text" {...maps} target="_blank" rel="noreferrer">{start}</a>}
           {planned ? <><Button variant="text" onClick={() => setSheet({ type: 'later', place: p, more })}>Another time</Button><Button variant="text" onClick={endTrip}>Not going</Button></>
-            : going ? at ? <><Button variant="text" onClick={() => setSheet({ type: 'closed', place: p })}>It&#8217;s closed</Button><a className="btn-text" {...maps} target="_blank" rel="noreferrer">Open in Maps</a></> : <Button variant="text" onClick={() => { endTrip(); back() }}>Not going</Button>
+            : going ? at ? <><Button variant="text" onClick={() => setSheet({ type: 'closed', place: p })}>It&#8217;s closed</Button><a className="btn-text" {...maps} target="_blank" rel="noreferrer">Open in Maps</a></> : <><Button variant="text" onClick={() => pick(mode === 'walk' ? 'drive' : 'walk')}>{mode === 'walk' ? `Drive${spot.real ? `, ${d} min` : ''}` : `Walk${spot.real ? `, ${w} min` : ''}`}</Button><Button variant="text" onClick={() => { endTrip(); back() }}>Not going</Button></>
             : !late && slots(p, now, mins).length > 0 && <Button variant="text" onClick={() => setSheet({ type: 'later', place: p, more })}>{laterWord(now)}</Button>}
           {!going && <Button variant="text" onClick={() => setSheet({ type: 'share', place: p, clip, note: 'Come with me' })}>Ask friends</Button>}
         </div>

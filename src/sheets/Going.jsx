@@ -41,7 +41,7 @@ export function Closed({ sheet, onClose }) {
   return (
     <Sheet title="Sorry" onClose={onClose}>
       <p className="human text-say2">That one is on us.</p>
-      {n && <div className="on-food relative mt-10 rounded-lg px-4 pt-4 pb-4" style={toneOfFood(food.id)} data-testid="next-one"><Food id={food.id} px={128} eager shadow rotate={6} className="absolute -right-2 -top-12" /><p className="text-cap font-semibold">Open now, same idea</p><div className="min-h-[56px] mt-0.5"><BigName as="h4" name={n.name} max={36} lines={2} width={W - 32 - 104} /></div>
+      {n && <div className="on-food relative mt-10 rounded-lg px-4 pt-4 pb-4" style={toneOfFood(food.id)} data-testid="next-one"><Food id={food.id} px={128} eager shadow rotate={6} className="absolute -right-2 -top-12" /><p className="text-cap font-semibold">{food.id === cutOf(p).id ? 'Open now, same food' : 'Open now'}</p><div className="min-h-[56px] mt-0.5"><BigName as="h4" name={n.name} max={36} lines={2} width={W - 32 - 104} /></div>
         <Bite className="mt-3" busy={busy} mins={way.real ? way.mins : undefined} icon={<Icon.Go />} sub={way.arrive || undefined} aria-label={`Next one: ${n.name}`} onClick={() => done(true)}>Next one</Bite></div>}
       {uid && <><p className="mt-6 text-ui font-bold">What did you find?</p><div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="What did you find?"><Chip on={what === 'shut'} onClick={() => { tick(); setWhat('shut') }}>Just closed now</Chip><Chip on={what === 'gone'} onClick={() => { tick(); setWhat('gone') }}>Closed for good</Chip></div>
         <p className="mt-2 text-cap font-medium text-soft">{what === 'shut' ? 'We tell everybody for the next three hours.' : 'When a second person says so too, it leaves the map.'}</p></>}
@@ -49,6 +49,7 @@ export function Closed({ sheet, onClose }) {
     </Sheet>)
 }
 
+const Opt = ({ v, now, set, title, sub }) => <button type="button" role="radio" aria-checked={now === v} onClick={() => set(v === 'no' ? false : v)} className="row-press w-full min-h-[72px] flex items-center gap-4 py-2 text-left"><span className="flex-1 min-w-0"><span className="block text-t4 font-bold">{title}</span><span className="block mt-0.5 text-cap font-medium text-soft">{sub}</span></span><span aria-hidden className={`w-8 h-8 rounded-full grid place-items-center shrink-0 ${now === v ? 'bg-ink text-white' : 'shadow-[inset_0_0_0_1.5px_#8A6F55]'}`}>{now === v && <Icon.Check size={17} />}</span></button>
 /** Asked once, off until somebody says yes, and always changeable here. sheet.after = right after "Yes, I went" or a check-in by hand. */
 export function AutoHere({ sheet, onClose }) {
   const { phone, setP, findMe, gps } = useApp(), first = phone.autoHere === null || phone.autoHere === false && sheet.after, now_ = phone.autoHere || 'no'
@@ -60,11 +61,10 @@ export function AutoHere({ sheet, onClose }) {
       <div className="mt-1 flex justify-center"><Button variant="text" onClick={() => { setP('autoHere', false); onClose() }}>I&#8217;ll tap it myself</Button></div>
       <p className="mt-2 text-cap font-medium text-soft">Only while the app is open, and only for places you were heading to. You can stop it any time.</p>
     </Sheet>)
-  const Opt = ({ v, title, sub }) => <button type="button" role="radio" aria-checked={now_ === v} onClick={() => set(v === 'no' ? false : v)} className="row-press w-full min-h-[72px] flex items-center gap-4 py-2 text-left"><span className="flex-1 min-w-0"><span className="block text-t4 font-bold">{title}</span><span className="block mt-0.5 text-cap font-medium text-soft">{sub}</span></span><span aria-hidden className={`w-8 h-8 rounded-full grid place-items-center shrink-0 ${now_ === v ? 'bg-ink text-white' : 'shadow-[inset_0_0_0_1.5px_#8A6F55]'}`}>{now_ === v && <Icon.Check size={17} />}</span></button>
   return (
     <Sheet title="Check me in" onClose={onClose}>
       <p className="human text-say2">When you open ScrollBite there.</p>
-      <div className="lines mt-3" role="radiogroup" aria-label="Check me in by itself"><Opt v="trip" title="Where I&#8217;m heading" sub="The place you pressed Start for." /><Opt v="any" title="Every place I&#8217;m in" sub="Only when your phone is sure which one it is." /><Opt v="no" title="Never" sub="You tap I&#8217;m here yourself." /></div>
+      <div className="lines mt-3" role="radiogroup" aria-label="Check me in by itself"><Opt now={now_} set={set} v="trip" title="Where I&#8217;m heading" sub="The place you pressed Start for." /><Opt now={now_} set={set} v="any" title="Every place I&#8217;m in" sub="Only when your phone is sure which one it is." /><Opt now={now_} set={set} v="no" title="Never" sub="You tap I&#8217;m here yourself." /></div>
       <Bite className="mt-5" icon={<Icon.Check />} onClick={onClose}>Done</Bite>
     </Sheet>)
 }

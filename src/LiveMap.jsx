@@ -20,7 +20,7 @@ function pin(p, kind, onTap) {
 const EMPTY = { type: 'FeatureCollection', features: [] }, path = c => (c?.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY)
 
 export default function LiveMap({ still, pins = [], user, selected, onPin, onMoved, route, pad, fitKey, fitPins = 8, onFail }) {
-  const box = useRef(null), map = useRef(null), mk = useRef({}), you = useRef(null), [ready, setReady] = useState(false), cb = useRef({}); cb.current = { onPin, onMoved, onFail }
+  const box = useRef(null), map = useRef(null), mk = useRef({}), you = useRef(null), refit = useRef(null), [ready, setReady] = useState(false), cb = useRef({}); cb.current = { onPin, onMoved, onFail }
   useEffect(() => {
     let dead = false, loaded = false, m = null, ro = null; const fail = () => { if (!dead && !loaded) { dead = true; cb.current.onFail?.() } }, t = setTimeout(fail, 12000)
     mapFonts().then(() => {
@@ -40,7 +40,7 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
       m.on('dragend', () => { const c = m.getCenter(); cb.current.onMoved?.({ lat: c.lat, lng: c.lng, zoom: m.getZoom() }) })
       m.on('zoomend', e => { if (!e.originalEvent) return; const c = m.getCenter(); cb.current.onMoved?.({ lat: c.lat, lng: c.lng, zoom: m.getZoom() }) })
       m.on('click', () => cb.current.onPin?.(null))
-      ro = new ResizeObserver(() => m.resize()); ro.observe(box.current)
+      ro = new ResizeObserver(() => { m.resize(); if (!m.__moved) refit.current?.() }); ro.observe(box.current); m.on('dragstart', () => { m.__moved = true }); m.on('zoomstart', e => { if (e.originalEvent) m.__moved = true })
     })
     return () => { dead = true; clearTimeout(t); ro?.disconnect(); m?.remove(); map.current = null; mk.current = {}; you.current = null }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +61,8 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
   useEffect(() => {
     const m = map.current; if (!m || !ready) return
     const pts = [[user.lng, user.lat], ...(route ? route.coords || [] : pins.slice(0, fitPins).map(p => [p.place.lng, p.place.lat])), ...(route ? pins.map(p => [p.place.lng, p.place.lat]) : [])]
-    m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.fitBounds(pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0])), { padding: { top: 50, bottom: 50, left: 40, right: 40, ...pad }, maxZoom: route ? 16.6 : 16, duration: 0 })
+    const fit = () => { m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); m.fitBounds(pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0])), { padding: { top: 50, bottom: 50, left: 40, right: 40, ...pad }, maxZoom: route ? 16.6 : 16, duration: 0 }) }
+    m.__moved = false; refit.current = fit; fit() // again when the room for the map changes, until a finger has moved it
   }, [ready, fitKey, !!route?.coords]) // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} style={{ position: 'absolute', inset: 0 }} data-testid="live-map" /> // inline: MapLibre's own stylesheet sets position: relative and would flatten it
 }
