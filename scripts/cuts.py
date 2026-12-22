@@ -17,7 +17,7 @@ ALL = '--all' in sys.argv
 SRC = [a for a in sys.argv[1:] if a != '--all'] or ['/home/claude/plan2/cuts_png', '/tmp/deck/cut']
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'cuts')
 FOODS = 'hotdog2 donuts pretzel ramen dumplings sushi pizza_whole p2 burger_2 st penne wrap x1 pancakes toast crepes shake croissant cheesecake c2 salad bowl fries icetea tomato tacos chicken pizza_marg'.split()
-PICK = 'pizza_marg burger_2 st tacos chicken wrap ramen dumplings x1 penne sushi bowl pancakes c2 donuts'.split()  # half a screen big on Pick
+PICK = 'pizza_marg burger_2 st tacos chicken wrap ramen dumplings x1 penne sushi bowl toast c2 donuts'.split()  # half a screen big on Pick
 SIZES = {'s': (168, 74), 'm': (480, 72), 'l': (720, 74)}
 JOBS = {**{f: 'sml' if f in PICK else 'sm' for f in FOODS}, 'burger_hero': 'ml', 'half_top': 'l', 'half_bot': 'l'}
 # Some photos ended in the middle of the food, which leaves a straight edge. Round those ends off.

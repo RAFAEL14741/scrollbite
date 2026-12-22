@@ -20,7 +20,7 @@ export const FOODS = [
   F('steak', 'Steaks and grills', 'Steak', 'st', 'plate', [[960, 1350]], /steak ?house|\bgrill\b|\bbbq\b|barbe[cq]ue|chophouse|churrasc|brazil/i, p => (/steak|chop/i.test(p.name) ? 'a steak' : 'something grilled')),
   F('sushi', 'Sushi', 'Sushi', 'sushi', 'light', [[690, 1350]], /sushi|sashimi|japan|hibachi|\bpoke\b/i, 'sushi'),
   F('fresh', 'Something fresh', 'Fresh', 'bowl', 'light', [[480, 1200]], /salad|smoothie|juice|a[cç]a[ií]|\bbowls?\b|vegan/i, 'something fresh'),
-  F('breakfast', 'Breakfast', 'Breakfast', 'pancakes', 'plate', [[300, 840]], /breakfast|brunch|pancake|waffle|\bdiner\b|\begg/i, 'breakfast'),
+  F('breakfast', 'Breakfast', 'Breakfast', 'toast', 'plate', [[300, 840]], /breakfast|brunch|pancake|waffle|\bdiner\b|\begg/i, 'breakfast'),
   F('coffee', 'Coffee', 'Coffee', 'c2', 'sweet', [[300, 1080]], /coffee|caf[eé]\b|espresso|dunkin|starbucks/i, 'coffee'),
   F('sweet', 'Something sweet', 'Sweet', 'donuts', 'sweet', [[780, 1380]], /donut|doughnut|bakery|pastr|ice.cream|gelato|dessert|\bcakes?\b|cr[eê]pe/i, 'something sweet'),
 ]
@@ -59,7 +59,7 @@ export const liking = (taste, id, now) => { const t = taste?.[id]; return t ? Ma
 export const learn = (taste, id, by, now) => ({ ...taste, [id]: { n: Math.max(-6, Math.min(6, liking(taste, id, now) + by)), at: now } })
 /** -> [{ f, n (how many places), p }] */
 export function foodsNow(rows, ctx, taste = {}, now = Date.now()) {
-  return FOODS.map((f, i) => { const l = rows.filter(r => fits(f, r.place, dishAt(ctx, r.place))); return { f, n: l.length, p: (inTime(f, ctx.mins) ? 3 : 0) + liking(taste, f.id, now) + Math.min(1, l.length / 4) + (l.some(r => ctx.extra?.(r.place.key)?.clips) ? 1 : 0) + (f.own ? 0.25 : 0) + 0.8 * hash(`${ctx.day}|${ctx.me}|${f.id}`) - i / 100 } })
+  return FOODS.map((f, i) => { const l = rows.filter(r => fits(f, r.place, dishAt(ctx, r.place))); return { f, n: l.length, p: (inTime(f, ctx.mins) ? 3 : 0) + liking(taste, f.id, now) + Math.min(1, l.length / 4) + (l.some(r => ctx.extra?.(r.place.key)?.clips) ? 1 : 0) + (f.own ? 0.25 : 0) - (l.some(r => r.kind === 'open') ? 0 : 1.5) + 0.8 * hash(`${ctx.day}|${ctx.me}|${f.id}`) - i / 100 } })
     .filter(x => x.n && x.p > -2 && !ctx.no?.includes(x.f.id)).sort((a, b) => b.p - a.p)
 }
 
@@ -99,7 +99,10 @@ export function rank(food, rows, ctx, how = null) {
   return l.map(r => ({ r, s: score(r, ctx) })).sort((a, b) => b.s - a.s).map(x => x.r)
 }
 export const choose = (food, rows, ctx, how) => rank(food, rows, ctx, how).slice(0, 3)
-const PAID = ['', 'under $10', '$10 to 15', '$15 to 25', 'over $25'], low = t => t.charAt(0).toLowerCase() + t.slice(1)
+const PAID = ['', 'under $10', '$10 to 15', '$15 to 25', 'over $25']
+const NOUN = { pizza: 'pizza', burger: 'burger', cheesesteak: 'cheesesteak', pasta: 'pasta', sushi: 'sushi', coffee: 'coffee', curry: 'curry', breakfast: 'breakfast' }
+/** "The closest ... that is open": a word for one of these, or "one". */
+export const noun = food => (food && NOUN[food.id]) || 'one'
 /** One true sentence, the strongest we have. '' when there is nothing true to add. ctx.first = the key of the closest open place for this food. */
 export function reason(r, ctx, food) {
   const x = ctx.extra?.(r.place.key) || {}
@@ -108,7 +111,7 @@ export function reason(r, ctx, food) {
   if (x.votes >= 3 && x.stars >= 4) return `${x.stars.toFixed(1)} from ${x.votes} people who went.`
   if (x.paid) return x.payers === 1 ? `One person paid ${PAID[x.paid]}.` : `Most paid ${PAID[x.paid]}.`
   if (x.clips) return x.clips === 1 ? 'Somebody filmed it.' : `${x.clips} clips from people who went.`
-  if (ctx.first === r.place.key && r.kind === 'open') return food ? `The closest ${food.id === 'chinese' ? 'Chinese' : low(food.many).replace(/^something /, '')} that is open.` : 'The closest one that is open.'
+  if (ctx.first === r.place.key && r.kind === 'open') return `The closest ${noun(food)} that is open.`
   return ctx.member && !x.visits ? 'You have not been here yet.' : ''
 }
 /** The next kitchen to open, when all are closed: { place, day, at } or null. hoursOf = parseHours. day 0 = today. */

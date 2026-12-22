@@ -20,7 +20,7 @@ const ON = {
 const RULES = [
   [/hot ?dogs?\b/i, 'hotdog2'], [/donut|doughnut/i, 'donuts'], [/pretzel/i, 'pretzel'], [/ramen|noodle|\bpho\b|vietnam|\bthai\b|udon/i, 'ramen'], [/dumpling|chinese|dim sum|\bwok\b/i, 'dumplings'], [/sushi|sashimi|hibachi|japan|\bpoke\b/i, 'sushi'],
   [/pizz/i, 'pizza_marg'], [/burger|smash|five guys|shack|wendy|mcdonald/i, 'burger_2'], [/taco|taquer|mexic/i, 'tacos'], [/steak|grill|\bbbq\b|barbe[cq]ue|chophouse/i, 'st'], [/italian|pasta/i, 'penne'],
-  [/burrito|\bwrap|halal|gyro|kebab|shawarma|falafel|hoagie|\bdeli\b|delicatessen|sandwich/i, 'wrap'], [/seafood|cajun|creole|\bindian\b|curry|tandoor/i, 'x1'], [/pancake|diner\b|waffle|breakfast/i, 'pancakes'], [/brunch/i, 'toast'], [/cr[eê]pe/i, 'crepes'],
+  [/burrito|\bwrap|halal|gyro|kebab|shawarma|falafel|hoagie|\bdeli\b|delicatessen|sandwich/i, 'wrap'], [/seafood|cajun|creole|\bindian\b|curry|tandoor/i, 'x1'], [/pancake|waffle/i, 'pancakes'], [/diner\b|breakfast|brunch/i, 'toast'], [/cr[eê]pe/i, 'crepes'],
   [/ice cream|milkshake|creamery/i, 'shake'], [/bakery|pastr/i, 'croissant'], [/dessert|cake/i, 'cheesecake'], [/coffee|\bcaf[eé]|espresso|dunkin|starbucks/i, 'c2'], [/salad|vegan/i, 'salad'], [/a[cç]a[ií]|\bbowls?\b|juice|smoothie/i, 'bowl'], [/\bwings?\b|chicken|popeyes|\bkfc\b/i, 'chicken'], [/fast food|quick bites/i, 'fries'],
 ]
 const odd = k => [...String(k || '')].reduce((n, c) => n + c.charCodeAt(0), 0) % 2
