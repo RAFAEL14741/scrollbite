@@ -1,0 +1,62 @@
+/* going.css — the way there, the moment you arrive, posting (Go, CheckIn, Nudge, TableCard, Create). Parts of ui.jsx stay the base. */
+
+/* ---- Nudge.jsx: one card over the tabs, in the place's colour, its food climbing out of it ---- */
+.nudge { position: relative; width: calc(100% - 24px); max-width: 440px; border-radius: 28px; background: var(--color-gold); color: var(--color-on-gold); padding: 18px 16px 8px; box-shadow: 0 14px 34px rgb(60 30 0 / .3); touch-action: none; pointer-events: auto; }
+.nudge-food { position: absolute; right: -6px; top: -46px; pointer-events: none; }
+.nudge-stars { --star: 1; margin: 6px -6px 0; }
+
+/* ---- Go.jsx ---- */
+.go-sheet { position: relative; z-index: 10; flex-shrink: 0; margin-top: -28px; border-radius: 32px 32px 0 0; background: #fff; padding: 22px 20px max(14px, env(safe-area-inset-bottom)); }
+.go-num { display: flex; align-items: flex-end; gap: 10px; }
+.go-num b { font: 400 calc(104px * var(--td, 1))/.86 var(--font-display); letter-spacing: -.01em; margin-left: -.03em; }
+.go-num span { font: 400 calc(26px * var(--td, 1))/1 var(--font-display); padding-bottom: .12em; }
+/* The clip you chose comes along: a small upright picture at the right, half over the map. */
+.go-clip { position: absolute; right: 20px; top: -44px; width: 104px; height: 148px; border-radius: 22px; overflow: hidden; background: var(--color-gold); box-shadow: 0 0 0 5px #fff, 0 12px 26px rgb(60 30 0 / .28); rotate: 3deg; }
+.go-clip :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.go-food { position: absolute; right: -22px; top: -56px; }
+/* The way as a line: you walk along it to the food. */
+.go-line { position: relative; height: 40px; margin: 16px 0 2px; }
+.go-line::before, .go-line > i { content: ''; position: absolute; left: 0; top: 16px; height: 8px; border-radius: 4px; }
+.go-line::before { right: 24px; background: #F3E4C6; } .go-line > i { background: var(--color-gold); width: calc((100% - 24px) * var(--k)); transition: width .7s var(--ease-out); }
+.go-line > u { position: absolute; top: 5px; left: calc((100% - 54px) * var(--k)); width: 30px; height: 30px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; box-shadow: 0 0 0 3px #fff; transition: left .7s var(--ease-out); }
+.go-line > img { position: absolute; right: -6px; top: -8px; }
+
+/* ---- Arrived.jsx: what to get here ---- */
+.dish-row { display: flex; gap: 12px; overflow-x: auto; padding: 12px 20px 6px; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
+.dish-row > li { flex-shrink: 0; scroll-snap-align: start; }
+.dish { position: relative; display: block; width: 122px; text-align: left; }
+.dish-pic { position: relative; display: block; width: 122px; height: 122px; border-radius: 22px; overflow: hidden; background: var(--color-raised); }
+.dish-pic img { width: 100%; height: 100%; object-fit: cover; }
+.dish[aria-pressed=true] .dish-pic { -webkit-mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); mask: radial-gradient(circle 24px at calc(100% - 12px) 12px, #0000 23px, #000 23.7px); } /* picked = bitten */
+.dish-ok { position: absolute; right: -7px; top: -7px; width: 38px; height: 38px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; animation: checkpop var(--dur-pop) var(--spring-pop) both; }
+.dish-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 8px; font-size: var(--text-ui); line-height: calc(18px * var(--ts, 1)); font-weight: 700; overflow-wrap: anywhere; }
+.here-foot { position: sticky; bottom: 0; z-index: 5; background: #fff; padding: 10px 20px max(12px, env(safe-area-inset-bottom)); }
+
+/* ---- Create.jsx ---- */
+.guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 20px; }
+.guide > li { position: relative; height: clamp(136px, 22.5dvh, 200px); border-radius: 22px; background: var(--g); color: #FFFBF2; overflow: hidden; box-shadow: 0 6px 16px rgb(60 30 0 / .18); container-type: inline-size; }
+.guide svg:not(.guide-food) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.guide-food { position: absolute; }
+.guide b { position: absolute; inset: auto 0 0; padding: 26px 10px 9px 11px; font: 400 clamp(15px, 16.5cqw, 20px)/1.04 var(--font-display); letter-spacing: .01em; background: linear-gradient(#0000, color-mix(in srgb, var(--g) 80%, #22130C) 46%); }
+@keyframes steam { 0% { opacity: 0; transform: translateY(12px) } 35% { opacity: .95 } 100% { opacity: 0; transform: translateY(-12px) } }
+.steam path { opacity: .85; animation: steam 2.4s ease-in-out 3 both; } .steam path:nth-child(2) { animation-delay: .35s; } .steam path:nth-child(3) { animation-delay: .7s; }
+@media (prefers-reduced-motion: reduce) { .steam path { animation: none; } }
+/* The card you are making: Watch's own foot, and you type on it. */
+.new-card { position: absolute; inset: 0; overflow: hidden; background: #15100C; color: #FFFBF2; }
+.new-card[data-sent] { border-radius: 40px; }
+.new-card [data-chomp] { position: absolute; z-index: 30; border-radius: 50%; background: var(--color-gold); transform: scale(0); width: 210px; height: 210px; right: -92px; top: -84px; } .new-card [data-chomp]:nth-of-type(2) { width: 170px; height: 170px; right: 52px; top: -104px; } .new-card [data-chomp]:nth-of-type(3) { width: 180px; height: 180px; right: -112px; top: 84px; }
+input.on-card { display: block; width: 100%; min-height: 44px; padding: 6px 0; background: none; border: 0; border-bottom: 2px solid rgb(255 251 242 / .55); outline: none; color: #FFFBF2; font-size: var(--text-say2); line-height: var(--text-say2--line-height); text-shadow: 0 1px 3px rgb(0 0 0 / .45); pointer-events: auto; caret-color: var(--color-gold); }
+input.on-card.human { font-size: var(--text-say2) !important; }
+.on-card::placeholder { color: rgb(255 251 242 / .92); } .on-card:focus { border-bottom-color: #FFFBF2; } .foot input { pointer-events: auto; }
+input.on-card-2 { margin-top: 4px; font-size: 16px; line-height: 21px; font-weight: 600; border-bottom-width: 1px; } /* 16px: under that an iPhone zooms in */
+.tips { display: flex; gap: 8px; overflow-x: auto; margin: 10px -56px 4px 0; padding-right: 60px; pointer-events: auto; } .tips button { flex-shrink: 0; min-height: 44px; padding: 4px 15px; border-radius: 22px; background: rgb(255 251 242 / .94); color: #22130C; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 700; }
+.shrink-line { position: absolute; z-index: 12; left: 50%; translate: -50% 0; top: calc(env(safe-area-inset-top) + 60px); max-width: calc(100% - 40px); min-height: 44px; padding: 4px 6px 4px 16px; border-radius: 22px; display: flex; align-items: center; gap: 9px; background: rgb(34 19 12 / .82); color: #FFFBF2; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 700; } .shrink-line > span:last-child { padding-right: 12px; }
+.shrink-line button { min-width: 56px; min-height: 44px; text-decoration: underline 2px; text-underline-offset: 4px; font-weight: 700; }
+[data-testid=extra] .chip { padding-inline: 12px; }
+.new-card[data-sent] input:placeholder-shown { opacity: 0; } .new-card[data-sent] .tips { visibility: hidden; }
+.new-card .bite { --bite: var(--color-gold); --on-bite: var(--color-on-gold); }
+
+/* ---- TableCard.jsx ---- */
+.table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 16px; } .table-grid .dish, .table-grid .dish-pic { width: 100%; } .table-grid .dish-pic { height: auto; aspect-ratio: 1; border-radius: 26px; } .table-grid[data-n="1"] { grid-template-columns: 1fr; }
+.table-grid .dish-ok { right: -5px; top: -5px; }
+[data-layout=land] .go-sheet { margin-top: 0; border-radius: 0; padding-top: 26px; } [data-layout=land] .go-clip { top: 16px; } [data-layout=land] .go-food { top: 4px; right: 0; }

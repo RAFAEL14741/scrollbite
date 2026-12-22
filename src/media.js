@@ -105,3 +105,9 @@ export async function prepare(file, { onProgress, signal } = {}) {
   blob = await scrubVideo(blob || file, type); if (signal?.aborted) throw halted()
   return { kind: 'video', blob, type, ext: EXT[type], poster: seen.poster, note, secs, url: URL.createObjectURL(blob) }
 }
+/** prepare() that goes on while somebody is typing, or after they left the screen. -> { done: Promise of the clip, pct: 0..1 | null, on(f) -> stop listening, stop() }.
+ *  pct is null for a photo (it takes no time) and until the video starts to shrink. done never rejects without somebody listening. */
+export function begin(file) {
+  const ears = new Set(), ctl = new AbortController(), job = { pct: null, on: f => { ears.add(f); return () => ears.delete(f) }, stop: () => ctl.abort() }
+  job.done = prepare(file, { signal: ctl.signal, onProgress: p => { job.pct = p; ears.forEach(f => f(p)) } }); job.done.catch(() => {}); return job
+}
