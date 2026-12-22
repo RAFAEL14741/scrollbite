@@ -1,0 +1,36 @@
+/* watch.css: the feed. White text on somebody's video: the shades are measured so that it stays 4.5:1 also over a white plate in the sun. */
+@layer components {
+  .player { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  /* The top: 58% ink behind the row with the names, gone 60px under it. */
+  .shade-top { position: absolute; inset: 0 0 auto; height: calc(env(safe-area-inset-top) + 128px); background: linear-gradient(rgb(20 11 7 / .66) 0, rgb(20 11 7 / .58) 46%, rgb(20 11 7 / 0)); pointer-events: none; }
+  /* The foot carries its own shade, so it is always exactly as high as the words. */
+  .foot { position: absolute; left: 16px; right: 16px; bottom: calc(36px + var(--under)); pointer-events: none; color: #FFFBF2; }
+  .foot::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -104px; bottom: calc(-36px - var(--under)); background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .46) 104px, rgb(20 11 7 / .6) 150px, rgb(20 11 7 / .74) calc(100% - 120px), rgb(20 11 7 / .8)); }
+  .foot-text { position: relative; padding-right: 56px; } .foot-rail { position: absolute; right: -8px; bottom: -8px; display: flex; flex-direction: column; align-items: center; } /* the icons may stand higher than the words: the shade does not follow them */
+  .foot[data-crave]::before { top: -90px; background: linear-gradient(rgb(20 11 7 / 0) 0, rgb(20 11 7 / .4) 90px, rgb(20 11 7 / .46) calc(100% - 270px), rgb(20 11 7 / .64) calc(100% - 215px), rgb(20 11 7 / .8)); }
+  .foot { z-index: 1; isolation: isolate; } .foot :is(button, a) { pointer-events: auto; }
+  .foot p, .on-clip { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+
+  .rail-act { width: 48px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; font-size: calc(12px * min(var(--ts, 1), 1.2)); line-height: 14px; font-weight: 700; }
+  .rail-act svg, .on-clip svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
+  .rail-act[aria-pressed=true] { color: var(--liked, #FFB81C); }
+  .rail-act:active { scale: .9; }
+
+  /* One bar per clip. The strip around them is 44px high: slide along it to look for a moment. */
+  .bars { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 48px); height: 28px; display: flex; align-items: center; gap: 4px; touch-action: none; }
+  .bar { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 251 242 / .4); overflow: hidden; transition: height 160ms var(--ease-out); }
+  .bars[data-on] .bar { height: 7px; border-radius: 4px; }
+  .bar > span { display: block; width: 100%; height: 100%; background: #FFFBF2; transform-origin: left; transform: scaleX(0); }
+  .bar[data-past] > span { transform: scaleX(1); }
+  .bar[data-wait] { animation: dotp .6s ease-in-out infinite alternate; }
+
+  /* The word of a craving, with one round bite out of its last letter. The clip shows through the hole. */
+  .crave-word { display: block; line-height: .98; white-space: nowrap; color: #FFFBF2; margin-left: -.03em;
+    -webkit-mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); }
+  @media (max-height: 640px) { .when-tall { display: none !important; } }
+
+  /* The names at the top: the one you are on is heavy, the other one light. Both stay readable. */
+  .feed-tab { position: relative; height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: var(--text-t4); font-weight: 600; color: #fff; }
+  .feed-tab[aria-pressed=false] { color: rgb(255 255 255 / .86); font-weight: 500; } .feed-tab[aria-pressed=true] { font-weight: 800; }
+}

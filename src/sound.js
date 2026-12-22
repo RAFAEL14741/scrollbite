@@ -1,37 +1,65 @@
-// sound.js — two small sounds, made in code (no files): `chime` for a check-in, `tock` for keeping a dish or place.
-// Quiet on purpose, off in Settings ("App sounds"), and they mix with your music instead of stopping it.
-let ctx = null, on = true
-export const setSounds = v => { on = v }
-const audio = () => {
-  try {
-    if (!ctx) {
-      if (navigator.audioSession) navigator.audioSession.type = 'ambient' // iPhone: respects the silent switch
-      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null
-      ctx = new C()
-    }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
-    return ctx
-  } catch { return null }
+// sound.js — what you hear, and the three <video> elements that make it. The app itself is silent: no beeps, no chimes. (Real
+// recordings may come later: a check-in, going, posted. Never a tone made in code.)
+//
+// Players. An iPhone lets a clip play with sound only if YOU touched that very element's sound. A new <video> per clip loses that on every
+// swipe. So there are three, made once, and they move from card to card: the one playing, the next one, and one to spare. One tap on the
+// sound button wakes all three (wake), and the sound then stays on while you swipe.
+const LIMIT = 3, all = [], noop = () => {}
+let clock = 0
+function make() {
+  const v = document.createElement('video')
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.disableRemotePlayback = true; v.disablePictureInPicture = true; v.preload = 'auto'; v.tabIndex = -1
+  for (const [k, x] of [['playsinline', ''], ['webkit-playsinline', ''], ['muted', ''], ['aria-hidden', 'true']]) v.setAttribute(k, x)
+  v.className = 'player'; const p = { v, me: null, src: '', at: 0 }
+  const tell = (name, e) => p.me?.[name]?.(e, v)
+  v.addEventListener('playing', () => { v.style.visibility = ''; tell('playing') }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0) v.style.visibility = ''; tell('time') })
+  v.addEventListener('waiting', () => tell('waiting')); v.addEventListener('ended', () => tell('ended')); v.addEventListener('error', () => v.getAttribute('src') && tell('bad'))
+  v.addEventListener('loadedmetadata', () => { if (!v.videoWidth) tell('bad') })
+  return p
 }
-// Phones only allow sound after a touch: wake the audio on the first one, so the check-in chime can play later.
-export function installSound() {
-  if (typeof document === 'undefined') return
-  document.addEventListener('pointerup', () => { if (on) audio() }, { once: true, passive: true })
+export function players() { if (typeof document !== 'undefined') while (all.length < LIMIT) all.push(make()); return all }
+
+/** Put a player into `host` for this clip. me = { mode: 'play' | 'ready' | 'off', playing, time, waiting, ended, bad } and is asked again each time.
+ *  The same clip in the same place keeps its player. Otherwise the one unused the longest moves here; the one that plays is never taken. */
+export function claim(me, host, src) {
+  const l = players(); let p = l.find(x => x.me === me)
+  if (!p) {
+    const free = l.filter(x => !x.me || x.me.mode === 'off' || !x.v.isConnected).sort((a, b) => (b.src === src) - (a.src === src) || a.at - b.at)
+    p = free[0] || (me.mode === 'play' ? l.filter(x => x.me.mode !== 'play').sort((a, b) => a.at - b.at)[0] : null); if (!p) return null
+    p.me?.lost?.(); p.me = me
+  }
+  p.at = ++clock
+  if (p.src !== src) { p.src = src; p.v.style.visibility = 'hidden'; p.v.src = src } // hidden until its first picture: the photo under it shows meanwhile, never the clip before
+  if (p.v.parentNode !== host) host.appendChild(p.v)
+  return p.v
 }
-// One soft bell note: a sine plus a quieter overtone that fades faster.
-function note(c, f, t, len, vol) {
-  for (const [mul, v, l] of [[1, vol, len], [2.76, vol * 0.22, len * 0.35]]) {
-    const o = c.createOscillator(), g = c.createGain()
-    o.type = 'sine'; o.frequency.value = f * mul
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + l)
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + l + 0.05)
+export const letGo = me => { const p = all.find(x => x.me === me); if (p) { p.me = null; try { p.v.pause() } catch { /* gone */ } } }
+
+/** Start it, with sound when `loud`. What happened: 'loud' | 'quiet' (the phone refused the sound, so the clip plays without) | 'blocked' (it may not play at all, as in Low Power Mode). */
+export async function start(v, loud) {
+  v.muted = !loud
+  try { await v.play(); return loud ? 'loud' : 'quiet' } catch (e) {
+    if (e?.name === 'AbortError') return 'gone' // another clip came first
+    if (loud) { v.muted = true; try { await v.play(); return 'quiet' } catch (x) { return x?.name === 'AbortError' ? 'gone' : 'blocked' } }
+    return 'blocked'
   }
 }
-const play = fn => { if (!on) return; const c = audio(); if (!c || c.state === 'closed') return; try { fn(c, c.currentTime + 0.02) } catch { /* never blocks */ } }
-export const chime = () => play((c, t) => { note(c, 523.25, t, 1.3, 0.11); note(c, 783.99, t + 0.13, 1.5, 0.1); note(c, 1046.5, t + 0.27, 1.9, 0.07) })
-export const tock = () => play((c, t) => {
-  const o = c.createOscillator(), g = c.createGain()
-  o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(190, t + 0.05)
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.12)
-})
+/** Call inside a tap: every player may use sound from now on. `now` = the one on screen, it keeps playing. */
+export function wake(now) { for (const { v } of players()) if (v !== now) { try { v.muted = false; v.play()?.catch(noop); v.pause(); v.muted = true } catch { /* not this one */ } } }
+
+/** Does this clip have any sound? true, false, or null while nobody knows yet. */
+export function hasSound(v) {
+  if (!v || v.readyState < 2) return null
+  if (v.audioTracks) return v.audioTracks.length > 0 // Safari
+  if (typeof v.mozHasAudio === 'boolean') return v.mozHasAudio
+  if (typeof v.webkitAudioDecodedByteCount === 'number') return v.webkitAudioDecodedByteCount > 0 ? true : v.currentTime > 0.6 ? false : null
+  return true
+}
+
+// How the phone mixes us. ambient = its silent switch counts and your music goes on. playback = you pressed the sound button on a clip, so
+// you want to hear it, also with the switch on silent. Not proven on a real iPhone yet.
+export function mix(kind = 'ambient') { try { if (navigator.audioSession && navigator.audioSession.type !== kind) navigator.audioSession.type = kind } catch { /* older phones */ } }
+export function installSound() { mix() }
+
+/** Kept because CheckIn.jsx still calls it at the moment the plate lands: silence until there is a real recording. */
+export const chime = noop

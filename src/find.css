@@ -1,4 +1,4 @@
-/* find.css: Watch, Discover, Map, Place, Go (package 2). */
+/* find.css: Discover, Map, Place, Go. Watch has its own: watch.css. */
 @layer components {
   /* A white card or a colour page standing in the dark of Watch: the light values again. */
   .day { --color-bg: #FFFBF2; --color-surface: #fff; --color-raised: #FFE9BF; --color-line: #8A6F55; --color-hair: #E3CDA8; --color-ink: #22130C; --color-soft: #57433A; --color-muted: #75604F; --color-neon: #14713A; color: #22130C; }
@@ -6,23 +6,15 @@
 
   .day .bite:not([data-off]) .bite-disc { background: #22130C; color: #FFFBF2; }
 
-  /* Watch */
-  .shade-top { position: absolute; inset: 0 0 auto; height: 116px; background: linear-gradient(rgb(20 11 7 / .58), rgb(20 11 7 / 0)); pointer-events: none; }
-  .shade-foot { position: absolute; inset: auto 0 0; height: min(76%, calc(430px + var(--under))); background: linear-gradient(0deg, rgb(20 11 7 / .86) 0, rgb(20 11 7 / .7) 42%, rgb(20 11 7 / .36) 70%, rgb(20 11 7 / 0)); pointer-events: none; }
-  .rail-act { width: 48px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; font-size: 12px; line-height: 14px; font-weight: 700; }
-  .rail-act svg, .on-clip svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .4)); }
-  .on-clip { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
-  .rail-act:active { scale: .9; }
-  .bar { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 251 242 / .34); overflow: hidden; }
-  .bar > span { display: block; width: 100%; height: 100%; background: #FFFBF2; transform-origin: left; }
-  .bar[data-wait] { animation: dotp .6s ease-in-out infinite alternate; }
-  .foot { bottom: calc(28px + var(--under)); }
-  .crave-word { position: absolute; left: 6px; bottom: calc(100% - .07em - 6px); line-height: 1; white-space: nowrap; color: #FFFBF2; }
-  @media (max-height: 640px) { .when-tall { display: none !important; } }
-
   /* Discover */
   .crave-food { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; transition: transform 240ms var(--spring-snap); }
   [aria-pressed=true] > .crave-food { transform: translateY(-8px) scale(1.06); }
+
+  .cant { position: relative; flex-shrink: 0; width: 132px; height: 118px; border-radius: 22px; background: #22130C; color: #FFFBF2; text-align: left; }
+  .cant-a, .cant-b { position: absolute; transition: transform 240ms var(--spring-snap); } .cant-a { left: -4px; top: -34px; } .cant-b { right: -10px; top: -26px; }
+  .cant:active .cant-a { transform: translate(-4px, -3px) rotate(-7deg); } .cant:active .cant-b { transform: translate(4px, -3px) rotate(7deg); }
+  .cant-word { position: absolute; left: 13px; bottom: 8px; font-size: 24px; line-height: 24px; }
+  .pick-row { display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); min-height: 84px; margin-inline: 20px; padding: 10px 14px; border-radius: 22px; background: #FFB81C; color: #22130C; text-align: left; }
 
   /* A name on the map or in the drawn street */
   .osm-strip { background: rgb(255 251 242 / .86); }
