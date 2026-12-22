@@ -2,21 +2,24 @@
 //   the `places` table (somebody checked in, saved or posted there) and OpenStreetMap around you
 //   (names and spots from the map tiles, hours / street / phone from Overpass when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
-import { arrival } from './hours'
-import { tileElements } from './tiles'
+import { arrival, openKind, openRank } from './hours.js'
+import { tileElements } from './tiles.js'
+import { isDemo, placeOf } from './demo.js'
 
 export const PLACES = new Map()
 export const keyOf = p => (p.osm_id ? p.osm_id.replace('/', '-') : p.id)
 export const osmOf = key => (/^(node|way|relation)-\d+$/.test(key || '') ? key.replace('-', '/') : null)
 const FIELDS = ['name', 'cuisine', 'kind', 'street', 'area', 'lat', 'lng', 'hours', 'website', 'phone']
+const CONTACT = ['hours', 'website', 'phone'] // OpenStreetMap wins over our own table here: a tester could have typed those
 export function put(p) {
+  if (isDemo(p)) return p // demo places never get into PLACES: that is what keeps them off the map, the lists and search
   const key = keyOf(p), old = PLACES.get(key), out = { ...old, key, osm_id: p.osm_id || old?.osm_id || null, id: p.id || old?.id || null }
-  FIELDS.forEach(f => { out[f] = p[f] ?? old?.[f] ?? null })
+  FIELDS.forEach(f => { out[f] = (p.id && CONTACT.includes(f) ? old?.[f] ?? p[f] : p[f] ?? old?.[f]) ?? null })
   PLACES.set(key, out); return out
 }
-export const byKey = key => PLACES.get(key) || null
+export const byKey = key => PLACES.get(key) || placeOf(key)
 const idx = new Map()
-export const byDbId = id => { const k = idx.get(id); if (k) return PLACES.get(k); for (const p of PLACES.values()) if (p.id === id) { idx.set(id, p.key); return p } return null }
+export const byDbId = id => { const k = idx.get(id); if (k) return PLACES.get(k); for (const p of PLACES.values()) if (p.id === id) { idx.set(id, p.key); return p } return placeOf(id) }
 
 // ---- distance and time
 const rad = x => (x * Math.PI) / 180
@@ -25,20 +28,46 @@ export function miles(a, b) {
   return 7917.6 * Math.asin(Math.sqrt(h))
 }
 export const miText = m => (m < 0.095 ? `${Math.max(50, Math.round((m * 5280) / 50) * 50)} ft` : `${m < 10 ? m.toFixed(1) : Math.round(m)} mi`)
+/** The same for a sentence: "1,600 feet", "2.3 miles". */
+export const awayText = meters => (meters < 805 ? `${(Math.max(1, Math.round((meters * 3.28084) / 50)) * 50).toLocaleString('en-US')} feet` : `${(meters / 1609.34).toFixed(1)} miles`)
+export const REACH = 150 // meters: the server checks you in up to here
+export const metersTo = (a, b) => miles(a, b) * 1609.34
 export const walkMins = m => Math.max(1, Math.round(m * 1.25 * 20))        // streets bend: 1.25x the straight line at 3 mph
 export const driveMins = m => Math.max(2, Math.round(m * 1.3 * 2.6 + 2))
 const FAR = 30 // more than a 30 minute walk: show the drive
 /** Everything a screen says about getting there. spot.real = false means we only know your area: distance, but no promises about time. */
 export function legOf(place, spot, now) {
+  if (isDemo(place)) return { demo: true, mi: Infinity, dist: 'Demo Street', mode: 'walk', mins: 0, real: false, text: 'Practice, no walking', ok: true, at: '', arrive: '' }
   const mi = miles(spot, place), w = walkMins(mi), mode = w <= FAR ? 'walk' : 'drive', mins = mode === 'walk' ? w : driveMins(mi)
   const a = arrival(place, now, mins)
   return { mi, dist: spot.real ? miText(mi) : `${miText(mi)} from ${spot.label}`, mode, mins, real: spot.real, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !spot.real ? '' : a.text }
 }
 export function mapsUrl(p, mode = 'walk') {
+  if (isDemo(p)) return null
   const q = `${p.lat},${p.lng}`
   return /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)
     ? `https://maps.apple.com/?daddr=${encodeURIComponent(`${p.name}, ${p.street || ''}`)}&sll=${q}&daddr=${q}&dirflg=${mode === 'walk' ? 'w' : 'd'}`
     : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${mode === 'walk' ? 'walking' : 'driving'}`
+}
+
+// ---- what to show first: open now, then hours unknown, then closed. Inside each, nearest first.
+/** One place with all a list needs: { place, mi, leg, kind: 'open'|'unknown'|'closed', rank }. Too late to make it counts as closed. */
+export function rowOf(place, spot, now) { const leg = legOf(place, spot, now), mins = leg.real ? leg.mins : 0; return { place, mi: leg.mi, leg, kind: openKind(place, now, mins), rank: openRank(place, now, mins) } }
+export const byOpen = (a, b) => a.rank - b.rank || a.mi - b.mi
+/** Rows for these places in that order. */
+export const sortOpen = (places, spot, now) => places.map(p => rowOf(p, spot, now)).sort(byOpen)
+/** The same, split for headings: { open, unknown, closed }. */
+export const groupOpen = (places, spot, now) => { const l = sortOpen(places, spot, now); return { open: l.filter(r => r.kind === 'open'), unknown: l.filter(r => r.kind === 'unknown'), closed: l.filter(r => r.kind === 'closed') } }
+const WIDE = 5 // miles: as far as search and "near you" ever look
+/** n places close by to go to now: open ones first, then hours unknown, never a closed one. */
+export const openNear = (spot, now, n = 5, places = PLACES.values(), within = WIDE) => sortOpen([...places].filter(p => miles(spot, p) <= within), spot, now).filter(r => r.kind !== 'closed').slice(0, n)
+/** Somewhere open instead of this closed place: same kind, nearest to where you are, or null. */
+export const nextOpen = (place, spot, now, places = PLACES.values()) => (isDemo(place) ? null : openNear(spot, now, 40, places, 3).find(r => r.kind === 'open' && r.place.key !== place.key && r.place.kind === place.kind) || null)
+/** The known place you are standing at (150 m), or null. Only from a good, recent position. prefer = the trip's place key. */
+export function placeAt(gps, places = PLACES.values(), prefer = null, at = Date.now()) {
+  if (!gps || gps.accuracy > 200 || (gps.at && at - gps.at > 10 * 6e4)) return null
+  const l = [...places].map(p => ({ p, m: metersTo(gps, p) })).filter(x => x.m <= REACH).sort((a, b) => (b.p.key === prefer) - (a.p.key === prefer) || a.m - b.m)
+  return l[0]?.p || null
 }
 
 // ---- where you can start from when location is off
@@ -63,7 +92,7 @@ export function fromOsm(e) {
     hours: cut(t.opening_hours, 200), website: cut(http(t.website || t['contact:website'] || ''), 200), phone: cut(t.phone || t['contact:phone'], 40),
   }
 }
-const HOSTS = (import.meta.env.VITE_OVERPASS || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',')
+const HOSTS = (import.meta.env?.VITE_OVERPASS || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',')
 const TYPES = around => `nwr["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|biergarten)$"]["name"]${around};nwr["shop"~"^(bakery|coffee)$"]["name"]${around};`
 async function overpass(body, signal) {
   let err
@@ -114,14 +143,64 @@ async function collect(k, tiles, detail) {
 /** Real places within `meters` of spot. Resolves [place], throws when no source answers. */
 export const findNear = (spot, meters) => gather(`n${meters}_${r3(spot.lat)}_${r3(spot.lng)}`, () => tileElements(spot, meters + 80),
   async () => parse(await overpass(`(${TYPES(`(around:${meters + 80},${r3(spot.lat)},${r3(spot.lng)})`)});out center 600;`)))
-const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f'\u2019.]/g, '').toLowerCase()
+const plain = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019.]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+// ---- search. A food word finds places by what they cook, not only by name. [words people type] -> [what names and cuisines say]
+const FOOD = [
+  ['taco tacos burrito burritos quesadilla nachos mexican', 'taco taqueria mexican burrito tex mex'], ['wing wings', 'wing wings chicken bar pub sports bar'], ['chicken fried chicken nuggets', 'chicken wings popeyes kfc'],
+  ['noodle noodles ramen pho lo mein pad thai udon', 'noodle ramen pho chinese thai vietnamese udon'], ['chinese dumpling dumplings', 'chinese dumpling china wok dim sum'], ['sushi poke sashimi japanese', 'sushi japanese poke hibachi sashimi'],
+  ['pizza slice', 'pizza pizzeria'], ['pasta italian spaghetti', 'italian pasta trattoria ristorante'], ['burger burgers cheeseburger hamburger', 'burger burgers five guys shake shack wendys mcdonalds smash diner'], ['steak steaks grill bbq barbecue ribs', 'steak steakhouse grill bbq barbecue chophouse brazilian churrascaria'],
+  ['cheesesteak cheesesteaks hoagie hoagies sandwich sandwiches sub subs', 'cheesesteak steaks hoagie sandwich deli sub'], ['coffee latte espresso cappuccino', 'coffee cafe espresso dunkin starbucks'], ['donut donuts doughnut', 'donut donuts doughnut dunkin'],
+  ['ice cream gelato milkshake dessert', 'ice cream gelato creamery water ice dessert frozen yogurt'], ['bakery pastry croissant cake cakes bread', 'bakery pastry cake bread patisserie'], ['breakfast brunch pancakes waffles eggs', 'breakfast brunch diner pancake waffle'],
+  ['salad smoothie juice acai bowl bowls healthy', 'salad smoothie juice acai bowl'], ['curry indian', 'indian curry tandoori'], ['halal gyro gyros kebab falafel shawarma', 'halal gyro kebab falafel shawarma greek mediterranean middle eastern turkish lebanese'],
+  ['seafood fish crab shrimp', 'seafood fish crab shrimp oyster'], ['soup', 'soup ramen pho noodle'], ['beer drinks cocktail cocktails wine bar bars pub', 'bar pub tavern brewery beer cocktail wine'],
+].map(([a, b]) => ({ typed: a, says: b }))
+// "tex mex" and "ice cream" are one word each here, everything else is split at the spaces.
+const PAIRS = /(tex mex|five guys|shake shack|dim sum|lo mein|pad thai|fried chicken|ice cream|water ice|frozen yogurt|middle eastern|sports bar)/, split = s => s.split(PAIRS).flatMap(x => (PAIRS.test(x) ? [x] : x.trim().split(' '))).filter(Boolean)
+FOOD.forEach(f => { f.typed = split(f.typed); f.says = split(f.says) })
+/** What to look for when someone types this: ["taco", "taqueria", "mexican"...] for a food, null for anything else. */
+export function foodWords(text) { const q = plain(text); if (q.length < 3) return null; const f = FOOD.find(x => x.typed.includes(q)) || FOOD.find(x => x.typed.some(t => q.length > 3 && t.startsWith(q))); return f ? [...new Set([q, ...f.says])] : null }
+const word = (hay, w) => (' ' + hay).includes(' ' + w), any = (hay, ws) => ws.some(w => word(hay, w))
+/**
+ * Search in what the phone knows. clips = the clips you may see. -> { hits, near, food }
+ *   hits: rows (see rowOf) with why 'name' | 'dish' | 'food' and, for a dish, its name. Names that match come first unless you typed a food; then open, unknown, closed, nearest first.
+ *   near: only when there are no hits: up to 5 places to go to now. food: true when we know this as a food.
+ */
+export function findPlaces(text, spot, now, clips = [], { places = PLACES.values(), within = WIDE, max = 30 } = {}) {
+  const q = plain(text), words = foodWords(q), all = [...places].filter(p => miles(spot, p) <= within); if (!q) return { hits: [], near: [], food: false }
+  const dishes = new Map(); clips.forEach(c => { const d = plain(c.dish), hay = `${d} ${plain(c.caption)}`; if (!isDemo(c) && !dishes.has(c.place_id) && (word(hay, q) || (words && q.length > 3 && word(hay, q.replace(/s$/, ''))))) dishes.set(c.place_id, c.dish || '') })
+  const hits = []
+  all.forEach(p => {
+    const name = plain(p.name), cuisine = plain(p.cuisine), dish = p.id ? dishes.get(p.id) : undefined
+    const why = name.includes(q) ? 'name' : dish !== undefined ? 'dish' : cuisine.includes(q) || (words && (any(cuisine, words) || any(name, words))) ? 'food' : null
+    if (why) hits.push({ ...rowOf(p, spot, now), why, ...(why === 'dish' && { dish }) })
+  })
+  hits.sort((a, b) => (words ? 0 : (b.why === 'name') - (a.why === 'name')) || byOpen(a, b))
+  return { hits: hits.slice(0, max), near: hits.length ? [] : openNear(spot, now, 5, all, within), food: !!words }
+}
+/** Which cravings can you get? craves = CRAVES, rows = useNear().rows, state = useNear().state, clips = the clips you may see.
+ *  -> [{ crave, rows, n, empty }], order kept. empty = the map answered and there is nothing: hide it. */
+export function craveNear(craves, rows, state = 'ok', clips = []) {
+  const eats = new Map(); clips.forEach(c => { if (!isDemo(c) && c.dish) eats.set(c.place_id, `${eats.get(c.place_id) || ''} ${c.dish}`) })
+  return craves.map(crave => { const l = rows.filter(({ place: p }) => crave.re.test(p.name) || crave.re.test(p.cuisine || '') || crave.re.test((p.id && eats.get(p.id)) || '')); return { crave, rows: l, n: l.length, empty: state === 'ok' && !l.length } })
+}
+/** Asks the map for places with this name, or that cook this. What it finds is known afterwards (findPlaces). Throws when no source answers. */
 export async function searchOsm(text, spot, signal) {
-  const q = text.trim().slice(0, 40), rx = q.replace(/[^\p{L}\p{N} ]/gu, '.').replace(/\s+/g, '.*'); if (q.length < 3) return []
-  return gather(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await tileElements(spot, 4000)).filter(e => plain(e.tags.name).includes(plain(q))),
-    async () => parse(await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)});out center 40;`, signal)))
+  const q = text.trim().slice(0, 40), words = foodWords(q), rx = words ? words.join('|') : q.replace(/[^\p{L}\p{N} ]/gu, '.').replace(/\s+/g, '.*'); if (q.length < 3) return []
+  return gather(`q${rx.toLowerCase()}_${r3(spot.lat).slice(0, -1)}_${r3(spot.lng).slice(0, -1)}`, async () => (await tileElements(spot, 4000)).filter(e => { const n = plain(e.tags.name); return n.includes(plain(q)) || (words && (any(n, words) || any(plain(e.tags.amenity), words))) }),
+    async () => parse(await overpass(`(${TYPES(`["name"~"${rx}",i](around:9000,${r3(spot.lat)},${r3(spot.lng)})`)}${words ? TYPES(`["cuisine"~"${rx.replace(/ /g, '_')}",i](around:5000,${r3(spot.lat)},${r3(spot.lng)})`) : ''});out center ${words ? 80 : 40};`, signal)))
 }
 export async function loadOsm(key) {
   const o = osmOf(key); if (!o) return null
   const [type, id] = o.split('/'), list = await once(`i${key}`, async () => (await overpass(`${type}(${id});out center;`)).map(fromOsm).filter(Boolean))
   return list[0] ? put(list[0]) : null
+}
+/** Forget which areas were looked at on this phone (signing out). */
+export function forgetAreas() { mem.clear(); try { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)) } catch { /* storage is off */ } }
+
+/** Location was refused: two short steps for this phone. Exact menu words not checked on a real phone yet. */
+export function locationSteps(ua = navigator.userAgent, installed = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) {
+  if (/iP(hone|ad|od)/.test(ua)) return installed ? ['Open Settings, Apps, Safari, Location.', 'Pick Ask or Allow, then come back.'] : /CriOS|FxiOS|EdgiOS/.test(ua) ? ['Open Settings, Privacy, Location Services and pick your browser.', 'Choose While Using the App, then come back.'] : ['Tap the button at the left of the address bar.', 'Website Settings, Location, Allow.']
+  if (/Android/.test(ua)) return installed ? ['Hold the ScrollBite icon and open App info.', 'Permissions, Location, Allow.'] : ['Tap the icon at the left of the address bar.', 'Permissions, Location, Allow.']
+  return ['Click the icon at the left of the address bar.', 'Allow Location for this site.']
 }

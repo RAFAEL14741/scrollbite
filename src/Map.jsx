@@ -5,7 +5,7 @@ import { findNear, legOf, miles } from './places'
 import { visible, covers, byPlace } from './feed'
 import { useNear } from './near'
 import { reduced } from './fx'
-import { Icon, BackBtn, Button, Bone, PlaceArt, OsmCredit } from './ui'
+import { Icon, IconButton, Button, Bone, PlaceArt, OsmCredit } from './ui'
 function NoMap({ onFail }) { useEffect(() => { onFail?.() }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
 const load = () => lazy(() => import('./LiveMap').catch(() => ({ default: NoMap })))
 let LiveMap = load()
@@ -36,16 +36,16 @@ export default function MapScreen({ active }) {
   const search = async () => { setBusy(true); try { const list = await findNear(moved, 1000); touch(); setFrom({ ...moved, list }); setMoved(null) } catch (e) { oops(e, 'The map service did not answer. Try again.') } finally { setBusy(false) } }
   return (
     <div className="relative h-full" data-testid="map-screen">
-      <PlaceMap className="!absolute inset-0" user={spot} pins={pins} selected={sel} onPin={setSel} onMoved={setMoved} fitKey={`${fit}-${spot.lat},${spot.lng}`} pad={{ top: 84, bottom: 178 }} />
+      <PlaceMap className="!absolute inset-0" user={spot} pins={pins} selected={sel} onPin={setSel} onMoved={setMoved} fitKey={`${fit}-${spot.lat},${spot.lng}`} pad={{ top: 84, bottom: 226 }} />
       <div className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)+8px)] z-10 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto">
-        <span className="rounded-full bg-bg/90"><BackBtn onClick={() => go('discover')} label="Back to Discover" /></span>
+        <IconButton float label="Back to Discover" onClick={() => go('discover')} data-fx="back"><Icon.Back size={24} /></IconButton>
         {(moved || busy) && <button type="button" onClick={search} disabled={busy} className="h-11 px-5 rounded-full bg-cream text-bg text-[14px] font-extrabold dropin">{busy ? 'Looking' : 'Search here'}</button>}
-        <button type="button" aria-label="Go to where I am" onClick={here} className="w-11 h-11 rounded-full bg-bg/90 grid place-items-center"><Icon.Locate size={21} /></button>
+        <IconButton float label="Go to where I am" onClick={here}><Icon.Locate size={22} /></IconButton>
       </div>
-      <div className="absolute inset-x-0 bottom-0 z-10 pb-3 pointer-events-none">
+      <div className="absolute inset-x-0 bottom-[var(--under)] z-10 pb-3 pointer-events-none">
         <div ref={cards} className="flex gap-3 px-5 overflow-x-auto hide-scroll pointer-events-auto" data-testid="map-cards">{rows.slice(0, 40).map(p => { const leg = legOf(p, spot, now); return (
-          <button type="button" key={p.key} data-card={p.key} onClick={() => openPlace(p)} className={`shrink-0 w-[250px] h-[76px] rounded-lg bg-bg p-2 pr-3 flex items-center gap-3 text-left shadow-lift border-[1.5px] ${p.key === sel ? 'border-accent' : 'border-hair'}`}>
-            <PlaceArt place={p} cover={cov[p.id]} className="w-[58px] h-[58px] rounded-[10px]" /><span className="min-w-0"><span className="block text-[14px] leading-[18px] font-extrabold semiwide truncate">{p.name}</span><span className="block mt-0.5 text-mini text-muted truncate">{p.cuisine} · {leg.real ? leg.text : leg.dist}</span></span>
+          <button type="button" key={p.key} data-card={p.key} onClick={() => openPlace(p)} className={`shrink-0 w-[250px] h-[80px] rounded-card bg-white p-2 pl-3.5 pr-4 flex items-center gap-4 text-left shadow-float border-2 ${p.key === sel ? 'border-ink' : 'border-white'}`}>
+            <PlaceArt place={p} cover={cov[p.id]} className="w-14 h-14" /><span className="min-w-0"><span className="block text-[14px] leading-[18px] font-extrabold truncate">{p.name}</span><span className="block mt-0.5 text-mini text-muted truncate">{p.cuisine} · {leg.real ? leg.text : leg.dist}</span></span>
           </button>) })}</div>
         <OsmCredit className="mx-5 mt-2 !text-soft [text-shadow:0_1px_3px_#fff] pointer-events-auto" />
       </div>

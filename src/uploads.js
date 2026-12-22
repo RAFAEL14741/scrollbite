@@ -1,7 +1,8 @@
 // uploads.js — clips on their way up. Jobs are kept on the phone (IndexedDB) until the server has them, so switching
 // tabs, losing signal or closing the app never loses a clip. job = { id, me, key, place, kind, blob, type, ext, poster, dish, caption, state, pct, msg }
 //   state: 'up' uploading | 'stuck' failed, can be tried again | gone from the list = it is on the server.
-import { addClip, uploadFile } from './db'
+import { addClip, uploadFile } from './db.js'
+import { isDemo } from './demo.js'
 
 const DB = 'scrollbite-uploads', T = 'jobs'
 const open = () => new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(T, { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
@@ -31,7 +32,9 @@ async function run(id) {
     patch(id, { state: 'stuck', msg: denied ? `Check in at ${j.place.name} first, then try again.` : e.code === 'big' ? 'The server says this clip is too big.' : e.code === 'type' ? 'The server does not take this kind of video.' : e.code === 'auth' ? 'Sign in again, then try again.' : 'It did not go through. It is safe on this phone.' })
   } finally { running.delete(id) }
 }
-export async function enqueue(job) { jobs = [...jobs, { ...job, state: 'up', pct: 0, msg: '' }]; tell(); await store.put(job); run(job.id) }
+export async function enqueue(job) { if (isDemo(job.place)) throw new Error('demo stays on this phone'); jobs = [...jobs, { ...job, state: 'up', pct: 0, msg: '' }]; tell(); await store.put(job); run(job.id) }
+/** How many of this account's clips are still on their way. */
+export const waiting = me => jobs.filter(j => j.me === me).length
 export const retry = run
 export const drop = async id => { jobs = jobs.filter(j => j.id !== id); tell(); await store.del(id) }
 export const wipe = async () => { jobs = []; tell(); await store.clear() }

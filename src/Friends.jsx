@@ -4,12 +4,9 @@ import { useApp } from './store'
 import * as db from './db'
 import { byDbId, legOf } from './places'
 import { visible, covers } from './feed'
-import { ClipGrid } from './Place'
-import { GuestPanel } from './You'
-import { craveOf } from './crave'
+import { ClipGrid, GuestPanel, GoPill } from './rows'
 import { savedInvite } from './invite'
-import { GoPill } from './Discover'
-import { Icon, Button, Screen, BackBtn, H2, Face, PlaceArt, Failed, RowBones, Bone, Empty, ago } from './ui'
+import { Icon, IconButton, SearchField, Button, Screen, BackBtn, H2, Face, PlaceArt, Failed, RowBones, Bone, Empty, ago } from './ui'
 
 export const REPLIES = ["I'm in", 'Saved it', 'Been there', 'Not for me']
 export const FollowBtn = ({ p }) => { const { iFollow, followsMe, toggleFollow } = useApp(), on = iFollow(p.id); return <Button size="md" variant={on ? 'outline' : 'primary'} aria-pressed={on} className="shrink-0" onClick={() => toggleFollow(p)}>{on ? (followsMe(p.id) ? 'Friends' : 'Following') : followsMe(p.id) ? 'Follow back' : 'Follow'}</Button> }
@@ -21,7 +18,7 @@ function Sent({ m, cover }) {
   const { uid, people, openPlace, answer, spot, now } = useApp(), mine = m.from_id === uid, who = people[mine ? m.to_id : m.from_id], p = byDbId(m.place_id); if (!who || !p) return null
   return (
     <li className="rounded-lg bg-surface overflow-hidden" data-testid="send">
-      <button type="button" onClick={() => openPlace(p)} className="row-press w-full p-3.5 flex items-center gap-3.5 text-left"><PlaceArt place={p} cover={cover} className="w-16 h-16 rounded-md" /><span className="flex-1 min-w-0"><span className="block text-cap text-soft truncate">{mine ? <>You sent <b className="text-ink">{who.name}</b></> : <><b className="text-ink">{who.name}</b> sent you</>} · {ago(m.at)}</span><span className="block mt-0.5 text-[16px] leading-5 font-extrabold semiwide truncate">{p.name}</span>{m.note && <span className="block mt-0.5 text-ui text-ink line-clamp-2">{m.note}</span>}{mine && <span className="block mt-0.5 text-cap text-muted">{m.answer ? `${who.name}: ${m.answer}` : 'No answer yet'}</span>}</span></button>
+      <button type="button" onClick={() => openPlace(p)} className="row-press w-full p-3.5 flex items-center gap-3.5 text-left"><PlaceArt place={p} cover={cover} className="w-16 h-16 rounded-md" /><span className="flex-1 min-w-0"><span className="block text-cap text-soft truncate">{mine ? <>You sent <b className="text-ink">{who.name}</b></> : <><b className="text-ink">{who.name}</b> sent you</>} · {ago(m.at)}</span><span className="block mt-0.5 text-[16px] leading-5 font-extrabold truncate">{p.name}</span>{m.note && <span className="block mt-0.5 text-ui text-ink line-clamp-2">{m.note}</span>}{mine && <span className="block mt-0.5 text-cap text-muted">{m.answer ? `${who.name}: ${m.answer}` : 'No answer yet'}</span>}</span></button>
       {!mine && <div className="px-3 pb-3 grid grid-cols-2 min-[380px]:grid-cols-4 gap-1.5" role="group" aria-label={`Answer ${who.name}`}>{REPLIES.map(a => <button key={a} type="button" aria-pressed={m.answer === a} onClick={() => answer(m, a)} className={`h-11 px-1 rounded-full text-mini font-bold whitespace-nowrap ${m.answer === a ? 'bg-gold text-on-gold' : 'bg-raised'}`}>{a}</button>)}</div>}
       {!mine && m.answer === "I'm in" && <div className="px-3.5 pb-3 flex items-center justify-between gap-3 fade-up"><span className="text-cap text-soft">{legOf(p, spot, now).arrive || 'Going now?'}</span><GoPill place={p} /></div>}
     </li>)
@@ -31,7 +28,7 @@ export function FindPeople({ autoFocus }) {
   useEffect(() => { if (!term) { setSt({ s: '', list: [] }); return undefined } let on = true; const t = setTimeout(() => { setSt(o => ({ ...o, s: 'busy' })); db.searchPeople(term).then(l => on && setSt({ s: 'ok', list: l.filter(p => p.id !== uid) }), () => on && setSt({ s: 'error', list: [] })) }, 300); return () => { on = false; clearTimeout(t) } }, [term, n]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div data-testid="find-people">
-      <label className="mx-5 h-12 rounded-md bg-white border border-line flex items-center gap-2.5 pl-4 pr-1"><Icon.Search size={19} className="text-soft shrink-0" /><input value={q} autoFocus={autoFocus} onChange={e => setQ(e.target.value)} placeholder="Find someone by username" aria-label="Find someone by username" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="flex-1 min-w-0 bg-transparent outline-none" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear" className="w-11 h-11 grid place-items-center text-muted"><Icon.Close size={17} /></button>}</label>
+      <SearchField className="mx-5" value={q} onChange={setQ} label="Find someone by username" clearLabel="Clear" autoFocus={autoFocus} autoCapitalize="none" spellCheck={false} />
       {st.s === 'error' && <Failed text="Search did not work." onRetry={() => setN(x => x + 1)} />}
       {term && st.s === 'ok' && !st.list.length && <p className="px-5 mt-3 text-ui text-soft">Nobody goes by @{term}.</p>}
       <ul className="mt-1">{st.list.map(p => <PersonRow key={p.id} p={p} />)}</ul>
@@ -42,7 +39,7 @@ export const waiting = ({ sends, uid, blocks }) => sends.filter(s => s.to_id ===
 
 export default function Friends() {
   const { guest } = useApp(); if (!guest) return <MyFriends />
-  return <Screen title="Friends" tab="friends" testid="friends" className="pb-10"><GuestPanel title="Eat with people you know" text="See where your friends really ate, and send each other places for tonight." img={craveOf('pizza').poster} /></Screen>
+  return <Screen title="Friends" tab="friends" testid="friends" hero={false}><GuestPanel title="Eat with people you know" text="See where your friends really ate, and send each other places for tonight." cut="dumplings" /></Screen>
 }
 function MyFriends() {
   const { uid, me, feed, blocks, follows, people, sends, checkins, isFriend, iFollow, load, refresh, openPlace, say } = useApp(), [all, setAll] = useState(false)
@@ -54,15 +51,15 @@ function MyFriends() {
   const lately = checkins.filter(c => c.user_id !== uid && isFriend(c.user_id) && ok(c.user_id) && byDbId(c.place_id)).slice(0, 12)
   const invite = async () => { const text = `Find me on ScrollBite, I am @${me.username}. ${location.origin}${import.meta.env.BASE_URL.replace(/^\.\//, '/')}${savedInvite() ? `?invite=${savedInvite()}` : ''}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say('Copied. Paste it to a friend.') } } catch { /* closed */ } }
   return (
-    <Screen title="Friends" tab="friends" testid="friends" className="pb-10" right={<button type="button" onClick={invite} aria-label="Invite a friend" className="w-11 h-11 grid place-items-center"><Icon.Share size={22} /></button>}>
-      <div className="mt-3"><FindPeople /></div>
+    <Screen title="Friends" tab="friends" testid="friends" className="pb-10" human="Eat with your" food={{ id: 'dumplings' }} right={<IconButton label="Invite a friend" onClick={invite}><Icon.Share size={22} /></IconButton>}>
+      <div className="mt-5"><FindPeople /></div>
       {!feed ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-5"><RowBones n={4} /></div>) : <>
         {back.length > 0 && <section className="mt-6" data-testid="follow-back"><H2>They follow you</H2><ul className="mt-1">{back.map(p => <PersonRow key={p.id} p={p} />)}</ul></section>}
         {inbox.length > 0 && <section className="mt-7" data-testid="inbox"><H2>Between you</H2><ul className="mt-3 px-5 space-y-2.5">{(all ? inbox : inbox.slice(0, 3)).map(m => <Sent key={m.id} m={m} cover={cov[m.place_id]} />)}</ul>{inbox.length > 3 && !all && <button type="button" onClick={() => setAll(true)} className="mx-5 h-11 text-cap font-bold text-accent">Show all</button>}</section>}
         {lately.length > 0 && <section className="mt-7" data-testid="lately"><H2>Where they went</H2><ul className="mt-1">{lately.map(c => { const p = byDbId(c.place_id), w = people[c.user_id]; return <li key={c.user_id + c.place_id + c.at} className="flex items-center gap-1 pr-5"><button type="button" onClick={() => openPlace(p)} className="row-press flex-1 min-w-0 min-h-[68px] pl-5 py-2 flex items-center gap-3 text-left"><Face p={w} size={46} /><span className="min-w-0"><span className="block text-ui truncate"><b>{w.name}</b> · {ago(c.at)}</span><span className="block text-cap text-soft truncate">{p.name}</span></span></button><GoPill place={p} /></li> })}</ul></section>}
         {friends.length > 0 && <section className="mt-7" data-testid="friends-list"><H2>Your friends</H2><ul className="mt-1">{friends.map(p => <PersonRow key={p.id} p={p} right={null} />)}</ul></section>}
         {pending.length > 0 && <section className="mt-7"><H2 sub="You are friends once they follow you back">Following</H2><ul className="mt-1">{pending.map(p => <PersonRow key={p.id} p={p} />)}</ul></section>}
-        {!back.length && !mine.length && <Empty icon={Icon.FriendsTab} title="Eat with people you know" text="Find a friend by username. When you follow each other you see where they ate, and you can send places back and forth." action={<Button onClick={invite}>Invite a friend</Button>} />}
+        {!back.length && !mine.length && <Empty cut="pizza_whole" title="Eat with people you know" text="Find a friend by username. When you follow each other you see where they ate, and you can send places back and forth." action={<Button onClick={invite}>Invite a friend</Button>} />}
       </>}
     </Screen>)
 }

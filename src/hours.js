@@ -93,6 +93,10 @@ export function arrival(place, now, mins) {
   if (st.known && st.left < mins + SIT) return { ok: false, text: `Closes at ${clock(now.mins + st.left)}, too tight to make it` }
   return { ok: true, at: clock(now.mins + mins), text: `There by ${clock(now.mins + mins)}` }
 }
+/** 'open' | 'unknown' | 'closed'. With mins (the way there), open but too tight to make it counts as closed. */
+export const openKind = (place, now, mins = 0) => { const st = openState(place, now); return !st.known ? 'unknown' : st.open && (!mins || st.left >= mins + SIT) ? 'open' : 'closed' }
+/** For sorting: 0 open, 1 unknown, 2 open but too tight, 3 closed. */
+export const openRank = (place, now, mins = 0) => { const k = openKind(place, now, mins); return k === 'open' ? 0 : k === 'unknown' ? 1 : openState(place, now).open ? 2 : 3 }
 /** Rows for the place page: [["Mon to Fri", "11am to 10pm"], ...] or null. */
 export function weekRows(place) {
   const w = parseHours(place?.hours); if (!w) return null

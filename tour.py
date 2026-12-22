@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.abspath(__file__)); os.chdir(ROOT)
 opt = {a.split('=')[0]: (a.split('=')[1] if '=' in a else '1') for a in sys.argv[1:]}
-OUT = opt.get('--out', '/tmp/scrollbite-shots'); PF, PA = 5450, 5451
+OUT = opt.get('--out', '/tmp/scrollbite-shots'); PF, PA = int(os.environ.get('SB_PORT', 5450)), int(os.environ.get('SB_PORT', 5450)) + 1
 BASE, FAKE = f'http://localhost:{PA}', f'http://localhost:{PF}'
 SIZES = [tuple(map(int, s.split('x'))) for s in opt.get('--sizes', '320x568,360x740,390x844,430x932,844x390,768x1024,1280x800').split(',')]
 BANNED = re.compile(r"\b(order now|cart|checkout|delivery|streak|badge|points|family-run|first-visit)\b", re.I)

@@ -1,15 +1,16 @@
 // Sheets.jsx — every bottom sheet. Open one with setSheet({ type, ...props }).
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Star, Flag, Trash2, Ban, Link2 } from 'lucide-react'
+import { Flag, Trash2, Ban, Link2 } from 'lucide-react'
 import { useApp } from './store'
 import * as db from './db'
 import { AREAS, byDbId, put } from './places'
 import { mediaUrl, coverUrl } from './feed'
+import { cutOf } from './cuts'
 import { photoBlob } from './media'
 import { wipe } from './uploads'
 import { buzz, success, tick } from './fx'
 import { InstallSheet } from './Install'
-import { Sheet, Button, Chip, Icon, Face, PlaceArt, Switch, Dots, Failed, RowBones, ago } from './ui'
+import { Sheet, Bite, Button, RatingInput, Chip, Icon, Face, PlaceArt, Switch, Dots, Failed, RowBones, ago } from './ui'
 
 const Row = ({ icon: Ic, children, onClick, danger, disabled }) => <button type="button" onClick={onClick} disabled={disabled} className={`row-press w-full min-h-[54px] -mx-1 px-1 rounded-md flex items-center gap-3.5 text-left text-ui font-semibold ${danger ? 'text-danger' : ''}`}><Ic size={21} className={danger ? '' : 'text-soft'} /><span className="flex-1">{children}</span></button>
 // Two taps for things that cannot be undone: the first one changes the words.
@@ -128,9 +129,9 @@ function ReviewSheet({ sheet, onClose }) {
   if (!visited(p)) return <Sheet title={`Rate ${p.name}`} onClose={onClose}><p className="text-ui text-soft">Ratings only come from people who were there. Check in at {p.name} first.</p><Button full className="mt-4" onClick={() => nav('/checkin')}>Check in</Button></Sheet>
   const post = async () => { setBusy(true); try { await db.addReview(uid, await ensure(p), stars, body.trim()); success(); say('Your rating is up'); dispatchEvent(new CustomEvent('sb:reviews', { detail: p.key })); onClose() } catch (e) { oops(e, 'Your rating did not go through.'); setBusy(false) } }
   return (
-    <Sheet title={`Rate ${p.name}`} onClose={onClose}>
-      <div role="radiogroup" aria-label="Your rating" className="flex items-center justify-between max-w-[320px] mx-auto">{[1, 2, 3, 4, 5].map(n => <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => { setStars(n); tick() }} className="w-14 h-14 grid place-items-center"><Star size={38} strokeWidth={1.6} fill={n <= stars ? 'currentColor' : 'none'} className={n <= stars ? 'text-accent' : 'text-muted'} /></button>)}</div>
-      <p className="mt-1 text-center text-ui font-semibold text-soft" aria-live="polite">{WORDS[stars]}</p>
+    <Sheet title={`Rate ${p.name}`} cut={cutOf(p).id} onClose={onClose}>
+      <RatingInput value={stars} onChange={n => { setStars(n); tick() }} />
+      <p className="mt-1 text-center human text-say2" aria-live="polite">{WORDS[stars]}</p>
       <textarea value={body} onChange={e => setBody(e.target.value)} maxLength={500} rows={3} aria-label="Your review" placeholder="What did you get, and how was it? (optional)" className={`${area} mt-4`} />
       <Button full className="mt-4" disabled={!stars || busy} onClick={post}>{busy ? <Dots /> : 'Post'}</Button>
     </Sheet>)
@@ -154,7 +155,7 @@ function EditProfileSheet({ onClose }) {
   const shown = pic ? null : gone ? { ...me, photo_path: null } : me
   return (
     <Sheet title="Edit profile" onClose={onClose}>
-      <div className="flex flex-col items-center"><button type="button" onClick={() => file.current.click()} className="relative rounded-full" aria-label="Choose a photo">{pic ? <img src={pic.url} alt="" className="w-24 h-24 rounded-full object-cover" /> : <Face p={shown} size={96} />}<span className="absolute -bottom-0.5 -right-0.5 w-9 h-9 rounded-full bg-gold text-on-gold grid place-items-center ring-4 ring-surface"><Camera size={17} /></span></button><input ref={file} type="file" accept="image/*" className="hidden" onChange={pick} aria-label="Profile photo file" />{(pic || (me.photo_path && !gone)) && <button type="button" onClick={() => { setPic(null); setGone(true) }} className="btn-tertiary">Remove photo</button>}</div>
+      <div className="flex flex-col items-center"><button type="button" onClick={() => file.current.click()} className="relative rounded-full" aria-label="Choose a photo">{pic ? <img src={pic.url} alt="" className="w-24 h-24 rounded-full object-cover" /> : <Face p={shown} size={96} />}<span className="absolute -bottom-0.5 -right-0.5 w-9 h-9 rounded-full bg-gold text-on-gold grid place-items-center ring-4 ring-surface"><Icon.Camera size={19} /></span></button><input ref={file} type="file" accept="image/*" className="hidden" onChange={pick} aria-label="Profile photo file" />{(pic || (me.photo_path && !gone)) && <button type="button" onClick={() => { setPic(null); setGone(true) }} className="btn-tertiary">Remove photo</button>}</div>
       <label className="block mt-4"><span className="eyebrow">Name</span><input value={name} onChange={e => setName(e.target.value)} maxLength={30} autoComplete="name" className="field mt-1.5 w-full h-12 rounded-md px-4 outline-none font-semibold" /></label>
       <label className="block mt-3.5"><span className="eyebrow">Username</span><input value={user} onChange={e => setUser(cleanUser(e.target.value))} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field mt-1.5 w-full h-12 rounded-md px-4 outline-none font-semibold" /></label>
       {err && <p role="alert" className="mt-3 text-ui font-semibold text-danger">{err}</p>}
@@ -162,11 +163,11 @@ function EditProfileSheet({ onClose }) {
     </Sheet>)
 }
 
-const Link = ({ children, onClick }) => <button type="button" onClick={onClick} className="row-press w-full min-h-[54px] px-4 flex items-center justify-between text-left text-ui font-semibold">{children}<Icon.ChevronRight size={18} className="text-muted" /></button>
+const Link = ({ children, onClick }) => <button type="button" onClick={onClick} className="row-press w-full min-h-14 flex items-center justify-between text-left text-ui font-semibold">{children}<Icon.ChevronRight size={18} className="text-muted" /></button>
 function SettingsSheet({ onClose }) {
   const { phone, setP, setSheet, nav, signOut, blocks, people, setBlock, oops, me } = useApp(), [sure, ask] = useSure(), [busy, setBusy] = useState(''), list = Object.keys(blocks).filter(b => blocks[b])
   const kill = async () => { setBusy('kill'); try { await db.deleteAccount(); await wipe(); await signOut() } catch (e) { oops(e, 'Your account was not deleted. Try again.'); setBusy('') } }
-  const box = 'rounded-lg bg-bg divide-y divide-hair overflow-hidden'
+  const box = 'divide-y divide-hair'
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className={box}>{me?.is_admin && <Link onClick={() => nav('/owner')}>Your desk</Link>}<Link onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Link><Link onClick={() => setSheet({ type: 'feedback', screen: 'settings' })}>Send feedback</Link><Link onClick={() => nav('/privacy')}>What we keep, and why</Link></div>
@@ -189,9 +190,9 @@ const ALL = { area: AreaSheet, comments: CommentsSheet, clip: ClipSheet, person:
 function GateSheet({ sheet, onClose }) {
   const { nav } = useApp()
   return (
-    <Sheet title={`Join to ${sheet.why}`} onClose={onClose}>
+    <Sheet title={`Join to ${sheet.why}`} cut="sushi" onClose={onClose}>
       <p className="text-ui text-soft">Free, about a minute. You can keep looking around without it.</p>
-      <Button full className="mt-5" onClick={() => nav('/join')}>Join</Button><Button full variant="outline" className="mt-2.5" onClick={() => nav('/signin')}>I have an account</Button>
+      <Bite className="mt-5" onClick={() => nav('/join')}>Join</Bite><Button full variant="outline" className="mt-2.5" onClick={() => nav('/signin')}>I have an account</Button>
       <button type="button" className="btn-tertiary mt-1 w-full" onClick={onClose}>Keep looking</button>
     </Sheet>)
 }

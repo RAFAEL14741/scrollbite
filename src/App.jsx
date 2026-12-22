@@ -1,5 +1,5 @@
 // App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import Discover from './Discover'
 import MapScreen from './Map'
@@ -15,14 +15,15 @@ import NotFound from './NotFound'
 import Sheets from './Sheets'
 import EdgeBack from './Edge'
 import Dock, { useDock } from './Dock'
-import { canInstall, usePrompt } from './Install'
 import { Provider, useApp } from './store'
-import { byKey } from './places'
-import { craveOf, foodOf, tone } from './crave'
+import { byKey, miles, PLACES } from './places'
+import { foodById, foodOf, PAGE, tone } from './crave'
 import { trail, parse } from './router'
-import { Logo, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
+import { Logo, setBar, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
 import { useLayout } from './layout'
 
+// Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
+const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
 const SCREENS = { watch: Watch, discover: Discover, map: MapScreen, friends: Friends, you: You, saved: Saved }
 
 // Pages about a place wait until the place is known (a shared link can point at one this phone has never seen).
@@ -38,6 +39,7 @@ function WithPlace({ k, C }) {
 function Ready({ children }) { const { feed, load, refresh, back } = useApp(); return feed ? children : <div className="pt-[env(safe-area-inset-top)]"><div className="h-14 px-1.5 flex items-center"><BackBtn onClick={back} /></div>{load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="px-5"><Bone className="h-8 w-2/3" /><Bone className="h-52 w-full mt-5" /></div>}</div> }
 function page(path) {
   const r = parse(path)
+  if (Parts && path === '/parts') return <Suspense fallback={null}><Parts /></Suspense>
   switch (r.page) {
     case 'place': return <WithPlace k={r.key} C={Place} />
     case 'go': return <WithPlace k={r.key} C={Go} />
@@ -54,34 +56,35 @@ function page(path) {
 }
 
 function Shell() {
-  const app = useApp(), { auth, tab, go, nav, back, route, sheet, setSheet, phone, setP, mine, load, food, crave } = app
-  const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), prompt = usePrompt(), covered = route.depth > 0
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, food, crave, trip, spot } = app
+  const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), covered = route.depth > 0
   const alive = useRef(new Set()); alive.current.add(tab)
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The Home Screen guide opens by itself once: after your first check-in, or the second time you open the app.
-  useEffect(() => { if (auth === 'loading' || load.state !== 'ok' || phone.install || covered || sheet || !canInstall(prompt)) return undefined; if (!mine.length && phone.opens < 2) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 1800); return () => clearTimeout(t) }, [auth, load.state, covered, !!sheet, prompt, mine.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
-  // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages. Else warm orange.
-  const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : craveOf(tab === 'watch' ? food : tab === 'discover' ? crave : null)
-  const bar = covered ? (route.page === 'checkedin' ? '#15100C' : '#FFFBF2') : tab === 'watch' ? '#15100C' : (wear?.tone[0] || '#FFB81C')
-  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar) }, [bar])
-  if (auth === 'loading') return <div className={frame} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} /></div></div>
-  const pages = trail(), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
+  // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages, a tab's own colour. Else warm orange.
+  const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'watch' ? food : tab === 'discover' ? crave : null) || PAGE[tab]
+  const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
+  useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
+  // Check in is loud only when it is likely what you want: on a trip, or within 150 m of a place we know.
+  const hot = !!trip || (spot.real && [...PLACES.values()].some(p => miles(spot, p) <= 0.0932))
+  if (auth === 'loading') return <div className={`${frame} !bg-[#FFB81C]`} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} className="text-[#22130C]" /></div></div>
+  // Watch and the Map run on 48px behind the tab bar, so you see them through its bite (--under in index.css).
+  const pages = trail(), under = k => !rail && !dock.h && (k === 'watch' || k === 'map'), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(wear), ...room }}>
-      {rail && <NavRail tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
+      {rail && <NavRail hot={hot} tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
-            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={{ height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><C active={on} /></div>) })}
-          {!rail && <TabBar tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
+            <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><C active={on} /></div>) })}
+          {!rail && <TabBar hot={hot} tab={tab} go={go} unread={waiting(app)} onCheckIn={() => nav('/checkin')} inert={off(covered)} trip={bars} />}
           {rail && bars && <div inert={off(covered)} className="absolute bottom-1 inset-x-3 flex justify-center"><div className="w-full max-w-[560px]">{bars}</div></div>}
           {pages.map((p, i) => <div key={i + p} data-page={p} inert={off(i < pages.length - 1)} className="layer" style={{ zIndex: 30 + i, paddingBottom: 'var(--kb, 0px)' }}>{page(p)}</div>)}
           {covered && layout !== 'wide' && <EdgeBack />}
         </div>
         <Sheets />
-        <Toast top={(!!sheet || covered) && !rail} />
+        <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
     </div>)
 }

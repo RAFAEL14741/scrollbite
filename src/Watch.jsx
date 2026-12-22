@@ -1,7 +1,6 @@
 // Watch.jsx — one screen is one PLACE, right now. Swipe up: the next place. Swipe sideways: more clips from this one.
 // The place, whether it is open and when you could be there are the loud part; who filmed it and the hearts are quiet.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { VolumeX, Volume2, Play } from 'lucide-react'
 import { useApp } from './store'
 import { legOf, byDbId } from './places'
 import { useNear } from './near'
@@ -12,7 +11,7 @@ import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
 import { pop, drop, useOnChange } from './motion'
 import { useLayout } from './layout'
-import { Icon, Button, OpenStatus, PlaceName, Face, Empty, Failed, Bone, FaceStack, ago, dayWord } from './ui'
+import { Icon, Bite, Button, OpenStatus, PlaceName, Face, Empty, Failed, Bone, FaceStack, ago, dayWord } from './ui'
 
 const num = n => (n >= 10000 ? Math.round(n / 1000) + 'K' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n))
 let KEEP = null // the place you were on, kept for this visit
@@ -31,7 +30,7 @@ const Slide = memo(function Slide({ c, mode, sound, fill, onEnd, loop }) { // mo
       {cover && <img src={cover} alt={c.dish || ''} draggable={false} decoding="async" className="absolute inset-0 w-full h-full object-cover" />}
       {c.kind === 'video' && !bad && mode !== 'off' && <video ref={v} src={mediaUrl(c)} poster={cover || undefined} muted playsInline loop={loop} preload={mode === 'play' ? 'auto' : 'metadata'} onEnded={onEnd} onTimeUpdate={time} onError={() => setBad(true)} onLoadedMetadata={e => { if (!e.currentTarget.videoWidth) setBad(true) }} className="absolute inset-0 w-full h-full object-cover" />}
       {bad && <p className="absolute inset-x-8 top-[34%] text-center text-ui font-semibold bg-[rgb(18_17_16/.78)] rounded-md px-4 py-3" data-testid="cant-play">This clip was filmed in a format this phone cannot play. The place is still real.</p>}
-      {paused && mode === 'play' && !bad && <span aria-hidden className="absolute inset-0 grid place-items-center pointer-events-none"><Play size={64} fill="currentColor" strokeWidth={0} className="text-ink/80 dropin" /></span>}
+      {paused && mode === 'play' && !bad && <span aria-hidden className="absolute inset-0 grid place-items-center pointer-events-none"><Icon.Play size={64} className="text-ink/80 dropin" /></span>}
     </div>)
 })
 
@@ -57,10 +56,10 @@ function Reel({ row, i, on, near, sound }) {
       {/* how far into this place you are: one bar per clip */}
       <div aria-hidden className="absolute left-4 right-4 top-[calc(env(safe-area-inset-top)+58px)] flex gap-1 pointer-events-none">{clips.map((x, n) => <span key={x.id} className="flex-1 h-[3px] rounded-full bg-[rgb(243_239_230/.3)] overflow-hidden"><span ref={n === k ? fill : undefined} className="block w-full h-full bg-ink origin-left" style={{ transform: n < k ? 'scaleX(1)' : n > k ? 'scaleX(0)' : undefined }} /></span>)}</div>
 
-      <div data-over className="absolute inset-x-4 bottom-3.5 land:left-1/2 land:right-5">
+      <div data-over className="absolute inset-x-4 bottom-[calc(26px+var(--under))] land:left-1/2 land:right-5">
         <button type="button" onClick={() => openPlace(place)} className="block max-w-full text-left" aria-label={`Open ${place.name}`}>
           <OpenStatus place={place} className="text-[14px] leading-5" />
-          <span data-place-name className="block"><PlaceName place={place} as="h2" size="xl" className="line-clamp-2 mt-0.5 max-[359px]:!text-[27px] max-[359px]:!leading-[31px]" /></span>
+          <span data-place-name className="block"><PlaceName place={place} as="h2" size="xl" className="line-clamp-2 max-[359px]:!text-[30px] max-[359px]:!leading-[32px]" /></span>
           {friends.length > 0 && <span className="mt-1.5 flex items-center gap-2 text-cap text-ink"><FaceStack people={friends.map(f => f.person)} size={22} />{friends[0].person.name} was here {dayWord(friends[0].at)}</span>}
         </button>
         {(c.dish || c.caption) && <p className="mt-1.5 text-[15px] leading-5 text-ink line-clamp-2">{c.dish && <b className="font-bold">{c.dish}</b>}{c.dish && c.caption ? '. ' : ''}<span className="text-soft">{c.caption}</span></p>}
@@ -69,9 +68,7 @@ function Reel({ row, i, on, near, sound }) {
           <button type="button" onClick={() => setSheet({ type: 'clip', clip: c, place })} aria-label="More about this clip" className="w-11 h-11 grid place-items-center text-soft"><Icon.More size={20} /></button>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => nav(`/go/${place.key}`)} className="flex-1 min-w-0 h-[56px] mr-1 px-4 rounded-md bg-gold text-on-gold flex items-center gap-3 text-left" aria-label={`Go there: ${place.name}`}>
-            <Icon.Go size={20} className="shrink-0" /><span className="min-w-0"><span className="block text-[16px] leading-5 font-extrabold">Go there</span><span className="block text-cap leading-4 font-bold opacity-80 truncate">{leg.real ? `${leg.text}${leg.ok ? `, ${leg.at}` : ''}` : leg.dist}</span></span>
-          </button>
+          <Bite full={false} className="flex-1 mr-1" mins={leg.real ? leg.mins : undefined} sub={leg.real ? (leg.ok ? leg.arrive : leg.text) : leg.dist} onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</Bite>
           <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={() => toggleLike(c)} className={`${quiet} ${liked ? 'text-accent' : ''}`}><span ref={heart}><Icon.Heart on={liked} size={25} /></span>{c.likes > 0 && num(c.likes)}</button>
           <button type="button" aria-label={`Comments, ${c.comments}`} onClick={() => setSheet({ type: 'comments', clip: c })} className={quiet}><Icon.Chat size={24} />{c.comments > 0 && num(c.comments)}</button>
           <button type="button" aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} aria-pressed={saved} onClick={() => toggleSave(place)} className={`${quiet} ${saved ? 'text-accent' : ''}`}><span ref={mark}><Icon.Save on={saved} size={24} /></span></button>
@@ -81,7 +78,7 @@ function Reel({ row, i, on, near, sound }) {
 }
 const SEEN = new Set()
 
-function Skeleton() { return <div className="h-full flex flex-col justify-end p-4 pb-5" data-testid="watch-bones" aria-label="Loading" role="status"><Bone className="h-4 w-32" /><Bone className="h-9 w-3/4 mt-2" /><Bone className="h-4 w-1/2 mt-3" /><Bone className="h-14 w-full mt-6" /></div> }
+function Skeleton() { return <div className="h-full flex flex-col justify-end p-4 pb-[calc(20px+var(--under))]" data-testid="watch-bones" aria-label="Loading" role="status"><Bone className="h-4 w-32" /><Bone className="h-9 w-3/4 mt-2" /><Bone className="h-4 w-1/2 mt-3" /><Bone className="h-14 w-full mt-6" /></div> }
 
 // Food first, then where to get it. The clip is stock and says so; the places under it are real and close.
 // These fill Watch until people have filmed, and follow the real clips after that.
@@ -95,10 +92,10 @@ function CraveReel({ c, i, on, near, around }) {
       {(on || near) && <video ref={v} src={c.video} poster={c.poster} muted loop playsInline preload={on ? 'auto' : 'metadata'} className="absolute inset-0 w-full h-full object-cover" />}
       <div aria-hidden className="absolute inset-x-0 top-0 h-28 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(10,9,8,.6), rgba(10,9,8,0))' }} />
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[400px] max-h-[70%] pointer-events-none" style={{ background: 'linear-gradient(0deg, rgba(10,9,8,.95) 0, rgba(10,9,8,.8) 50%, rgba(10,9,8,0))' }} />
-      <div data-over className="absolute inset-x-4 bottom-3.5 land:left-1/2 land:right-5">
+      <div data-over className="absolute inset-x-4 bottom-[calc(26px+var(--under))] land:left-1/2 land:right-5">
         <h2 className="display text-[44px] leading-[46px] max-[359px]:text-[32px] max-[359px]:leading-[35px]">{c.title}?</h2>
         <div className={`mt-2 ${around.state === 'busy' && !two.length ? 'min-h-[124px]' : ''}`}>
-          {two.map(({ place: p }) => { const leg = legOf(p, spot, now); return <button key={p.key} type="button" onClick={() => openPlace(p)} className="w-full min-h-[60px] flex items-center gap-3 text-left border-t border-[rgb(243_239_230/.16)] first:border-0"><span className="flex-1 min-w-0"><span className="block text-[17px] leading-[21px] font-extrabold semiwide truncate">{p.name}</span><span className="block mt-0.5 text-cap text-soft truncate">{leg.real ? leg.text : leg.dist}{leg.real && leg.ok && leg.arrive ? `, ${leg.arrive.toLowerCase()}` : ''}</span></span><Icon.ChevronRight size={18} className="text-soft shrink-0" /></button> })}
+          {two.map(({ place: p }) => { const leg = legOf(p, spot, now); return <button key={p.key} type="button" onClick={() => openPlace(p)} className="w-full min-h-[60px] flex items-center gap-3 text-left border-t border-[rgb(243_239_230/.16)] first:border-0"><span className="flex-1 min-w-0"><span className="block text-[17px] leading-[21px] font-extrabold truncate">{p.name}</span><span className="block mt-0.5 text-cap text-soft truncate">{leg.real ? leg.text : leg.dist}{leg.real && leg.ok && leg.arrive ? `, ${leg.arrive.toLowerCase()}` : ''}</span></span><Icon.ChevronRight size={18} className="text-soft shrink-0" /></button> })}
           {!two.length && (around.state === 'busy' ? <><Bone className="h-5 w-1/2 mt-3" /><Bone className="h-4 w-1/3 mt-2" /></> : <p className="pt-3 text-ui text-soft">{around.state === 'error' ? 'The map did not answer, so we cannot show places yet.' : 'We do not know one close by yet.'}</p>)}
         </div>
         <div className="mt-2 flex gap-2.5">
@@ -118,7 +115,7 @@ function FirstClip({ active }) {
     : gps && next ? [<><b className="text-ink">{next.p.name}</b> is a {next.leg.text} away and nobody has filmed it. Go, check in, and show people what you get.</>, <Button key="b" full icon={<Icon.Go size={19} />} onClick={() => nav(`/go/${next.p.key}`)}>Go there</Button>]
     : gps ? ['Go eat somewhere, check in, and film what you get.', <Button key="c" full onClick={() => go('discover')}>See places near you</Button>]
     : [['denied', 'lost', 'none'].includes(gpsState) ? 'We could not see where you are, but you can still look around.' : 'Go eat somewhere, check in, and film what you get. We can show you what is close.', <Button key="d" full disabled={gpsState === 'busy'} onClick={() => findMe().catch(() => go('discover'))}>{gpsState === 'busy' ? 'Looking' : 'Find places near me'}</Button>]
-  return <div className="h-full flex flex-col justify-end px-6 pb-5 pt-16 overflow-y-auto hide-scroll" data-testid="first-clip"><div className="fade-up"><h2 className="display text-[40px] leading-[43px] max-[359px]:text-[31px] max-[359px]:leading-[34px]">Be the first clip near you.</h2><p className="mt-3 text-body text-soft">{text}</p><div className="mt-6 flex flex-col items-center gap-1">{main}{(been || next) && look}</div></div></div>
+  return <div className="h-full flex flex-col justify-end px-6 pb-[calc(20px+var(--under))] pt-16 overflow-y-auto hide-scroll" data-testid="first-clip"><div className="fade-up"><h2 className="display text-[40px] leading-[43px] max-[359px]:text-[31px] max-[359px]:leading-[34px]">Be the first clip near you.</h2><p className="mt-3 text-body text-soft">{text}</p><div className="mt-6 flex flex-col items-center gap-1">{main}{(been || next) && look}</div></div></div>
 }
 
 export default function Watch({ active }) {
@@ -146,11 +143,11 @@ export default function Watch({ active }) {
       <div className="relative h-full wide:w-[430px] wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
         <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-14 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto [text-shadow:0_1px_4px_rgb(0_0_0/.5)]">
           <div className="flex" role="group" aria-label="Which places">{mode('near', 'Near you')}{mode('friends', 'Friends')}</div>
-          {items[idx]?.row && <button type="button" onClick={() => { setTapped(true); setP('sound', tapped ? !phone.sound : true); buzz(5) }} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} className="w-11 h-11 grid place-items-center">{sound ? <Volume2 size={22} /> : <VolumeX size={22} />}</button>}
+          {items[idx]?.row && <button type="button" onClick={() => { setTapped(true); setP('sound', tapped ? !phone.sound : true); buzz(5) }} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} className="w-11 h-11 grid place-items-center">{sound ? <Icon.Sound size={24} /> : <Icon.Mute size={24} />}</button>}
         </div>
         <PullIndicator pull={pull} busy={busy} drag={drag} top={70} />
         {!feed ? (load.state === 'error' ? <div className="h-full grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} className="text-center" /></div> : <Skeleton />)
-          : items.length === 0 ? <div className="h-full grid place-items-center overflow-y-auto pt-14"><Empty icon={Icon.Friends} title="Nothing from friends yet" text="When you and a friend follow each other, their clips show here." action={<><Button onClick={() => go('friends')}>Find your friends</Button><button type="button" className="btn-tertiary" onClick={() => setP('mode', 'near')}>Back to Near you</button></>} /></div>
+          : items.length === 0 ? <div className="h-full grid place-items-center overflow-y-auto pt-14"><Empty cut="dumplings" title="Nothing from friends yet" text="When you and a friend follow each other, their clips show here." action={<><Button onClick={() => go('friends')}>Find your friends</Button><button type="button" className="btn-tertiary" onClick={() => setP('mode', 'near')}>Back to Near you</button></>} /></div>
           : <main ref={ref} onClickCapture={() => tapped || setTapped(true)} onScroll={e => { const el = e.currentTarget, i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / Math.max(1, el.clientHeight)))); if (i !== idx) { setIdx(i); KEEP = items[i].k } }}
               className="feed !h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
               {items.map((r, i) => { const o = on && i === idx, n = active && Math.abs(i - idx) === 1

@@ -1,6 +1,6 @@
 // interact.jsx — shared gesture helpers (FOUNDATION-OWNED): useLongPress, SwipeRow.
 import { useEffect, useRef } from 'react'
-import { Bookmark, Trash2 } from 'lucide-react'
+import { Icon } from './ui'
 import { impact, success, springTo, rubber, velocity } from './fx'
 
 // ---------------- Long press ----------------
@@ -77,8 +77,8 @@ export function SwipeRow({ children, onRight, onLeft, rightLabel = 'Want to try'
   }
   return (
     <div ref={box} data-testid="swipe-row" className={`relative overflow-hidden rounded-md ${cls}`} onClickCapture={e => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); dragged.current = false } }}>
-      {onRight && <div ref={gR} aria-hidden className="absolute inset-0 flex items-center gap-2 pl-5 bg-gold text-on-gold text-ui font-bold" style={{ opacity: 0 }}><span className="inline-flex items-center gap-2 transition-transform duration-200"><Bookmark size={19} />{rightLabel}</span></div>}
-      {onLeft && <div ref={gL} aria-hidden className="absolute inset-0 flex items-center justify-end pr-5 bg-raised text-danger text-ui font-bold" style={{ opacity: 0 }}><span className="inline-flex items-center gap-2 transition-transform duration-200">{leftLabel}<Trash2 size={18} /></span></div>}
+      {onRight && <div ref={gR} aria-hidden className="absolute inset-0 flex items-center gap-2 pl-5 bg-gold text-on-gold text-ui font-bold" style={{ opacity: 0 }}><span className="inline-flex items-center gap-2 transition-transform duration-200"><Icon.Save solid size={19} />{rightLabel}</span></div>}
+      {onLeft && <div ref={gL} aria-hidden className="absolute inset-0 flex items-center justify-end pr-5 bg-raised text-danger text-ui font-bold" style={{ opacity: 0 }}><span className="inline-flex items-center gap-2 transition-transform duration-200">{leftLabel}<Icon.Close size={18} /></span></div>}
       <div ref={fg} className="relative" style={{ touchAction: 'pan-y' }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { g.current = null; springBack() }}>{children}</div>
     </div>)
 }

@@ -34,7 +34,7 @@ export default function Owner() {
           {t === 'home' && <>
             <div className="px-5 mt-4 grid grid-cols-2 gap-3"><Num n={s.members} t="people joined" /><Num n={s.active7} t="opened it this week" /><Num n={s.back} t="came back another day" /><Num n={s.went} t="went to a place and checked in" /><Num n={s.checkins} t="check-ins" /><Num n={s.clips} t="clips posted" /></div>
             <p className="px-5 mt-3 text-cap text-muted">You are not counted. People who only look around without joining are not counted either.</p>
-            <h2 className="px-5 mt-7 text-t4 font-extrabold semiwide">What they told you</h2>
+            <h2 className="px-5 mt-7 text-t4 font-extrabold">What they told you</h2>
             {d.feedback.length ? <ul>{d.feedback.map(f => <Card key={f.id}><p className="text-ui [overflow-wrap:anywhere] whitespace-pre-wrap">{f.body}</p><p className="mt-1.5 text-cap text-muted">@{f.username}, {ago(Date.parse(f.created_at))}</p></Card>)}</ul> : <None>Nothing yet. It lands here when someone uses Send feedback in Settings.</None>}
           </>}
           {t === 'reports' && (d.reports.length ? <ul>{d.reports.map(r => (

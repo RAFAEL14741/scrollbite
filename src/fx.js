@@ -66,7 +66,6 @@ function cloneOut(el) {
 // A copy of an element's look sitting at (0,0) in the ghost, natural size w x h.
 function ghostLayer(el, w, h) {
   const c = el.cloneNode(true)
-  c.querySelectorAll('.kenburns').forEach(n => n.classList.remove('kenburns'))
   c.querySelectorAll('[data-testid],[id]').forEach(n => { n.removeAttribute('data-testid'); n.removeAttribute('id') })
   Object.assign(c.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: w + 'px', height: h + 'px', margin: '0', transformOrigin: '0 0', visibility: 'visible' })
   return c

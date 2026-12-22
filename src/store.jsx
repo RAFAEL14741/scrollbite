@@ -1,10 +1,14 @@
 // store.jsx — app state. Three kinds: what the phone remembers (settings, the trip), what the server says (feed,
-// saves, friends...) and navigation. Taps show at once and are put back with a message if the server says no.
+// saves, friends...) and navigation. The labelled demo (demo.js) is a fourth, kept apart: feed, follows, sends, checkins and mine
+// are always real only, and a tap on something demo is answered here before anything asks for an account or the server. Taps show at once and are put back with a message if the server says no.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as db from './db'
 import * as up from './uploads'
-import { PLACES, put, byKey, byDbId, keyOf, osmOf, loadOsm, areaSpot, AREAS } from './places'
+import * as demo from './demo'
+import { PLACES, put, byKey, byDbId, keyOf, osmOf, loadOsm, areaSpot, AREAS, REACH, metersTo, awayText, placeAt, forgetAreas } from './places'
 import { nowPhl } from './hours'
+import { realNear } from './feed'
+import { clearDraft } from './invite'
 import { locate } from './live'
 import { vt, success, buzz } from './fx'
 import { setSounds, tock } from './sound'
@@ -13,18 +17,33 @@ import * as router from './router'
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 const LS = 'sb-phone-v1', TRIP_MS = 6 * 36e5
-const PHONE = { area: 'Mayfair', loc: false, sound: true, fxSound: true, mode: 'near', trip: null, install: 0, opens: 0 }
+const PHONE = { area: 'Mayfair', loc: false, locAsked: false, you: null, posted: 0, sound: true, fxSound: true, mode: 'near', trip: null, install: 0, opens: 0 }
 function loadPhone() {
   try {
     const x = { ...PHONE, ...JSON.parse(localStorage.getItem(LS) || '{}') }
     if (!AREAS[x.area]) x.area = 'Mayfair'
-    if (x.trip && !(x.trip.place && Date.now() - x.trip.at < TRIP_MS)) x.trip = null
+    if (x.trip && !(x.trip.place && !isDemo(x.trip.place) && Date.now() - x.trip.at < TRIP_MS)) x.trip = null
     if (x.trip) put(x.trip.place)
     return x
   } catch { return PHONE }
 }
 export const useUploads = () => useSyncExternalStore(up.subscribe, up.snapshot)
-const EMPTY = { me: null, feed: null, likes: {}, saves: {}, follows: [], blocks: {}, checkins: [], sends: [], people: {} }
+const { isDemo } = demo, NONE = []
+const EMPTY = { ratings: {}, me: null, feed: null, likes: {}, saves: {}, follows: [], blocks: {}, checkins: [], sends: [], people: {} }
+
+// What a check-in says while it runs and when it stops. key = the place it is about.
+const IDLE = { key: null, state: 'idle', text: '', sub: '', meters: 0 }
+const WAITS = { working: ['', ''], slow: ['Checking you are here', ''], slower: ['Slow signal. Keep this open.', ''] }
+const waitSay = s => ({ state: s, text: WAITS[s][0], sub: WAITS[s][1] })
+function checkSay(state, place, meters, code) {
+  const [text, sub] = {
+    far: [`You are about ${awayText(meters)} away.`, 'Check in when you are at the door.'], inaccurate: ['Your phone is not sure where you are.', 'Step near a window or outside and try again.'],
+    nolocation: code === 'denied' ? ['Location is off.', 'Checking in needs it, only for this moment.'] : code === 'none' ? ['This browser does not share a location.', 'Open ScrollBite in Safari or Chrome.'] : ['Your phone could not find where you are.', 'Step near a window or outside and try again.'],
+    today: [`You already checked in at ${place.name} today.`, ''], signin: ['You are signed out.', 'Sign in and try once more.'], offline: ['No connection.', 'Nothing was saved. Try again when you have signal.'], error: ['The check-in did not go through.', 'Nothing was saved. Try again.'], done: ['You\u2019re checked in', ''],
+  }[state]; return { key: place.key, state, text, sub, meters: Math.round(meters || 0), code: code || null }
+}
+/** The You tab with the newest thing in it: 'saved' | 'been' | 'clips', or null when there is nothing at all. */
+export const newestTab = ({ saved = 0, been = 0, clips = 0, anySaved = false }) => { const l = [['clips', clips], ['been', been], ['saved', saved || (anySaved ? 1 : 0)]].filter(x => x[1]).sort((a, b) => b[1] - a[1]); return l[0]?.[0] || null }
 
 // Looking is free. These need an account, and the sheet says which one you were about to do.
 const MEMBERS = { comments: 'read and write comments', review: 'rate places', report: 'report something', feedback: 'send feedback' }
@@ -46,13 +65,15 @@ export function Provider({ children }) {
   const patch = (k, v) => setD(o => ({ ...o, [k]: typeof v === 'function' ? v(o[k]) : v }))
 
   // ---- toasts + sheets
-  const [toast, setToast] = useState(null), [sheet, setSheetRaw] = useState(null), tt = useRef()
-  const say = (m, undo, label) => { setToast({ m, k: Date.now(), undo, label }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), undo ? 6000 : 2800) }
+  const [toast, setToast] = useState(null), [sheet, setSheetRaw] = useState(null), tt = useRef(), sheetNow = useRef(null); sheetNow.current = sheet
+  const demoState = demo.useDemo()
+  const say = (m, undo, label) => { setToast({ m, k: Date.now(), undo, label }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), undo ? 6000 : 2000) }
   const oops = (e, what) => say(db.why(e, what))
   const pend = useRef(null), api = useRef({}), [crave, setCrave] = useState(null), [food, setFood] = useState(null)
   // Guests: ask to join, remember what they tapped, and do it for them once they are in. true = stop here.
   const need = (why, name, ...args) => { if (live.current.uid) return false; pend.current = name ? { name, args } : null; buzz(5); setSheet({ type: 'gate', why }); return true }
-  const setSheet = x => { if (x && MEMBERS[x.type] && need(MEMBERS[x.type], 'setSheet', x)) return; setSheetRaw(x); if (x) router.pushLayer(); else router.popLayer() }
+  const demoSheet = x => isDemo(x.clip) || isDemo(x.place)
+  const setSheet = x => { if (x && MEMBERS[x.type] && !demoSheet(x) && need(MEMBERS[x.type], 'setSheet', x)) return; setSheetRaw(x); if (x) router.pushLayer(); else router.popLayer() }
   useEffect(() => router.onLayerBack(() => setSheetRaw(null)), [])
 
   // ---- session
@@ -66,22 +87,26 @@ export function Provider({ children }) {
     const need = [...new Set(ids)].filter(i => i && !live.current.d.people[i]); if (!need.length) return
     const list = await db.getPeople(need); patch('people', o => ({ ...o, ...Object.fromEntries(list.map(p => [p.id, p])) }))
   }
-  const learnPlace = async id => { if (byDbId(id)) return; const p = await db.getPlaceById(id); if (p) { put(p); touch() } }
+  const learnPlace = async id => { if (byDbId(id) || isDemo(id)) return; const p = await db.getPlaceById(id); if (p) { put(p); touch() } }
   const loading = useRef(false)
   const refresh = async (quiet = false) => {
     const me = live.current.uid, who = me || 'guest'; if (loading.current === who) return false
     loading.current = who; if (!quiet) setLoad({ state: 'busy', msg: '' })
     try {
       if (!me) {
-        const [places, feed] = await Promise.all([db.getPlaces(), db.guestFeed()]); if (live.current.uid) return false
+        const [places, feed, on] = await Promise.all([db.getPlaces(), db.guestFeed(), db.demoOn()]); if (live.current.uid) return false
+        if (on !== null) demo.setOn(on)
         places.forEach(put); setD({ ...EMPTY, feed, people: Object.fromEntries(feed.map(f => [f.author.id, f.author])) }); setLoad({ state: 'ok', msg: '' }); return true
       }
-      const [prof, places, feed, likes, saves, follows, blocks, checkins, sends] = await Promise.all([db.getMe(me), db.getPlaces(), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me)])
+      const [prof, places, feed, likes, saves, follows, blocks, checkins, sends, on, rated] = await Promise.all([db.getMe(me), db.getPlaces(), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me), db.demoOn(), db.getMyReviews(me).catch(() => null)])
       if (live.current.uid !== me) return false
       if (!prof) throw new Error('no profile')
-      places.forEach(put)
+      places.forEach(put); if (on !== null) demo.setOn(on)
       const set = (l, k) => Object.fromEntries(l.map(x => [x[k], true]))
-      setD(o => ({ me: prof, feed, likes: set(likes, 'clip_id'), saves: set(saves, 'place_id'), follows, blocks: set(blocks, 'blocked'), checkins: checkins.map(c => ({ ...c, at: Date.parse(c.created_at) })), sends: sends.map(x => ({ ...x, at: Date.parse(x.created_at) })), people: { ...o.people, [prof.id]: prof, ...Object.fromEntries(feed.map(f => [f.author.id, f.author])) } }))
+      // A friend answered while you were away: the same small message the demo gives.
+      const old = live.current.d, was = old.me?.id === me ? new Map(old.sends.map(s => [s.id, s.answer])) : new Map(), got = sends.find(s => s.from_id === me && s.answer && was.has(s.id) && !was.get(s.id)), friend = got && old.people[got.to_id]
+      if (friend) say(`${friend.name}: ${got.answer}`, () => go('friends'), 'See')
+      setD(o => ({ ratings: rated ? Object.fromEntries(rated.map(r => [r.place_id, { stars: r.stars, body: r.body || '' }])) : o.me?.id === me ? o.ratings : {}, me: prof, feed, likes: set(likes, 'clip_id'), saves: set(saves, 'place_id'), follows, blocks: set(blocks, 'blocked'), checkins: checkins.map(c => ({ ...c, at: Date.parse(c.created_at) })), sends: sends.map(x => ({ ...x, at: Date.parse(x.created_at) })), people: { ...o.people, [prof.id]: prof, ...Object.fromEntries(feed.map(f => [f.author.id, f.author])) } }))
       setLoad({ state: 'ok', msg: '' })
       learnPeople([...follows.flatMap(f => [f.follower, f.followee]), ...sends.flatMap(s => [s.from_id, s.to_id]), ...checkins.map(c => c.user_id), ...blocks.map(b => b.blocked)]).catch(() => {})
       return true
@@ -94,17 +119,21 @@ export function Provider({ children }) {
   useEffect(() => {
     if (auth === 'loading') return
     if (!uid) setD(EMPTY) // someone who just joined keeps looking at the same clips while theirs load
+    demo.setAccount(uid) // a guest's practice moves along when they join
     refresh(); if (uid) { up.resume(uid); db.log(uid, 'open') }
   }, [uid, auth === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- where you are. Asked only when you tap for it; after that it is refreshed quietly when you open the app.
   const findMe = async ({ fresh = false, quiet = false } = {}) => {
     if (!quiet) setGpsState('busy')
+    if (!quiet) setP('locAsked', true)
     try { const g = await locate({ fresh }); setGps({ ...g, at: Date.now() }); setGpsState('ok'); setP('loc', true); return g } catch (e) {
       if (!quiet || !live.current.gps) setGpsState(e.code); if (e.code === 'denied') setP('loc', false); if (quiet) return null; throw e
     }
   }
   const spot = useMemo(() => (gps ? { lat: gps.lat, lng: gps.lng, label: 'you', real: true } : areaSpot(phone.area)), [gps?.lat, gps?.lng, phone.area]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Location is asked in one place, once: while canAskLoc is true. After that only a tap that needs it asks.
+  const canAskLoc = !gps && !phone.loc && !phone.locAsked, skipLoc = () => setP('locAsked', true)
   const away = useRef(0)
   useEffect(() => {
     if (live.current.phone.loc) findMe({ quiet: true })
@@ -115,69 +144,149 @@ export function Provider({ children }) {
   // ---- places
   // The row in `places` for this place, made the first time someone checks in, saves or posts there.
   const ensure = async place => {
+    if (isDemo(place)) throw new Error('demo stays on this phone')
     const k = byKey(place.key || keyOf(place)) || put(place); if (k.id) return k.id
     const row = await db.addPlace(live.current.uid, k); put(row); touch(); return row.id
   }
   const openKey = async key => { // a link to a place this phone has not seen yet
-    if (byKey(key)) return byKey(key)
+    if (byKey(key) || isDemo(key)) return byKey(key)
     const osm = osmOf(key), row = await (osm ? db.getPlaceByOsm(osm) : db.getPlaceById(key)); const p = row ? put(row) : osm ? await loadOsm(key) : null
+    if (row && osm && !p.hours) loadOsm(key).then(x => x && touch(), () => {}) // our own table has no hours: ask the map, without waiting
     if (p) touch(); return p
   }
-  useEffect(() => { up.setHooks({ ensure, done: j => { success(); say(`Your clip from ${j.place.name} is on Watch`); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { up.setHooks({ ensure, done: j => { success(); setPhone(o => ({ ...o, posted: o.posted + 1 })); say(`Your clip from ${j.place.name} is on Watch`); refresh(true) } }) }) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- taps that show at once. One line per item so quick on-off-on taps reach the server in order.
   const line = useRef({})
   const inLine = (k, fn) => { const p = (line.current[k] || Promise.resolve()).then(fn, fn); line.current[k] = p.catch(() => {}); return p }
   const count = (id, n) => patch('feed', l => l && l.map(c => (c.id === id ? { ...c, likes: Math.max(0, c.likes + n) } : c)))
+  // Something demo: done on the phone, at once. Nothing to ask for and nothing to put back.
+  const local = async (fn, what) => { try { await fn(); return true } catch { say(what || 'That did not work. Try again.'); return false } }
   const toggleLike = async c => {
+    if (isDemo(c)) { const on = !demo.snapshot().likes[c.id]; buzz(on ? 8 : 5); if (on) tock(); await local(() => (on ? demo.like : demo.unlike)(uid, c.id)); return }
     if (need('like clips', 'toggleLike', c)) return
     const on = !live.current.d.likes[c.id], show = (v, n) => { patch('likes', o => ({ ...o, [c.id]: v })); count(c.id, n) }
     if (on) { buzz(8); tock() } show(on, on ? 1 : -1)
     try { await inLine('l' + c.id, () => (on ? db.like : db.unlike)(uid, c.id)) } catch (e) { show(!on, on ? -1 : 1); oops(e, 'That like did not go through.') }
   }
   const toggleSave = async place => {
+    if (isDemo(place)) { const on = !demo.snapshot().saves[place.id]; buzz(6); if (on) tock(); if (await local(() => (on ? demo.save : demo.unsave)(uid, place.id))) say(on ? `${place.name} saved` : `${place.name} removed from Saved`); return }
     if (need(`save ${place.name}`, 'toggleSave', place)) return
     const was = place.id && live.current.d.saves[place.id], show = (id, v) => patch('saves', o => ({ ...o, [id]: v }))
     buzz(6); if (!was) tock(); if (place.id) show(place.id, !was); else show('new:' + place.key, true)
     try {
-      await inLine('s' + place.key, async () => { const id = await ensure(place); await (was ? db.unsave : db.save)(uid, id); show(id, !was) })
+      await inLine('s' + place.key, async () => { const id = await ensure(place); await (was ? db.unsave : db.save)(uid, id); show(id, !was) }); if (!was) setP('you', { saved: Date.now() })
       say(was ? `${place.name} removed from Saved` : `${place.name} saved`)
     } catch (e) { if (place.id) show(place.id, !!was); oops(e, `Could not save ${place.name}.`) } finally { if (!place.id) show('new:' + place.key, undefined) }
   }
-  const isSaved = p => !!((p.id && d.saves[p.id]) || d.saves['new:' + p.key])
-  const iFollow = id => d.follows.some(f => f.follower === uid && f.followee === id), followsMe = id => d.follows.some(f => f.followee === uid && f.follower === id)
+  const isSaved = p => !!((p.id && saves[p.id]) || d.saves['new:' + p.key])
+  const iFollow = id => isDemo(id) ? demoState.iFollow(id) : d.follows.some(f => f.follower === uid && f.followee === id), followsMe = id => isDemo(id) ? demoState.followsMe(id) : d.follows.some(f => f.followee === uid && f.follower === id)
   const isFriend = id => iFollow(id) && followsMe(id)
   const toggleFollow = async p => {
+    if (isDemo(p)) { const on = !demo.snapshot().iFollow(p.id); buzz(6); if (await local(() => (on ? demo.follow : demo.unfollow)(uid, p.id)) && on && demo.snapshot().isFriend(p.id)) say(`You and ${p.name} (demo) are friends now`); return }
     if (need(`follow ${p.name}`, 'toggleFollow', p)) return
     const on = !iFollow(p.id), row = { follower: uid, followee: p.id }, show = v => patch('follows', l => (v ? [...l, row] : l.filter(f => !(f.follower === uid && f.followee === p.id))))
     patch('people', o => ({ ...o, [p.id]: p })); buzz(6); show(on)
     try { await inLine('f' + p.id, () => (on ? db.follow : db.unfollow)(uid, p.id)); if (on && followsMe(p.id)) say(`You and ${p.name} are friends now`); refresh(true) } catch (e) { show(!on); oops(e, on ? `Could not follow ${p.name}.` : `Could not unfollow ${p.name}.`) }
   }
   const setBlock = async (p, on) => {
+    if (isDemo(p)) return false
     if (need('block someone', 'setBlock', p, on)) return false
     try { await (on ? db.block : db.unblock)(uid, p.id); patch('blocks', o => ({ ...o, [p.id]: on })); say(on ? `${p.name} is blocked` : `${p.name} is unblocked`); refresh(true); return true } catch (e) { oops(e, `Could not ${on ? 'block' : 'unblock'} ${p.name}.`); return false }
   }
   const answer = async (s, a) => {
+    if (isDemo(s)) { buzz(6); await local(() => demo.answer(s.id, a)); return }
     const old = s.answer, show = v => patch('sends', l => l.map(x => (x.id === s.id ? { ...x, answer: v } : x))); buzz(6); show(a)
     try { await db.answer(s.id, a) } catch (e) { show(old); oops(e, 'Your answer did not go through.') }
   }
-  const removeClip = async c => { try { await db.deleteClip(c); patch('feed', l => l && l.filter(x => x.id !== c.id)); say('Clip deleted'); return true } catch (e) { oops(e, 'Could not delete that clip.'); return false } }
+  const removeClip = async c => { if (isDemo(c)) { const ok = await local(() => demo.deleteClip(c)); if (ok) say('Clip deleted'); return ok } try { await db.deleteClip(c); patch('feed', l => l && l.filter(x => x.id !== c.id)); say('Clip deleted'); return true } catch (e) { oops(e, 'Could not delete that clip.'); return false } }
 
   // ---- check-ins and the trip
   const mine = d.checkins.filter(c => c.user_id === uid)
-  const visited = p => !!p?.id && mine.some(c => c.place_id === p.id), lastVisit = p => mine.find(c => c.place_id === p?.id)?.at || null
-  const friendsAt = p => (p?.id ? [...new Map(d.checkins.filter(c => c.place_id === p.id && isFriend(c.user_id)).map(c => [c.user_id, c])).values()].map(c => ({ person: d.people[c.user_id], at: c.at })).filter(x => x.person) : [])
-  const doCheckIn = async (place, g) => {
-    const id = await ensure(place), r = await db.checkIn(id, g)
-    if (r?.ok) { patch('checkins', l => [{ user_id: uid, place_id: id, at: Date.now() }, ...l]); setP('trip', null); success() }
-    return r || { ok: false, reason: 'server' }
+  const visitsOf = p => (!p?.id ? [] : (isDemo(p) ? demoState.checkins : mine).filter(c => c.place_id === p.id)) // newest first
+  const visited = p => visitsOf(p).length > 0, lastVisit = p => visitsOf(p)[0]?.at || null
+  const friendsAt = p => isDemo(p) ? (demoOn ? demoState.visits.filter(c => c.place_id === p.id && demoState.isFriend(c.user_id)).map(c => ({ person: demoState.people[c.user_id], at: 0, demo: true })) : []) : (p?.id ? [...new Map(d.checkins.filter(c => c.place_id === p.id && isFriend(c.user_id)).map(c => [c.user_id, c])).values()].map(c => ({ person: d.people[c.user_id], at: c.at })).filter(x => x.person) : [])
+  const [check, setCheck] = useState(IDLE), checkRun = useRef(0), clearCheck = () => { checkRun.current++; setCheck(IDLE) }
+  // Check in at this place, from any screen. Progress and the reason it stopped are in `check`; when it worked the Checked in page opens.
+  // -> { ok, state, meters }. opts.open = false: stay on this screen. (An older screen passes its own position as the second argument.)
+  const doCheckIn = async (place, opts = {}) => {
+    const given = typeof opts?.lat === 'number' ? opts : null, open = !given && opts.open !== false
+    const show = () => { if (open) nav(`/checkin/done/${place.key}`, { replace: router.parse(routeRef.current.path).page === 'checkin' }) }
+    if (isDemo(place)) { const ok = await local(() => demo.checkIn(place.id)); if (ok) { success(); setCheck(checkSay('done', place)); show() } return { ok, state: ok ? 'done' : 'error', demo: true } }
+    if (need(`check in at ${place.name}`, 'doCheckIn', place)) return { ok: false, state: 'guest', reason: 'signin' }
+    if (check.key && WAITS[check.state] && !given) return { ok: false, state: 'busy' }
+    const run = ++checkRun.current, mineStill = () => run === checkRun.current, last = lastVisit(place)
+    const stop = (state, r = {}) => { if (mineStill()) setCheck(checkSay(state, place, r.meters, r.code)); return { ...r, ok: false, state, reason: r.reason || state } }
+    if (!given && last && new Date(last).toDateString() === new Date().toDateString()) { setCheck(checkSay('done', place)); show(); return { ok: true, state: 'done', again: true } }
+    setCheck({ ...IDLE, key: place.key, ...waitSay('working') }); buzz(6)
+    const waits = [['slow', 2000], ['slower', 8000]].map(([s, ms]) => setTimeout(() => mineStill() && setCheck(o => ({ ...o, ...waitSay(s) })), ms))
+    try {
+      let g = given; if (!g) try { g = await findMe({ fresh: true }) } catch (e) { return stop('nolocation', { code: e.code }) }
+      const m = metersTo(g, place); if (!given && m > REACH + g.accuracy && !live.current.d.me?.is_admin) return stop('far', { meters: m })
+      const id = await ensure(place), r = (await db.checkIn(id, g)) || { ok: false, reason: 'server' }
+      if (r.ok || r.reason === 'today') {
+        if (r.ok) { patch('checkins', l => [{ user_id: live.current.uid, place_id: id, at: Date.now() }, ...l]); success(); demo.finish() }
+        setP('trip', o => (o && !r.ok && o.place.key !== place.key ? o : null)); if (mineStill()) { setCheck(checkSay(r.ok ? 'done' : 'today', place)); if (r.ok || visited(place)) show() }
+        return { ...r, state: r.ok ? 'done' : 'today' }
+      }
+      return stop({ far: 'far', inaccurate: 'inaccurate', nolocation: 'nolocation', signin: 'signin' }[r.reason] || 'error', { ...r, meters: r.meters ?? m })
+    } catch (e) { if (given) throw e; return stop(db.why(e, '') ? 'offline' : 'error', { error: e }) } finally { waits.forEach(clearTimeout) }
+  }
+
+  // ---- ratings and posting: one call for real and demo places
+  const myRating = p => (!p?.id ? null : isDemo(p) ? demoState.ratings[p.id] || null : d.ratings[p.id] || null)
+  /** Save stars (and words). Without words the ones you wrote before stay. -> { stars, body } as saved, or null (a message was shown). */
+  const rate = async (place, stars, body) => {
+    const words = (body ?? myRating(place)?.body ?? '').trim(), told = () => dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key }))
+    if (isDemo(place)) { if (!await local(() => demo.addReview(uid, place.id, stars, words))) return null; told(); return { stars, body: words } }
+    if (need(`rate ${place.name}`, 'setSheet', { type: 'review', place })) return null
+    try { const id = await ensure(place); await inLine('r' + id, () => db.addReview(uid, id, stars, words)); patch('ratings', o => ({ ...o, [id]: { stars, body: words } })); told(); return { stars, body: words } } catch (e) { oops(e, 'Your rating did not go through.'); return null }
+  }
+  const removeRating = async place => {
+    if (isDemo(place)) { const ok = await local(() => demo.deleteReview(uid, place.id)); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return ok }
+    try { await db.deleteReview(uid, place.id); patch('ratings', o => ({ ...o, [place.id]: undefined })); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return true } catch (e) { oops(e, 'Could not delete your rating.'); return false }
+  }
+  /** Post m (from media.js prepare) from a place, or { sample: demo clip id } at a demo place. true = on its way (real) or kept (demo). */
+  const postClip = async (place, m, { dish = '', caption = '' } = {}) => {
+    if (isDemo(place)) return local(async () => { await demo.addClip({ place_id: place.id, kind: m.kind, blob: m.blob, poster: m.poster, sample: m.sample, dish: dish.trim(), caption: caption.trim() }); demo.finish(); success() }, 'That could not be kept on this phone.')
+    if (need('post', null)) return false
+    up.enqueue({ id: crypto.randomUUID(), me: uid, key: place.key, place: { ...place }, kind: m.kind, blob: m.blob, type: m.type, ext: m.ext, poster: m.poster, dish: dish.trim(), caption: caption.trim() }).catch(() => {}); return true
   }
   const trip = phone.trip && Date.now() - phone.trip.at < TRIP_MS ? phone.trip : null
-  const startTrip = p => { if (trip?.place.key === p.key) return; setP('trip', { place: byKey(p.key) || p, at: Date.now() }); db.log(uid, 'trip_start', p.id) }
+  const startTrip = p => { if (isDemo(p) || trip?.place.key === p.key) return; setP('trip', { place: byKey(p.key) || p, at: Date.now() }); db.log(uid, 'trip_start', p.id) }
   const endTrip = () => { const old = phone.trip; setP('trip', null); say('Trip closed', () => { setP('trip', old); setToast(null) }) }
-  const log = (kind, place, clip) => db.log(uid, kind, place?.id || null, clip?.id || null)
+  // Leaving for the place: put it on the Maps link (onClick). That is what starts the trip.
+  const leaveFor = p => { if (isDemo(p)) return; log('maps_open', p); startTrip(p) }
+  const log = (kind, place, clip) => { if (!isDemo(place) && !isDemo(clip)) db.log(uid, kind, place?.id || null, clip?.id || null) }
 
-  const signOut = async () => { await db.signOut(); setUid(null); setAuth('out'); setP('trip', null); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }) }
+  // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
+  const signOut = async force => {
+    const n = up.waiting(live.current.uid); if (n && force !== true) { say(`${n === 1 ? 'One clip is' : `${n} clips are`} still being posted. Signing out deletes ${n === 1 ? 'it' : 'them'}.`, () => signOut(true), 'Sign out'); return false }
+    await Promise.all([up.wipe(), demo.wipe()]).catch(() => {}) // first, while demo.js still knows whose practice it is
+    try { await db.signOut() } catch { /* offline: the phone forgets you anyway */ }
+    forgetAreas(); clearDraft(); pend.current = null; checkRun.current++; setCheck(IDLE)
+    live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, you: null, posted: 0, mode: 'near' })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true
+  }
+
+  // ---- the demo. How many demo places are left is worked out once per app open, so nothing goes away under a thumb.
+  const demoN = useRef(null)
+  if (demoN.current === null && d.feed && load.state === 'ok') demoN.current = realNear(d.feed, d.blocks, spot)
+  const demoOn = demoState.active && auth !== 'loading', left = demoN.current
+  const demoPlaces = useMemo(() => (demoOn && left !== null ? demoState.take(left) : []), [demoOn, left]) // eslint-disable-line react-hooks/exhaustive-deps
+  const realFriends = d.follows.some(f => f.follower === uid && d.follows.some(g => g.follower === f.followee && g.followee === uid))
+  const demoFriends = demoPlaces.length > 0 && !realFriends, demoSends = demoFriends ? demoState.sends : NONE
+  const likes = useMemo(() => (demoOn ? { ...d.likes, ...demoState.likes } : d.likes), [d.likes, demoState, demoOn]), saves = useMemo(() => (demoOn ? { ...d.saves, ...demoState.saves } : d.saves), [d.saves, demoState, demoOn])
+  const people = useMemo(() => (demoState.on ? { ...d.people, ...demoState.people } : d.people), [d.people, demoState.on]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => demo.onAnswer(x => {
+    const s = sheetNow.current; if (s?.type === 'comments' && s.clip?.id === x.clip_id) return // they are looking at it
+    if (x.kind === 'send') say(`${x.person.name} (demo): ${x.text}`, () => go('friends'), 'See'); else say(`${x.person.name} (demo) answered your comment`, () => { const c = demo.snapshot().clips.find(y => y.id === x.clip_id); if (c) setSheet({ type: 'comments', clip: c }) }, 'See')
+  }), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Switched off or hidden while a demo page is open: leave it.
+  const onDemoPage = p => { const r = router.parse(p); return isDemo(r.key) || demo.isDemoName(r.username) }
+  useEffect(() => { if (auth === 'loading' || demo.snapshot().active) return; if (onDemoPage(routeRef.current.path)) run('/', 'pop', 0, () => router.replace('/')); else if (sheetNow.current && (demoSheet(sheetNow.current) || isDemo(sheetNow.current.person))) setSheet(null) }, [demoOn, auth]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- small answers for screens
+  const here = placeAt(gps, PLACES.values(), trip?.place.key), youTab = newestTab({ saved: phone.you?.saved, anySaved: Object.keys(d.saves).some(k => d.saves[k]), been: mine[0]?.at, clips: d.feed?.find(c => c.user_id === uid && !c.anon)?.at })
 
   // ---- navigation (every route change runs a page transition, fx.js vt)
   const [route, setRoute] = useState(() => { const p = router.current(); return { path: p, tab: router.parse(p).tab || 'watch' } })
@@ -201,7 +310,7 @@ export function Provider({ children }) {
     if (t === 'watch' && router.previous() === '/' && router.back('tab', dir)) return
     run(p, 'tab', dir, () => (cur.path === '/' ? router.push(p) : router.replace(p)))
   }
-  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && need('see people and follow them', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
+  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people and follow them', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
   const openPlace = (place, from = null) => {
     const p = `/place/${place.key}`; if (routeRef.current.path === p) { setSheet(null); return }
     if (from) { from.dataset.heroSrc = place.key; heroSrc.current = from }
@@ -211,15 +320,25 @@ export function Provider({ children }) {
 
   // Just joined or signed in: leave the form, then finish what the tap was about.
   const was = useRef(null)
-  useEffect(() => { if (uid && was.current === '') { const x = router.parse(routeRef.current.path); if (x.page === 'join' || x.page === 'signin') back() } was.current = uid || (auth === 'out' ? '' : was.current) }, [uid, auth]) // eslint-disable-line react-hooks/exhaustive-deps
+  // After joining: Watch and a welcome, or back to where a tap was waiting. After signing in: back.
+  useEffect(() => {
+    if (uid && was.current === '') {
+      const x = router.parse(routeRef.current.path), name = db.justJoined(); clearDraft()
+      if (x.page === 'join' || x.page === 'signin') { if (name && !pend.current) run('/', 'pop', 0, () => router.replace('/')); else back() }
+      if (name) say(`You\u2019re in, ${name.trim()}.`)
+    }
+    was.current = uid || (auth === 'out' ? '' : was.current)
+  }, [uid, auth]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!uid || load.state !== 'ok' || !d.me || !pend.current) return undefined; const { name, args } = pend.current; pend.current = null; const t = setTimeout(() => api.current[name]?.(...args), 450); return () => clearTimeout(t) }, [uid, load.state, !!d.me]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setP('opens', n => n + 1) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = {
     need, crave, setCrave, food, setFood, guest: auth === 'out',
-    ...d, uid, auth, load, refresh, phone, setP, now, spot, gps, gpsState, findMe, places: PLACES, touch, ensure, openKey, learnPeople, learnPlace,
+    ...d, likes, saves, people, uid, auth, load, refresh, phone, setP, now, spot, gps, gpsState, findMe, places: PLACES, touch, ensure, openKey, learnPeople, learnPlace,
     say, oops, toast, setToast, sheet, setSheet, toggleLike, toggleSave, isSaved, iFollow, followsMe, isFriend, toggleFollow, setBlock, answer, removeClip, patch,
-    mine, visited, lastVisit, friendsAt, doCheckIn, trip, startTrip, endTrip, log, signOut,
+    mine, visited, lastVisit, visitsOf, friendsAt, doCheckIn, check, clearCheck, trip, startTrip, leaveFor, endTrip, log, signOut,
+    demo: demoState, demoOn, demoPlaces, demoFriends, demoSends, near150: here, youTab, canAskLoc, skipLoc, whereLabel: gps ? 'Near you' : phone.area,
+    myRating, rate, removeRating, postClip,
     route: { ...router.parse(route.path), path: route.path, tab: route.tab }, tab: route.tab, go, nav, back, openPlace,
   }
   api.current = value

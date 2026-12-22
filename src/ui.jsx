@@ -1,110 +1,191 @@
-// ui.jsx — shared building blocks for the "Front Window" look. Dark first, gold is the action colour.
+// ui.jsx — the parts every screen is made of. "The Bite": real food cut out on flat food colour, one bite shape, big letters.
+// Food is a photo (cuts.js). Everything you can press is a plain solid shape. One Bite button per screen.
 import { MARK } from './mark'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { User, Star, Martini } from 'lucide-react'
+import { isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { fileUrl } from './db'
 import { openState } from './hours'
 import { useApp } from './store'
-import { reduced, springTo, rubber, velocity, impact } from './fx'
-import { run, turn, EASE, Swap, useDone } from './motion'
+import { cut as cutUrl, cutOf, shape, toneFor } from './cuts'
+import { fitName, ems, hang, useFrame } from './fit'
+import { reduced, springTo, rubber, velocity, impact, success } from './fx'
+import { run, turn, EASE, useDone } from './motion'
 import * as router from './router'
 import { useLayout } from './layout'
 
-// ============================================================ icons (exact mockup strokes, 24px grid)
-const Svg = ({ size = 24, color = 'currentColor', sw = 2, children, fill = 'none', ...p }) => (
-  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" {...p}>{children}</svg>)
+// ============================================================ glyphs (24px grid, solid)
+const Svg = ({ size = 24, children, ...p }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" strokeLinecap="round" strokeLinejoin="round" {...p}>{children}</svg>
+const line = (sw = 2.6) => ({ fill: 'none', stroke: 'currentColor', strokeWidth: sw })
+const PIN = 'M12 1.6a8.7 8.7 0 0 0-8.7 8.7c0 5.5 5.3 9.4 7.6 11.4a1.7 1.7 0 0 0 2.2 0c2.3-2 7.6-5.9 7.6-11.4A8.7 8.7 0 0 0 12 1.6z'
+const HEART = 'M12 20.8l-8-7.6A5.6 5.6 0 0 1 12 5.4a5.6 5.6 0 0 1 8 7.8z', FLAG = 'M7.2 2.5h9.6A2.2 2.2 0 0 1 19 4.7v15.6a1.2 1.2 0 0 1-1.9 1L12 17.6l-5.1 3.7a1.2 1.2 0 0 1-1.9-1V4.7a2.2 2.2 0 0 1 2.2-2.2z', SPEAKER = 'M11.6 4.3v15.4a1 1 0 0 1-1.7.7L5.6 16H3.4A1.4 1.4 0 0 1 2 14.6V9.4A1.4 1.4 0 0 1 3.4 8h2.2l4.3-4.4a1 1 0 0 1 1.7.7z'
+const g = f => function Glyph({ on: _on, ...p }) { return <Svg {...p}>{f}</Svg> }
 export const Icon = {
-  Watch: ({ on: _on, ...p }) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor" /></Svg>,
-  Map: ({ on, ...p }) => <Svg {...p}><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z" fill={on ? 'color-mix(in srgb, currentColor 18%, transparent)' : 'none'} /><path d="M9 4v13M15 7v13" /></Svg>,
-  Scan: p => <Svg {...p}><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" /></Svg>,
-  Here: p => <Svg {...p}><path d="M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z" /><path d="M8.8 11.2l2.3 2.3 4.2-4.4" /></Svg>,
-  Chat: p => <Svg {...p}><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.4A8 8 0 1 1 20 11.5z" /></Svg>,
-  More: p => <Svg {...p}><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></Svg>,
-  Save: ({ on, ...p }) => <Svg {...p}><path d="M18 7v14l-6-4-6 4V7a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4z" fill={on ? 'currentColor' : 'none'} /></Svg>,
-  You: ({ on: _on, ...p }) => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" /></Svg>,
-  Pin: p => <Svg {...p}><circle cx="12" cy="11" r="3" /><path d="M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z" /></Svg>,
-  ChevronDown: p => <Svg {...p}><path d="M6 9l6 6 6-6" /></Svg>,
-  ChevronRight: p => <Svg {...p}><path d="M9 6l6 6-6 6" /></Svg>,
-  Back: p => <Svg {...p}><path d="M15 6l-6 6 6 6" /></Svg>,
-  Close: p => <Svg {...p}><path d="M18 6L6 18M6 6l12 12" /></Svg>,
-  Heart: ({ on, ...p }) => <Svg {...p}><path d="M19.5 12.57L12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57" fill={on ? 'currentColor' : 'none'} /></Svg>,
-  Share: p => <Svg {...p}><path d="M13 4v4C6.43 9.03 3.99 14.92 3 20c2.48-3.5 5.99-5.1 10-5.1V19l8-7.5z" /></Svg>,
-  Go: p => <Svg {...p}><path d="M12 18.5l7.27 2.46a.55.55 0 0 0 .7-.69L12 3 4.03 20.27a.55.55 0 0 0 .7.69z" /></Svg>,
-  Locate: p => <Svg {...p}><path d="M3 11l18-8-8 18-2-8z" /></Svg>,
-  Ticket: p => <Svg {...p}><path d="M15 5v2M15 11v2M15 17v2M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2" /></Svg>,
-  External: p => <Svg {...p}><path d="M14 4h6v6M20 4l-8.5 8.5" /><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></Svg>,
-  Walk: p => <Svg {...p}><circle cx="13.5" cy="4.5" r="1.75" /><path d="M8 12l3.5-3.5 2.5 1.5 2 3" /><path d="M11.5 8.5L10 15l3 2.5V21" /><path d="M10 15l-2.5 6" /></Svg>,
-  Car: p => <Svg {...p}><path d="M4 16v-4.5L6.5 6h11l2.5 5.5V16z" /><path d="M4 11.5h16" /><path d="M7 16v2.5M17 16v2.5" /></Svg>,
-  Video: p => <Svg {...p}><path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14z" /><rect x="3" y="6" width="12" height="12" rx="2" /></Svg>,
-  Check: p => <Svg sw={3.5} {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>,
-  Search: p => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></Svg>,
-  Discover: ({ on, ...p }) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" fill={on ? 'currentColor' : 'none'} /></Svg>,
-  FriendsTab: ({ on, ...p }) => <Svg {...p}><circle cx="9" cy="8" r="3.5" fill={on ? 'color-mix(in srgb, currentColor 18%, transparent)' : 'none'} /><path d="M2.5 20v-1.5A4 4 0 0 1 6.5 14.5h5a4 4 0 0 1 4 4V20" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20v-1.5a4 4 0 0 0-3-3.9" /></Svg>,
-  Friends: p => <Svg {...p}><circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85" /></Svg>,
-  Play: p => <Svg {...p} fill="currentColor" stroke="none"><path d="M7 4v16l13-8z" /></Svg>,
+  Watch: g(<path fillRule="evenodd" d="M7 3h10a4.5 4.5 0 0 1 4.5 4.5v9A4.5 4.5 0 0 1 17 21H7a4.5 4.5 0 0 1-4.5-4.5v-9A4.5 4.5 0 0 1 7 3zm3.9 5.2a1 1 0 0 0-1.5.9v5.8a1 1 0 0 0 1.5.9l5-2.9a1 1 0 0 0 0-1.8z" />),
+  Discover: g(<g {...line(3.6)}><circle cx="10.3" cy="10.3" r="6.6" /><path d="M15.6 15.6l5 5" /></g>),
+  Search: g(<g {...line(2.8)}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20.5 20.5" /></g>),
+  Here: g(<path fillRule="evenodd" d={PIN + 'M8.9 9.3L11 11.4 15.1 7.2 17 9.1 11 15.2 7 11.2Z'} />),
+  Pin: g(<path fillRule="evenodd" d={PIN + 'M12 7a3.3 3.3 0 1 0 0 6.6A3.3 3.3 0 0 0 12 7z'} />),
+  FriendsTab: g(<><circle cx="8.6" cy="7.8" r="4.3" /><path d="M1 19.6c0-4 3.2-6.4 7.6-6.4s7.6 2.4 7.6 6.4a1.2 1.2 0 0 1-1.2 1.2H2.2A1.2 1.2 0 0 1 1 19.6z" /><path d="M14.7 11.6a4 4 0 1 0 .1-7.6 6.3 6.3 0 0 1-.1 7.6zM16.2 13.3c1.6 1.5 2.4 3.6 2.4 6.3 0 .4-.1.8-.2 1.2h3.4a1.2 1.2 0 0 0 1.2-1.2c0-3.9-2.7-6.3-6.8-6.3z" /></>),
+  You: g(<><circle cx="12" cy="7.4" r="4.9" /><path d="M3 20.2c0-4.3 3.8-6.9 9-6.9s9 2.6 9 6.9a1.3 1.3 0 0 1-1.3 1.3H4.3A1.3 1.3 0 0 1 3 20.2z" /></>),
+  Map: g(<path d="M2.5 6.7a1.3 1.3 0 0 1 .8-1.2L7.7 3.7v14.5l-3.5 1.5a1.2 1.2 0 0 1-1.7-1.1zM9.3 3.7l5.4 2.1v14.5l-5.4-2.1zM16.3 5.8l3.5-1.5a1.2 1.2 0 0 1 1.7 1.1v11.9a1.3 1.3 0 0 1-.8 1.2l-4.4 1.8z" />),
+  Chat: g(<path d="M12 2.8c5.5 0 9.8 3.8 9.8 8.7s-4.3 8.7-9.8 8.7c-1 0-2-.1-2.9-.4l-4 1.9a.9.9 0 0 1-1.3-1l.7-3.6a8.2 8.2 0 0 1-2.3-5.6c0-4.9 4.3-8.7 9.8-8.7z" />),
+  More: g(<><circle cx="4.8" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19.2" cy="12" r="2.2" /></>),
+  Heart: ({ on, solid, ...p }) => <Svg {...p}><path d={HEART} {...(!on && !solid && line(2.4))} /></Svg>,
+  Save: ({ on, solid, ...p }) => <Svg {...p}><path d={FLAG} {...(!on && !solid && line(2.4))} /></Svg>,
+  Share: g(<path d="M13.2 4.2a1 1 0 0 1 1.7-.7l7 6.7a1.2 1.2 0 0 1 0 1.7l-7 6.7a1 1 0 0 1-1.7-.7v-3.4c-4.3 0-7.2 1.3-9.6 4.5a.7.7 0 0 1-1.3-.5C3.3 12.2 6.8 8.3 13.2 7.6z" />),
+  Go: g(<path d="M13.3 2.7l7.3 16.5a1.3 1.3 0 0 1-1.7 1.7L12 18l-6.9 2.9a1.3 1.3 0 0 1-1.7-1.7l7.3-16.5a1.4 1.4 0 0 1 2.6 0z" />),
+  Locate: g(<path d="M20.9 4.9l-6.7 15.5a1.2 1.2 0 0 1-2.3-.2l-1.5-6.6-6.6-1.5a1.2 1.2 0 0 1-.2-2.3l15.5-6.7a1.4 1.4 0 0 1 1.8 1.8z" />),
+  Walk: g(<><circle cx="13.6" cy="3.7" r="2.2" /><path {...line(2.7)} d="M7.8 12l1.3-3.2 3.3-1.1 2.3 3.1 3 1.4M12.1 8.3l-1.5 5.9 3.2 2.9.7 4.2M10.4 14.7l-1.2 3.1L6.6 21" /></>),
+  Car: g(<path fillRule="evenodd" d="M7.3 4.5h9.4a2 2 0 0 1 1.9 1.3l1.7 4.5a2.8 2.8 0 0 1 1.7 2.6V17a1.3 1.3 0 0 1-1.3 1.3H20v1a1.5 1.5 0 0 1-3 0v-1H7v1a1.5 1.5 0 0 1-3 0v-1h-.7A1.3 1.3 0 0 1 2 17v-4.1a2.8 2.8 0 0 1 1.7-2.6l1.7-4.5a2 2 0 0 1 1.9-1.3zM7.7 6.8L6.5 10h11l-1.2-3.2zM6.3 12.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm11.4 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z" />),
+  Camera: g(<path fillRule="evenodd" d="M9.1 4h5.8c.5 0 1 .3 1.3.7L17.4 6.5H19a3 3 0 0 1 3 3V17a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9.5a3 3 0 0 1 3-3h1.6l1.2-1.8c.3-.4.8-.7 1.3-.7zM12 8.7a4.3 4.3 0 1 0 0 8.6 4.3 4.3 0 0 0 0-8.6zm0 2.3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" />),
+  Video: g(<><rect x="1.500" y="5" width="14" height="14" rx="3.600" /><path d="M17 10.3l3.9-2.5a1 1 0 0 1 1.6.8v6.8a1 1 0 0 1-1.6.8L17 13.7z" /></>),
+  Play: g(<path d="M8.4 3.7l11.4 7a1.5 1.5 0 0 1 0 2.6l-11.4 7A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 2.4-1.3z" />),
+  Sound: g(<><path d={SPEAKER} /><path {...line()} d="M15.3 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6" /></>),
+  Mute: g(<><path d={SPEAKER} /><path {...line()} d="M15.7 9.3l5.4 5.4M21.1 9.3l-5.4 5.4" /></>),
+  Gear: g(<g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6" strokeWidth="4.4" /><circle cx="12" cy="12" r="9.2" strokeWidth="3.2" strokeLinecap="butt" strokeDasharray="4.026 3.2" strokeDashoffset="2.013" /></g>),
+  Close: g(<path {...line(2.8)} d="M18 6L6 18M6 6l12 12" />),
+  Check: g(<path {...line(3.6)} d="M5 12.7l4.6 4.5L19 7.3" />),
+  Back: g(<path {...line(2.8)} d="M14.5 5l-7 7 7 7" />),
+  Arrow: g(<path {...line(3.2)} d="M4.5 12h14M12.5 5.5L19 12l-6.5 6.5" />),
+  External: g(<path {...line(3)} d="M7 17L17.5 6.5M8.5 6h9.5v9.5" />),
+  ChevronDown: g(<path {...line(2.8)} d="M6 9l6 6 6-6" />),
+  ChevronRight: g(<path {...line(2.6)} d="M9 5.5l6.5 6.5L9 18.5" />),
+  Plus: g(<path {...line(3)} d="M12 5v14M5 12h14" />),
+  Star: ({ on = true, ...p }) => <Svg {...p}><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" fill={on ? '#FFB81C' : '#fff'} stroke="#22130C" strokeWidth="1.5" /></Svg>,
 }
+Icon.Friends = Icon.FriendsTab
 
-// Cuisine glyph for pins and badges (C-Map). kind = place.icon.
-const GLYPH = {
-  pizza: <><path d="M4.5 6.5Q12 2.5 19.5 6.5L12 21Z" /><path d="M6.2 9.6Q12 7 17.8 9.6" /><circle cx="10.5" cy="12.5" r=".9" fill="currentColor" /><circle cx="13.6" cy="14.8" r=".9" fill="currentColor" /></>,
-  coffee: <><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" /><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16" /><path d="M9 3.5v2.5M12.5 3.5v2.5" /></>,
-  fish: <><path d="M3 12c3-5 9-6.5 13-3l4.5-3v12L16 15c-4 3.5-10 2-13-3z" /><circle cx="8" cy="11.5" r=".9" fill="currentColor" /></>,
-  grill: <path d="M12 3c2.5 3.5 6 6 6 11a6 6 0 0 1-12 0c0-3 1.8-4.6 3-7 .8 2 1.8 3 3 3.2C12 8 11.3 5.5 12 3z" />,
-  burger: <><path d="M4 11a8 6 0 0 1 16 0z" /><path d="M3.5 14.5h17" /><path d="M5 17.5h14v.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18z" /></>,
-  bowl: <><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z" /><path d="M9 20h6" /><circle cx="9" cy="8" r="1.6" /><circle cx="14.5" cy="7" r="1.6" /></>,
-}
-export function PlaceIcon({ kind, size = 20, color = 'currentColor', sw = 2.4 }) {
-  if (kind === 'cocktail') return <Martini size={size} color={color} strokeWidth={sw * 0.9} aria-hidden />
-  return <Svg size={size} color={color} sw={sw}>{GLYPH[kind] || GLYPH.bowl}</Svg>
-}
+/** Three dots breathing: used inside a button while the server answers. */
+export const Dots = () => <span className="inline-flex gap-1" role="status" aria-label="Working">{[0, 1, 2].map(i => <span key={i} className="dotp w-1.5 h-1.5 rounded-full bg-current" style={{ animationDelay: i * 140 + 'ms' }} />)}</span>
 
 // ============================================================ buttons
-// variant: 'primary' (gold, the one main action) | 'outline' (hairline) | 'gold' (gold outline on black: save)
-//          | 'ghost' (no border). size: 'lg' 52px | 'md' 44px. href renders an <a> (external links open a new tab).
-export function Button({ variant = 'primary', size = 'lg', icon, children, href, className = '', full, ...p }) {
-  const V = { primary: 'bg-gold text-on-gold font-extrabold', outline: 'border-[1.5px] border-line text-ink font-bold', gold: 'border-[1.5px] border-accent text-accent bg-bg font-bold', ghost: 'text-ink font-bold' }
-  const cls = `inline-flex items-center justify-center gap-2.5 rounded-md whitespace-nowrap text-[16px] disabled:opacity-40 ${size === 'lg' ? 'h-[52px] px-5' : 'h-11 px-4 text-[14px]'} ${full ? 'w-full' : ''} ${V[variant] || V.primary} ${className}`
-  const inner = <>{icon}{children}</>
-  if (href) return <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" className={cls} {...p}>{inner}</a>
-  return <button type="button" className={cls} {...p}>{inner}</button>
+const Mins = ({ n }) => <><span className="mins" style={n > 99 ? { fontSize: 19 } : undefined}>{n}</span><small>min</small></>
+/** The one main action of a screen. The disc says what you get: minutes (mins), a glyph (icon), else an arrow. sub = second
+ *  line. busy = dots, done = a check. tone="plate" = white, for use on a food colour (automatic inside .on-food). href makes it a link. */
+export function Bite({ children, sub, mins, icon, tone, busy, done, disabled, href, full = true, className = '', ...p }) {
+  const id = useId(), said = useRef(null), dots = isValidElement(children) && children.type === Dots, wait = busy || dots
+  if (!dots) said.current = children // the label stays while the dots run
+  const label = said.current, off = disabled && !wait
+  const all = { className: `bite ${full ? 'w-full' : ''} ${className}`, 'data-tone': tone, 'data-off': off ? '' : undefined, 'aria-busy': wait || undefined, ...(sub && typeof label === 'string' && { 'aria-label': label, 'aria-describedby': id }), ...p }
+  const inner = <>
+    <span className="bite-body"><span className="bite-label">{label}</span>{sub && <span id={id} className="bite-sub">{sub}</span>}</span>
+    <span className="bite-disc" aria-hidden>{wait ? <Dots /> : done ? <Icon.Check className="check-pop" /> : mins != null ? <Mins n={mins} /> : icon || <Icon.Arrow />}</span></>
+  return href ? <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" {...all}>{inner}</a> : <button type="button" disabled={disabled} {...all}>{inner}</button>
 }
-// Square icon button, 44px minimum. variant: 'glass' (over photos) | 'plain' | 'gold' (gold outline, save) | 'dark' (rail).
-export function IconButton({ label, children, variant = 'glass', size = 44, pressed, className = '', ...p }) {
-  const V = { glass: 'bg-[rgb(18_17_16/.62)] text-white', plain: 'text-ink', gold: 'border-[1.5px] border-accent text-accent bg-bg', dark: 'bg-[rgb(18_17_16/.5)] text-white' }
-  return <button type="button" aria-label={label} aria-pressed={pressed} className={`grid place-items-center shrink-0 rounded-md disabled:opacity-40 ${V[variant] || V.glass} ${className}`} style={{ width: Math.max(44, size), height: Math.max(44, size) }} {...p}>{children}</button>
+/** variant: primary (= Bite, or soft when size is md) | outline | soft | text | danger | media (over video). size: lg 52 | md 44 | xl 60 (beside a Bite). */
+export function Button({ variant = 'primary', size = 'lg', icon, children, href, className = '', full, busy, ...p }) {
+  if (variant === 'primary' && size !== 'md') return <Bite full={!!full} icon={icon} href={href} busy={busy} className={className} {...p}>{children}</Bite>
+  const kind = { primary: 'soft', gold: 'outline', ghost: 'text' }[variant] || variant
+  const all = { className: `${/text|danger/.test(kind) ? '' : 'btn'} btn-${kind} ${full ? 'w-full' : ''} ${className}`, 'data-size': size, 'aria-busy': busy || undefined, ...p }, inner = busy ? <Dots /> : <>{icon}{children}</>
+  return href ? <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" {...all}>{inner}</a> : <button type="button" {...all}>{inner}</button>
 }
-// Filter chip (C-Map). on = pressed. icon = any node (Chip.Dot / Chip.Box helpers below).
+/** Buttons side by side, the Bite last: it takes the room that is left, and its own full row when there is none. */
+export const ButtonRow = ({ children, className = '', ...p }) => <div className={`btn-row ${className}`} {...p}>{children}</div>
+/** Round, 44px. variant: 'light' (white, on colour, photo or map) | 'plain' (no fill). square = 18px corners with an outline. float = shadow. */
+export function IconButton({ label, children, variant = 'light', size = 44, pressed, square, float, className = '', ...p }) {
+  return <button type="button" aria-label={label} aria-pressed={pressed} data-plain={variant === 'plain' || undefined} data-square={square || undefined} data-float={float || undefined} className={`icon-btn ${className}`} style={{ width: Math.max(44, size), height: Math.max(44, size) }} {...p}>{children}</button>
+}
+export const BackBtn = ({ onClick, label = 'Back', light }) => <IconButton variant={light ? 'light' : 'plain'} onClick={onClick} label={label} data-fx="back"><Icon.Back size={24} /></IconButton>
+export const CloseBtn = ({ onClick, label = 'Close', light }) => <IconButton variant={light ? 'light' : 'plain'} onClick={onClick} label={label} data-fx="x"><Icon.Close size={22} /></IconButton>
+/** on = picked: ink with a check before the word. */
 export function Chip({ on, children, icon, className = '', ...p }) {
-  return <button type="button" aria-pressed={!!on} className={`chip ${className}`} {...p}>{icon}{children}</button>
+  return <button type="button" aria-pressed={!!on} className={`chip ${className}`} {...p}>{on ? <Icon.Check size={14} /> : icon}{children}</button>
 }
-Chip.Box = () => <span aria-hidden className="w-[11px] h-[11px] rounded-[4px] border-2 border-accent" />
-Chip.Dot = () => <span aria-hidden className="w-2 h-2 rounded-full bg-neon" />
-// Two-way switch (Go there: Walk / Drive). options = [[id, label, icon]].
+/** Two equal big choices: options = [{ id, label, icon, onClick }]. */
+export const BigChoice = ({ options, className = '' }) => <div className={`grid grid-cols-2 gap-5 pr-2 ${className}`}>{options.map(o => <button key={o.id || o.label} type="button" className="choice" onClick={o.onClick} disabled={o.disabled} aria-label={o.label}><span className="choice-body"><span className="[overflow-wrap:anywhere]">{o.label}</span></span><span className="choice-disc" aria-hidden>{o.icon}</span></button>)}</div>
+/** Two-way switch (walk or drive). options = [[id, label, icon]]. */
 export function Segmented({ options, value, onChange, label }) {
+  const i = Math.max(0, options.findIndex(o => o[0] === value))
   return (
-    <div role="group" aria-label={label} className="h-[52px] rounded-md bg-bg border border-line p-[3px] flex gap-[3px]">
-      {options.map(([id, l, ic]) => { const on = id === value; return (
-        <button key={id} type="button" aria-pressed={on} onClick={() => onChange(id)} className={`flex-1 rounded-[9px] flex items-center justify-center gap-2 text-[14px] ${on ? 'bg-cream text-bg font-bold' : 'text-soft font-semibold'}`}>{ic}{l}</button>) })}
+    <div role="group" aria-label={label} className="relative min-h-[52px] rounded-md bg-raised p-1 flex overflow-clip">
+      <span aria-hidden className="slide absolute top-1 bottom-1 left-1 rounded-[14px] bg-white shadow-float" style={{ width: `calc((100% - 8px) / ${options.length})`, translate: `${i * 100}% 0` }} />
+      {options.map(([id, l, ic]) => <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={`relative flex-1 min-h-11 px-1 flex items-center justify-center gap-2 text-[15px] font-bold ${id === value ? 'text-ink' : 'text-muted'}`}>{ic}{l}</button>)}
     </div>)
 }
-// Underline tabs inside a page (Saved: Clips / Places / Dishes). The bar springs between equal-width tabs.
-export const Seg = ({ tabs, value, onChange }) => {
-  const i = Math.max(0, tabs.findIndex(t => t[0] === value))
+/** Tabs inside a page: big words, a bar in the food colour slides behind the foot of the one you are on. */
+export function Seg({ tabs, value, onChange }) {
+  const box = useRef(null), [bar, setBar] = useState(null), names = tabs.map(t => t[1]).join()
+  useLayoutEffect(() => {
+    const put = () => { const el = box.current?.querySelector('[aria-selected=true] > span'); if (el) setBar([el.parentElement.offsetLeft + el.offsetLeft, el.offsetWidth]) }
+    put(); document.fonts?.ready.then(put); addEventListener('resize', put); return () => removeEventListener('resize', put)
+  }, [value, names])
   return (
-    <div className="relative flex border-b border-hair mx-4" role="tablist">
-      {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`flex-1 h-11 text-ui font-semibold -mb-px ${value === id ? 'text-ink' : 'text-muted'}`}>{label}</button>)}
-      <span aria-hidden className="absolute left-0 -bottom-px h-0.5 pointer-events-none" style={{ width: `${100 / tabs.length}%`, translate: `${i * 100}% 0`, transition: 'translate var(--dur-snap) var(--spring-snap)' }}><span className="block mx-auto w-[18px] h-full rounded-full bg-gold" /></span>
-    </div>)
+    <div className="overflow-x-auto hide-scroll"><div ref={box} className="relative flex w-max gap-6 px-5" role="tablist">
+      {bar && <span aria-hidden className="slide absolute left-0 h-2 bg-gold pointer-events-none" style={{ top: 28, width: bar[1] + 6, translate: `${bar[0] - 3}px 0` }} />}
+      {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={value === id} onClick={e => { e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); onChange(id) }} className={`relative h-12 min-w-11 text-left display text-t3 ${value === id ? 'text-ink' : 'text-muted'}`}><span className="inline-block">{label}</span></button>)}
+    </div></div>)
+}
+/** Minutes in a row. mins missing = the Go glyph. off = closed or too late. Give it an onClick and an aria-label. */
+export const MinDisc = ({ mins, off, className = '', ...p }) => <button type="button" className={`min-disc ${className}`} data-off={off ? '' : undefined} {...p}>{mins == null ? <Icon.Go size={22} /> : <Mins n={mins} />}</button>
+export const Switch = ({ on, onChange, label, hint }) => (
+  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="row-press w-full flex items-center gap-3 py-2 text-left min-h-[56px]">
+    <span className="flex-1 min-w-0"><span className="block font-bold text-ui">{label}</span>{hint && <span className="block text-cap text-muted">{hint}</span>}</span>
+    <span className={`relative shrink-0 w-[52px] h-8 rounded-full transition-colors ${on ? 'bg-ink' : 'bg-line'}`}><span className="knob absolute top-1 left-1 w-6 h-6 rounded-full bg-white" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
+  </button>)
+
+// ============================================================ fields
+/** One field with its label above. hint = small line under it, error = what is wrong, in words. end = a node inside, at the right. */
+export function Field({ label, hint, error, end, className = '', ...p }) {
+  const id = useId(), note = error || hint
+  return (
+    <div className={className}><label htmlFor={id} className="eyebrow block">{label}</label>
+      <span className="relative block mt-1.5"><input id={id} aria-invalid={!!error || undefined} aria-describedby={note ? id + 'n' : undefined} className={`field w-full px-4 outline-none ${end ? 'pr-14' : ''}`} {...p} />{end && <span className="absolute right-1.5 inset-y-0 grid place-items-center">{end}</span>}</span>
+      {note && <p id={id + 'n'} role={error ? 'alert' : undefined} className={`mt-1.5 ${error ? 'text-ui font-semibold text-danger' : 'text-cap text-muted'}`}>{note}</p>}</div>)
+}
+/** Search box. float = on a colour block (shadow, no outline). onChange gets the text. */
+export function SearchField({ value, onChange, label, placeholder = label, float, clearLabel = 'Clear search', className = '', ...p }) {
+  return (
+    <label className={`field ${float ? 'field-float' : ''} flex items-center gap-2.5 pl-4 pr-1.5 ${className}`}>
+      <Icon.Search size={21} className="text-soft shrink-0" />
+      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={label} enterKeyHint="search" autoCorrect="off" onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} className="flex-1 min-w-0 h-11 bg-transparent outline-none text-ellipsis" {...p} />
+      {value && <IconButton variant="plain" label={clearLabel} onClick={() => onChange('')}><Icon.Close size={18} /></IconButton>}
+    </label>)
+}
+export const Stars = ({ n, size = 16 }) => <span className="inline-flex gap-0.5" aria-label={`${n} out of 5 stars`} role="img">{[1, 2, 3, 4, 5].map(i => <Icon.Star key={i} size={size} on={i <= n} />)}</span>
+/** Five stars to tap. Arrow keys work too. */
+export function RatingInput({ value = 0, onChange, disabled, label = 'Your rating', size = 40, className = '' }) {
+  const box = useRef(null)
+  const key = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = Math.max(1, Math.min(5, value + d)); onChange(n); box.current?.children[n - 1]?.focus() }
+  return <div ref={box} role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} onKeyDown={disabled ? undefined : key} className={`flex justify-between max-w-[300px] mx-auto ${disabled ? 'opacity-60' : ''} ${className}`}>{[1, 2, 3, 4, 5].map(n => <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} disabled={disabled} tabIndex={n === (value || 1) ? 0 : -1} onClick={() => onChange(n)} className="w-14 h-14 min-w-11 shrink grid place-items-center"><Icon.Star key={n <= value ? 'y' : 'n'} size={size} on={n <= value} className={n <= value ? 'pop' : ''} /></button>)}</div>
 }
 
-// ============================================================ place pieces
-const ICONS = [[/pizza|italian/i, 'pizza'], [/burger|american|sandwich/i, 'burger'], [/sushi|japanese|fish|seafood/i, 'fish'], [/coffee|cafe|bakery|tea|donut|pastry/i, 'coffee'], [/steak|grill|barbecue|bbq|chicken/i, 'grill']]
-export const iconOf = p => (p.kind === 'bars' ? 'cocktail' : ICONS.find(([r]) => r.test(p.cuisine || ''))?.[1] || (p.kind === 'cafes' ? 'coffee' : 'bowl'))
-// "Been here" pill. Places you have not been to get no tag (that is the normal case, so it says nothing).
+// ============================================================ food
+/** One cut-out. id from cuts.js, px = its longest side. Decoration only: the words beside it say what it is. */
+export function Food({ id, px, size, shadow, eager, rotate, className = '', style }) {
+  const [w, h] = shape(id), k = px / Math.max(w, h)
+  return <img src={cutUrl(id, size || (px <= 84 ? 's' : 'm'))} alt="" aria-hidden draggable={false} decoding="async" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} width={Math.round(w * k)} height={Math.round(h * k)} className={`pointer-events-none max-w-none ${shadow ? 'food-shadow' : ''} ${className}`} style={{ width: Math.round(w * k), height: Math.round(h * k), ...(rotate && { transform: `rotate(${rotate}deg)` }), ...style }} />
+}
+/** The square that stands for a place: the photo of its newest clip, else its food on its colour, a little bigger than the tile.
+ *  Size comes from `size` (px) or from className. big = the whole block is the picture (grids, half-screen photos). tag = a node in the corner. */
+export function FoodTile({ place, cover, size, big, tag, className = '' }) {
+  const [bad, setBad] = useState(null), c = cutOf(place), photo = cover && bad !== cover, large = big || /\babsolute\b|aspect-/.test(className)
+  return (
+    <span className={`food-tile ${/\babsolute\b/.test(className) ? '' : 'relative'} grid place-items-center shrink-0 ${/\brounded/.test(className) || large ? '' : 'rounded-md'} ${photo || large ? 'overflow-hidden' : ''} ${className}`} style={{ background: photo ? undefined : c.tone[0], ...(size && { width: size, height: size }) }}>
+      {photo ? <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(cover)} className="absolute inset-0 w-full h-full object-cover" />
+        : large ? <><span aria-hidden className="absolute left-1/2 top-[56%] w-[112%] aspect-square rounded-full -translate-x-1/2 -translate-y-1/2" style={{ background: c.tone[3] }} /><img src={c.m} alt="" aria-hidden draggable={false} decoding="async" loading="lazy" className="absolute left-[-4%] top-[8%] w-[120%] h-[96%] max-w-none object-contain pointer-events-none" /></>
+        : <img src={c.s} alt="" aria-hidden draggable={false} decoding="async" loading="lazy" className="absolute left-[-9.5%] top-[-9.5%] w-[119%] h-[119%] max-w-none object-contain pointer-events-none" />}
+      {tag && <span className="absolute left-1.5 bottom-1.5 flex">{tag}</span>}
+    </span>)
+}
+export const PlaceArt = FoodTile
+/** A name on a label that sticks to the left edge of a photo or the screen. */
+export const Sign = ({ children, className = '', ...p }) => <span className={`sign ${className}`} {...p}>{children}</span>
+/** A name as large as it can be. pad = px of the screen width it may not use (page side 20 + 20, more beside food). width overrules. */
+export function BigName({ name, as: T = 'h1', pad = 40, width, max = 76, lines = 2, className = '', style, ...p }) {
+  const f = useFrame(), px = fitName(name, width || f - pad, max, lines)
+  return <T className={`display name m-0 ${className}`} style={{ fontSize: px, lineHeight: /[\u00c0-\u00ff]/.test(name) ? 1.17 : 1.04, maxWidth: width || f - pad, marginLeft: `${hang(name)}em`, ...style }} {...p}>{name}</T>
+}
+export function PlaceName({ place, as: T = 'h1', size = 'lg', className = '' }) {
+  const S = { xl: 'text-[36px] leading-[38px]', lg: 'text-t1', md: 'text-t2', sm: 'text-t4' }
+  return <T className={`display name m-0 text-ink ${S[size]} ${className}`}>{place.name}</T>
+}
+/** Your food colour, as style for a block that has its own (a card, a tile, a page). Same as tone() for a cut-out id. */
+export const toneOfFood = id => { const [a, on, t, o] = toneFor(id); return { '--color-gold': a, '--color-on-gold': on, '--color-accent': t, '--color-circle': o } }
+
+// "Been here". Places you have not been to get no tag (that is the normal case, so it says nothing).
 export function StatusTag({ visited, small, className = '' }) {
   if (!visited) return null
-  if (small) return <span role="img" aria-label="Been here" className="w-[18px] h-[18px] rounded-full bg-cream text-bg grid place-items-center shrink-0"><Icon.Check size={10} /></span>
-  return <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[rgb(255_250_240/.94)] text-[#22130C] text-mini font-bold shrink-0 ${className}`}><Icon.Check size={11} />Been here</span>
+  if (small) return <span role="img" aria-label="Been here" className="w-[18px] h-[18px] rounded-full bg-ink text-bg grid place-items-center shrink-0"><Icon.Check size={11} /></span>
+  return <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full bg-white text-[#22130C] text-mini font-bold shrink-0 ${className}`}><Icon.Check size={12} />Been here</span>
 }
 // Neon dot + "Open until 11pm", or "Closed, opens 11am". Renders nothing when the hours are unknown.
 export function OpenStatus({ place, short, className = '' }) {
@@ -113,40 +194,41 @@ export function OpenStatus({ place, short, className = '' }) {
   if (!st.open) return <span className={`inline-flex items-center gap-1.5 text-muted font-semibold ${className}`}>{short ? 'Closed' : st.label}</span>
   return <span className={`inline-flex items-center gap-1.5 text-neon font-semibold ${className}`}><span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />{short ? 'Open' : st.label}</span>
 }
-export function PlaceName({ place, as: T = 'h1', size = 'lg', className = '' }) {
-  const S = { xl: 'text-[34px] leading-[38px]', lg: 'text-[32px] leading-[34px]', md: 'text-[26px] leading-[32px]', sm: 'text-[17px] leading-[22px]' }
-  return <T className={`display m-0 text-ink [overflow-wrap:anywhere] ${S[size]} ${className}`}>{place.name}</T>
-}
-// A place with a clip shows its cover; one without shows its cuisine glyph on a quiet tile. Never a stock photo.
-export function PlaceArt({ place, cover, className = '', glyph = 26 }) {
-  const [bad, setBad] = useState(false)
-  return <span className={`${/\babsolute\b/.test(className) ? '' : 'relative'} grid place-items-center overflow-hidden bg-gold text-on-gold shrink-0 ${className}`}>{cover && !bad ? <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" /> : <PlaceIcon kind={iconOf(place)} size={glyph} sw={1.8} />}</span>
-}
 export const OsmCredit = ({ className = '' }) => <p className={`text-mini text-muted ${className}`}>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 underline underline-offset-2">© OpenStreetMap contributors</a></p>
 
+/** The word Demo: beside a name, or in the corner of a tile (FoodTile tag). With onClick it is a button that explains itself. */
+export const DemoTag = ({ onClick, on, className = '' }) => onClick ? <button type="button" onClick={e => { e.stopPropagation(); onClick(e) }} aria-label="Demo, what is this?" data-on={on || undefined} className={`demo-tag ${className}`}>Demo</button> : <span data-on={on || undefined} className={`demo-tag ${className}`}>Demo</span>
+const demo = x => /^demo-/.test(x?.id || x?.key || '')
+
 // ============================================================ people
-export const Avatar = ({ name, color, size = 40, ring, className = '', src }) => src
-  ? <img src={src} alt="" aria-hidden draggable={false} className={`rounded-full object-cover shrink-0 ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size }} />
-  : name
-  ? <span aria-hidden className={`rounded-full grid place-items-center font-bold shrink-0 text-white ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.48) }}>{name[0]}</span>
-  : <span aria-hidden className={`rounded-full grid place-items-center shrink-0 bg-raised text-muted ${className}`} style={{ width: size, height: size }}><User className="w-1/2 h-1/2" strokeWidth={1.8} /></span>
-const TONES = ['#5C4E7A', '#3E6A8C', '#7A4E3A', '#4E6B3A', '#3A5C7A', '#7A3A5C', '#5A6B2E']
+const TONES = ['#D92D23', '#7D4526', '#6E2C8F', '#A31D2D', '#14713A', '#A84B08']
 export const toneOf = id => TONES[[...String(id || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]
-/** A real person: their photo, or their first letter until they add one. */
-export const Face = ({ p, size = 40, ring }) => <Avatar name={p?.name || p?.username} color={toneOf(p?.id)} size={size} ring={ring} src={fileUrl('avatars', p?.photo_path)} />
-export const FaceStack = ({ people, size = 24, max = 3 }) => <span className="flex shrink-0">{people.slice(0, max).map((p, k) => <span key={p.id} style={{ marginLeft: k ? -Math.round(size * 0.3) : 0 }}><Face p={p} size={size} ring /></span>)}</span>
+/** A round face: photo, else the first letter, else (nobody known) a plain figure. A photo that does not load falls back to the letter. */
+export function Avatar({ name, color, size = 46, ring, className = '', src }) {
+  const [bad, setBad] = useState(null), px = { width: size, height: size }, r = `rounded-full shrink-0 ${ring ? 'ring-2 ring-white' : ''} ${className}`
+  if (src && bad !== src) return <img src={src} alt="" aria-hidden draggable={false} onError={() => setBad(src)} className={`object-cover bg-raised ${r}`} style={px} />
+  const ch = [...String(name || '').trim()][0]
+  return ch ? <span aria-hidden className={`display grid place-items-center text-[#FFFBF2] ${r}`} style={{ ...px, background: color || TONES[0], fontSize: Math.round(size * 0.54), lineHeight: 1 }}>{ch}</span>
+    : <span aria-hidden className={`grid place-items-end justify-center overflow-hidden bg-raised text-line ${r}`} style={px}><Icon.You size={Math.round(size * 0.8)} style={{ marginBottom: -Math.round(size * 0.06) }} /></span>
+}
+/** A person: their photo, or their first letter until they add one. p may be missing. */
+export const Face = ({ p, size = 46, ring }) => <Avatar name={p?.name || p?.username} color={toneOf(p?.id)} size={size} ring={ring} src={fileUrl('avatars', p?.photo_path)} />
+export const FaceStack = ({ people, size = 24, max = 3 }) => <span className="flex shrink-0">{people.slice(0, max).map((p, k) => <span key={p.id} className="rounded-full" style={{ marginLeft: k ? -Math.round(size * 0.3) : 0 }}><Face p={p} size={size} ring /></span>)}</span>
+/** A person's name with room for the Demo tag: the name is cut, the tag never. */
+export const Who = ({ p, name = p?.name || 'Someone', onDemo, className = '' }) => <span className={`flex items-center gap-2 min-w-0 ${className}`}><span className="truncate">{name}</span>{demo(p) && <DemoTag onClick={onDemo} />}</span>
 
 // ============================================================ sheets
 // Bottom sheet: opens on the drawer curve, follows the finger, snaps or closes by where a flick would land.
 // Traps focus (Tab wraps inside), Escape closes, the phone's Back button closes it (router layer), and the app behind
 // it is inert (the shell sets `inert` while a sheet is open). Open one with setSheet({ type, ...props }).
-export function Sheet({ title, onClose, children, label }) {
+// cut = a cut-out id: food that sits on the top right corner. The outer box moves and never clips, the inner one scrolls.
+export function Sheet({ title, onClose, children, label, cut }) {
   const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null)
   const dlg = useLayout() === 'wide' // tablet / desktop: a centred dialog that fades and lifts 36px instead of a bottom sheet
-  const OFF = () => (dlg ? 36 : box.current?.offsetHeight || 600)
+  const OFF = () => (dlg ? 36 : H())
   const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
   useLayoutEffect(() => { closeRef.current = onClose })
-  const H = () => box.current?.offsetHeight || 600
+  const H = () => (box.current?.offsetHeight || 600) + (cut ? 60 : 0) // the food on top has to leave too
   const draw = y => {
     yRef.current = y
     const h = OFF(), el = box.current; if (!el) return
@@ -220,15 +302,18 @@ export function Sheet({ title, onClose, children, label }) {
     if (to !== 0) impact()
     go(to, v, 0.05)
   }
+  const x = <button ref={xb} onClick={() => close()} aria-label="Close" className="icon-btn !bg-raised"><Icon.Close size={20} /></button>
   return (
     <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => close()}>
-      <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(0 0 0 / .5)', opacity: 0 }} />
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full overflow-y-auto hide-scroll rounded-t-xl wide:rounded-xl wide:border wide:border-hair wide:shadow-lift bg-surface px-5 pb-[max(28px,env(safe-area-inset-bottom))] wide:pb-7 outline-none" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
-        <div data-testid="sheet-grab" className="sheet-grab sticky top-0 z-10 -mx-5 px-5 pt-2 wide:pt-5 pb-2 bg-surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-line wide:hidden" aria-hidden />
-          <div className="flex justify-between items-center gap-3"><h3 id={id} className="display text-t4 semiwide !tracking-normal" style={{ fontStretch: '112%' }}>{title}</h3><button ref={xb} onClick={() => close()} aria-label="Close" className="w-11 h-11 -mr-2 grid place-items-center shrink-0 text-ink"><Icon.Close size={20} /></button></div>
+      <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(34 19 12 / .45)', opacity: 0 }} />
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
+        {cut && <Food id={cut} px={116} eager shadow className="food-land absolute z-20 -top-[52px] right-6" />}
+        <div data-testid="sheet-grab" className="sheet-grab shrink-0 px-5 pt-2 wide:pt-5 pb-3" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="mx-auto h-[5px] w-10 rounded-full bg-hair wide:hidden" aria-hidden />
+          {cut ? <><div className="-ml-1 mt-1">{x}</div><h3 id={id} className="display name text-t2 !mt-2 pr-[130px]">{title}</h3></>
+            : <div className="mt-2 flex justify-between items-start gap-3"><h3 id={id} className="display name text-t2 !pt-[calc(.14em+6px)] min-w-0">{title}</h3>{x}</div>}
         </div>
-        {children}
+        <div className="min-h-0 overflow-y-auto overscroll-contain hide-scroll px-5 pb-[max(28px,env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </div>)
 }
@@ -239,17 +324,18 @@ export function useCopy() {
   const { say } = useApp()
   return async (text, ok) => { try { await navigator.clipboard.writeText(text); say(ok); success(); return true } catch { say('Press and hold the text to copy it'); return false } }
 }
-// Copy button: label swaps to a check + "Copied", then the sheet closes.
+// Copy button: the disc turns into a check, then the sheet closes.
 export function CopyBtn({ copy, msg, label, onDone, text }) {
   const [done, fire] = useDone(1200), t = useRef()
   useEffect(() => () => clearTimeout(t.current), [])
   const go = async () => { if (done) return; const ok = await copy(text || location.href, msg); if (ok) fire(); t.current = setTimeout(onDone, ok ? 560 : 0) }
-  return <Button full className="mt-3" onClick={go} data-testid="copy-btn"><Swap k={done ? 'd' : 'i'}>{done ? <><Icon.Check size={19} className="check-pop" />Copied</> : label}</Swap></Button>
+  return <Bite className="mt-3" done={done} onClick={go} data-testid="copy-btn">{done ? 'Copied' : label}</Bite>
 }
 
 // ============================================================ toast
-// Always mounted so screen readers announce each message. Sits above the tab bar; flick it away.
-export function Toast({ top }) {
+// Always mounted so screen readers announce each message. Two seconds, flick it away. over = what it must stay above: 'page' (a
+// button row at the foot), 'watch' (the row over the clip), else the tab bar. top = at the top, while a sheet is open.
+export function Toast({ top, over }) {
   const { toast, setToast } = useApp()
   const card = useRef(null), g = useRef(null), last = useRef(null), [, bump] = useState(0)
   if (toast) last.current = toast
@@ -259,6 +345,7 @@ export function Toast({ top }) {
     if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }); return }
     run(el, [{ translate: `0 ${top ? -16 : 16}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 220, easing: EASE.out, id: 'toast-in' })
   }, [toast?.k]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!toast || toast.undo) return undefined; const t = setTimeout(() => setToast(null), 2000); return () => clearTimeout(t) }, [toast?.k]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!leaving) return
     const end = () => { last.current = null; bump(x => x + 1) }
@@ -273,114 +360,129 @@ export function Toast({ top }) {
     if (Math.max(Math.abs(st.dx || 0), top ? -(st.dy || 0) : st.dy || 0) > 44) { last.current = null; setToast(null) }
   }
   return (
-    <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: 'calc(var(--navfull) + 16px)' }}>
+    <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: over === 'page' ? 'calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--kb, 0px))' : `calc(var(--navfull) + ${over === 'watch' ? 104 : 28}px)` }}>
       {show && <div ref={card} key={show.k} data-testid="toast" inert={leaving || undefined} aria-hidden={leaving || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release}
-        className={`max-w-full flex items-center gap-3 rounded-md bg-cream text-bg text-[14px] font-semibold min-h-11 pointer-events-auto ${show.undo ? 'pl-4 pr-1.5 py-1.5' : 'px-4 py-2.5 text-center'}`} style={{ touchAction: 'none' }}>
+        className={`max-w-full flex items-center gap-2 rounded-md bg-[#22130C] text-white text-ui font-semibold min-h-12 shadow-float ring-1 ring-[rgb(255_251_242/.18)] pointer-events-auto ${show.undo ? 'pl-5 pr-1.5 py-0.5' : 'px-5 py-3 text-center'}`} style={{ touchAction: 'none' }}>
         <span>{show.m}</span>
-        {show.undo && <button onClick={() => show.undo()} className="shrink-0 h-11 px-4 rounded-sm bg-bg text-ink font-bold">{show.label || 'Undo'}</button>}
+        {show.undo && <button onClick={() => show.undo()} className="shrink-0 h-11 px-3.5 text-[#FFB81C] font-bold">{show.label || 'Undo'}</button>}
       </div>}
     </div>)
 }
 
-// ============================================================ tab bar (C-Feed / C-Map)
-// Watch · Map · Check in (raised gold centre action, pushes /checkin) · Saved · You. Active = cream + bold.
+// ============================================================ tab bar and rail
 export const TAB_ITEMS = [['watch', 'Watch', Icon.Watch], ['discover', 'Discover', Icon.Discover], ['checkin', 'Check in', Icon.Here], ['friends', 'Friends', Icon.FriendsTab], ['you', 'You', Icon.You]]
-// Screens that live under a tab: the Map under Discover, Activity under Friends, Saved under You.
+// Screens that live under a tab: the Map under Discover, Saved under You.
 export const tabOf = t => ({ map: 'discover', saved: 'you' })[t] || t
-export function TabBar({ tab, go, onCheckIn, unread = 0, inert, trip }) {
+const New = ({ n }) => <span className="absolute -top-0.5 -right-1 w-[14px] h-[14px] rounded-full bg-[#D92D23] border-2 border-white" role="img" aria-label={`${n} new`} />
+// hot = Check in is likely what you want now (on a trip, or a known place within 150 m): the disc takes the food colour.
+export function TabBar({ tab, go, onCheckIn, unread = 0, inert, trip, hot }) {
   const active = tabOf(tab)
   return (
-    <nav data-navbar aria-label="Main" inert={inert} style={{ height: 'var(--navfull)' }} className={`absolute bottom-0 inset-x-0 z-20 bg-bg px-2 pt-1.5 ${tab === 'watch' ? '' : 'border-t border-hair'}`}>
-      {trip}
-      <div className="flex items-start">{TAB_ITEMS.map(([id, label, Ic]) => {
-        if (id === 'checkin') return (
-          <button key={id} onClick={onCheckIn} aria-label="Check in where you are" className="flex-[1.2] h-14 flex flex-col items-center justify-center gap-1 text-mini font-bold text-ink">
-            <span data-ic className="w-[60px] h-10 rounded-md bg-gold items-center justify-center text-on-gold"><Ic size={24} /></span>Check in</button>)
-        const on = active === id
-        return (
-          <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`relative flex-1 h-14 flex flex-col items-center justify-center gap-1 text-mini ${on ? 'text-ink font-bold' : 'text-muted font-medium'}`}>
-            <span data-ic className="h-10 flex items-center relative"><Ic size={24} on={on} />{id === 'friends' && unread > 0 && !on && <span className="absolute top-1.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
-      })}</div>
+    <nav data-navbar data-dock={trip ? '' : undefined} aria-label="Main" inert={inert} className="navbar absolute bottom-0 inset-x-0 z-20">
+      <div className="navbar-bg" aria-hidden />
+      <div className="relative px-1.5">{trip}
+        <div className="flex">{TAB_ITEMS.map(([id, label, Ic]) => {
+          if (id === 'checkin') return <button key={id} data-float onClick={onCheckIn} aria-label="Check in where you are" className="tab !text-ink"><span className="here-disc" data-hot={hot || undefined}><Ic size={trip ? 24 : 28} /></span>{label}</button>
+          const on = active === id
+          return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        })}</div></div>
     </nav>)
 }
-
-// ============================================================ navigation rail (tablet / desktop / phone sideways)
-// wide: wordmark, Watch / Map / Saved / You as rows with labels, the gold Check in action under them.
-// land: a slim rail of the same five items as the tab bar (icon over label), Check in as the gold tile in the middle.
-export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert }) {
+// wide: mark, the four tabs as rows, Check in under them. land: a slim rail of the same five.
+export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert, hot }) {
   const active = tabOf(tab)
-  const land = layout === 'land'
-  const Dot = ({ id, on }) => id === 'friends' && unread > 0 && !on ? <span className="absolute top-2 left-[26px] w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} /> : null
-  if (land) return (
-    <nav data-rail aria-label="Main" inert={inert} className="shrink-0 h-full w-[calc(72px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-bg border-r border-hair flex flex-col items-center justify-center gap-1">
+  if (layout === 'land') return (
+    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[calc(76px+env(safe-area-inset-left))] pl-[env(safe-area-inset-left)] bg-white shadow-float flex flex-col justify-center gap-0.5">
       {TAB_ITEMS.map(([id, label, Ic]) => {
-        if (id === 'checkin') return (
-          <button key={id} onClick={onCheckIn} aria-label="Check in where you are" className="rail-btn w-14 h-[56px] rounded-md bg-gold text-on-gold flex flex-col items-center justify-center gap-0.5 text-mini font-extrabold"><span><Ic size={22} /></span>Check in</button>)
+        if (id === 'checkin') return <button key={id} onClick={onCheckIn} aria-label="Check in where you are" className="rail-btn py-1 flex flex-col items-center gap-0.5 text-mini font-semibold"><span data-ic className="here-disc !grid !w-14 !h-14" data-hot={hot || undefined}><Ic size={26} /></span>{label}</button>
         const on = active === id
-        return (
-          <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn relative w-14 h-[56px] rounded-md flex flex-col items-center justify-center gap-0.5 text-mini hover:bg-surface ${on ? 'text-ink font-bold bg-surface' : 'text-muted font-medium hover:text-ink'}`}><span><Ic size={22} on={on} /></span>{label}<Dot id={id} on={on} /></button>)
+        return <button key={id} onClick={() => go(id)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
       })}
     </nav>)
   return (
-    <nav data-rail aria-label="Main" inert={inert} className="shrink-0 h-full w-[200px] min-[1280px]:w-[240px] bg-bg border-r border-hair flex flex-col px-4 pt-7 pb-6">
-      <div className="flex items-center gap-2.5 px-2 mb-9"><Logo size={34} /><span className="display text-[15px] leading-5" style={{ fontStretch: '112%' }}>ScrollBite</span></div>
-      <div className="flex flex-col gap-1">
+    <nav data-rail aria-label="Main" inert={inert} className="relative z-10 shrink-0 h-full w-[208px] min-[1280px]:w-[240px] bg-white shadow-float flex flex-col pt-7 pb-6">
+      <div className="flex items-center gap-2.5 px-5 mb-8"><Logo size={36} /><span className="display text-[24px] leading-7">ScrollBite</span></div>
+      <div className="flex flex-col gap-1 pr-4">
         {TAB_ITEMS.filter(i => i[0] !== 'checkin').map(([id, label, Ic]) => {
           const on = active === id
-          return (
-            <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn relative h-12 rounded-md flex items-center gap-3.5 pl-4 pr-3 text-[15px] text-left hover:bg-surface ${on ? 'text-ink font-bold bg-surface' : 'text-soft font-semibold hover:text-ink'}`}>
-              {on && <span aria-hidden className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-gold" />}
-              <span className="relative"><Ic size={22} on={on} />{id === 'friends' && unread > 0 && !on && <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-gold border-2 border-bg" aria-label={`${unread} new`} />}</span>{label}</button>)
+          return <button key={id} onClick={() => go(id)} aria-current={on ? 'page' : undefined} className={`rail-btn h-[52px] rounded-r-md flex items-center gap-3.5 pl-5 pr-3 text-[16px] text-left ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-soft font-semibold hover:bg-bg hover:text-ink'}`}><span data-ic className="relative"><Ic size={25} />{id === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}
       </div>
-      <Button full className="mt-5" icon={<Icon.Here size={22} />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Button>
-      <p className="mt-3 px-1 text-mini text-muted">Checking in works on your phone, at the place.</p>
+      <div className="px-5 mt-6">{hot ? <Bite icon={<Icon.Here />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Bite> : <Button full variant="outline" icon={<Icon.Here size={22} />} onClick={onCheckIn} aria-label="Check in where you are">Check in</Button>}
+        <p className="mt-3 text-mini text-muted">Checking in works on your phone, at the place.</p></div>
     </nav>)
 }
 
 // ============================================================ screens
-// One scrolling screen, phone style: a large title that shrinks into a slim bar as you scroll. Tapping the tab you are
-// on scrolls back up. tab = the tab it belongs to (for that tap).
-export function Screen({ title, tab, right, left, children, className = '', testid, pull, top }) {
-  const box = useRef(null), bar = useRef(null)
-  const own = useRef(null), ref = pull?.ref || own
+const LANDED = new Set() // the food lands once per screen and visit, never again when you come back
+const useFirst = key => { const [first] = useState(() => !!key && !LANDED.has(key)); useEffect(() => { if (key) LANDED.add(key) }, [key]); return first }
+/** The colour block: food colour, lighter circle, giant letters, food on top.
+ *  word = one giant word, or name = a name fitted to the space (max, lines, pad). human = the spoken line (Serif), sub = small line under the word.
+ *  food = { id, px 150, top 42, right -42, rotate 8 }. end = a node at the right that hangs 36px over the lower edge (a face).
+ *  field = a node half out of the block (SearchField float), fieldEnd = an IconButton at its right end. once = key for the entrance.
+ *  collapsed = only the field is left (searching). height = the block without the 48px bar of Screen (bar: it starts under that bar). */
+export function Hero({ word, name, as: T = 'h1', max = 76, lines = 2, pad, human, sub, food, circle = true, end, field, fieldEnd, height = 176, collapsed, once, bar, className = '', style, children }) {
+  const f = useFrame(), land = useLayout() === 'land', first = useFirst(once), h = collapsed ? 68 : land ? Math.min(height, 112) : height, fade = { opacity: collapsed ? 0 : 1, transition: 'opacity .15s' }
+  const giant = word && Math.floor(Math.min(land ? 56 : 100, (f - 100) / ems(word))), from = bar ? 'calc(48px + env(safe-area-inset-top))' : '0px'
+  const px = Math.round((food?.px || 150) * (land ? 0.72 : 1)), [fw, fh] = food ? shape(food.id) : [1, 1], k = px / Math.max(fw, fh), top = food?.top ?? (land ? 14 : 42), right = food?.right ?? -42, ring = Math.round(px * 1.3)
+  const at = (dx = 0, dy = 0) => ({ top: `calc(${from} + ${Math.round(top - dy)}px)`, right: `calc(${Math.round(right - dx)}px + var(--gut, 0px))` })
+  return (
+    <section className={`on-food bleed relative ${className}`} style={{ minHeight: `calc(${h}px + ${from})`, paddingTop: from, marginTop: bar ? `calc(-1 * (48px + env(safe-area-inset-top)))` : undefined, marginBottom: field ? 28 : undefined, ...style }}>
+      {food && circle && <div aria-hidden className="absolute inset-0 overflow-clip pointer-events-none" style={fade}><span className="absolute rounded-full bg-circle" style={{ width: ring, height: ring, ...at((ring - fw * k) / 2, (ring - fh * k) / 2) }} /></div>}
+      <div className={`relative px-5 ${name ? 'pb-4' : ''}`} style={fade} inert={collapsed || undefined}>
+        {human && <p className="human text-say land:text-say3 -mt-[5px]">{human}</p>}
+        {word && <T className={`display whitespace-nowrap ${first ? 'word-in' : ''}`} style={{ fontSize: giant, lineHeight: 1, marginTop: human ? 1 : 0, marginLeft: `${hang(word)}em` }}>{word}</T>}
+        {name && <BigName as={T} name={name} max={land ? 44 : max} lines={lines} pad={pad ?? (end ? 160 : 40)} className={first ? 'word-in' : ''} />}
+        {sub && <p className="mt-1.5 text-cap font-semibold" style={{ maxWidth: end ? 'calc(100% - 120px)' : undefined }}>{sub}</p>}
+        {children}
+      </div>
+      {food && <div aria-hidden className="absolute inset-x-0 top-0 bottom-[-200px] overflow-clip pointer-events-none" style={fade}><span className={`absolute ${first ? 'food-in' : ''}`} style={at()}><Food id={food.id} px={px} eager shadow rotate={food.rotate ?? 8} /></span></div>}
+      {end && <div className="absolute bottom-[-36px]" style={{ right: 'calc(20px + var(--gut, 0px))' }}>{end}</div>}
+      {field && <div className="absolute -bottom-7 flex gap-2.5" style={{ left: 'calc(20px + var(--gut, 0px))', right: 'calc(20px + var(--gut, 0px))' }}><div className="flex-1 min-w-0">{field}</div>{fieldEnd}</div>}
+    </section>)
+}
+/** One tab screen: a slim bar that stays, the colour block under it that scrolls away, then the content on the plate. Tapping
+ *  the tab you are on scrolls back up. tab = the tab it belongs to. Takes every Hero prop; hero={false} = only the slim bar.
+ *  Without word or name the title is the giant word. */
+export function Screen({ title, tab, right, left, children, className = '', testid, pull, top, hero = true, ...h }) {
+  const bar = useRef(null), head = useRef(null), own = useRef(null), ref = pull?.ref || own
   useEffect(() => {
     const f = e => { if (e.detail === tab) ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }
     addEventListener('sb:top', f); return () => removeEventListener('sb:top', f)
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
-  const onScroll = e => { const k = Math.max(0, Math.min(1, (e.currentTarget.scrollTop - 14) / 26)); if (bar.current) { bar.current.style.opacity = k; bar.current.style.transform = `translateY(${(1 - k) * 8}px)` } if (box.current) box.current.style.opacity = 1 - k }
+  const onScroll = e => { const y = e.currentTarget.scrollTop, k = Math.max(0, Math.min(1, (y - 70) / 40)); head.current?.toggleAttribute('data-stuck', y > 1); if (bar.current) { bar.current.style.opacity = k; bar.current.style.transform = `translateY(${(1 - k) * 8}px)` } }
   return (
     <div ref={ref} onScroll={onScroll} className={`screen ${className}`} data-testid={testid}>
-      <header className="sticky top-0 z-20 bg-gold text-on-gold pt-[env(safe-area-inset-top)] -mx-px px-px">
+      <header ref={head} data-clear={hero ? '' : undefined} className="on-food bleed sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
         <div className="h-12 px-2 flex items-center justify-between relative">
-          <span className="min-w-11 flex">{left}</span>
-          <span ref={bar} aria-hidden className="absolute inset-x-16 text-center text-t4 font-extrabold semiwide truncate pointer-events-none" style={{ opacity: 0 }}>{title}</span>
-          <span className="flex">{right}</span>
+          <span ref={bar} aria-hidden className="absolute inset-x-16 text-center text-t4 font-bold truncate pointer-events-none" style={{ opacity: 0 }}>{title}</span>
+          <span className="relative min-w-11 flex">{left}</span><span className="relative flex gap-2 mr-2">{right}</span>
         </div>
       </header>
-      <div className="bg-gold text-on-gold pb-4"><h1 ref={box} className="px-5 display text-t1">{title}</h1>{top}</div>
+      {hero ? <Hero {...h} bar word={h.word || (h.name ? undefined : title)} once={h.once || 'tab-' + tab}>{top}</Hero> : <h1 className="sr-only">{title}</h1>}
       {children}
     </div>)
 }
-export const BackBtn = ({ onClick, label = 'Back' }) => <button type="button" onClick={onClick} aria-label={label} data-fx="back" className="w-11 h-11 grid place-items-center shrink-0"><Icon.Back size={24} /></button>
-export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="text-center px-8 py-10 empty-in" data-testid="empty">{Ic && <span className="block w-fit mx-auto text-accent"><Ic size={34} /></span>}<div className="display text-t3 mt-4">{title}</div>{text && <p className="text-ui text-soft mt-2 max-w-[300px] mx-auto">{text}</p>}{action && <div className="mt-5 flex flex-col items-center gap-2">{action}</div>}</div>)
+/** Nothing here yet: food on a circle of its colour, one spoken line or a title, one Bite. */
+export const Empty = ({ cut = 'fries', title, line: say, text, action, className = '' }) => (
+  <div className={`px-6 py-8 text-center empty-in ${className}`} data-testid="empty">
+    <span className="relative grid place-items-center w-[200px] h-[200px] mx-auto"><span aria-hidden className="absolute inset-0 rounded-full" style={{ background: toneFor(cut)[0] }} /><Food id={cut} px={184} shadow className="relative" /></span>
+    {title && <div className="display text-t1 mt-6 text-balance">{title}</div>}{say && <p className="human text-say2 mt-5 text-balance">{say}</p>}{text && <p className="text-ui text-soft mt-2 max-w-[300px] mx-auto">{text}</p>}{action && <div className="mt-6 flex flex-col items-center gap-2 [&>.bite]:max-w-[320px]">{action}</div>}</div>)
 /** A load that failed: what happened and one button. */
-export const Failed = ({ text, onRetry, className = '' }) => <div className={`px-5 py-4 ${className}`} role="alert" data-testid="failed"><p className="text-ui text-soft">{text}</p><Button size="md" variant="outline" className="mt-3" onClick={onRetry}>Try again</Button></div>
+export const Failed = ({ text, onRetry, className = '' }) => <div className={`px-5 py-4 flex items-center gap-4 ${className}`} role="alert" data-testid="failed"><Food id="tomato" px={64} /><div className="min-w-0 text-left"><p className="text-ui font-semibold">{text}</p><Button size="md" variant="outline" className="mt-2" onClick={onRetry}>Try again</Button></div></div>
+/** Section title. sub = one spoken line, action = a node at the right. */
 export const H2 = ({ children, sub, action }) => (
-  <div className="px-5 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="text-t3 font-extrabold semiwide">{children}</h2>{sub && <p className="text-cap text-muted mt-0.5">{sub}</p>}</div>{action}</div>)
-export const Bone = ({ className = '' }) => <span aria-hidden className={`sk block rounded-md ${className}`} />
-export const RowBones = ({ n = 4 }) => <div className="px-5 space-y-3" aria-hidden data-testid="bones">{Array.from({ length: n }, (_, i) => <div key={i} className="flex items-center gap-3"><Bone className="w-14 h-14 shrink-0" /><span className="flex-1"><Bone className="h-4 w-1/2" /><Bone className="h-3 w-1/3 mt-2" /></span></div>)}</div>
-export const Stars = ({ n, size = 12 }) => <span className="inline-flex gap-px" aria-label={`${n} out of 5 stars`} role="img">{[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} fill={i <= n ? 'var(--color-gold)' : 'none'} color={i <= n ? 'var(--color-gold)' : 'var(--color-line)'} aria-hidden />)}</span>
-export const Switch = ({ on, onChange, label, hint }) => (
-  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="w-full flex items-center gap-3 px-4 py-3 text-left min-h-[60px]">
-    <span className="flex-1 min-w-0"><span className="block font-semibold text-ui">{label}</span>{hint && <span className="block text-cap text-muted">{hint}</span>}</span>
-    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors ${on ? 'bg-gold' : 'bg-line'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
-  </button>)
-/** Three dots breathing: used inside a button while the server answers. */
-export const Dots = () => <span className="inline-flex gap-1" role="status" aria-label="Working">{[0, 1, 2].map(i => <span key={i} className="dotp w-1.5 h-1.5 rounded-full bg-current" style={{ animationDelay: i * 140 + 'ms' }} />)}</span>
+  <div className="px-5 flex items-end justify-between gap-3"><div className="min-w-0"><h2 className="display name text-t1">{children}</h2>{sub && <p className="human text-say3 text-soft mt-0.5">{sub}</p>}</div>{action}</div>)
+export const Bone = ({ className = '' }) => <span aria-hidden className={`sk block ${/\brounded/.test(className) ? '' : 'rounded-md'} ${className}`} />
+export const RowBones = ({ n = 4 }) => <div className="px-5" aria-hidden data-testid="bones">{Array.from({ length: n }, (_, i) => <div key={i} className="h-20 flex items-center gap-4"><Bone className="w-16 h-16 shrink-0" /><span className="flex-1"><Bone className="h-4 w-1/2 rounded-[8px]" /><Bone className="h-3 w-1/3 mt-2.5 rounded-[6px]" /></span><Bone className="w-[52px] h-[52px] rounded-full" /></div>)}</div>
 
-// App mark: a gold plate with a bite out of it and a play cut through. Same drawing as the Home Screen icon (scripts/icons.py).
+/** The colour of the phone's own bar at the top. App sets it per tab; a page with its own colour says so with useBar('#...'). */
+const bars = []; let base = '#FFFBF2'
+const paint = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', bars.at(-1)?.c || base)
+export const setBar = c => { base = c; paint() }
+export const useBar = c => useEffect(() => { if (!c) return undefined; const x = { c }; bars.push(x); paint(); return () => { bars.splice(bars.indexOf(x), 1); paint() } }, [c])
+
+// App mark: a plate with a bite out of it and a play cut through. Same drawing as the Home Screen icon (scripts/icons.py).
 export const Logo = ({ size = 64, className = 'text-[#FFB81C]' }) => <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className={className} dangerouslySetInnerHTML={{ __html: MARK }} />
 
 // "Dec 16, 7:48pm"

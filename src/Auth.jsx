@@ -72,7 +72,7 @@ export default function Door({ start }) {
   return at.k === 'join' ? <Join onBack={leave} onSignIn={(email, note) => setAt({ k: 'signin', email, note })} /> : <SignIn onBack={leave} email={at.email} note={at.note} />
 }
 
-const P = ({ t, children }) => <section className="mt-6"><h2 className="text-t4 font-extrabold semiwide">{t}</h2><div className="mt-1 text-ui leading-[22px] text-soft space-y-2">{children}</div></section>
+const P = ({ t, children }) => <section className="mt-6"><h2 className="text-t4 font-extrabold">{t}</h2><div className="mt-1 text-ui leading-[22px] text-soft space-y-2">{children}</div></section>
 export function Privacy() {
   const { back } = useApp(), top = useRef(null); useEffect(() => { top.current?.scrollIntoView() }, [])
   return (

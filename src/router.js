@@ -1,13 +1,15 @@
 // Tiny router.
 // Routes:
 //   /  /discover  /friends  /you   tabs        /map /saved   under Discover and You, also depth 0
-//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin  /owner  /reset/:token   pages (depth 1)
+//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin  /owner  /reset   pages (depth 1)
+//   A password link is /#reset=TOKEN (older ones: /reset/TOKEN). The token leaves the address and the history at once and is only kept here.
 //   key = "node-123" (OpenStreetMap id) or the place's row id. Pages can open each other, Back always goes one step.
 // Three modes, picked once at start:
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
 //   state  = pushState with the URL left alone (file://, a single .html file, some iframes). Back button still works.
 //   memory = history is blocked (sandboxed iframe): an in-memory stack, the in-app back buttons still work.
 // Layers: an open sheet pushes one extra history entry (pushLayer) so the phone's Back button closes the sheet, not the page.
+let token = '' // of a password link, see above
 export const TABS = ['watch', 'discover', 'map', 'friends', 'you', 'saved']
 export const tabPath = t => (t === 'watch' ? '/' : '/' + t)
 
@@ -25,7 +27,7 @@ export function parse(p = '/') {
   if ((m = /^\/checkin\/done\/([a-z0-9-]+)$/.exec(p))) return { page: 'checkedin', key: m[1], depth: 1 }
   if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', key: m[1] || null, depth: 1 }
   if (p === '/owner') return { page: 'owner', depth: 1 }
-  if ((m = /^\/reset\/([a-f0-9]{64})$/.exec(p))) return { page: 'reset', key: m[1], depth: 1 }
+  if (p === '/reset') return { page: 'reset', key: token, depth: 1 } // key '' = opened again without the link: it says the link is used up
   if (p === '/privacy') return { page: 'privacy', depth: 1 }
   if (p === '/join' || p === '/signin') return { page: p.slice(1), depth: 1 }
   return { page: 'notfound', depth: 1 }
@@ -33,8 +35,17 @@ export function parse(p = '/') {
 const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
 const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset'])
+/** The folder the app is hosted in: '' or '/scrollbite'. */
+export const appBase = () => { try { return findBase(location) } catch { return '' } }
+const HASH = /(?:^#|&)reset=([a-f0-9]{64})(?=&|$)/i, OLD = /^\/reset\/([a-f0-9]{64})$/i
+// A password link: keep the token, take it out of the address before anything else runs. true = open the reset page.
+function takeReset() {
+  const m = HASH.exec(location.hash); if (!m) return false
+  token = m[1].toLowerCase(); const rest = location.hash.replace(HASH, '').replace(/^#?&?/, '')
+  history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : '')); return true
+}
 function findBase({ hostname, pathname }) {
-  const b = import.meta.env.BASE_URL || '/'
+  const b = import.meta.env?.BASE_URL || './'
   if (!b.startsWith('.')) return b.replace(/\/$/, '') // an absolute vite `base` such as /scrollbite/
   const first = pathname.split('/')[1] || ''
   return /\.github\.io$/.test(hostname) && first && !ROOTS.has(first) && !/\.html?$/.test(first) ? '/' + first : ''
@@ -59,12 +70,15 @@ export function start() {
     if (!/^https?:$/.test(protocol) || /\.html?$/.test(pathname)) throw new Error('no url mode')
     // Prefix = hosting folder, "" at a domain root. The single-file build uses a relative base ('./'), which means
     // "no fixed prefix": then GitHub Pages project sites (user.github.io/scrollbite/) are detected at run time.
+    const hash = takeReset()
     base = findBase(location)
     // 404.html sends deep links here as ?sb=/place/slice (GitHub Pages has no SPA fallback): restore the real path.
     const redirected = new URLSearchParams(location.search).get('sb')
     let pn = pathname
     if (redirected && redirected.startsWith('/')) { pn = base + redirected.split(/[?#]/)[0]; const rest = redirected.slice(redirected.split(/[?#]/)[0].length); history.replaceState(null, '', pn + rest + location.hash) }
     path = canon(pn.startsWith(base) ? pn.slice(base.length) || '/' : '/')
+    const old = OLD.exec(path); if (old) token = old[1].toLowerCase()
+    if (hash || old) path = '/reset'
     history.replaceState({ sb: '/', i: 0 }, '', url('/'))
     mode = 'url'
   } catch {
@@ -86,7 +100,9 @@ export function start() {
       listener?.(st.sb, type, dir)
     })
     // A hash change (e.g. #now=14:00) adds a history entry with no state: stamp it with the current route.
-    addEventListener('hashchange', () => { try { if (!history.state?.sb) history.replaceState({ sb: stack[idx], i: idx }, '') } catch { /* blocked */ } })
+    addEventListener('hashchange', () => { try {
+      if (HASH.test(location.hash)) { takeReset(); layer = false; stack = stack.slice(0, idx + 1); stack.push('/reset'); idx++; write('/reset', idx, true); listener?.('/reset', 'push', 0); return } // a password link opened while the app is open
+      if (!history.state?.sb) history.replaceState({ sb: stack[idx], i: idx }, '') } catch { /* blocked */ } })
   }
   return stack[idx]
 }

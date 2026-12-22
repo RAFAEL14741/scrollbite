@@ -5,7 +5,7 @@ import { legOf, mapsUrl, driveMins, walkMins, miText } from './places'
 import { arrival } from './hours'
 import { getRoute } from './live'
 import { PlaceMap } from './Map'
-import { LocationAsk } from './Discover'
+import { LocationAsk } from './rows'
 import { Icon, Button, BackBtn, Segmented, OpenStatus } from './ui'
 
 export default function Go({ p }) {
@@ -24,7 +24,7 @@ export default function Go({ p }) {
           <p className="mt-0.5 flex flex-wrap gap-x-2 text-[14px] leading-5 text-soft"><OpenStatus place={p} /><span>{miText(r[mode]?.miles ?? leg.mi)}{p.street ? `, ${p.street}` : ''}</span></p>
           {!eta.ok && <p className="mt-2 text-[14px] font-semibold" data-testid="eta-warn">{eta.text}</p>}
           <div className="mt-3.5"><Segmented label="How you get there" value={mode} onChange={setMode} options={[['walk', `Walk, ${w} min`, <Icon.Walk key="w" size={18} />], ['drive', `Drive, ${d} min`, <Icon.Car key="c" size={18} />]]} /></div>
-        </> : <><p className="flex flex-wrap gap-x-2 text-[14px] text-soft"><OpenStatus place={p} /><span>{p.street || leg.dist}</span></p><LocationAsk className="mt-3 !bg-bg" /></>}
+        </> : <><p className="flex flex-wrap gap-x-2 text-[14px] text-soft"><OpenStatus place={p} /><span>{p.street || leg.dist}</span></p><div className="mt-2 -mx-5"><LocationAsk /></div></>}
         <div className="mt-3.5 flex flex-col gap-2.5">
           {/* Before you leave, directions lead. Once you are on your way, arriving leads. */}
           {going && <Button full onClick={() => { log('im_here', p); nav('/checkin') }}>I&#8217;m here, check in</Button>}
