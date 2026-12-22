@@ -11,7 +11,7 @@ Also in it: `my_chats()` says why you cannot write (`text`), answers under a com
 Without the fix the app still works: a plan chat then simply offers quick lines.
 
 ## MAIN: files nobody owns this wave
-1. **`src/invite.js`: a plan link has to work as an invite** (the server says yes to it already, the app turns it into capitals and refuses it). `fine` and `readInvite`:
+1. **`src/invite.js`: a plan link has to work as an invite** (ready: `git apply /home/claude/plan2/w2shots/people/invite.patch`, tested with it) (the server says yes to it already, the app turns it into capitals and refuses it). `fine` and `readInvite`:
 ```js
 const PLAN = /^[A-Za-z0-9_-]{22,40}$/ // the secret of a plan link is an invite too (sql 006), small and capital letters matter
 const K = 'sb-invite', fine = c => (PLAN.test(c) && /[a-z]/.test(c)) || (/^[A-Z0-9-]{4,40}$/.test(c) && !/^OWNER/.test(c))
@@ -41,6 +41,8 @@ All sheets between people have one door: `setSheet({ type: 'share', place })` se
 
 ## MERGER: tour.py, lines that change on purpose
 - `Follow back` -> `Accept` (the button is called "Accept Test Bo"), `Follow` -> `Add friend`, `Following` -> `Asked`. "Friends" is a word now, not a button; stopping is `Remove friend` at the foot of the page.
+- `fill('@test.c')` -> `fill('@test.cy')`: only whole usernames find somebody.
+With `Follow back` -> `Accept` and that line the whole of `--only=flows` passes on the fake server (110 steps, 0 failed). On the real SQL it stops at the desk (`the owner switches the demo on`: the demo switch there is still the fake's), everything before it passes.
 - `They follow you` -> `They asked you`, `You follow` -> `You asked`.
 - The answers to a sent place: button `I'm in: <place>` (was `I'm in`), then `Another night`, `Been there`. `Saved it` and `Not for me` are gone from the screen.
 - Send sheet, no friends: the button is `Ask friends`, `Send the link` is Messages / Copy link / More.

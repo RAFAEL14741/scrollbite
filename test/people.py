@@ -143,6 +143,13 @@ def comments(b):
     x = rpc('me', 'comments', {'user_id': sql(f"select {IS('me')} id")[0]['id'], 'clip_id': kid, 'body': 'hi'}); step(x.get('error') == 403 if isinstance(x, dict) else False, 'a stranger cannot write under a clip of somebody who is 15'); r.close(); a.close()
 
 @part
+def invite(b): # the plan link is the invite: from the outcome to a member who has the plan. Needs src/invite.js from NEEDS.md
+    if 'PLAN' not in open(ROOT + '/src/invite.js').read(): print('  invite: SKIPPED, src/invite.js does not take plan links yet'); return
+    scene(); run("insert into private.plans(token,host,eat_at,closes_at) select 'tokAbcdefghijklmnopqrst4',id,now()+interval '4 hours',now()+interval '3 hours' from public.profiles where username='test.ana'"); run("insert into private.plan_options(plan_id,place_id,pos,meters) select p.id,a.id,row_number() over (order by a.osm_id),100 from private.plans p, public.places a where a.osm_id in ('node/901','node/902')")
+    g = Phone(b, tag='nina', geo=None).go('/t#tokAbcdefghijklmnopqrst4'); g.vote(['Sakura'], 'Nina'); step(wait(lambda: 'You’re in, Nina' in g.text()), 'voted as a guest'); run("update private.plans set closes_at=now()"); sent = []; g.g.on('request', lambda q: 'functions/v1/account' in q.url and q.method == 'POST' and sent.append(json.loads(q.post_data)['code'])); g.b('Join ScrollBite').click(timeout=12000); g.g.get_by_role('dialog').get_by_role('button', name='Join', exact=True).click(); g.g.get_by_label('Your name').fill('Nina New'); g.g.get_by_label('Username').fill('nina.n'); g.g.get_by_label('Email').fill('nina@example.com'); g.g.get_by_label('Password').fill('password1'); T.born(g.g); g.b('Join', True).click()
+    step(wait(lambda: sent == ['tokAbcdefghijklmnopqrst4']), f'the plan link goes out as her invite, letter for letter {sent}'); step(sql("select public.invite_ok('tokAbcdefghijklmnopqrst4') a, public.claim_invite('tokAbcdefghijklmnopqrst4') b") == [{'a': True, 'b': 'tester'}], 'and the real SQL takes it'); g.close() # the sign-up itself is pretended by the fake server, which knows only TEST-CODE
+
+@part
 def leaks(b): # two accounts and a script against the real server: what can somebody learn who should not?
     scene(kid=True); pals(('me', 'ana'), ('me', 'kid'), ('ana', 'bo')); P = lambda u: sql(f"select {IS(u)} id")[0]['id']; g, S, C = rpc, 'rpc/', '2222'
     c = g('me', S + 'chat_open', {'p_friend': P('ana')})['chat']; g('me', S + 'chat_say', {'p_chat': c, 'p_id': '11111111-1111-4111-8111-111111111111', 'p_ready': 'tonight'}); g('ana', S + 'chat_read', {'p_chat': c}); g('ana', S + 'chat_set', {'p_chat': c, 'p_muted': True})

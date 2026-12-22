@@ -129,7 +129,7 @@ function Vote({ p, tones, W, box, picks, setPicks, edit, setEdit, step, vote, bu
     <div className="pl-col"><p className="human text-say" key={human}>{human}</p><h1 tabIndex={-1} className="display whitespace-pre pl-word" style={{ fontSize: size(word), lineHeight: 1.0 }}>{word}</h1>
       <p className="pl-when">{done && !edit ? `Then we eat${/^Right/.test(whenLine(p.eat)) ? '.' : ` ${whenIn(p.eat)}.`}` : `${whenLine(p.eat)}.${open ? ` Vote by ${timeOf(p.closes)}.` : ''}`}</p>
       {!done && open && H >= 740 && <p className="pl-rule">Tap all you&#8217;d eat at. A tie goes to the closer one.</p>}</div>
-    <div ref={box} className="pl-bands">{rows.map(r => { const { o, pos, n } = r, v = p.votes.filter(x => x.answer === 'vote' && x.picks.includes(o.place_id)), names = done || over || frozen ? named(p, v) : [], on = done ? p.mine.picks.includes(o.place_id) : picks.includes(o.place_id); return (
+    <div ref={box} className="pl-bands" style={{ background: tones[rows[0].pos][0] }}>{rows.map(r => { const { o, pos, n } = r, v = p.votes.filter(x => x.answer === 'vote' && x.picks.includes(o.place_id)), names = done || over || frozen ? named(p, v) : [], on = done ? p.mine.picks.includes(o.place_id) : picks.includes(o.place_id); return (
       <div key={o.place_id} data-k={o.place_id} className="pl-slot" data-lost={frozen && frozen !== o.place_id ? pos % 2 : undefined} style={{ flexGrow: weight(r), minHeight: high(r) }}>
         <Band o={o} tone={tones[pos]} me={W} h={high(r)} at={p.eat} on={on} n={done || over ? n : null} names={names} who={names.join(', ')} disabled={done && !over} onTap={() => (over ? p.yours && pick(o.place_id) : tap(o.place_id))} /></div>) })}</div>
     <div className="pl-foot">

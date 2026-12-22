@@ -42,26 +42,26 @@ export const Letters = ({ names, size = 30, max = 6 }) => <span className="flex"
 function nameIn(name, w, h) { const long = Math.max(...name.split(/\s+/).map(ems)); for (let s = 46; s > 17; s--) { const n = long * s <= w ? breakName(name, s, w).lines.length : 9; if (n <= 3 && n * s * 1.05 <= h) return s } return 17 }
 /** One place you can say yes to: the whole band is the button. n = how many would go (null while you have not voted), names = who. */
 export function Band({ o, tone, on, n, names = [], who, at, onTap, disabled, h, me }) { // h = how high it is: the name and the food take what there is
-  const name = o.place.name, st = openThen(o, at), px = Math.round(Math.min(230, h * 1.2)), wide = me - 84 - px * 0.78, size = nameIn(name, wide, h - 32)
+  const name = o.place.name, st = openThen(o, at), px = Math.round(Math.min(230, h * 1.2)), wide = me - 84 - px * 0.78, size = nameIn(name, wide, h - (h > 150 ? 52 : 32))
   return (
     <button type="button" className="pl-band on-food" data-k={o.place_id} data-on={on || undefined} style={paint(tone)} aria-pressed={!!on} disabled={disabled} onClick={onTap}
       aria-label={`${name}. ${st.text}.${o.street ? ` ${o.street}.` : ''}${n === null ? '' : ` ${n === 1 ? '1 person' : `${n} people`} would go${names.length ? `: ${names.join(', ')}` : ''}.`}`}>
       <span className="pl-tick" data-n={n === null ? undefined : ''}>{n === null ? <Icon.Check size={26} /> : <span className="mins" key={n}>{n}</span>}</span>
       <span className="pl-text"><span className="display name block" style={{ fontSize: size, lineHeight: 1.05, maxWidth: wide }}>{name}</span>
-        <span className="pl-sub">{names.length ? who : <>{st.text}{o.street && h > 132 && <span className="block font-semibold">{o.street}</span>}</>}</span></span>
+        <span className="pl-sub">{names.length ? who : <>{st.text}{o.street && h > 150 && <span className="block font-semibold">{o.street}</span>}</>}</span></span>
       <span className="pl-side" style={{ right: -Math.round(px * 0.2) }}><Dish o={o} px={px} bit={on} /></span>
     </button>)
 }
 
-/** A giant name with a piece bitten out of its last letter, and the food lying against it. from = where the food was a moment ago (the vote), then it flies. */
+/** A giant name with a piece bitten out of its last letter, and the food against it: it may touch the letters, never hide their feet. from = where the food was a moment ago (the vote), then it flies. */
 export function Giant({ o, W, from, human, onOpen }) {
   const p = o.place, size = fitName(p.name, W - 40, typeof innerHeight === 'number' && innerHeight < 640 ? 60 : 92, 3), b = breakName(p.name, size, W - 40), area = useRef(null), name = useRef(null), art = useRef(null), chew = useRef(null), [g, setG] = useState(null), photo = !!coverOf(o), id = cutOf(p).id
   useLayoutEffect(() => {
     const put = () => {
       const a = area.current, t = name.current?.firstChild; if (!a || !t) return
       const box = a.getBoundingClientRect(), z = document.createRange(), len = t.textContent.trimEnd().length; z.setStart(t, len - 1); z.setEnd(t, len); const l = z.getBoundingClientRect(), n = name.current.getBoundingClientRect()
-      const [sw, sh] = photo ? [1, 1] : shape(id), px = Math.round(Math.min(box.width * 0.94, photo ? box.height + size * 0.1 : (box.height + size * 0.34) * Math.max(1, sw / sh), 400)), w = Math.round(px * Math.min(1, sw / sh)), h = Math.round(px * Math.min(1, sh / sw)), beside = l.right - box.left < box.width - w * 0.8
-      setG({ px, left: Math.round(box.width - w * 0.9), top: Math.round(Math.min(-size * (beside ? 0.7 : photo ? 0.08 : 0.26), box.height - h)), hole: { left: l.right - n.left - size * 0.25, top: l.bottom - n.top - size * 0.35, d: Math.round(size * 0.56) } })
+      const [sw, sh] = photo ? [1, 1] : shape(id), px = Math.round(Math.min(box.width * 0.94, photo ? box.height + size * 0.1 : (box.height + size * 0.04) * Math.max(1, sw / sh), 400)), w = Math.round(px * Math.min(1, sw / sh)), h = Math.round(px * Math.min(1, sh / sw)), beside = l.right - box.left < box.width - w * 0.92
+      setG({ px, left: Math.round(box.width - w * 0.9), top: Math.round(Math.min(-size * (beside ? 0.7 : 0.04), box.height - h)), hole: /[LZE2]$/i.test(t.textContent.trim()) ? { left: l.right - n.left - size * 0.12, top: l.bottom - n.top - size * 0.22, d: Math.round(size * 0.3) } : { left: l.right - n.left - size * 0.25, top: l.bottom - n.top - size * 0.35, d: Math.round(size * 0.56) } }) // an L without its foot would be an I
     }
     put(); document.fonts?.ready.then(put); const ro = new ResizeObserver(put); ro.observe(area.current); return () => ro.disconnect()
   }, [p.key, size, id, photo])

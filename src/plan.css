@@ -48,3 +48,5 @@
 
 [data-layout=wide] .pl-bands { width: 100%; max-width: 560px; margin-inline: auto; } [data-layout=wide] .pl-band { border-radius: 0; }
 .pl-side .pl-dish, .pl-side .pl-dish img { transition: width 420ms var(--ease-drawer), height 420ms var(--ease-drawer); }
+@media (max-height: 740px) { .pl-art { min-height: 130px; flex-basis: 130px; } .pl-join { margin-top: 0; } }
+.pl-stage > .pl-big { z-index: 10; }

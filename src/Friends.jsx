@@ -176,6 +176,6 @@ function Invited({ username, need, back }) {
   return (
     <div className="on-food min-h-full flex flex-col overflow-x-clip" style={wear('salmon')} data-testid="invited"><div className="px-4 pt-[env(safe-area-inset-top)] h-14 flex items-center"><IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={24} /></IconButton></div>
       <div className="px-5 pt-2 w-full max-w-[480px] mx-auto"><p className="human text-say [overflow-wrap:anywhere]">@{username} wants to</p><BigName name="Eat with you" max={96} lines={2} /><p className="mt-3 text-body font-semibold max-w-[300px]">See where they really ate, and pick a place together tonight.</p></div>
-      <div aria-hidden className="flex-1 min-h-[230px] relative"><Food id="dumplings" px={330} eager shadow className="absolute -right-[70px] top-1/2 -translate-y-1/2" /></div>
+      <div aria-hidden className="flex-1 min-h-[250px] relative"><Food id="dumplings" px={280} eager shadow className="absolute -right-[56px] bottom-2" /></div>
       <div className="px-5 pb-[max(14px,env(safe-area-inset-bottom))] w-full max-w-[480px] mx-auto"><Bite sub={savedInvite() ? 'Free, about a minute' : undefined} aria-label="Join" onClick={go}>Join</Bite><div className="flex justify-between"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button><Button variant="text" onClick={() => nav('/')}>Look around</Button></div></div></div>)
 }
