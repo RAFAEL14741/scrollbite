@@ -48,6 +48,6 @@ export default function Create({ start }) {
         <input value={dish} onChange={e => setDish(e.target.value)} maxLength={60} placeholder="What did you get?" aria-label="What did you get?" autoCapitalize="sentences" enterKeyHint="next" className={`${field} h-12 mt-4 font-semibold`} />
         <input value={cap} onChange={e => setCap(e.target.value)} maxLength={150} placeholder="Say something about it (optional)" aria-label="Caption" enterKeyHint="done" onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} className={`${field} h-12 mt-2.5`} />
       </div>
-      <div className="mt-auto sticky bottom-0 bg-bg px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]"><Button full disabled={!m || !p || !!sheet} onClick={post}>{!m ? 'Add a clip or photo' : !p ? 'Pick the place' : 'Post'}</Button><p className="mt-2 text-center text-mini text-muted">Everyone on ScrollBite can see it, with your name.</p></div>
+      <div className="mt-auto sticky bottom-0 bg-bg px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]"><Button full disabled={!m || !p || !!sheet} onClick={post}>{!m ? 'Add a clip or photo' : !p ? 'Pick the place' : 'Post'}</Button><p className="mt-2 text-center text-mini text-muted">Anyone who opens ScrollBite can see it, with your name.</p></div>
     </div>)
 }

@@ -6,7 +6,7 @@ self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() 
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)
-  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(BASE)) return
+  if (/\.mp4$/.test(u.pathname) || e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(BASE)) return
   if (e.request.mode === 'navigate') {
     // The page itself: network first, so a new version is never held back. The kept copy is for no signal or a slow one.
     e.respondWith(new Promise(ok => {

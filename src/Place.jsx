@@ -6,6 +6,7 @@ import * as db from './db'
 import { legOf } from './places'
 import { weekRows, openState } from './hours'
 import { visible, coverUrl } from './feed'
+import { examplePhoto } from './crave'
 import { Icon, IconButton, Button, PlaceName, PlaceArt, OpenStatus, StatusTag, Stars, Face, FaceStack, H2, Bone, Failed, OsmCredit, ago, dayWord } from './ui'
 
 export function ClipGrid({ clips, place }) {
@@ -19,21 +20,21 @@ export function ClipGrid({ clips, place }) {
 function Info({ icon: Ic, children, href, label }) { const c = 'w-full min-h-[52px] px-4 py-3 flex items-start gap-3.5 text-left text-ui'; const inner = <><Ic size={19} className="text-gold shrink-0 mt-0.5" /><span className="flex-1 min-w-0 [overflow-wrap:anywhere]">{children}</span></>; return href ? <a href={href} aria-label={label} target={/^http/.test(href) ? '_blank' : undefined} rel="noreferrer" className={c + ' row-press'}>{inner}<Icon.ChevronRight size={18} className="text-muted mt-0.5" /></a> : <div className={c}>{inner}</div> }
 
 export default function Place({ p }) {
-  const { uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, oops } = useApp()
+  const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, oops } = useApp()
   const [rev, setRev] = useState({ state: 'busy', list: [] })
-  const loadRev = async () => { if (!p.id) { setRev({ state: 'ok', list: [] }); return } try { const l = await db.getReviews(p.id); await learnPeople(l.map(r => r.user_id)).catch(() => {}); setRev({ state: 'ok', list: l }) } catch { setRev({ state: 'error', list: [] }) } }
-  useEffect(() => { loadRev(); const f = e => e.detail === p.key && loadRev(); addEventListener('sb:reviews', f); return () => removeEventListener('sb:reviews', f) }, [p.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const loadRev = async () => { if (!p.id) { setRev({ state: 'ok', list: [] }); return } try { if (guest) { const l = await db.guestReviews(p.id); patch('people', o => ({ ...Object.fromEntries(l.map(r => [r.user_id, { id: r.user_id, username: r.username, name: r.name, photo_path: r.photo_path }])), ...o })); setRev({ state: 'ok', list: l }); return } const l = await db.getReviews(p.id); await learnPeople(l.map(r => r.user_id)).catch(() => {}); setRev({ state: 'ok', list: l }) } catch { setRev({ state: 'error', list: [] }) } }
+  useEffect(() => { loadRev(); const f = e => e.detail === p.key && loadRev(); addEventListener('sb:reviews', f); return () => removeEventListener('sb:reviews', f) }, [p.id, uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.place_id === p.id), [feed, blocks, p.id])
-  const leg = legOf(p, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), hero = clips.map(coverUrl).find(Boolean), week = weekRows(p), st = openState(p, now)
+  const leg = legOf(p, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), hero = clips.map(coverUrl).find(Boolean), ex = !hero && examplePhoto(p), week = weekRows(p), st = openState(p, now)
   const reviews = rev.list.filter(r => !blocks[r.user_id]), avg = reviews.length ? reviews.reduce((a, r) => a + r.stars, 0) / reviews.length : 0, mine = reviews.find(r => r.user_id === uid)
   return (
     <div className="min-h-full flex flex-col" data-testid="place">
       <div className="flex-1 w-full max-w-[720px] mx-auto">
-        <div className={`relative ${hero ? 'h-[min(48dvh,400px)] min-h-[260px]' : 'h-[210px]'}`}>
-          <div data-hero={p.key} className="absolute inset-0 overflow-hidden"><PlaceArt place={p} cover={hero} className={`absolute inset-0 !bg-surface ${hero ? '' : '!place-items-start !justify-items-center pt-[max(44px,calc(env(safe-area-inset-top)+30px))]'}`} glyph={p.name.length > 26 ? 44 : 68} /></div>
+        <div className={`relative ${hero || ex ? 'h-[min(48dvh,400px)] min-h-[260px]' : 'h-[210px]'}`}>
+          <div data-hero={p.key} className="absolute inset-0 overflow-hidden"><PlaceArt place={p} cover={hero || ex} className={`absolute inset-0 !bg-surface ${hero || ex ? '' : '!place-items-start !justify-items-center pt-[max(44px,calc(env(safe-area-inset-top)+30px))]'}`} glyph={p.name.length > 26 ? 44 : 68} /></div>
           <div className="absolute inset-x-0 bottom-0 h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.72) 60%, #121110)' }} />
           <div className="absolute top-[max(14px,env(safe-area-inset-top))] inset-x-4 flex justify-between"><IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={22} /></IconButton><IconButton label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={21} /></IconButton></div>
-          <div className="absolute inset-x-5 bottom-1" data-over><div className="mb-2 flex empty:hidden"><StatusTag visited={been} /></div><PlaceName place={p} size={p.name.length > 26 ? 'md' : 'xl'} /></div>
+          <div className="absolute inset-x-5 bottom-1" data-over>{ex && <p data-testid="example" className="mb-1.5 text-cap font-semibold text-soft">Example photo, not from here</p>}<div className="mb-2 flex empty:hidden"><StatusTag visited={been} /></div><PlaceName place={p} size={p.name.length > 26 ? 'md' : 'xl'} /></div>
         </div>
         <div className="px-5 mt-1.5">
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] leading-5 font-semibold">{reviews.length > 0 && <span className="inline-flex items-center gap-1"><Star size={13} fill="currentColor" className="text-gold" aria-label="Rated" />{avg.toFixed(1)}</span>}<span className="text-soft">{p.cuisine}</span><OpenStatus place={p} /></p>

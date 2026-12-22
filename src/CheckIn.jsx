@@ -14,7 +14,7 @@ const REACH = 150 / 1609.34 // the server's 150 m
 const feet = m => `${Math.round((m * 3.28084) / 50) * 50} feet`
 
 export function CheckIn() {
-  const { back, nav, findMe, gps, gpsState, trip, spot, doCheckIn, visited, lastVisit, me, setSheet, feed, blocks } = useApp()
+  const { need, back, nav, findMe, gps, gpsState, trip, spot, doCheckIn, visited, lastVisit, me, setSheet, feed, blocks } = useApp()
   const [busy, setBusy] = useState(null), [note, setNote] = useState(null), [q, setQ] = useState(''), [first, setFirst] = useState(true)
   const look = () => { setNote(null); findMe({ fresh: true }).catch(() => {}).finally(() => setFirst(false)) }
   useEffect(() => { look() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -24,7 +24,7 @@ export function CheckIn() {
   const list = all.filter(p => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (inReach(b) - inReach(a)) || ((b.key === trip?.place.key) - (a.key === trip?.place.key)) || miles(spot, a) - miles(spot, b)).slice(0, q ? 20 : 12)
   const today = p => { const t = lastVisit(p); return t && new Date(t).toDateString() === new Date().toDateString() }
   const pick = async p => {
-    if (busy) return
+    if (busy || need(`check in at ${p.name}`)) return
     if (today(p)) { nav(`/checkin/done/${p.key}`, { replace: true }); return }
     setBusy(p.key); setNote(null); buzz(6)
     try {
@@ -58,7 +58,7 @@ export function CheckIn() {
         {near.state === 'error' && <Failed text="The map service did not answer, so the list may be missing places." onRetry={near.retry} />}
         {near.state === 'ok' && list.length === 0 && <p className="px-5 py-3 text-ui text-soft">{q ? 'No match close to you.' : 'No food places right around you.'}</p>}
         {(all.length > 6 || q) && <label className="mx-5 mt-2 h-12 rounded-md bg-raised flex items-center gap-2.5 px-4"><Icon.Search size={18} className="text-soft" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search close to you" aria-label="Search close to you" className="flex-1 min-w-0 bg-transparent outline-none" /></label>}
-        <button type="button" onClick={() => setSheet({ type: 'addplace', onAdd: pick })} className="mx-5 mt-2 h-11 text-cap font-bold text-gold">Not listed? Add it</button>
+        <button type="button" onClick={() => need('add a place') || setSheet({ type: 'addplace', onAdd: pick })} className="mx-5 mt-2 h-11 text-cap font-bold text-gold">Not listed? Add it</button>
         <OsmCredit className="px-5 mt-1" />
       </>}
     </div>)

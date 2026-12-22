@@ -5,6 +5,7 @@ import { VolumeX, Volume2, Play } from 'lucide-react'
 import { useApp } from './store'
 import { legOf, byDbId } from './places'
 import { useNear } from './near'
+import { craveOrder, fits } from './crave'
 import { visible, byPlace, mediaUrl, coverUrl } from './feed'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
@@ -82,6 +83,33 @@ const SEEN = new Set()
 
 function Skeleton() { return <div className="h-full flex flex-col justify-end p-4 pb-5" data-testid="watch-bones" aria-label="Loading" role="status"><Bone className="h-4 w-32" /><Bone className="h-9 w-3/4 mt-2" /><Bone className="h-4 w-1/2 mt-3" /><Bone className="h-14 w-full mt-6" /></div> }
 
+// Food first, then where to get it. The clip is stock and says so; the places under it are real and close.
+// These fill Watch until people have filmed, and follow the real clips after that.
+function CraveReel({ c, i, on, near, around }) {
+  const { spot, now, openPlace, go, setCrave, gps, gpsState, findMe, phone } = useApp(), v = useRef(null)
+  useEffect(() => { const el = v.current; if (!el) return; if (on) el.play().catch(() => {}); else el.pause() }, [on])
+  const list = around.rows.filter(r => fits(c, r.place)), two = list.slice(0, 2)
+  return (
+    <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title}>
+      <img src={c.poster} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
+      {(on || near) && <video ref={v} src={c.video} poster={c.poster} muted loop playsInline preload={on ? 'auto' : 'metadata'} className="absolute inset-0 w-full h-full object-cover" />}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-28 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(10,9,8,.6), rgba(10,9,8,0))' }} />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[400px] max-h-[70%] pointer-events-none" style={{ background: 'linear-gradient(0deg, rgba(10,9,8,.95) 0, rgba(10,9,8,.8) 50%, rgba(10,9,8,0))' }} />
+      <div data-over className="absolute inset-x-4 bottom-3.5 land:left-1/2 land:right-5">
+        <h2 className="display text-[44px] leading-[46px] max-[359px]:text-[32px] max-[359px]:leading-[35px]">{c.title}?</h2>
+        <div className={`mt-2 ${around.state === 'busy' && !two.length ? 'min-h-[124px]' : ''}`}>
+          {two.map(({ place: p }) => { const leg = legOf(p, spot, now); return <button key={p.key} type="button" onClick={() => openPlace(p)} className="w-full min-h-[60px] flex items-center gap-3 text-left border-t border-[rgb(243_239_230/.16)] first:border-0"><span className="flex-1 min-w-0"><span className="block text-[17px] leading-[21px] font-extrabold semiwide truncate">{p.name}</span><span className="block mt-0.5 text-cap text-soft truncate">{leg.real ? leg.text : leg.dist}{leg.real && leg.ok && leg.arrive ? `, ${leg.arrive.toLowerCase()}` : ''}</span></span><Icon.ChevronRight size={18} className="text-soft shrink-0" /></button> })}
+          {!two.length && (around.state === 'busy' ? <><Bone className="h-5 w-1/2 mt-3" /><Bone className="h-4 w-1/3 mt-2" /></> : <p className="pt-3 text-ui text-soft">{around.state === 'error' ? 'The map did not answer, so we cannot show places yet.' : 'We do not know one close by yet.'}</p>)}
+        </div>
+        <div className="mt-2 flex gap-2.5">
+          <Button className="flex-1 min-w-0" onClick={() => { setCrave(list.length ? c.id : null); go('discover') }}>{list.length > 2 ? `See all ${list.length}` : 'See places'}</Button>
+          {!gps && <Button variant="outline" disabled={gpsState === 'busy'} onClick={() => findMe().catch(() => go('discover'))}>{gpsState === 'busy' ? 'Looking' : 'Near me'}</Button>}
+        </div>
+        <p className="mt-2.5 text-mini text-soft" data-testid="stock">Example clip, not from these places.{i === 0 && phone.opens < 3 ? ' Swipe up for more.' : ''}</p>
+      </div>
+    </section>)
+}
+
 // Nothing posted near you yet: the nearest real place nobody has filmed, and one button to go be the first.
 function FirstClip({ active }) {
   const { gps, gpsState, findMe, mine, nav, go, spot, now } = useApp(), near = useNear(1000, active && !!gps)
@@ -102,9 +130,10 @@ export default function Watch({ active }) {
   const ids = (feed || []).map(c => c.id).join() + Object.keys(blocks).filter(b => blocks[b]).join(), at = `${spot.lat.toFixed(2)},${spot.lng.toFixed(2)},${spot.real}`
   const orderKeys = useMemo(() => byPlace(visible(feed, blocks).filter(c => !friends || isFriend(c.user_id))).map(r => ({ k: r.place.key, ring: Math.min(20, Math.ceil(legOf(r.place, spot, app.now).mi / 0.5)), at: r.clips[0].at })).sort((a, b) => a.ring - b.ring || b.at - a.at).map(x => x.k), [ids, at, friends, app.follows.length, places.size]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => { const m = new Map(byPlace(visible(feed, blocks).filter(c => !friends || isFriend(c.user_id))).map(r => [r.place.key, r])); return orderKeys.map(k => m.get(k)).filter(Boolean) }, [feed, blocks, orderKeys]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { pull, busy, drag } = usePull(ref, refresh, rows.length > 0)
-  const list = rows.map(r => r.place.key).join()
-  useLayoutEffect(() => { const el = ref.current; if (!el) return; const i = Math.max(0, rows.findIndex(r => r.place.key === KEEP)); el.scrollTop = i * el.clientHeight; setIdx(i) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
+  const want = !friends && !!feed, around = useNear(2600, active && want, 3), part = Math.floor(app.now.mins / 360)
+  const items = useMemo(() => [...rows.map(r => ({ k: r.place.key, row: r })), ...(want ? [...craveOrder(app.now.mins).map(c => ({ k: 'crave-' + c.id, crave: c })), ...(rows.length ? [] : [{ k: 'first' }])] : [])], [rows, want, part]) // eslint-disable-line react-hooks/exhaustive-deps
+  const list = items.map(r => r.k).join(), { pull, busy, drag } = usePull(ref, refresh, items.length > 0)
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; const i = Math.max(0, items.findIndex(r => r.k === KEEP)); el.scrollTop = i * el.clientHeight; setIdx(i) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = e => { if (e.detail === 'watch') ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
   const step = d => { const el = ref.current; el?.scrollTo({ top: (Math.round(el.scrollTop / el.clientHeight) + d) * el.clientHeight, behavior: reduced() ? 'auto' : 'smooth' }) }
   useEffect(() => { if (!on) return undefined; const h = e => { if (/^Arrow(Down|Up)$/.test(e.key)) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1) } }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
@@ -114,17 +143,17 @@ export default function Watch({ active }) {
       <div className="relative h-full wide:w-[430px] wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
         <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-14 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto [text-shadow:0_1px_4px_rgb(0_0_0/.5)]">
           <div className="flex" role="group" aria-label="Which places">{mode('near', 'Near you')}{mode('friends', 'Friends')}</div>
-          {rows.length > 0 && <button type="button" onClick={() => { setTapped(true); setP('sound', tapped ? !phone.sound : true); buzz(5) }} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} className="w-11 h-11 grid place-items-center">{sound ? <Volume2 size={22} /> : <VolumeX size={22} />}</button>}
+          {items[idx]?.row && <button type="button" onClick={() => { setTapped(true); setP('sound', tapped ? !phone.sound : true); buzz(5) }} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} className="w-11 h-11 grid place-items-center">{sound ? <Volume2 size={22} /> : <VolumeX size={22} />}</button>}
         </div>
         <PullIndicator pull={pull} busy={busy} drag={drag} top={70} />
         {!feed ? (load.state === 'error' ? <div className="h-full grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} className="text-center" /></div> : <Skeleton />)
-          : rows.length === 0 ? (
-            friends ? <div className="h-full grid place-items-center overflow-y-auto pt-14"><Empty icon={Icon.Friends} title="Nothing from friends yet" text="When you and a friend follow each other, their clips show here." action={<><Button onClick={() => go('friends')}>Find your friends</Button><button type="button" className="btn-tertiary" onClick={() => setP('mode', 'near')}>Back to Near you</button></>} /></div> : <FirstClip active={active} />)
-          : <main ref={ref} onClickCapture={() => tapped || setTapped(true)} onScroll={e => { const el = e.currentTarget, i = Math.max(0, Math.min(rows.length - 1, Math.round(el.scrollTop / Math.max(1, el.clientHeight)))); if (i !== idx) { setIdx(i); KEEP = rows[i].place.key } }}
+          : items.length === 0 ? <div className="h-full grid place-items-center overflow-y-auto pt-14"><Empty icon={Icon.Friends} title="Nothing from friends yet" text="When you and a friend follow each other, their clips show here." action={<><Button onClick={() => go('friends')}>Find your friends</Button><button type="button" className="btn-tertiary" onClick={() => setP('mode', 'near')}>Back to Near you</button></>} /></div>
+          : <main ref={ref} onClickCapture={() => tapped || setTapped(true)} onScroll={e => { const el = e.currentTarget, i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / Math.max(1, el.clientHeight)))); if (i !== idx) { setIdx(i); KEEP = items[i].k } }}
               className="feed !h-full" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
-              {rows.map((r, i) => Math.abs(i - idx) > 3 ? <section key={r.place.key} className="reel" data-place={r.place.key} /> : <Reel key={r.place.key} row={r} i={i} on={on && i === idx} near={active && Math.abs(i - idx) === 1} sound={sound} />)}
+              {items.map((r, i) => { const o = on && i === idx, n = active && Math.abs(i - idx) === 1
+                return Math.abs(i - idx) > 3 ? <section key={r.k} className="reel" data-k={r.k} /> : r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} sound={sound} /> : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} around={around} /> : <section key={r.k} className="reel"><FirstClip active={active} /></section> })}
             </main>}
       </div>
-      {wide && rows.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="w-12 h-12 rounded-md border border-line grid place-items-center disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= rows.length - 1} onClick={() => step(1)} className="w-12 h-12 rounded-md border border-line grid place-items-center disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}
+      {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="w-12 h-12 rounded-md border border-line grid place-items-center disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="w-12 h-12 rounded-md border border-line grid place-items-center disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}
     </div>)
 }

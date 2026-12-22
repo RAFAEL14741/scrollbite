@@ -184,7 +184,17 @@ function FeedbackSheet({ sheet, onClose }) {
 }
 const PostPlaceSheet = ({ sheet, onClose }) => <Sheet title="Which place?" onClose={onClose}>{sheet.places.map(p => <button key={p.key} type="button" onClick={() => { dispatchEvent(new CustomEvent('sb:postplace', { detail: p.key })); onClose() }} className="row-press w-full min-h-[64px] flex items-center gap-3.5 text-left"><PlaceArt place={p} className="w-11 h-11 rounded-md" glyph={20} /><span className="flex-1 min-w-0 text-ui font-bold truncate">{p.name}</span>{sheet.at === p.key && <Icon.Check size={18} className="text-gold" />}</button>)}</Sheet>
 
-const ALL = { area: AreaSheet, comments: CommentsSheet, clip: ClipSheet, person: PersonSheet, report: ReportSheet, share: ShareSheet, review: ReviewSheet, editprofile: EditProfileSheet, settings: SettingsSheet, feedback: FeedbackSheet, addplace: AddPlaceSheet, postplace: PostPlaceSheet, install: InstallSheet }
+const ALL = { area: AreaSheet, comments: CommentsSheet, clip: ClipSheet, person: PersonSheet, report: ReportSheet, share: ShareSheet, review: ReviewSheet, editprofile: EditProfileSheet, settings: SettingsSheet, feedback: FeedbackSheet, addplace: AddPlaceSheet, postplace: PostPlaceSheet, install: InstallSheet, gate: GateSheet }
+// Shown when a guest taps something that needs an account. Says exactly what for, and what it takes.
+function GateSheet({ sheet, onClose }) {
+  const { nav } = useApp()
+  return (
+    <Sheet title={`Join to ${sheet.why}`} onClose={onClose}>
+      <p className="text-ui text-soft">Free, about a minute. You can keep looking around without it.</p>
+      <Button full className="mt-5" onClick={() => nav('/join')}>Join</Button><Button full variant="outline" className="mt-2.5" onClick={() => nav('/signin')}>I have an account</Button>
+      <button type="button" className="btn-tertiary mt-1 w-full" onClick={onClose}>Keep looking</button>
+    </Sheet>)
+}
 export default function Sheets() {
   const { sheet, setSheet } = useApp(); if (!sheet) return null; const C = ALL[sheet.type]
   return C ? <C key={sheet.type} sheet={sheet} onClose={() => setSheet(null)} /> : null

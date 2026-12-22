@@ -35,3 +35,9 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Overpass was down on every public server during testing, so places now come from the map tiles (src/tiles.js, OpenFreeMap poi layer, zoom 14). Overpass only adds hours, street and phone when it answers within 2.5 s or later. Checked live from github.io: works.
 - Check in has "Not listed? Add it" (AddPlaceSheet in src/Sheets.jsx): puts a place where the person stands.
 - Live: gh-pages. Backend: Supabase project oawndumyoobvmcrxldpj. Invite codes live only in the database (private.invites).
+
+## Dec 21 2026, night: look first, join later
+- No welcome wall. Signed out = guest: Watch, Discover, map, place pages, Go there and the check-in list all work. `need()` in store.jsx opens the "Join to ..." sheet on like, save, comment, follow, rate, check in, add a place, and runs that tap after joining. Pages /join and /signin.
+- Server: guests read through guest_feed(), guest_reviews(place) and public columns of places only.
+- Invite links: /?invite=CODE fills the code in (src/invite.js).
+- Cravings (src/crave.js): 6 stock clips on Watch after the real ones, each with the nearest real places that fit; craving tiles on Discover; example photos for places by type. Always labelled as examples.

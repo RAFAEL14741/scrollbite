@@ -98,8 +98,13 @@ const once = (k, fn) => { const c = cached(k); if (c) return Promise.resolve(c);
 const parse = els => els.map(fromOsm).filter(Boolean)
 const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))])
 // Tiles give the list, Overpass the details. We never wait long for Overpass: late details are filled in when they land.
-async function gather(k, tiles, detail) {
-  const c = cached(k); if (c) return c.map(put)
+const going = new Map() // screens that ask for the same area at once share one answer
+function gather(k, tiles, detail) {
+  const c = cached(k); if (c) return Promise.resolve(c.map(put))
+  if (!going.has(k)) going.set(k, collect(k, tiles, detail).finally(() => going.delete(k)))
+  return going.get(k)
+}
+async function collect(k, tiles, detail) {
   const more = detail().then(l => { keep(k, l); return l.map(put) })
   more.catch(() => {})
   let base

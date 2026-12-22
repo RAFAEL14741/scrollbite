@@ -54,6 +54,9 @@ export async function addPlace(me, p) {
 const clip = x => ({ id: x.id, user_id: x.user_id, place_id: x.place_id, kind: x.kind, media_path: x.media_path, poster_path: x.poster_path, dish: x.dish, caption: x.caption, at: Date.parse(x.created_at), likes: x.like_count || 0, comments: x.comment_count || 0, author: { id: x.user_id, username: x.username, name: x.name, photo_path: x.photo_path } })
 export const getFeed = async () => (await must(sb.from('feed').select('*').order('created_at', { ascending: false }).limit(200))).map(clip)
 export const getClips = async (col, id) => (await must(sb.from('feed').select('*').eq(col, id).order('created_at', { ascending: false }).limit(60))).map(clip)
+// Signed out: the same clips and ratings, through two read-only functions.
+export const guestFeed = async () => (await must(sb.rpc('guest_feed'))).map(clip)
+export const guestReviews = id => must(sb.rpc('guest_reviews', { p_place: id }))
 export const addClip = row => add(sb.from('clips').insert(row))
 export async function deleteClip(c) {
   await must(sb.from('clips').delete().eq('id', c.id))

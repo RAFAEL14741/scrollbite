@@ -45,6 +45,7 @@ JS_TEXT = '''(()=>{const items=[];const w=document.createTreeWalker(document.bod
  const out=[];
  const stuck=e=>{for(let p=e;p&&p!==document.body;p=p.parentElement){const q=getComputedStyle(p).position;if(q==='sticky'||q==='fixed'||p.hasAttribute('data-float'))return true}return false};
  for(const it of items){const r=it.r,h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+  const nb=h&&h.closest('[data-navbar]');if(nb&&r.bottom>nb.getBoundingClientRect().top&&r.top<nb.getBoundingClientRect().top)continue; /* a row scrolled half under the tab bar */
   if(h&&!(it.el.contains(h)||h.contains(it.el))&&!stuck(h)&&!stuck(it.el))out.push('covered "'+it.tx+'" by '+(h.getAttribute('aria-label')||h.className.toString().slice(0,24)||h.tagName))}
  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i],b=items[j];if(a.el===b.el||a.el.contains(b.el)||b.el.contains(a.el)||stuck(a.el)||stuck(b.el))continue;
   const x=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left),y=Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top);
@@ -74,7 +75,7 @@ def page_of(c, tag):
     return pg
 B = lambda pg, name, exact=False: pg.get_by_role('button', name=name, exact=exact).and_(pg.locator('button:not([inert] button)')) # only what a person can tap right now
 def login(pg, who='testme', hash_='#now=18:30'):
-    pg.goto(BASE + '/' + hash_); B(pg, 'I have an account').click(); pg.get_by_label('Email').fill(who + '@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_selector('[data-navbar],[data-rail]')
+    pg.goto(BASE + '/signin' + hash_); pg.get_by_label('Email').fill(who + '@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_label('Password').wait_for(state='detached')
 
 def check(pg, label, touch, skip_text=False):
     bad = sorted(set(m.group(0) for m in BANNED.finditer(pg.evaluate('document.body.innerText'))))
@@ -106,7 +107,9 @@ def fit():
                 c = ctx_of(b, W, H); pg = page_of(c, tag)
                 def shot(name, skip=False):
                     f = f'{d}/{len(files):02d}_{name}.png'; pg.screenshot(path=f); files.append(f); check(pg, f'{tag} {name}', touch, skip)
-                pg.goto(BASE + '/'); pg.wait_for_timeout(500); shot('welcome'); B(pg, 'Join with').click(); shot('join1')
+                pg.goto(BASE + '/#now=18:30'); pg.wait_for_timeout(1500); shot('guest_watch')
+                for r in ('/discover', '/friends', '/you', '/place/node-104', '/checkin'): pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1000); shot('guest_' + r.strip('/').replace('/', '_'))
+                pg.goto(BASE + '/join'); pg.wait_for_timeout(400); shot('join1')
                 pg.get_by_label('Invite code').fill('X'); pg.get_by_label('Your name').fill('Q'); pg.get_by_label('Username').fill('qqq'); B(pg, 'Next').click(); shot('join2'); pg.goto(BASE + '/privacy'); pg.wait_for_timeout(300); shot('privacy')
                 login(pg); pg.wait_for_timeout(900); shot('watch')
                 key = 'node-101'
@@ -134,17 +137,29 @@ def flows():
                 if f(): return True
                 time.sleep(.1)
             return False
+        # ---- no account: look at everything, asked only when you want to do something, and that thing then happens
+        reset('empty'); c = ctx_of(b); pg = page_of(c, 'guest'); pg.goto(BASE + '/?invite=test-code#now=18:30'); pg.wait_for_selector('[data-crave=burger]'); step('invite' not in pg.url, 'the invite code leaves the address'); B(pg, 'Near me').first.click()
+        pg.evaluate("document.querySelector('[data-crave=pizza]').scrollIntoView({behavior:'instant'})"); pg.locator('[data-crave=pizza]').get_by_text('No Hours Test Pizza').wait_for(); step('Example clip' in pg.locator('[data-crave=pizza]').inner_text(), 'stock clips say so'); shot(pg, 'guest_crave')
+        pg.locator('[data-crave=pizza]').get_by_role('button', name='See places').click(); pg.get_by_text('Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
+        pg.get_by_test_id('place-row').get_by_role('button').first.click(); pg.wait_for_selector('[data-testid=place]'); step(pg.get_by_test_id('example').count() == 1, 'an example photo is labelled'); shot(pg, 'guest_place')
+        B(pg, re.compile('^Save No Hours')).click(); pg.get_by_text('Join to save No Hours Test Pizza').wait_for(); pg.wait_for_timeout(400); shot(pg, 'gate'); step(not data()['saves'], 'nothing saved yet'); B(pg, 'Join', True).click(); pg.wait_for_selector('text=You are invited'); step(pg.get_by_label('Invite code').count() == 0, 'an invite link fills the code in'); shot(pg, 'join_invited')
+        pg.get_by_label('Your name').fill('Guest Gina'); pg.get_by_label('Username').fill('gina.g'); B(pg, 'Next').click(); pg.get_by_label('Email').fill('gina@example.com'); pg.get_by_label('Password').fill('password1'); pg.get_by_role('checkbox').click(); B(pg, 'Join', True).click()
+        step(wait(lambda: len(data()['saves']) == 1), 'the save they tapped happens after joining'); step(pg.get_by_test_id('place').count() == 1, 'and they are back on the same place'); c.close()
+        reset('full'); c = ctx_of(b); pg = page_of(c, 'guest2'); pg.goto(BASE + '/#now=18:30'); pg.locator('.reel [data-place-name]').first.wait_for(); step('Test Taqueria' in txt(pg), 'guests see real clips'); step(pg.locator('.reel').count() >= 8, 'cravings follow the clips')
+        B(pg, 'Like', True).first.click(); pg.get_by_text('Join to like clips').wait_for(); B(pg, 'Keep looking').click(); pg.wait_for_timeout(400); B(pg, re.compile('^Comments')).first.click(); pg.get_by_text('Join to read and write comments').wait_for(); B(pg, 'I have an account').click()
+        pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_text('Going this week').wait_for(); step(True, 'signing in opens the comments they wanted')
+        c.close(); c = ctx_of(b); pg = page_of(c, 'guest3'); pg.goto(BASE + '/place/node-101#now=18:30'); pg.get_by_text('Two tacos were enough').wait_for(); step(True, 'guests read ratings'); pg.goto(BASE + '/checkin'); pg.get_by_test_id('here-list').get_by_role('button').first.click(); pg.get_by_text('Join to check in at').wait_for(); step(not any(x['created_at'] > time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - 5)) for x in data()['checkins']), 'no check-in without an account'); c.close()
         # ---- join: every "no" is explained, then you are in
-        reset('empty'); c = ctx_of(b); pg = page_of(c, 'join'); pg.goto(BASE + '/#now=18:30'); B(pg, 'Join with').click()
+        reset('empty'); c = ctx_of(b); pg = page_of(c, 'join'); pg.goto(BASE + '/join#now=18:30')
         def one(code, user): pg.get_by_label('Invite code').fill(code); pg.get_by_label('Your name').fill('New Tester'); pg.get_by_label('Username').fill(user); B(pg, 'Next').click()
         one('WRONG', 'New Tester!'); pg.get_by_label('Email').fill('new@example.com'); pg.get_by_label('Password').fill('password1')
         step(B(pg, 'Join', True).is_disabled(), '13+ must be ticked'); pg.get_by_role('checkbox').click(); B(pg, 'Join', True).click()
         pg.get_by_text('That invite code does not work').wait_for(); step(pg.get_by_label('Username').input_value() == 'newtester', 'username is cleaned while typing')
         one('TEST-CODE', 'test.me'); B(pg, 'Join', True).click(); pg.get_by_text('That username is taken').wait_for()
         post('/__fail', {'match': 'functions/v1/account', 'times': 1}); one('TEST-CODE', 'new.tester'); B(pg, 'Join', True).click(); pg.get_by_text('did not go through').wait_for(); step(not any(x['username'] == 'new.tester' for x in data()['profiles']), 'a failed join creates nothing')
-        B(pg, 'Join', True).click(); pg.wait_for_selector('[data-testid=first-clip]'); step(True, 'joined and signed in')
+        B(pg, 'Join', True).click(); pg.wait_for_selector('[data-crave]'); step(True, 'joined and signed in')
         # ---- empty app: one clear next step that leads to a real place
-        B(pg, 'Find places near me').click(); pg.get_by_text('nobody has filmed it').wait_for(); shot(pg, 'first_clip'); B(pg, 'Go there', True).click(); pg.wait_for_selector('[data-testid=go]')
+        pg.wait_for_timeout(1200); pg.evaluate("(()=>{const e=document.querySelector('.feed');e.scrollTo({top:e.scrollHeight,behavior:'instant'})})()"); B(pg, 'Find places near me').click(); pg.get_by_text('nobody has filmed it').wait_for(); shot(pg, 'first_clip'); B(pg, 'Go there', True).click(); pg.wait_for_selector('[data-testid=go]')
         step('There by 6:3' in pg.get_by_test_id('eta').inner_text(), 'arrival time'); pg.wait_for_selector('[data-testid=live-map] .sb-pin'); step(pg.evaluate("(()=>{const r=document.querySelector('.sb-pin').getBoundingClientRect(),h=document.elementFromPoint(r.x+22,r.y+22);return !!h.closest('.sb-pin,.sb-you')&&document.querySelector('[data-testid=live-map]').clientHeight>150})()"), 'the map draws with a pin you can see'); pg.wait_for_timeout(500); shot(pg, 'go')
         with c.expect_page() as pop: pg.get_by_role('link', name='Open in Maps').click()
         pop.value.close(); step(B(pg, 'here, check in').count() == 1, 'after opening Maps, arriving leads'); pg.go_back(); pg.wait_for_timeout(400); step(pg.get_by_test_id('trip-bar').count() == 1, 'trip bar')
@@ -195,8 +210,8 @@ def flows():
         # server down at start: says so, and Try again works
         pg.goto('about:blank'); post('/__fail', {'match': 'GET /rest/v1/feed', 'times': 1, 'status': 500}); pg.goto(BASE + '/'); pg.wait_for_selector('[data-testid=failed]'); B(pg, 'Try again').click(); pg.wait_for_selector('.reel'); step(True, 'a failed start can be retried')
         # sign out, wrong password, delete the account
-        pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Sign out').click(); pg.wait_for_selector('[data-testid=welcome]'); B(pg, 'I have an account').click(); pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('nope'); B(pg, 'Sign in', True).click(); pg.get_by_text('do not match').wait_for(); B(pg, 'Forgot').click(); step('Ask Rafael' in txt(pg), 'lost password is honest')
-        pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_selector('[data-navbar]'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Delete my account').click(); B(pg, 'Tap again').click(); pg.wait_for_selector('[data-testid=welcome]'); step(not any(x['id'] == me for x in data()['profiles']), 'account deleted'); c.close()
+        pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Sign out').click(); pg.wait_for_selector('.reel'); pg.goto(BASE + '/you'); pg.wait_for_selector('[data-testid=guest]'); B(pg, 'I have an account').click(); pg.get_by_label('Email').fill('testme@example.com'); pg.get_by_label('Password').fill('nope'); B(pg, 'Sign in', True).click(); pg.get_by_text('do not match').wait_for(); B(pg, 'Forgot').click(); step('Ask Rafael' in txt(pg), 'lost password is honest')
+        pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.get_by_label('Password').wait_for(state='detached'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); B(pg, 'Delete my account').click(); B(pg, 'Tap again').click(); pg.wait_for_selector('.reel'); step(not any(x['id'] == me for x in data()['profiles']), 'account deleted'); c.close()
 
         # ---- how it moves (with motion on)
         reset('full'); c = ctx_of(b, motion='no-preference'); pg = page_of(c, 'motion'); login(pg); pg.wait_for_selector('.reel'); pg.wait_for_timeout(600); cdp = c.new_cdp_session(pg)
@@ -228,7 +243,7 @@ def flows():
         finally: open('dist-fake/sw.js', 'w').write(old)
         c.close()
         iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
-        c = ctx_of(b, user_agent=iphone); pg = page_of(c, 'iphone'); pg.goto(BASE + '/'); B(pg, 'Home Screen first').click(); pg.wait_for_timeout(400); step('Add to Home Screen' in pg.get_by_role('dialog').inner_text(), 'iPhone guide'); shot(pg, 'install_iphone'); c.close(); b.close()
+        c = ctx_of(b, user_agent=iphone); pg = page_of(c, 'iphone'); pg.goto(BASE + '/you'); B(pg, 'Put ScrollBite on your Home Screen').click(); pg.wait_for_timeout(400); step('Add to Home Screen' in pg.get_by_role('dialog').inner_text(), 'iPhone guide'); shot(pg, 'install_iphone'); c.close(); b.close()
 
 start(); only = opt.get('--only')
 if only != 'flows': fit()

@@ -53,7 +53,7 @@ const cond = (k, v) => { const i = v.indexOf('.'), op = v.slice(0, i), x = v.sli
 const er = (code, message, status) => Object.assign(new Error(message), { code, status })
 
 function rest(m, table, q, body, u, one) {
-  if (!u) throw er('42501', 'not signed in', 401)
+  if (!u && !(m === 'GET' && table === 'places')) throw er('42501', 'not signed in', 401)
   const src = table === 'feed' ? feed() : db[table]; if (!src) throw er('42P01', 'no table ' + table, 404)
   const tests = []; for (const [k, v] of q) { if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue; tests.push(k === 'or' ? (l => r => l.some(f => f(r)))(v.slice(1, -1).split(',').map(x => { const i = x.indexOf('.'); return cond(x.slice(0, i), x.slice(i + 1)) })) : cond(k, v)) }
   const hit = r => tests.every(f => f(r)) && (!SEE[table] || SEE[table](r, u)), pick = l => { const c = q.get('select'); return !c || c === '*' ? l : l.map(r => Object.fromEntries(c.split(',').map(k => { if (!(k in r) && !`${COLS[table]} id created_at photo_path answer is_admin`.split(' ').includes(k)) throw er('42703', `column ${table}.${k} does not exist`, 400); return [k, r[k] ?? null] }))) }
@@ -75,7 +75,8 @@ function rest(m, table, q, body, u, one) {
   if (m === 'PATCH') { const bad = Object.keys(body).filter(k => !UPD[table]?.split(' ').includes(k)); if (bad.length) throw er('42501', `permission denied for column ${bad} of ${table}`, 403); if (table === 'profiles' && body.username && db.profiles.some(p => p.username === body.username && p.id !== u)) throw er('23505', 'duplicate key value', 409); const l = src.filter(mine); l.forEach(r => Object.assign(r, body)); return pick(l) }
   if (m === 'DELETE') { db[table] = src.filter(r => !mine(r)); if (table === 'clips') { const ids = new Set(db.clips.map(c => c.id)); db.likes = db.likes.filter(l => ids.has(l.clip_id)); db.comments = db.comments.filter(l => ids.has(l.clip_id)) } return [] }
 }
-const RPC = { check_in(a, u) {
+const who = id => { const p = db.profiles.find(x => x.id === id); return { username: p.username, name: p.name, photo_path: p.photo_path } }
+const RPC = { guest_feed: () => feed().filter(c => !c.hidden).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)), guest_reviews: a => db.reviews.filter(r => r.place_id === a.p_place).map(r => ({ user_id: r.user_id, stars: r.stars, body: r.body, created_at: r.created_at, ...who(r.user_id) })), check_in(a, u) {
   if (!u) return { ok: false, reason: 'signin' }; const p = db.places.find(x => x.id === a.p_place), me = db.profiles.find(x => x.id === u); if (!p) return { ok: false, reason: 'unknown' }
   let test = false; if (a.p_lat == null) return { ok: false, reason: 'nolocation' }; const d = meters({ lat: a.p_lat, lng: a.p_lng }, p)
   if (me.is_admin) test = d > 150; else { if (a.p_accuracy > 200) return { ok: false, reason: 'inaccurate' }; if (d > 150) return { ok: false, reason: 'far', meters: Math.round(d) } }

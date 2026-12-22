@@ -10,8 +10,8 @@ import { createHash } from 'node:crypto'
 // `npm run build:fake`   the same app at / talking to test/fake-supabase.mjs (dist-fake/). Tests only, see .env.fake.
 const sw = base => ({
   name: 'sb-sw', apply: 'build', generateBundle(_o, bundle) {
-    // The map library is big and only needed on the map: it is kept the first time it loads, not at install.
-    const files = Object.values(bundle).filter(f => !/LiveMap|\.map$/.test(f.fileName)).map(f => f.fileName).sort()
+    // The map library is big and only needed on the map: it is kept the first time it loads, not at install. Clips always stream.
+    const files = Object.values(bundle).filter(f => !/LiveMap|\.map$|\.mp4$/.test(f.fileName)).map(f => f.fileName).sort()
     const list = [...new Set(['index.html', ...files, 'manifest.webmanifest', 'icons/icon-192.png'])]
     const version = createHash('sha256').update(list.join() + Object.values(bundle).map(f => f.code || f.source || '').join('')).digest('hex').slice(0, 10)
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync('scripts/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__BASE__', base).replace('__FILES__', JSON.stringify(list)) })

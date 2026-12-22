@@ -1,4 +1,4 @@
-// App.jsx — the shell: signed out or in, tabs that stay alive, a stack of pages over them, sheets, toast.
+// App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
 import { useEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import Discover from './Discover'
@@ -9,7 +9,7 @@ import Place from './Place'
 import Go from './Go'
 import { CheckIn, CheckedIn } from './CheckIn'
 import Create from './Create'
-import Welcome, { Privacy } from './Auth'
+import Door, { Privacy } from './Auth'
 import NotFound from './NotFound'
 import Sheets from './Sheets'
 import EdgeBack from './Edge'
@@ -44,6 +44,7 @@ function page(path) {
     case 'create': return <Ready><Create start={r.key} /></Ready>
     case 'person': return <Person username={r.username} />
     case 'privacy': return <Privacy />
+    case 'join': case 'signin': return <Door key={r.page} start={r.page} />
     default: return <NotFound />
   }
 }
@@ -52,13 +53,11 @@ function Shell() {
   const app = useApp(), { auth, tab, go, nav, back, route, sheet, setSheet, phone, setP, mine, load } = app
   const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), prompt = usePrompt(), covered = route.depth > 0
   const alive = useRef(new Set()); alive.current.add(tab)
-  useEffect(() => { if (auth !== 'in') alive.current = new Set([tab]) }, [auth]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Home Screen guide opens by itself once: after your first check-in, or the second time you open the app.
-  useEffect(() => { if (auth !== 'in' || load.state !== 'ok' || phone.install || covered || sheet || !canInstall(prompt)) return undefined; if (!mine.length && phone.opens < 2) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 1800); return () => clearTimeout(t) }, [auth, load.state, covered, !!sheet, prompt, mine.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (auth === 'loading' || load.state !== 'ok' || phone.install || covered || sheet || !canInstall(prompt)) return undefined; if (!mine.length && phone.opens < 2) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 1800); return () => clearTimeout(t) }, [auth, load.state, covered, !!sheet, prompt, mine.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
   if (auth === 'loading') return <div className={frame} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} /></div></div>
-  if (auth === 'out') return <div className={frame} data-layout={layout}><div className="relative w-full h-full overflow-hidden" data-content><div className="absolute inset-0" inert={off(sheet || route.page === 'privacy')}><Welcome /></div>{route.page === 'privacy' && <div className="layer z-30"><Privacy /></div>}<Sheets /><Toast /></div></div>
   const pages = trail(), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (

@@ -5,6 +5,9 @@ import * as db from './db'
 import { byDbId, legOf } from './places'
 import { visible, covers } from './feed'
 import { ClipGrid } from './Place'
+import { GuestPanel } from './You'
+import { craveOf } from './crave'
+import { savedInvite } from './invite'
 import { GoPill } from './Discover'
 import { Icon, Button, Screen, BackBtn, H2, Face, PlaceArt, Failed, RowBones, Bone, Empty, ago } from './ui'
 
@@ -38,6 +41,10 @@ export function FindPeople({ autoFocus }) {
 export const waiting = ({ sends, uid, blocks }) => sends.filter(s => s.to_id === uid && !s.answer && !blocks[s.from_id]).length
 
 export default function Friends() {
+  const { guest } = useApp(); if (!guest) return <MyFriends />
+  return <Screen title="Friends" tab="friends" testid="friends" className="pb-10"><GuestPanel title="Eat with people you know" text="See where your friends really ate, and send each other places for tonight." img={craveOf('pizza').poster} /></Screen>
+}
+function MyFriends() {
   const { uid, me, feed, blocks, follows, people, sends, checkins, isFriend, iFollow, load, refresh, openPlace, say } = useApp(), [all, setAll] = useState(false)
   const cov = useMemo(() => covers(visible(feed, blocks)), [feed, blocks])
   const ok = id => people[id] && !blocks[id]
@@ -45,7 +52,7 @@ export default function Friends() {
   const mine = follows.filter(f => f.follower === uid && ok(f.followee)).map(f => people[f.followee]), friends = mine.filter(p => isFriend(p.id)), pending = mine.filter(p => !isFriend(p.id))
   const inbox = sends.filter(s => !blocks[s.from_id] && !blocks[s.to_id]).sort((a, b) => ((b.to_id === uid && !b.answer) - (a.to_id === uid && !a.answer)) || b.at - a.at)
   const lately = checkins.filter(c => c.user_id !== uid && isFriend(c.user_id) && ok(c.user_id) && byDbId(c.place_id)).slice(0, 12)
-  const invite = async () => { const text = `Find me on ScrollBite, I am @${me.username}. ${location.origin}${import.meta.env.BASE_URL.replace(/^\.\//, '/')}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say('Copied. Paste it to a friend.') } } catch { /* closed */ } }
+  const invite = async () => { const text = `Find me on ScrollBite, I am @${me.username}. ${location.origin}${import.meta.env.BASE_URL.replace(/^\.\//, '/')}${savedInvite() ? `?invite=${savedInvite()}` : ''}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say('Copied. Paste it to a friend.') } } catch { /* closed */ } }
   return (
     <Screen title="Friends" tab="friends" testid="friends" className="pb-10" right={<button type="button" onClick={invite} aria-label="Invite a friend" className="w-11 h-11 grid place-items-center"><Icon.Share size={22} /></button>}>
       <div className="mt-3"><FindPeople /></div>

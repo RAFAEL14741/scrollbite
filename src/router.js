@@ -1,7 +1,7 @@
 // Tiny router.
 // Routes:
 //   /  /discover  /friends  /you   tabs        /map /saved   under Discover and You, also depth 0
-//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy   pages (depth 1)
+//   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin   pages (depth 1)
 //   key = "node-123" (OpenStreetMap id) or the place's row id. Pages can open each other, Back always goes one step.
 // Three modes, picked once at start:
 //   url    = real pushState URLs (http/https hosting). Hosts need an SPA fallback (public/_redirects does it on Netlify).
@@ -25,11 +25,12 @@ export function parse(p = '/') {
   if ((m = /^\/checkin\/done\/([a-z0-9-]+)$/.exec(p))) return { page: 'checkedin', key: m[1], depth: 1 }
   if ((m = /^\/create(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'create', key: m[1] || null, depth: 1 }
   if (p === '/privacy') return { page: 'privacy', depth: 1 }
+  if (p === '/join' || p === '/signin') return { page: p.slice(1), depth: 1 }
   return { page: 'notfound', depth: 1 }
 }
 const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
-const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy'])
+const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin'])
 function findBase({ hostname, pathname }) {
   const b = import.meta.env.BASE_URL || '/'
   if (!b.startsWith('.')) return b.replace(/\/$/, '') // an absolute vite `base` such as /scrollbite/

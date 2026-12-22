@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { start } from './router'
+import { catchInvite } from './invite'
 import { installSprings } from './fx'
 import { installMotion } from './motion'
 import { installSound } from './sound'
@@ -16,6 +17,7 @@ if (vv) {
 }
 document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView?.({ block: 'nearest' }), 320) })
 
+catchInvite()
 start()
 createRoot(document.getElementById('root')).render(<App />)
 if (import.meta.env.MODE !== 'production') import('./sw-client').then(m => m.register())
