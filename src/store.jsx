@@ -124,10 +124,12 @@ export function Provider({ children }) {
   }, [uid, auth === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- where you are. Asked only when you tap for it; after that it is refreshed quietly when you open the app.
+  const asked = useRef(0) // a slow quiet refresh must not put an older position back over one you just asked for
   const findMe = async ({ fresh = false, quiet = false } = {}) => {
+    const n = quiet ? asked.current : ++asked.current
     if (!quiet) setGpsState('busy')
     if (!quiet) setP('locAsked', true)
-    try { const g = await locate({ fresh }); setGps({ ...g, at: Date.now() }); setGpsState('ok'); setP('loc', true); return g } catch (e) {
+    try { const g = await locate({ fresh }); if (quiet && n !== asked.current) return g; setGps({ ...g, at: Date.now() }); setGpsState('ok'); setP('loc', true); return g } catch (e) {
       if (!quiet || !live.current.gps) setGpsState(e.code); if (e.code === 'denied') setP('loc', false); if (quiet) return null; throw e
     }
   }

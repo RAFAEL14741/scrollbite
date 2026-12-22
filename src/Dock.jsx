@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useApp, useUploads } from './store'
 import { legOf } from './places'
 import { retry, drop } from './uploads'
-import { Icon, Button, PlaceArt } from './ui'
+import { Icon, Button, Dots, PlaceArt } from './ui'
 import { run, EASE } from './motion'
 
 export const BAR_H = 62
@@ -11,14 +11,16 @@ const useIn = () => { const box = useRef(null); useLayoutEffect(() => { run(box.
 const cls = 'relative overflow-hidden h-14 mb-1.5 rounded-md bg-white shadow-float flex items-center pl-1.5 pr-0.5'
 
 function TripBar() {
-  const { trip, nav, endTrip, now, spot, log } = useApp(), p = trip.place, leg = legOf(p, spot, now), box = useIn()
+  const { trip, nav, endTrip, now, spot, log, doCheckIn, check } = useApp(), p = trip.place, busy = check.key === p.key && ['working', 'slow', 'slower'].includes(check.state), leg = legOf(p, spot, now), box = useIn()
+  // Straight to this place. When it cannot (too far, no location) the route page opens and says why.
+  const here = async () => { log('im_here', p); const r = await doCheckIn(p); if (!r.ok && !['guest', 'busy'].includes(r.state)) nav(`/go/${p.key}`) }
   return (
     <div ref={box} data-testid="trip-bar" data-float className={cls}>
       <button type="button" onClick={() => nav(`/go/${p.key}`)} className="flex-1 min-w-0 h-full flex items-center gap-2.5 text-left" aria-label={`On your way to ${p.name}, open the route`}>
         <PlaceArt place={p} size={44} className="scale-[.88]" />
         <span className="min-w-0"><span className="block text-[14px] leading-[18px] font-bold truncate">{p.name}</span><span className="block text-mini text-soft truncate">{leg.real ? leg.text : 'On your way'}</span></span>
       </button>
-      <Button size="md" variant="outline" className="ml-2 shrink-0" onClick={() => { log('im_here', p); nav('/checkin') }}>I&#8217;m here</Button>
+      <Button size="md" variant="outline" className="ml-2 shrink-0" disabled={busy} onClick={here}>{busy ? <Dots /> : <>I&#8217;m here</>}</Button>
       <button type="button" onClick={endTrip} aria-label={`Close the trip to ${p.name}`} className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button>
     </div>)
 }

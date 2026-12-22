@@ -58,6 +58,9 @@ function Reel({ row, i, on, near, sound, around, hint }) {
   useOnChange(liked, (p, v) => pop(heart.current, v ? 1.3 : 0.85)); useOnChange(saved, (p, v) => { if (v) drop(mark.current) })
   // A view counts after two seconds on screen, once per clip per visit.
   useEffect(() => { if (!on || SEEN.has(c.id)) return undefined; const t = setTimeout(() => { SEEN.add(c.id); log('clip_view', place, c) }, 2000); return () => clearTimeout(t) }, [on, c.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // You just posted here: a fresh row, so yours plays first. (Any other new clip: the browser stays on the one you watch.)
+  const own0 = clips[0].mine && clips[0].fresh ? clips[0].id : 'row'
+  useLayoutEffect(() => { setK(0) }, [own0])
   const step = d => { const el = box.current, to = k + d; if (!el || clips.length < 2 || to < 0) return; el.scrollTo({ left: (to % clips.length) * el.clientWidth, behavior: reduced() || to === clips.length ? 'auto' : 'smooth' }) }
   const stepNow = useRef(step); stepNow.current = step
   useEffect(() => { if (!on) return undefined; const h = e => { if (/^Arrow(Left|Right)$/.test(e.key)) stepNow.current(e.key === 'ArrowRight' ? 1 : -1) }; addEventListener('keydown', h); return () => { removeEventListener('keydown', h); clearTimeout(side.current) } }, [on])
@@ -69,7 +72,7 @@ function Reel({ row, i, on, near, sound, around, hint }) {
   const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine
   return (
     <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} style={tone(foodOf(place), false)} onClick={tap} {...lp}>
-      <div ref={box} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); if (fill.current) fill.current.style.transform = 'scaleX(0)' } }}>
+      <div key={own0} ref={box} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); if (fill.current) fill.current.style.transform = 'scaleX(0)' } }}>
         {clips.map((x, n) => <Slide key={x.id} c={x} fill={fill} sound={sound} loop={clips.length === 1} onEnd={() => step(1)} onSide={onSide} mode={on && n === k ? 'play' : (near && n === 0) || (on && n === k + 1) ? 'ready' : 'off'} />)}
       </div>
       <div aria-hidden className="shade-top" /><div aria-hidden className="shade-foot" />
