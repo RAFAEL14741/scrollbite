@@ -27,9 +27,9 @@ import './chat.css'
 
 /** Add friend / Asked / Accept / Friends: one button, whatever it is between you. */
 export function FriendBtn({ p, size = 'md' }) {
-  const { iFollow, followsMe, toggleFollow, setSheet } = useApp(), mine = iFollow(p.id), theirs = followsMe(p.id), both = mine && theirs
-  const tap = () => (both ? setSheet({ type: 'sure', title: `Not friends any more?`, text: `${p.name} will not see where you went, and you cannot send each other places. They are not told.`, yes: 'Remove', no: 'Keep', danger: true, onYes: () => toggleFollow(p) }) : toggleFollow(p))
-  return <Button size={size} variant={mine ? 'outline' : 'primary'} className="shrink-0" icon={both ? <Icon.Check size={16} /> : undefined} aria-label={`${both ? 'Friends with' : mine ? 'Asked' : theirs ? 'Accept' : 'Add friend'} ${p.name}`} onClick={tap}>{both ? 'Friends' : mine ? 'Asked' : theirs ? 'Accept' : 'Add friend'}</Button>
+  const { iFollow, followsMe, toggleFollow } = useApp(), mine = iFollow(p.id), theirs = followsMe(p.id), both = mine && theirs
+  if (both) return <span className="shrink-0 inline-flex items-center gap-1.5 min-h-11 text-ui font-bold"><Icon.Check size={16} />Friends</span> // a fact, not a button. Stopping is at the foot of their page
+  return <Button size={size} variant={mine ? 'outline' : 'primary'} className="shrink-0" aria-label={`${mine ? 'Asked' : theirs ? 'Accept' : 'Add friend'} ${p.name}`} onClick={() => toggleFollow(p)}>{mine ? 'Asked' : theirs ? 'Accept' : 'Add friend'}</Button>
 }
 export function PersonRow({ p, right, sub }) {
   const { nav } = useApp()
@@ -140,7 +140,7 @@ const AskBlock = ({ ask, big, quiet }) => (
     {quiet ? <Button variant="outline" size="xl" full className="mt-4 relative" onClick={ask}>Ask friends</Button> : <Bite className="mt-4 relative" onClick={ask}>Ask friends</Bite>}</section>)
 
 export function Person({ username }) {
-  const app = useApp(), { uid, blocks, people, setSheet, back, isFriend, checkins, demo, feed, openPlace, flags, guest, need, mine } = app, src = from(username, db), made = isDemo(username) || src !== db
+  const app = useApp(), { uid, blocks, people, setSheet, back, isFriend, checkins, demo, feed, openPlace, flags, guest, need, mine, toggleFollow } = app, src = from(username, db), made = isDemo(username) || src !== db
   const known = Object.values(people).find(p => p.username === username), [p, setP] = useState(known || null), [st, setSt] = useState('busy'), [clips, setClips] = useState(null), [look, setLook] = useState({}) // look = { tone, plates }
   const get = async () => { if (guest && !made) return; setSt('busy'); try { const x = known || await src.getByUsername(username); setP(x); if (x) { if (!made) Promise.all([getTone(x.id).catch(() => null), getPlates(x.id).catch(() => [])]).then(([tone, plates]) => { plates.forEach(i => app.learnPlace(i).catch(() => {})); setLook({ tone, plates }) }); setClips(await src.getClips('user_id', x.id)) } setSt(x ? 'ok' : 'none') } catch { setSt('error') } }
   useEffect(() => { get() }, [username, guest]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,7 +157,7 @@ export function Person({ username }) {
         <header className="on-food relative px-5 pt-1 overflow-x-clip" style={{ paddingBottom: four.length && !off ? 62 : 22 }}>
           <span aria-hidden className="absolute -right-12  top-2">{!p.photo_path && <Food id={foodOfTone(tone)} px={150} eager shadow rotate={8} />}</span>{p.photo_path && <span className="absolute right-5 top-1 rounded-full ring-4 ring-white"><Face p={p} size={104} /></span>}
           <BigName name={p.name} pad={160} max={76} lines={2} /><p className="mt-1 text-ui font-bold">{made ? 'Demo person. Not a real account.' : `@${p.username}`}</p>
-          <div className="mt-3.5 flex flex-wrap items-center gap-2 relative">{self ? <Button size="md" variant="outline" onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Button> : !off && <><FriendBtn p={p} />{friend && !made && flags.chat && <Button size="md" variant="outline" icon={<Icon.Chat size={18} />} onClick={() => openChat(app, p)}>Write</Button>}</>}{made && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2 relative">{self ? <Button size="md" variant="outline" onClick={() => setSheet({ type: 'editprofile' })}>Edit profile</Button> : !off && <><FriendBtn p={p} />{friend && !made && flags.chat && <Button size="md" className="ml-2" icon={<Icon.Chat size={18} />} onClick={() => openChat(app, p)}>Write</Button>}</>}{made && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div>
         </header>
         <div>
           {off ? <p className="px-5 mt-8 human text-say2">You blocked {p.name}. You do not see each other here.</p> : <>
@@ -165,7 +165,8 @@ export function Person({ username }) {
             <div style={wear('orange')}>
             {both.length > 0 && <p className="px-5 mt-7 human text-say2">You were both at {names(both.map(x => x.name))}.</p>}
             {been.length > 0 && <section className="mt-8"><H2>Been to</H2><ul className="mt-2">{been.map(c => { const x = byDbId(c.place_id); return x && <li key={c.place_id} className="flex items-center gap-1 pr-5"><button type="button" onClick={() => openPlace(x)} className="row-press flex-1 min-w-0 min-h-20 pl-5 py-2 flex items-center gap-4 text-left"><FoodTile place={x} cover={covAll[x.id]} size={64} /><span className="min-w-0"><span className="block text-t4 font-bold line-clamp-2 [overflow-wrap:anywhere]">{x.name}</span>{!made && <span className="block mt-0.5 text-cap font-semibold text-muted">{dayOf(c)}</span>}</span></button><GoPill place={x} /></li> })}</ul></section>}
-            <section className="mt-9">{st === 'error' ? <Failed text="Clips could not load." onRetry={get} /> : !clips ? <div className="px-5"><Bone className="h-40 w-full" /></div> : clips.length ? <><H2>Clips</H2><div className="mt-4"><ClipGrid clips={clips} /></div></> : <p className="px-5 human text-say2 text-soft">{friend || self || made ? 'Nothing filmed yet.' : `Friends see where ${first(p.name)} eats.`}</p>}</section></div></>}</div>
+            <section className="mt-9">{st === 'error' ? <Failed text="Clips could not load." onRetry={get} /> : !clips ? <div className="px-5"><Bone className="h-40 w-full" /></div> : clips.length ? <><H2>Clips</H2><div className="mt-4"><ClipGrid clips={clips} /></div></> : <p className="px-5 human text-say2 text-soft">{friend || self || made ? 'Nothing filmed yet.' : `Friends see where ${first(p.name)} eats.`}</p>}</section>
+            {friend && !self && <div className="px-5 mt-10"><Button variant="text" onClick={() => setSheet({ type: 'sure', title: 'Not friends any more?', text: `${p.name} will not see where you went, and you cannot send each other places. They are not told.`, yes: 'Remove friend', no: 'Keep', danger: true, onYes: () => toggleFollow(p) })}>Remove friend</Button></div>}</div></>}</div>
       </>}
     </div>)
 }
