@@ -47,3 +47,16 @@ and in `Person` (the "Been to" row) `when({ at: ..., day: c.day, created_at: c.c
 - Offline saver must not download the clip shrinker (only the Post screen needs it): in vite.config.js `!/LiveMap/.test(f.fileName)` becomes `!/LiveMap|shrink/.test(f.fileName)`.
 
 # NEEDS from builder LOOK
+
+# NEEDS from Pick (branch w1-pick)
+## LOOK: src/store.jsx
+- `signOut`: add `skip: [], localFirst: false` to the setPhone there. What someone skips can say something about faith or health and must not stay for the next person. (Taste clears itself: `sb-taste-v1` is bound to the account.)
+- `skip` lives in the phone settings: `setP('skip', ['meat' | 'nothalal' | 'notkosher'])`. Add `skip: []` to PHONE.
+## YOU / merger: src/Sheets.jsx
+- `import Skip from './sheets/Skip'` and `skip: Skip` in ALL. `setSheet({ type: 'skip' })` opens it: Settings, and the text button "What I skip" on Your three. Without it that button does nothing.
+## Merger
+- tour.py: the first section title on Discover has no "Nearest first. Nobody pays to move up." under it any more: that and "Food pictures are examples" are one line at the foot of the list (`near`). TONIGHT starts at 3pm (was 4:30pm). A focused search field shows `search-open` and `Cancel` before a word is typed.
+- `python3 test/pick.py` runs in about 4 minutes; `--film` writes every movement frame by frame, `--only=hours --long` walks 20 random ways per hour.
+- PNG sources of the three new cut-outs are in /home/claude/plan2/cuts_png (not in the repo), with the scripts that made them.
+## Wave 2
+- `Ask friends` on a place opens the send sheet with "Tonight?" until the plan link exists: Pick.jsx, `onAsk`. "They're not here" on Any nos? is left out until then: a button that cannot do it would be a lie.

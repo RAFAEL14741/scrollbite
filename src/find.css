@@ -10,6 +10,12 @@
   .crave-food { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; transition: transform 240ms var(--spring-snap); }
   [aria-pressed=true] > .crave-food { transform: translateY(-8px) scale(1.06); }
 
+  .cant { position: relative; flex-shrink: 0; width: 132px; height: 118px; border-radius: 22px; background: #22130C; color: #FFFBF2; text-align: left; }
+  .cant-a, .cant-b { position: absolute; transition: transform 240ms var(--spring-snap); } .cant-a { left: -4px; top: -34px; } .cant-b { right: -10px; top: -26px; }
+  .cant:active .cant-a { transform: translate(-4px, -3px) rotate(-7deg); } .cant:active .cant-b { transform: translate(4px, -3px) rotate(7deg); }
+  .cant-word { position: absolute; left: 13px; bottom: 8px; font-size: 24px; line-height: 24px; }
+  .pick-row { display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); min-height: 84px; margin-inline: 20px; padding: 10px 14px; border-radius: 22px; background: #FFB81C; color: #22130C; text-align: left; }
+
   /* A name on the map or in the drawn street */
   .osm-strip { background: rgb(255 251 242 / .86); }
 }
