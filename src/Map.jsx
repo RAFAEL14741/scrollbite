@@ -14,7 +14,7 @@ const canMap = () => { try { const c = document.createElement('canvas'); return 
 export function PlaceMap({ className = '', ...p }) {
   const [bad, setBad] = useState(() => !canMap()), [n, setN] = useState(0)
   return (
-    <div className={`relative overflow-hidden bg-[#141312] ${className}`} data-testid="map">
+    <div className={`relative overflow-hidden bg-raised ${className}`} data-testid="map">
       {bad ? <div className="absolute inset-0 grid place-items-center text-center px-8" data-testid="map-off"><div><Icon.Map size={28} className="mx-auto text-muted" /><p className="mt-2 text-cap text-soft">The map could not load.</p><Button size="md" variant="outline" className="mt-3" onClick={() => { LiveMap = load(); setBad(false); setN(x => x + 1) }}>Try again</Button></div></div>
         : <Suspense fallback={<Bone className="absolute inset-0 !rounded-none" />}><LiveMap key={n} {...p} onFail={() => setBad(true)} /></Suspense>}
     </div>)
@@ -44,10 +44,10 @@ export default function MapScreen({ active }) {
       </div>
       <div className="absolute inset-x-0 bottom-0 z-10 pb-3 pointer-events-none">
         <div ref={cards} className="flex gap-3 px-5 overflow-x-auto hide-scroll pointer-events-auto" data-testid="map-cards">{rows.slice(0, 40).map(p => { const leg = legOf(p, spot, now); return (
-          <button type="button" key={p.key} data-card={p.key} onClick={() => openPlace(p)} className={`shrink-0 w-[250px] h-[76px] rounded-lg bg-bg p-2 pr-3 flex items-center gap-3 text-left shadow-lift border-[1.5px] ${p.key === sel ? 'border-gold' : 'border-hair'}`}>
+          <button type="button" key={p.key} data-card={p.key} onClick={() => openPlace(p)} className={`shrink-0 w-[250px] h-[76px] rounded-lg bg-bg p-2 pr-3 flex items-center gap-3 text-left shadow-lift border-[1.5px] ${p.key === sel ? 'border-accent' : 'border-hair'}`}>
             <PlaceArt place={p} cover={cov[p.id]} className="w-[58px] h-[58px] rounded-[10px]" /><span className="min-w-0"><span className="block text-[14px] leading-[18px] font-extrabold semiwide truncate">{p.name}</span><span className="block mt-0.5 text-mini text-muted truncate">{p.cuisine} · {leg.real ? leg.text : leg.dist}</span></span>
           </button>) })}</div>
-        <OsmCredit className="mx-5 mt-2 !text-soft [text-shadow:0_1px_3px_#000] pointer-events-auto" />
+        <OsmCredit className="mx-5 mt-2 !text-soft [text-shadow:0_1px_3px_#fff] pointer-events-auto" />
       </div>
     </div>)
 }

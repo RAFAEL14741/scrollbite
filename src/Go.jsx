@@ -20,7 +20,7 @@ export default function Go({ p }) {
       <PlaceMap className="flex-1 min-h-[210px]" user={spot} pins={[{ place: p }]} route={{ coords: r[mode]?.coords }} selected={p.key} fitKey={mode + spot.lat} pad={{ bottom: 60 }} still={false} />
       <div className="shrink-0 rounded-t-xl bg-surface px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] -mt-5 relative z-10 sheet-up wide:w-full wide:max-w-[560px] wide:mx-auto">
         {spot.real ? <>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="display text-t2 whitespace-nowrap" aria-live="polite">{mins} min {mode}</span>{eta.ok && <span data-testid="eta" className="text-[15px] font-bold text-gold whitespace-nowrap">{eta.text}</span>}</div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="display text-t2 whitespace-nowrap" aria-live="polite">{mins} min {mode}</span>{eta.ok && <span data-testid="eta" className="text-[15px] font-bold text-accent whitespace-nowrap">{eta.text}</span>}</div>
           <p className="mt-0.5 flex flex-wrap gap-x-2 text-[14px] leading-5 text-soft"><OpenStatus place={p} /><span>{miText(r[mode]?.miles ?? leg.mi)}{p.street ? `, ${p.street}` : ''}</span></p>
           {!eta.ok && <p className="mt-2 text-[14px] font-semibold" data-testid="eta-warn">{eta.text}</p>}
           <div className="mt-3.5"><Segmented label="How you get there" value={mode} onChange={setMode} options={[['walk', `Walk, ${w} min`, <Icon.Walk key="w" size={18} />], ['drive', `Drive, ${d} min`, <Icon.Car key="c" size={18} />]]} /></div>

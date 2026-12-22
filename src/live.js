@@ -1,6 +1,6 @@
 // live.js — map tiles, street routes and the phone's GPS. Free services, each with an honest fallback.
 import { miles, walkMins, driveMins } from './places'
-export const MAP_STYLE = import.meta.env.VITE_MAP_STYLE || 'https://tiles.openfreemap.org/styles/dark'
+export const MAP_STYLE = import.meta.env.VITE_MAP_STYLE || 'https://tiles.openfreemap.org/styles/positron'
 const ROUTER = import.meta.env.VITE_ROUTER || 'https://routing.openstreetmap.de'
 
 const routes = new Map()

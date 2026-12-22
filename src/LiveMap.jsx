@@ -4,17 +4,17 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_STYLE } from './live'
 import { reduced } from './fx'
-const GOLD = '#D2A93A', BG = '#121110'
+const GOLD = '#FFB81C', INK = '#22130C', PAPER = '#FBF3E3'
 
 function tint(map) {
   for (const l of map.getStyle().layers || []) {
     try {
-      if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#141312')
-      else if (l.type === 'fill' && /water/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#0E1416')
-      else if (l.type === 'fill' && /park|wood|grass|landcover/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#16201A')
-      else if (l.type === 'fill' && /building/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#1C1B19')
-      else if (l.type === 'line' && /road|highway|street|path|bridge|tunnel/.test(l.id)) map.setPaintProperty(l.id, 'line-color', /major|primary|trunk|motorway|secondary/.test(l.id) ? '#4A4640' : '#2F2C29')
-      else if (l.type === 'symbol' && 'text-color' in (l.paint || {})) { map.setPaintProperty(l.id, 'text-color', '#A8A397'); map.setPaintProperty(l.id, 'text-halo-color', BG) }
+      if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', PAPER)
+      else if (l.type === 'fill' && /water/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#BFE0EE')
+      else if (l.type === 'fill' && /park|wood|grass|landcover/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#D5E8BE')
+      else if (l.type === 'fill' && /building/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#F1E4CB')
+      else if (l.type === 'line' && /road|highway|street|path|bridge|tunnel/.test(l.id)) map.setPaintProperty(l.id, 'line-color', /major|primary|trunk|motorway|secondary/.test(l.id) ? '#FFFFFF' : '#FFFDF8')
+      else if (l.type === 'symbol' && 'text-color' in (l.paint || {})) { map.setPaintProperty(l.id, 'text-color', '#6B5647'); map.setPaintProperty(l.id, 'text-halo-color', '#FFFBF2') }
     } catch { /* a layer without that property */ }
   }
 }
@@ -37,7 +37,7 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
       loaded = true; clearTimeout(t); tint(m)
       m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       const layout = { 'line-join': 'round', 'line-cap': 'round' }
-      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': BG, 'line-width': 11 } }); m.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': GOLD, 'line-width': 6 } })
+      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': INK, 'line-width': 10 } }); m.addLayer({ id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': GOLD, 'line-width': 5 } })
       setReady(true)
     })
     m.on('dragend', () => { const c = m.getCenter(); cb.current.onMoved?.({ lat: c.lat, lng: c.lng }) })

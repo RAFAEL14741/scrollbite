@@ -34,7 +34,7 @@ export default function Create({ start }) {
       <div className="h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2 flex items-center justify-between"><button type="button" onClick={back} aria-label="Close" className="w-11 h-11 grid place-items-center"><Icon.Close size={23} /></button></div>
       <h1 className="px-5 display text-t1">Post a clip</h1>
       <button type="button" onClick={() => been.length > 1 && setSheet({ type: 'postplace', places: been, at: key })} className="row-press mt-3 px-5 py-2 min-h-[64px] w-full flex items-center gap-3.5 text-left" aria-label={p ? `From ${p.name}${been.length > 1 ? ', change' : ''}` : 'Pick the place'}>
-        {p ? <PlaceArt place={p} className="w-12 h-12 rounded-md" /> : <span className="w-12 h-12 rounded-md bg-raised grid place-items-center text-gold"><Icon.Pin size={22} /></span>}
+        {p ? <PlaceArt place={p} className="w-12 h-12 rounded-md" /> : <span className="w-12 h-12 rounded-md bg-raised grid place-items-center text-accent"><Icon.Pin size={22} /></span>}
         <span className="flex-1 min-w-0"><span className="block text-[16px] font-extrabold semiwide truncate">{p ? p.name : 'Which place?'}</span><span className="block text-cap text-muted">{p ? `You were here ${dayWord(mine.find(c => c.place_id === p.id)?.at)}` : 'Pick one you checked in at'}</span></span>{been.length > 1 && <Icon.ChevronRight size={18} className="text-muted" />}
       </button>
       <div className="px-5 mt-2">

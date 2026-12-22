@@ -1,4 +1,5 @@
 // ui.jsx — shared building blocks for the "Front Window" look. Dark first, gold is the action colour.
+import { MARK } from './mark'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { User, Star, Martini } from 'lucide-react'
 import { fileUrl } from './db'
@@ -14,7 +15,7 @@ const Svg = ({ size = 24, color = 'currentColor', sw = 2, children, fill = 'none
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" {...p}>{children}</svg>)
 export const Icon = {
   Watch: ({ on: _on, ...p }) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor" /></Svg>,
-  Map: ({ on, ...p }) => <Svg {...p}><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z" fill={on ? 'rgba(243,239,230,.18)' : 'none'} /><path d="M9 4v13M15 7v13" /></Svg>,
+  Map: ({ on, ...p }) => <Svg {...p}><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z" fill={on ? 'color-mix(in srgb, currentColor 18%, transparent)' : 'none'} /><path d="M9 4v13M15 7v13" /></Svg>,
   Scan: p => <Svg {...p}><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" /></Svg>,
   Here: p => <Svg {...p}><path d="M17.66 16.66L13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z" /><path d="M8.8 11.2l2.3 2.3 4.2-4.4" /></Svg>,
   Chat: p => <Svg {...p}><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.4A8 8 0 1 1 20 11.5z" /></Svg>,
@@ -38,7 +39,7 @@ export const Icon = {
   Check: p => <Svg sw={3.5} {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>,
   Search: p => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></Svg>,
   Discover: ({ on, ...p }) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" fill={on ? 'currentColor' : 'none'} /></Svg>,
-  FriendsTab: ({ on, ...p }) => <Svg {...p}><circle cx="9" cy="8" r="3.5" fill={on ? 'rgba(243,239,230,.18)' : 'none'} /><path d="M2.5 20v-1.5A4 4 0 0 1 6.5 14.5h5a4 4 0 0 1 4 4V20" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20v-1.5a4 4 0 0 0-3-3.9" /></Svg>,
+  FriendsTab: ({ on, ...p }) => <Svg {...p}><circle cx="9" cy="8" r="3.5" fill={on ? 'color-mix(in srgb, currentColor 18%, transparent)' : 'none'} /><path d="M2.5 20v-1.5A4 4 0 0 1 6.5 14.5h5a4 4 0 0 1 4 4V20" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20v-1.5a4 4 0 0 0-3-3.9" /></Svg>,
   Friends: p => <Svg {...p}><circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85" /></Svg>,
   Play: p => <Svg {...p} fill="currentColor" stroke="none"><path d="M7 4v16l13-8z" /></Svg>,
 }
@@ -61,7 +62,7 @@ export function PlaceIcon({ kind, size = 20, color = 'currentColor', sw = 2.4 })
 // variant: 'primary' (gold, the one main action) | 'outline' (hairline) | 'gold' (gold outline on black: save)
 //          | 'ghost' (no border). size: 'lg' 52px | 'md' 44px. href renders an <a> (external links open a new tab).
 export function Button({ variant = 'primary', size = 'lg', icon, children, href, className = '', full, ...p }) {
-  const V = { primary: 'bg-gold text-on-gold font-extrabold', outline: 'border-[1.5px] border-line text-ink font-bold', gold: 'border-[1.5px] border-gold text-gold bg-bg font-bold', ghost: 'text-ink font-bold' }
+  const V = { primary: 'bg-gold text-on-gold font-extrabold', outline: 'border-[1.5px] border-line text-ink font-bold', gold: 'border-[1.5px] border-accent text-accent bg-bg font-bold', ghost: 'text-ink font-bold' }
   const cls = `inline-flex items-center justify-center gap-2.5 rounded-md whitespace-nowrap text-[16px] disabled:opacity-40 ${size === 'lg' ? 'h-[52px] px-5' : 'h-11 px-4 text-[14px]'} ${full ? 'w-full' : ''} ${V[variant] || V.primary} ${className}`
   const inner = <>{icon}{children}</>
   if (href) return <a href={href} target={/^https?:/.test(href) ? '_blank' : undefined} rel="noreferrer" className={cls} {...p}>{inner}</a>
@@ -69,14 +70,14 @@ export function Button({ variant = 'primary', size = 'lg', icon, children, href,
 }
 // Square icon button, 44px minimum. variant: 'glass' (over photos) | 'plain' | 'gold' (gold outline, save) | 'dark' (rail).
 export function IconButton({ label, children, variant = 'glass', size = 44, pressed, className = '', ...p }) {
-  const V = { glass: 'bg-[rgb(18_17_16/.62)] text-ink', plain: 'text-ink', gold: 'border-[1.5px] border-gold text-gold bg-bg', dark: 'bg-[rgb(18_17_16/.5)] text-ink' }
+  const V = { glass: 'bg-[rgb(18_17_16/.62)] text-white', plain: 'text-ink', gold: 'border-[1.5px] border-accent text-accent bg-bg', dark: 'bg-[rgb(18_17_16/.5)] text-white' }
   return <button type="button" aria-label={label} aria-pressed={pressed} className={`grid place-items-center shrink-0 rounded-md disabled:opacity-40 ${V[variant] || V.glass} ${className}`} style={{ width: Math.max(44, size), height: Math.max(44, size) }} {...p}>{children}</button>
 }
 // Filter chip (C-Map). on = pressed. icon = any node (Chip.Dot / Chip.Box helpers below).
 export function Chip({ on, children, icon, className = '', ...p }) {
   return <button type="button" aria-pressed={!!on} className={`chip ${className}`} {...p}>{icon}{children}</button>
 }
-Chip.Box = () => <span aria-hidden className="w-[11px] h-[11px] rounded-[4px] border-2 border-gold" />
+Chip.Box = () => <span aria-hidden className="w-[11px] h-[11px] rounded-[4px] border-2 border-accent" />
 Chip.Dot = () => <span aria-hidden className="w-2 h-2 rounded-full bg-neon" />
 // Two-way switch (Go there: Walk / Drive). options = [[id, label, icon]].
 export function Segmented({ options, value, onChange, label }) {
@@ -103,7 +104,7 @@ export const iconOf = p => (p.kind === 'bars' ? 'cocktail' : ICONS.find(([r]) =>
 export function StatusTag({ visited, small, className = '' }) {
   if (!visited) return null
   if (small) return <span role="img" aria-label="Been here" className="w-[18px] h-[18px] rounded-full bg-cream text-bg grid place-items-center shrink-0"><Icon.Check size={10} /></span>
-  return <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[rgb(243_239_230/.92)] text-bg text-mini font-bold shrink-0 ${className}`}><Icon.Check size={11} />Been here</span>
+  return <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[rgb(255_250_240/.94)] text-[#22130C] text-mini font-bold shrink-0 ${className}`}><Icon.Check size={11} />Been here</span>
 }
 // Neon dot + "Open until 11pm", or "Closed, opens 11am". Renders nothing when the hours are unknown.
 export function OpenStatus({ place, short, className = '' }) {
@@ -119,7 +120,7 @@ export function PlaceName({ place, as: T = 'h1', size = 'lg', className = '' }) 
 // A place with a clip shows its cover; one without shows its cuisine glyph on a quiet tile. Never a stock photo.
 export function PlaceArt({ place, cover, className = '', glyph = 26 }) {
   const [bad, setBad] = useState(false)
-  return <span className={`${/\babsolute\b/.test(className) ? '' : 'relative'} grid place-items-center overflow-hidden bg-raised text-muted shrink-0 ${className}`}>{cover && !bad ? <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" /> : <PlaceIcon kind={iconOf(place)} size={glyph} sw={1.8} />}</span>
+  return <span className={`${/\babsolute\b/.test(className) ? '' : 'relative'} grid place-items-center overflow-hidden bg-gold text-on-gold shrink-0 ${className}`}>{cover && !bad ? <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" /> : <PlaceIcon kind={iconOf(place)} size={glyph} sw={1.8} />}</span>
 }
 export const OsmCredit = ({ className = '' }) => <p className={`text-mini text-muted ${className}`}>Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 underline underline-offset-2">© OpenStreetMap contributors</a></p>
 
@@ -127,7 +128,7 @@ export const OsmCredit = ({ className = '' }) => <p className={`text-mini text-m
 export const Avatar = ({ name, color, size = 40, ring, className = '', src }) => src
   ? <img src={src} alt="" aria-hidden draggable={false} className={`rounded-full object-cover shrink-0 ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size }} />
   : name
-  ? <span aria-hidden className={`rounded-full grid place-items-center font-bold shrink-0 text-ink ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.48) }}>{name[0]}</span>
+  ? <span aria-hidden className={`rounded-full grid place-items-center font-bold shrink-0 text-white ${ring ? 'border-[1.5px] border-bg' : ''} ${className}`} style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.48) }}>{name[0]}</span>
   : <span aria-hidden className={`rounded-full grid place-items-center shrink-0 bg-raised text-muted ${className}`} style={{ width: size, height: size }}><User className="w-1/2 h-1/2" strokeWidth={1.8} /></span>
 const TONES = ['#5C4E7A', '#3E6A8C', '#7A4E3A', '#4E6B3A', '#3A5C7A', '#7A3A5C', '#5A6B2E']
 export const toneOf = id => TONES[[...String(id || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]
@@ -340,7 +341,7 @@ export function NavRail({ tab, go, onCheckIn, unread = 0, layout, inert }) {
 // ============================================================ screens
 // One scrolling screen, phone style: a large title that shrinks into a slim bar as you scroll. Tapping the tab you are
 // on scrolls back up. tab = the tab it belongs to (for that tap).
-export function Screen({ title, tab, right, left, children, className = '', testid, pull }) {
+export function Screen({ title, tab, right, left, children, className = '', testid, pull, top }) {
   const box = useRef(null), bar = useRef(null)
   const own = useRef(null), ref = pull?.ref || own
   useEffect(() => {
@@ -350,20 +351,20 @@ export function Screen({ title, tab, right, left, children, className = '', test
   const onScroll = e => { const k = Math.max(0, Math.min(1, (e.currentTarget.scrollTop - 14) / 26)); if (bar.current) { bar.current.style.opacity = k; bar.current.style.transform = `translateY(${(1 - k) * 8}px)` } if (box.current) box.current.style.opacity = 1 - k }
   return (
     <div ref={ref} onScroll={onScroll} className={`screen ${className}`} data-testid={testid}>
-      <header className="sticky top-0 z-20 bg-bg/92 backdrop-blur-md pt-[env(safe-area-inset-top)] -mx-px px-px">
+      <header className="sticky top-0 z-20 bg-gold text-on-gold pt-[env(safe-area-inset-top)] -mx-px px-px">
         <div className="h-12 px-2 flex items-center justify-between relative">
           <span className="min-w-11 flex">{left}</span>
           <span ref={bar} aria-hidden className="absolute inset-x-16 text-center text-t4 font-extrabold semiwide truncate pointer-events-none" style={{ opacity: 0 }}>{title}</span>
           <span className="flex">{right}</span>
         </div>
       </header>
-      <h1 ref={box} className="px-5 display text-t1">{title}</h1>
+      <div className="bg-gold text-on-gold pb-4"><h1 ref={box} className="px-5 display text-t1">{title}</h1>{top}</div>
       {children}
     </div>)
 }
 export const BackBtn = ({ onClick, label = 'Back' }) => <button type="button" onClick={onClick} aria-label={label} data-fx="back" className="w-11 h-11 grid place-items-center shrink-0"><Icon.Back size={24} /></button>
 export const Empty = ({ icon: Ic, title, text, action }) => (
-  <div className="text-center px-8 py-10 empty-in" data-testid="empty">{Ic && <span className="block w-fit mx-auto text-gold"><Ic size={34} /></span>}<div className="display text-t3 mt-4">{title}</div>{text && <p className="text-ui text-soft mt-2 max-w-[300px] mx-auto">{text}</p>}{action && <div className="mt-5 flex flex-col items-center gap-2">{action}</div>}</div>)
+  <div className="text-center px-8 py-10 empty-in" data-testid="empty">{Ic && <span className="block w-fit mx-auto text-accent"><Ic size={34} /></span>}<div className="display text-t3 mt-4">{title}</div>{text && <p className="text-ui text-soft mt-2 max-w-[300px] mx-auto">{text}</p>}{action && <div className="mt-5 flex flex-col items-center gap-2">{action}</div>}</div>)
 /** A load that failed: what happened and one button. */
 export const Failed = ({ text, onRetry, className = '' }) => <div className={`px-5 py-4 ${className}`} role="alert" data-testid="failed"><p className="text-ui text-soft">{text}</p><Button size="md" variant="outline" className="mt-3" onClick={onRetry}>Try again</Button></div>
 export const H2 = ({ children, sub, action }) => (
@@ -374,14 +375,13 @@ export const Stars = ({ n, size = 12 }) => <span className="inline-flex gap-px" 
 export const Switch = ({ on, onChange, label, hint }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="w-full flex items-center gap-3 px-4 py-3 text-left min-h-[60px]">
     <span className="flex-1 min-w-0"><span className="block font-semibold text-ui">{label}</span>{hint && <span className="block text-cap text-muted">{hint}</span>}</span>
-    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors ${on ? 'bg-gold' : 'bg-line'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-cream" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
+    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors ${on ? 'bg-gold' : 'bg-line'}`}><span className="knob absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow" style={{ translate: on ? '20px 0' : '0 0' }} /></span>
   </button>)
 /** Three dots breathing: used inside a button while the server answers. */
 export const Dots = () => <span className="inline-flex gap-1" role="status" aria-label="Working">{[0, 1, 2].map(i => <span key={i} className="dotp w-1.5 h-1.5 rounded-full bg-current" style={{ animationDelay: i * 140 + 'ms' }} />)}</span>
 
 // App mark: a gold plate with a bite out of it and a play cut through. Same drawing as the Home Screen icon (scripts/icons.py).
-export const MARK = 'M32 6a26 26 0 1 0 25.6 30.6 7.2 7.2 0 0 1-9.4-8.2 7.6 7.6 0 0 1-8.6-10.6A7.4 7.4 0 0 1 35 6.2 26 26 0 0 0 32 6zM21.5 25v19.4a1.6 1.6 0 0 0 2.4 1.4l16-9.7a1.6 1.6 0 0 0 0-2.8l-16-9.7a1.6 1.6 0 0 0-2.4 1.4z'
-export const Logo = ({ size = 64 }) => <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden><path fill="#D2A93A" fillRule="evenodd" d={MARK} /></svg>
+export const Logo = ({ size = 64, className = 'text-[#FFB81C]' }) => <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className={className} dangerouslySetInnerHTML={{ __html: MARK }} />
 
 // "Dec 16, 7:48pm"
 export const stamp = ts => { const d = new Date(ts); return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase()}` }

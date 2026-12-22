@@ -19,7 +19,7 @@ export function InstallRow({ className = '' }) {
   return <button type="button" onClick={() => setSheet({ type: 'install' })} data-testid="install-row" className={`row-press w-[calc(100%-2.5rem)] min-h-[60px] rounded-lg bg-surface px-4 flex items-center gap-3 text-left ${className}`}><Logo size={30} /><span className="flex-1 text-ui font-bold">Put ScrollBite on your Home Screen</span><Icon.ChevronRight size={18} className="text-muted" /></button>
 }
 const Step = ({ n, children }) => <li className="flex items-start gap-3.5 py-2.5"><span className="w-7 h-7 rounded-full bg-gold text-on-gold text-[14px] font-extrabold grid place-items-center shrink-0">{n}</span><span className="text-ui leading-6">{children}</span></li>
-const ShareGlyph = () => <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline -mt-1 mx-0.5 text-gold"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" /></svg>
+const ShareGlyph = () => <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline -mt-1 mx-0.5 text-accent"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" /></svg>
 export function InstallSheet({ onClose }) {
   const p = usePrompt(), { auth } = useApp()
   const go = async () => { p.prompt(); try { await p.userChoice } catch { /* closed */ } prompt = null; tell(); onClose() }

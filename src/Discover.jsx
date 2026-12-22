@@ -5,7 +5,7 @@ import { legOf, searchOsm, miles, PLACES } from './places'
 import { openState } from './hours'
 import { visible, covers, byPlace } from './feed'
 import { useNear } from './near'
-import { craveOf, craveOrder, fits, examplePhoto } from './crave'
+import { craveOf, tone, craveOrder, fits, examplePhoto } from './crave'
 import { tick } from './fx'
 import { Icon, Chip, Button, Screen, OpenStatus, StatusTag, PlaceArt, H2, Failed, RowBones, OsmCredit, FaceStack, dayWord } from './ui'
 
@@ -14,7 +14,7 @@ const part = m => (m < 300 ? 'Tonight' : m < 660 ? 'This morning' : m < 990 ? 'T
 export function GoPill({ place, className = '' }) {
   const { nav, now, spot } = useApp(), leg = legOf(place, spot, now)
   return (
-    <button type="button" onClick={e => { e.stopPropagation(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`} className={`h-11 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[14px] font-extrabold whitespace-nowrap tabular shrink-0 border-[1.5px] ${leg.ok ? 'border-gold text-gold' : 'border-line text-soft'} ${className}`}>
+    <button type="button" onClick={e => { e.stopPropagation(); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`} className={`h-11 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[14px] font-extrabold whitespace-nowrap tabular shrink-0 border-[1.5px] ${leg.ok ? 'border-accent text-accent' : 'border-line text-soft'} ${className}`}>
       <Icon.Go size={14} />{leg.real ? `${leg.mins} min` : 'Go'}</button>)
 }
 export function PlaceRow({ place, cover, ex, onOpen, right, sub }) {
@@ -74,14 +74,14 @@ export default function Discover({ active }) {
   const src = want ? wider : near, rows = src.rows.filter(r => ok(r.place) && (!want || fits(want, r.place)))
   const pickCrave = id => { tick(); setN(15); setCrave(crave === id ? null : id) }
   return (
-    <div className="relative h-full">
+    <div className="relative h-full" data-tone style={want ? tone(want) : undefined}>
       <Screen title={part(now.mins)} tab="discover" testid="discover" className="pb-24"
-        left={<button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 px-3 flex items-center gap-1.5 text-cap font-bold text-soft" aria-label="Change where you start from"><Icon.Pin size={17} className="text-gold" />{gps ? 'Where you are' : phone.area}<Icon.ChevronDown size={14} /></button>}>
-        <label className="mx-5 mt-3 h-12 rounded-md bg-raised flex items-center gap-2.5 pl-4 pr-1">
+        left={<button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 px-3 flex items-center gap-1.5 text-cap font-bold" aria-label="Change where you start from"><Icon.Pin size={17} />{gps ? 'Where you are' : phone.area}<Icon.ChevronDown size={14} /></button>}
+        top={<label className="mx-5 mt-3 h-12 rounded-md bg-white text-ink flex items-center gap-2.5 pl-4 pr-1">
           <Icon.Search size={19} className="text-soft shrink-0" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a place by name" aria-label="Find a place by name" enterKeyHint="search" autoCorrect="off" onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} className="flex-1 min-w-0 bg-transparent outline-none" />
           {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="w-11 h-11 grid place-items-center text-soft shrink-0"><Icon.Close size={18} /></button>}
-        </label>
+        </label>}>
         {term ? (
           <section className="mt-4" data-testid="results">
             <ul>{results.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} />)}</ul>
@@ -92,7 +92,7 @@ export default function Discover({ active }) {
           </section>
         ) : (<>
           <section className="mt-5" data-testid="craves"><H2>What are you craving?</H2>
-            <div className="mt-3 flex gap-2.5 overflow-x-auto hide-scroll scroll-px-5 px-5" role="group" aria-label="Pick a food">{craveOrder(now.mins).map(c => <button key={c.id} type="button" aria-pressed={crave === c.id} onClick={() => pickCrave(c.id)} className={`relative shrink-0 w-[112px] h-[148px] rounded-lg overflow-hidden bg-raised text-left ${crave === c.id ? 'outline outline-[3px] -outline-offset-[3px] outline-gold' : ''}`}><img src={c.poster} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" /><span aria-hidden className="absolute inset-x-0 bottom-0 h-20" style={{ background: 'linear-gradient(0deg, rgb(12 11 10 / .9), rgb(12 11 10 / 0))' }} /><span data-over className="absolute left-3 right-2 bottom-2.5 text-[15px] leading-[18px] font-extrabold semiwide">{c.title}</span></button>)}</div></section>
+            <div className="mt-3 flex gap-2.5 overflow-x-auto hide-scroll scroll-px-5 px-5" role="group" aria-label="Pick a food">{craveOrder(now.mins).map(c => <button key={c.id} type="button" aria-pressed={crave === c.id} onClick={() => pickCrave(c.id)} className={`relative shrink-0 w-[112px] h-[150px] rounded-lg overflow-hidden text-left ${crave === c.id ? 'outline outline-[3px] -outline-offset-[3px] outline-ink' : ''}`} style={{ background: c.tone[0], color: c.tone[1] }}><img src={c.poster} alt="" draggable={false} className="w-full h-[110px] object-cover" /><span className="h-10 px-3 flex items-center text-[15px] font-extrabold semiwide">{c.short}</span></button>)}</div></section>
           <LocationAsk className="mx-5 mt-5" />
           {!want && withClips.length > 0 && <section className="mt-5" data-testid="with-clips">
             <div className="flex gap-3 overflow-x-auto hide-scroll snap-x snap-mandatory scroll-px-5 px-5 overscroll-x-contain">{withClips.map(r => <ClipCard key={r.place.key} row={r} cover={cov[r.place.id]} big={withClips.length === 1} />)}</div>
@@ -104,12 +104,12 @@ export default function Discover({ active }) {
               {rows.length === 0 && src.state === 'busy' ? <div className="pt-3"><RowBones n={5} /></div> : <ul>{rows.slice(0, n).map(r => <PlaceRow key={r.place.key} place={r.place} cover={cov[r.place.id]} ex />)}</ul>}
               {src.state === 'error' && <Failed text="The map service did not answer, so some places are missing." onRetry={src.retry} />}
               {src.state === 'ok' && rows.length === 0 && <p className="px-5 py-3 text-ui text-soft">{want ? `We do not know one within 3 miles yet. Try the search, it looks at names farther out.` : openOnly ? 'No place here says it is open right now. Many places do not list their hours.' : 'No places found here. Try another area.'}</p>}
-              {rows.length > n && <button type="button" onClick={() => setN(x => x + 20)} className="mx-5 h-11 text-cap font-bold text-gold">Show more</button>}
+              {rows.length > n && <button type="button" onClick={() => setN(x => x + 20)} className="mx-5 h-11 text-cap font-bold text-accent">Show more</button>}
             </div>
             <p className="px-5 mt-4 text-mini text-muted">Food photos are examples until someone films the place.</p>
             <OsmCredit className="px-5" />
           </section></>)}
       </Screen>
-      {!term && <button type="button" onClick={() => go('map')} data-testid="map-bubble" data-float aria-label="Show the map" className="absolute left-1/2 -translate-x-1/2 bottom-4 z-20 h-12 pl-4 pr-5 rounded-full bg-cream text-bg flex items-center gap-2 text-ui font-extrabold shadow-[0_10px_30px_rgb(0_0_0/.55)] bubble-in"><Icon.Map size={20} />Map</button>}
+      {!term && <button type="button" onClick={() => go('map')} data-testid="map-bubble" data-float aria-label="Show the map" className="absolute left-1/2 -translate-x-1/2 bottom-4 z-20 h-12 pl-4 pr-5 rounded-full bg-cream text-bg flex items-center gap-2 text-ui font-extrabold shadow-[0_8px_22px_rgb(60_30_0/.3)] bubble-in"><Icon.Map size={20} />Map</button>}
     </div>)
 }

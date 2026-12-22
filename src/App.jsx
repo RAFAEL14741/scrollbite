@@ -17,6 +17,7 @@ import Dock, { useDock } from './Dock'
 import { canInstall, usePrompt } from './Install'
 import { Provider, useApp } from './store'
 import { byKey } from './places'
+import { craveOf, foodOf, tone } from './crave'
 import { trail, parse } from './router'
 import { Logo, Toast, TabBar, NavRail, Failed, Bone, BackBtn } from './ui'
 import { useLayout } from './layout'
@@ -50,18 +51,22 @@ function page(path) {
 }
 
 function Shell() {
-  const app = useApp(), { auth, tab, go, nav, back, route, sheet, setSheet, phone, setP, mine, load } = app
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, setSheet, phone, setP, mine, load, food, crave } = app
   const layout = useLayout(), rail = layout !== 'phone', dock = useDock(), prompt = usePrompt(), covered = route.depth > 0
   const alive = useRef(new Set()); alive.current.add(tab)
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Home Screen guide opens by itself once: after your first check-in, or the second time you open the app.
   useEffect(() => { if (auth === 'loading' || load.state !== 'ok' || phone.install || covered || sheet || !canInstall(prompt)) return undefined; if (!mine.length && phone.opens < 2) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 1800); return () => clearTimeout(t) }, [auth, load.state, covered, !!sheet, prompt, mine.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-hidden'}`, off = v => (v ? true : undefined)
+  // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages. Else warm orange.
+  const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : craveOf(tab === 'watch' ? food : tab === 'discover' ? crave : null)
+  const bar = covered ? (route.page === 'checkedin' ? '#15100C' : '#FFFBF2') : tab === 'watch' ? '#15100C' : (wear?.tone[0] || '#FFB81C')
+  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar) }, [bar])
   if (auth === 'loading') return <div className={frame} data-layout={layout}><div className="w-full h-full grid place-items-center" data-testid="boot"><Logo size={72} /></div></div>
   const pages = trail(), room = dock.h ? { '--navfull': rail ? `${dock.h + 8}px` : `calc(var(--navh) + max(22px, env(safe-area-inset-bottom)) + ${dock.h}px)` } : undefined
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
-    <div className={frame} data-layout={layout} style={room}>
+    <div className={frame} data-layout={layout} data-tone style={{ ...tone(wear), ...room }}>
       {rail && <NavRail tab={tab} go={go} unread={waiting(app)} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-hidden" data-content>
         <div className="absolute inset-0" inert={off(sheet)}>

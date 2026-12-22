@@ -5,7 +5,7 @@ import { VolumeX, Volume2, Play } from 'lucide-react'
 import { useApp } from './store'
 import { legOf, byDbId } from './places'
 import { useNear } from './near'
-import { CRAVES, craveOrder, fits } from './crave'
+import { CRAVES, craveOrder, fits, foodOf, tone } from './crave'
 import { visible, byPlace, mediaUrl, coverUrl } from './feed'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
@@ -48,7 +48,7 @@ function Reel({ row, i, on, near, sound }) {
   const tap = e => { if (e.target.closest('button,a')) return; const t = performance.now(), p = last.current; if (p && t - p.t < 300 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 34) { last.current = null; heartAt(e.currentTarget, e.clientX, e.clientY); if (!liked) toggleLike(c) } else last.current = { t, x: e.clientX, y: e.clientY } }
   const quiet = 'h-[52px] min-w-11 px-1 flex flex-col items-center justify-center gap-0.5 text-[12px] leading-[14px] font-bold tabular'
   return (
-    <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} onClick={tap} {...lp}>
+    <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} style={tone(foodOf(place), false)} onClick={tap} {...lp}>
       <div ref={box} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); if (fill.current) fill.current.style.transform = 'scaleX(0)' } }}>
         {clips.map((x, n) => <Slide key={x.id} c={x} fill={fill} sound={sound} loop={clips.length === 1} onEnd={next} mode={on && n === k ? 'play' : (near && n === 0) || (on && n === k + 1) ? 'ready' : 'off'} />)}
       </div>
@@ -72,9 +72,9 @@ function Reel({ row, i, on, near, sound }) {
           <button type="button" onClick={() => nav(`/go/${place.key}`)} className="flex-1 min-w-0 h-[56px] mr-1 px-4 rounded-md bg-gold text-on-gold flex items-center gap-3 text-left" aria-label={`Go there: ${place.name}`}>
             <Icon.Go size={20} className="shrink-0" /><span className="min-w-0"><span className="block text-[16px] leading-5 font-extrabold">Go there</span><span className="block text-cap leading-4 font-bold opacity-80 truncate">{leg.real ? `${leg.text}${leg.ok ? `, ${leg.at}` : ''}` : leg.dist}</span></span>
           </button>
-          <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={() => toggleLike(c)} className={`${quiet} ${liked ? 'text-gold' : ''}`}><span ref={heart}><Icon.Heart on={liked} size={25} /></span>{c.likes > 0 && num(c.likes)}</button>
+          <button type="button" aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} onClick={() => toggleLike(c)} className={`${quiet} ${liked ? 'text-accent' : ''}`}><span ref={heart}><Icon.Heart on={liked} size={25} /></span>{c.likes > 0 && num(c.likes)}</button>
           <button type="button" aria-label={`Comments, ${c.comments}`} onClick={() => setSheet({ type: 'comments', clip: c })} className={quiet}><Icon.Chat size={24} />{c.comments > 0 && num(c.comments)}</button>
-          <button type="button" aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} aria-pressed={saved} onClick={() => toggleSave(place)} className={`${quiet} ${saved ? 'text-gold' : ''}`}><span ref={mark}><Icon.Save on={saved} size={24} /></span></button>
+          <button type="button" aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} aria-pressed={saved} onClick={() => toggleSave(place)} className={`${quiet} ${saved ? 'text-accent' : ''}`}><span ref={mark}><Icon.Save on={saved} size={24} /></span></button>
         </div>
       </div>
     </section>)
@@ -90,7 +90,7 @@ function CraveReel({ c, i, on, near, around }) {
   useEffect(() => { const el = v.current; if (!el) return; if (on) el.play().catch(() => {}); else el.pause() }, [on])
   const list = around.rows.filter(r => fits(c, r.place)), two = list.slice(0, 2)
   return (
-    <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title}>
+    <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title} style={tone(c, false)}>
       <img src={c.poster} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
       {(on || near) && <video ref={v} src={c.video} poster={c.poster} muted loop playsInline preload={on ? 'auto' : 'metadata'} className="absolute inset-0 w-full h-full object-cover" />}
       <div aria-hidden className="absolute inset-x-0 top-0 h-28 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(10,9,8,.6), rgba(10,9,8,0))' }} />
@@ -122,7 +122,7 @@ function FirstClip({ active }) {
 }
 
 export default function Watch({ active }) {
-  const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, route, sheet, isFriend, go, places } = app
+  const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, route, sheet, isFriend, go, places, setFood } = app
   const ref = useRef(null), [idx, setIdx] = useState(0), [tapped, setTapped] = useState(false)
   const on = active && !route.depth && !sheet, sound = phone.sound && tapped, wide = useLayout() === 'wide'
   const friends = phone.mode === 'friends'
@@ -136,11 +136,13 @@ export default function Watch({ active }) {
   const list = items.map(r => r.k).join(), { pull, busy, drag } = usePull(ref, refresh, items.length > 0)
   useLayoutEffect(() => { const el = ref.current; if (!el) return; const i = Math.max(0, items.findIndex(r => r.k === KEEP)); el.scrollTop = i * el.clientHeight; setIdx(i) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = e => { if (e.detail === 'watch') ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
+  const cur = items[idx], food = active && cur ? cur.crave || (cur.row && foodOf(cur.row.place)) || null : null
+  useEffect(() => { if (active) setFood(food?.id || null) }, [food?.id, active]) // eslint-disable-line react-hooks/exhaustive-deps
   const step = d => { const el = ref.current; el?.scrollTo({ top: (Math.round(el.scrollTop / el.clientHeight) + d) * el.clientHeight, behavior: reduced() ? 'auto' : 'smooth' }) }
   useEffect(() => { if (!on) return undefined; const h = e => { if (/^Arrow(Down|Up)$/.test(e.key)) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1) } }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
   const mode = (v, l) => <button type="button" key={v} onClick={() => { setP('mode', v); KEEP = null; buzz(5) }} aria-pressed={phone.mode === v} className={`h-11 px-2.5 text-[16px] ${phone.mode === v ? 'font-extrabold text-ink' : 'font-semibold text-ink/60'}`}>{l}</button>
   return (
-    <div className="relative h-full wide:flex wide:justify-center wide:py-4" data-testid="watch">
+    <div className="night bg-bg relative h-full wide:flex wide:justify-center wide:py-4" data-testid="watch">
       <div className="relative h-full wide:w-[430px] wide:rounded-[24px] wide:overflow-hidden wide:border wide:border-hair">
         <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-14 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto [text-shadow:0_1px_4px_rgb(0_0_0/.5)]">
           <div className="flex" role="group" aria-label="Which places">{mode('near', 'Near you')}{mode('friends', 'Friends')}</div>

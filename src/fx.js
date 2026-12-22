@@ -122,11 +122,11 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
   html.dataset.nav = type; html.dataset.vt = '1'
   // Measure the shared photo's end BEFORE any page animation starts (getBoundingClientRect includes transforms).
   const heroTo = heroFrom && A ? (typeof hero.to === 'function' ? hero.to() : hero.to) : null, B = heroTo?.isConnected ? heroTo.getBoundingClientRect() : null
-  // replace (scanner -> Checked in): fade through Window Black, so the page underneath never flashes.
+  // replace (scanner -> Checked in): fade through dark, so the page underneath never flashes.
   let cover = null
   if (type === 'replace' && ghost) {
     const tp = pagesNow().pop()
-    if (tp) { cover = document.createElement('div'); cover.setAttribute('aria-hidden', 'true'); Object.assign(cover.style, { position: 'absolute', inset: '0', zIndex: '29', background: '#121110', pointerEvents: 'none' }); tp.parentNode.insertBefore(cover, tp) }
+    if (tp) { cover = document.createElement('div'); cover.setAttribute('aria-hidden', 'true'); Object.assign(cover.style, { position: 'absolute', inset: '0', zIndex: '29', background: '#15100C', pointerEvents: 'none' }); tp.parentNode.insertBefore(cover, tp) }
   }
   const anims = [], ease = smooth()
   const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
@@ -216,7 +216,7 @@ export function heartAt(box, x, y) {
     const r = box.getBoundingClientRect(), s = 104, d = document.createElement('div')
     d.setAttribute('aria-hidden', 'true'); d.dataset.testid = 'double-like'
     d.style.cssText = `position:absolute;z-index:15;left:${x - r.left - s / 2}px;top:${y - r.top - s / 2}px;width:${s}px;height:${s}px;pointer-events:none;will-change:transform,opacity`
-    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#D2A93A"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
+    d.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="#FFB81C"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>'
     box.appendChild(d)
     const tilt = (Math.random() * 24 - 12).toFixed(1)
     if (reduced()) { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).onfinish = () => d.remove(); return }

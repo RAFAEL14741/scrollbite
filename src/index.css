@@ -11,30 +11,32 @@
    Latin subset only, to keep the one-file build small. */
 @font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2-variations'); }
 
-/* ================= DESIGN TOKENS: look C "Front Window" =================
-   Every screen is dark (Window Black). Gold Leaf = the ONE action colour (main buttons, active tab, pins of places
-   new to you) and never sits on a light surface (use gold-ink #7A5C0E there). Cream = text, "Been here".
-   Neon = ONLY open status. Each place's own accent (place.accent / place.accentText) is set inline, only on that
-   place's page, its shop window and its sign-off. Text never under 12px (text-mini = 12). Tap targets >= 44px. */
+/* ================= DESIGN TOKENS: "Plate" (Dec 21 2026) =================
+   Warm white plate, one food colour on it. gold = the fill colour of the screen (warm orange, or the colour of the food you
+   are looking at: tones in crave.js, set inline as --color-gold / --color-on-gold / --color-accent). accent = the same idea
+   for TEXT and thin lines on the plate, always 4.5:1 or better. `.night` = everything over video or photos, and the moment
+   you check in: same names, dark values. Text never under 12px. Tap targets >= 44px. */
+@property --color-gold { syntax: '<color>'; inherits: true; initial-value: #FFB81C; }
+@property --color-on-gold { syntax: '<color>'; inherits: true; initial-value: #22130C; }
 @theme static {
-  --color-bg: #121110;        /* Window Black: app background */
-  --color-surface: #1A1917;   /* cards, sheets, deal tickets */
-  --color-raised: #1F1E1C;    /* inputs, pressed rows */
-  --color-media: #1B1A18;     /* behind photos/clips while they load */
-  --color-line: #3A3631;      /* borders, outline buttons, dotted menu leaders */
-  --color-hair: #2A2826;      /* dividers, header/nav top border */
-  --color-ink: #F3EFE6;       /* main text (cream) */
-  --color-soft: #C9C4BA;      /* secondary text */
-  --color-muted: #9C978D;     /* tertiary text, inactive tab */
-  --color-faint: #A8A397;     /* placeholder, map labels */
-  --color-cream: #F3EFE6;     /* "Been here" tag + pin fill, light surfaces */
-  --color-gold: #D2A93A;      /* Gold Leaf: the action colour */
-  --color-gold-ink: #7A5C0E;  /* gold for text/icons on a LIGHT surface */
-  --color-accent: #D2A93A;    /* alias of gold (old class names keep working) */
-  --color-on-gold: #121110;   /* text/icons on gold */
-  --color-neon: #7FA6FF;      /* open now / open until */
-  --color-open: #7FA6FF;      /* alias of neon */
-  --color-danger: #E5735F;    /* destructive text only (Remove), never a fill */
+  --color-bg: #FFFBF2;        /* the plate */
+  --color-surface: #FFF1DC;   /* cards, sheets */
+  --color-raised: #FBE8C8;    /* pressed rows, loading shapes */
+  --color-media: #F1DDBB;
+  --color-line: #E3CDA8;      /* borders, outline buttons */
+  --color-hair: #F1E2C6;      /* dividers */
+  --color-ink: #22130C;       /* main text: espresso */
+  --color-soft: #57433A;
+  --color-muted: #75604F;
+  --color-faint: #75604F;
+  --color-cream: #22130C;     /* "selected" fill: chips, toast, been here */
+  --color-gold: #FFB81C;      /* warm orange */
+  --color-gold-ink: #A84B08;
+  --color-accent: #A84B08;    /* orange as text */
+  --color-on-gold: #22130C;
+  --color-neon: #14713A;      /* open now: basil */
+  --color-open: #14713A;
+  --color-danger: #B3231B;
 
   --radius-xs: 6px;
   --radius-sm: 8px;
@@ -56,8 +58,8 @@
   --text-cap: 13px; --text-cap--line-height: 18px;
   --text-mini: 12px; --text-mini--line-height: 16px; /* the smallest text allowed */
 
-  --shadow-sheet: 0 -1px 0 #2A2826;
-  --shadow-lift: 0 8px 24px rgb(0 0 0 / .45);
+  --shadow-sheet: 0 -10px 40px rgb(60 30 0 / .16);
+  --shadow-lift: 0 8px 24px rgb(60 30 0 / .18);
 
   /* Motion (MOTION-SPEC 1.2). Use as ease-out / ease-drawer utilities, durations via var(--dur-*). */
   --ease-out: cubic-bezier(.23, 1, .32, 1);
@@ -80,8 +82,15 @@
   --navh: 62px;
   --navfull: calc(var(--navh) + max(22px, env(safe-area-inset-bottom)));
   --appw: min(100vw, 480px);
-  color-scheme: dark;
+  color-scheme: light;
 }
+.night, [data-over] {
+  --color-bg: #15100C; --color-surface: #221A14; --color-raised: #2C231B; --color-line: rgb(255 246 230 / .5); --color-hair: rgb(255 246 230 / .16);
+  --color-ink: #FFFAF0; --color-soft: #E4D9C8; --color-muted: #BDAF9B; --color-faint: #BDAF9B; --color-cream: #FFFAF0; --color-accent: #FFB81C; --color-neon: #8BE8A8; --color-open: #8BE8A8; --color-danger: #FF9C8C;
+  color: var(--color-ink);
+}
+[data-tone] { transition: --color-gold .3s ease, --color-on-gold .3s ease; }
+@media (prefers-reduced-motion: reduce) { [data-tone] { transition: none; } }
 [data-layout="wide"], [data-layout="land"] { --navfull: 0px; } /* the rail replaces the bottom tab bar */
 /* App feel: the page itself never scrolls or rubber-bands (only inner scrollers do), no text selection, callout,
    tap flash or double-tap-zoom delay on UI chrome. Text fields stay selectable. */
@@ -104,15 +113,15 @@ button, input, textarea, select { font-family: inherit; }
 .hide-scroll { scrollbar-width: none; } .hide-scroll::-webkit-scrollbar { display: none; }
 input, textarea { color: var(--color-ink); }
 input::placeholder, textarea::placeholder { color: var(--color-faint); }
-:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabindex='-1']:focus-visible { outline: none; }
-.field { background: var(--color-raised) !important; border: 1px solid var(--color-line); }
-.field:focus-within { border-color: var(--color-gold); box-shadow: 0 0 0 1px var(--color-gold); }
+.field { background: #fff !important; color: #22130C; border: 1px solid var(--color-line); }
+.field:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
 /* Mouse + keyboard: gold focus ring on every interactive element (:focus-visible above), quiet hover states. */
 @media (hover: hover) {
   .chip:hover { border-color: var(--color-soft); }
   :is(button, a).bg-gold:hover, .btn-primary:hover { opacity: 1; filter: brightness(1.08); }
-  li > button:not([class*="bg-"]):hover, li > a[href]:hover { background-color: rgb(243 239 230 / .05); }
+  li > button:not([class*="bg-"]):hover, li > a[href]:hover { background-color: rgb(34 19 12 / .04); }
   .tile:hover, [data-press]:hover { background-color: var(--color-raised); }
   a[href]:hover { text-decoration: underline; text-underline-offset: 3px; }
   a[href].inline-flex:hover, a[href].btn:hover { text-decoration: none; }
@@ -142,13 +151,13 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
   .btn-primary { height: 52px; padding: 0 20px; background: var(--color-gold); color: var(--color-on-gold); font-weight: 800; font-size: 16px; letter-spacing: .01em; }
   .btn-secondary { height: 52px; padding: 0 18px; border: 1.5px solid var(--color-line); background: transparent; color: var(--color-ink); font-size: 16px; }
   .btn-gold-outline { height: 52px; padding: 0 18px; border: 1.5px solid var(--color-gold); background: var(--color-bg); color: var(--color-gold); font-size: 16px; }
-  .btn-media { background: rgb(18 17 16 / .62); color: var(--color-ink); border: 0; }
+  .btn-media { background: rgb(18 17 16 / .62); color: #fff; border: 0; }
   .btn-sm { height: 44px; padding: 0 16px; font-size: 14px; border-radius: var(--radius-md); }
   .btn-tertiary { min-height: 44px; padding: 0 6px; color: var(--color-soft); font-weight: 600; font-size: 14px; }
   .btn:disabled { opacity: .4; }
   .btn-primary:disabled { background: var(--color-raised); color: var(--color-muted); opacity: 1; }
   /* Icon buttons: 44px, radius 12 (glass over photos, plain on black). */
-  .icon-btn { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: rgb(18 17 16 / .62); color: var(--color-ink); }
+  .icon-btn { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: rgb(18 17 16 / .62); color: #fff; }
   .icon-btn:focus:not(:focus-visible) { outline: none; }
   .icon-btn-flat { width: 44px; height: 44px; border-radius: var(--radius-md); display: grid; place-items: center; background: transparent; color: var(--color-ink); }
   .hairline { border-color: var(--color-hair); }
@@ -265,11 +274,11 @@ html[data-sheet] .kenburns, html[data-vt] .kenburns { animation-play-state: paus
 
 /* Live map (LiveMap.jsx): pins are plain buttons, the you-dot matches the drawn map, attribution stays quiet. */
 .sb-mk { all: unset; display: block; width: 48px; height: 58px; cursor: pointer; }
-.sb-mk:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 12px; }
-.sb-you { width: 40px; height: 40px; border-radius: 999px; background: rgb(243 239 230 / .14); display: grid; place-items: center; pointer-events: none; }
-.sb-you::after { content: ''; width: 18px; height: 18px; border-radius: 999px; background: var(--color-cream); border: 3px solid var(--color-bg); }
-.maplibregl-ctrl-attrib { background: rgb(18 17 16 / .7) !important; color: #8E8A80; font-size: 10px; }
-.maplibregl-ctrl-attrib a { color: #A8A397 !important; }
+.sb-mk:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 12px; }
+.sb-you { width: 40px; height: 40px; border-radius: 999px; background: rgb(34 19 12 / .16); display: grid; place-items: center; pointer-events: none; }
+.sb-you::after { content: ''; width: 18px; height: 18px; border-radius: 999px; background: #2F6BFF; border: 3px solid #fff; }
+.maplibregl-ctrl-attrib { background: rgb(255 251 242 / .8) !important; color: #75604F; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #57433A !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); }
 
 .shop-in { animation: shop-in .5s cubic-bezier(.23,1,.32,1) both; }
@@ -322,5 +331,5 @@ button { touch-action: manipulation; }
 .sb-pin > span { width: 16px; height: 16px; border-radius: 999px; background: var(--color-cream); border: 3px solid var(--color-bg); overflow: hidden; transition: scale var(--dur-snap) var(--spring-snap); }
 .sb-pin.sb-photo > span { width: 44px; height: 44px; border-color: var(--color-gold); background: var(--color-raised); }
 .sb-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sb-pin[data-on] > span { scale: 1.3; background: var(--color-gold); }
-.sb-pin:focus-visible { outline: 2px solid var(--color-gold); border-radius: 12px; }
+.sb-pin[data-on] > span { scale: 1.45; background: var(--color-gold); border-color: #22130C; }
+.sb-pin:focus-visible { outline: 2px solid var(--color-ink); border-radius: 12px; }

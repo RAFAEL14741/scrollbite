@@ -1,0 +1,2 @@
+// mark.js — the ScrollBite mark: a plate with one clear bite and a play button. Used by the app and scripts/icons.py.
+export const MARK = '<mask id="sbm"><circle cx="32" cy="32" r="27" fill="#fff"/><circle cx="51.5" cy="8" r="9.2"/><circle cx="60" cy="21.5" r="7.6"/><path d="M26 24.5L42 34L26 43.5Z" stroke="#000" stroke-width="5" stroke-linejoin="round"/></mask><rect width="64" height="64" fill="currentColor" mask="url(#sbm)"/>'

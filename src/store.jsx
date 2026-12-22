@@ -49,7 +49,7 @@ export function Provider({ children }) {
   const [toast, setToast] = useState(null), [sheet, setSheetRaw] = useState(null), tt = useRef()
   const say = (m, undo, label) => { setToast({ m, k: Date.now(), undo, label }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), undo ? 6000 : 2800) }
   const oops = (e, what) => say(db.why(e, what))
-  const pend = useRef(null), api = useRef({}), [crave, setCrave] = useState(null)
+  const pend = useRef(null), api = useRef({}), [crave, setCrave] = useState(null), [food, setFood] = useState(null)
   // Guests: ask to join, remember what they tapped, and do it for them once they are in. true = stop here.
   const need = (why, name, ...args) => { if (live.current.uid) return false; pend.current = name ? { name, args } : null; buzz(5); setSheet({ type: 'gate', why }); return true }
   const setSheet = x => { if (x && MEMBERS[x.type] && need(MEMBERS[x.type], 'setSheet', x)) return; setSheetRaw(x); if (x) router.pushLayer(); else router.popLayer() }
@@ -216,7 +216,7 @@ export function Provider({ children }) {
   useEffect(() => { setP('opens', n => n + 1) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = {
-    need, crave, setCrave, guest: auth === 'out',
+    need, crave, setCrave, food, setFood, guest: auth === 'out',
     ...d, uid, auth, load, refresh, phone, setP, now, spot, gps, gpsState, findMe, places: PLACES, touch, ensure, openKey, learnPeople, learnPlace,
     say, oops, toast, setToast, sheet, setSheet, toggleLike, toggleSave, isSaved, iFollow, followsMe, isFriend, toggleFollow, setBlock, answer, removeClip, patch,
     mine, visited, lastVisit, friendsAt, doCheckIn, trip, startTrip, endTrip, log, signOut,

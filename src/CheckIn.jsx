@@ -57,8 +57,8 @@ export function CheckIn() {
         {near.state === 'busy' && list.length === 0 && <RowBones n={5} />}
         {near.state === 'error' && <Failed text="The map service did not answer, so the list may be missing places." onRetry={near.retry} />}
         {near.state === 'ok' && list.length === 0 && <p className="px-5 py-3 text-ui text-soft">{q ? 'No match close to you.' : 'No food places right around you.'}</p>}
-        {(all.length > 6 || q) && <label className="mx-5 mt-2 h-12 rounded-md bg-raised flex items-center gap-2.5 px-4"><Icon.Search size={18} className="text-soft" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search close to you" aria-label="Search close to you" className="flex-1 min-w-0 bg-transparent outline-none" /></label>}
-        <button type="button" onClick={() => need('add a place') || setSheet({ type: 'addplace', onAdd: pick })} className="mx-5 mt-2 h-11 text-cap font-bold text-gold">Not listed? Add it</button>
+        {(all.length > 6 || q) && <label className="mx-5 mt-2 h-12 rounded-md bg-white border border-line flex items-center gap-2.5 px-4"><Icon.Search size={18} className="text-soft" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search close to you" aria-label="Search close to you" className="flex-1 min-w-0 bg-transparent outline-none" /></label>}
+        <button type="button" onClick={() => need('add a place') || setSheet({ type: 'addplace', onAdd: pick })} className="mx-5 mt-2 h-11 text-cap font-bold text-accent">Not listed? Add it</button>
         <OsmCredit className="px-5 mt-1" />
       </>}
     </div>)
@@ -71,12 +71,12 @@ export function CheckedIn({ p }) {
   if (!at) return <div className="min-h-full grid place-items-center text-center px-8"><div><h1 className="display text-t3">Not checked in yet</h1><Button className="mt-5" onClick={() => nav('/checkin', { replace: true })}>Check in</Button></div></div>
   const clips = visible(feed, blocks).filter(c => c.place_id === p.id), cover = covers(clips)[p.id], posted = clips.some(c => c.user_id === uid), here = mine.filter(c => c.place_id === p.id), prev = here[1]?.at, friend = friendsAt(p)[0]?.person
   return (
-    <div className={`relative min-h-full flex flex-col ${fresh ? 'lo' : ''}`} data-testid="checked-in">
+    <div className={`night bg-bg relative min-h-full flex flex-col ${fresh ? 'lo' : ''}`} data-testid="checked-in">
       <div className="relative h-[56dvh] min-h-[240px] shrink-0 overflow-hidden bg-surface">
-        <div className="lo-photo absolute inset-0"><PlaceArt place={p} cover={cover} className="absolute inset-0 !text-gold" glyph={110} /></div>
+        <div className="lo-photo absolute inset-0"><PlaceArt place={p} cover={cover} className="absolute inset-0 !bg-raised !text-accent" glyph={110} /></div>
         <span aria-hidden className="lo-glow absolute inset-x-0 -bottom-[45%] h-[145%] pointer-events-none" style={{ background: 'radial-gradient(90% 60% at 50% 100%, rgba(255,214,130,.6), rgba(255,214,130,0))' }} />
         <span aria-hidden className="lo-dark absolute inset-0 pointer-events-none bg-[#0A0908]" />
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[62%] pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.72) 58%, #121110)' }} />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[62%] pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(21,16,12,0), rgba(21,16,12,.72) 58%, #15100C)' }} />
         <button type="button" onClick={() => go('watch')} aria-label="Close" className="icon-btn absolute left-4 top-[max(14px,env(safe-area-inset-top))]"><Icon.Close size={22} /></button>
         <div className="absolute inset-x-0 bottom-0 px-5 pb-1 text-center"><p className="lo-late flex items-center justify-center gap-2 text-[14px] font-semibold"><span aria-hidden className="w-[18px] h-[18px] rounded-full bg-gold grid place-items-center text-on-gold"><Icon.Check size={12} /></span>You&#8217;re checked in</p><div className="lo-name mt-2"><PlaceName place={p} size="lg" /></div></div>
       </div>
@@ -84,7 +84,7 @@ export function CheckedIn({ p }) {
       {!posted && <p className="lo-ticket px-8 mt-6 text-center text-body font-semibold">{clips.length ? 'Show people what you got.' : 'Nobody has filmed this place yet. Yours would be the first clip here.'}</p>}
       <div className="px-5 mt-5 space-y-2.5">
         <button type="button" onClick={() => setSheet({ type: 'review', place: p })} className="lo-end row-press w-full min-h-[56px] rounded-lg bg-surface px-4 flex items-center justify-between text-ui font-bold">Rate it<Icon.ChevronRight size={18} className="text-muted" /></button>
-        {friend && <button type="button" onClick={() => setSheet({ type: 'share', place: p, note: 'I made it here' })} className="lo-end row-press w-full min-h-[56px] rounded-lg bg-surface px-3.5 flex items-center gap-3 text-left text-ui"><Face p={friend} size={32} /><span className="flex-1 min-w-0 truncate"><b>{friend.name}</b> has been here too</span><span className="text-[14px] font-bold text-gold">Tell them</span></button>}
+        {friend && <button type="button" onClick={() => setSheet({ type: 'share', place: p, note: 'I made it here' })} className="lo-end row-press w-full min-h-[56px] rounded-lg bg-surface px-3.5 flex items-center gap-3 text-left text-ui"><Face p={friend} size={32} /><span className="flex-1 min-w-0 truncate"><b>{friend.name}</b> has been here too</span><span className="text-[14px] font-bold text-accent">Tell them</span></button>}
       </div>
       <div className="lo-end mt-auto pt-5 px-5 pb-[max(18px,env(safe-area-inset-bottom))] sticky bottom-0 bg-bg flex gap-2.5"><Button className="flex-1" icon={<Icon.Video size={22} />} onClick={() => nav(`/create/${p.key}`)}>Post a clip</Button><Button variant="outline" className="w-28" onClick={() => openPlace(p)}>Done</Button></div>
     </div>)

@@ -13,11 +13,11 @@ export function ClipGrid({ clips, place }) {
   const { setSheet } = useApp()
   return <ul className="grid grid-cols-3 gap-0.5" data-testid="clip-grid">{clips.map(c => <li key={c.id}><button type="button" onClick={() => setSheet({ type: 'clip', clip: c, place: place || null, play: true })} aria-label={`Clip${c.dish ? ': ' + c.dish : ''} by ${c.author.name}`} className="relative block w-full aspect-[9/14] overflow-hidden bg-raised">
     {coverUrl(c) ? <img src={coverUrl(c)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" /> : <span className="absolute inset-0 grid place-items-center text-muted"><Icon.Play size={26} /></span>}
-    {c.dish && <span className="absolute inset-x-0 bottom-0 pt-6 px-2 pb-1.5 text-mini font-bold text-left line-clamp-2 bg-gradient-to-t from-[rgb(12_11_10/.85)] to-transparent">{c.dish}</span>}
+    {c.dish && <span className="absolute inset-x-0 bottom-0 pt-6 px-2 pb-1.5 text-mini font-bold text-left text-white line-clamp-2 bg-gradient-to-t from-[rgb(12_11_10/.85)] to-transparent">{c.dish}</span>}
   </button></li>)}</ul>
 }
 
-function Info({ icon: Ic, children, href, label }) { const c = 'w-full min-h-[52px] px-4 py-3 flex items-start gap-3.5 text-left text-ui'; const inner = <><Ic size={19} className="text-gold shrink-0 mt-0.5" /><span className="flex-1 min-w-0 [overflow-wrap:anywhere]">{children}</span></>; return href ? <a href={href} aria-label={label} target={/^http/.test(href) ? '_blank' : undefined} rel="noreferrer" className={c + ' row-press'}>{inner}<Icon.ChevronRight size={18} className="text-muted mt-0.5" /></a> : <div className={c}>{inner}</div> }
+function Info({ icon: Ic, children, href, label }) { const c = 'w-full min-h-[52px] px-4 py-3 flex items-start gap-3.5 text-left text-ui'; const inner = <><Ic size={19} className="text-accent shrink-0 mt-0.5" /><span className="flex-1 min-w-0 [overflow-wrap:anywhere]">{children}</span></>; return href ? <a href={href} aria-label={label} target={/^http/.test(href) ? '_blank' : undefined} rel="noreferrer" className={c + ' row-press'}>{inner}<Icon.ChevronRight size={18} className="text-muted mt-0.5" /></a> : <div className={c}>{inner}</div> }
 
 export default function Place({ p }) {
   const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, oops } = useApp()
@@ -30,14 +30,14 @@ export default function Place({ p }) {
   return (
     <div className="min-h-full flex flex-col" data-testid="place">
       <div className="flex-1 w-full max-w-[720px] mx-auto">
-        <div className={`relative ${hero || ex ? 'h-[min(48dvh,400px)] min-h-[260px]' : 'h-[210px]'}`}>
-          <div data-hero={p.key} className="absolute inset-0 overflow-hidden"><PlaceArt place={p} cover={hero || ex} className={`absolute inset-0 !bg-surface ${hero || ex ? '' : '!place-items-start !justify-items-center pt-[max(44px,calc(env(safe-area-inset-top)+30px))]'}`} glyph={p.name.length > 26 ? 44 : 68} /></div>
-          <div className="absolute inset-x-0 bottom-0 h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,17,16,0), rgba(18,17,16,.72) 60%, #121110)' }} />
+        <div className={`relative overflow-hidden rounded-b-[26px] ${hero || ex ? 'h-[min(48dvh,400px)] min-h-[260px]' : 'h-[210px]'}`}>
+          <div data-hero={p.key} className="absolute inset-0 overflow-hidden"><PlaceArt place={p} cover={hero || ex} className={`absolute inset-0 ${hero || ex ? '' : '!place-items-start !justify-items-center pt-[max(44px,calc(env(safe-area-inset-top)+30px))]'}`} glyph={p.name.length > 26 ? 44 : 68} /></div>
+          {(hero || ex) && <div className="absolute inset-x-0 bottom-0 h-[70%]" style={{ background: 'linear-gradient(180deg, rgba(18,12,8,0), rgba(18,12,8,.82))' }} />}
           <div className="absolute top-[max(14px,env(safe-area-inset-top))] inset-x-4 flex justify-between"><IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={22} /></IconButton><IconButton label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={21} /></IconButton></div>
-          <div className="absolute inset-x-5 bottom-1" data-over>{ex && <p data-testid="example" className="mb-1.5 text-cap font-semibold text-soft">Example photo, not from here</p>}<div className="mb-2 flex empty:hidden"><StatusTag visited={been} /></div><PlaceName place={p} size={p.name.length > 26 ? 'md' : 'xl'} /></div>
+          <div className={`absolute inset-x-5 bottom-4 ${hero || ex ? '' : '[&_h1]:!text-on-gold'}`} {...(hero || ex ? { 'data-over': true } : {})}>{ex && <p data-testid="example" className="mb-1.5 text-cap font-semibold text-soft">Example photo, not from here</p>}<div className="mb-2 flex empty:hidden"><StatusTag visited={been} /></div><PlaceName place={p} size={p.name.length > 26 ? 'md' : 'xl'} /></div>
         </div>
-        <div className="px-5 mt-1.5">
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] leading-5 font-semibold">{reviews.length > 0 && <span className="inline-flex items-center gap-1"><Star size={13} fill="currentColor" className="text-gold" aria-label="Rated" />{avg.toFixed(1)}</span>}<span className="text-soft">{p.cuisine}</span><OpenStatus place={p} /></p>
+        <div className="px-5 mt-3">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] leading-5 font-semibold">{reviews.length > 0 && <span className="inline-flex items-center gap-1"><Star size={13} fill="currentColor" className="text-accent" aria-label="Rated" />{avg.toFixed(1)}</span>}<span className="text-soft">{p.cuisine}</span><OpenStatus place={p} /></p>
           {fr.length > 0 && <p className="mt-3 flex items-center gap-2 text-cap text-soft"><FaceStack people={fr.map(f => f.person)} size={24} />{fr[0].person.name} was here {dayWord(fr[0].at)}</p>}
           {been && <p className="mt-2 text-cap text-muted">You were here {dayWord(lastVisit(p))}</p>}
         </div>
@@ -68,7 +68,7 @@ export default function Place({ p }) {
         </section>
       </div>
       <div className="sticky bottom-0 z-30 px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-bg border-t border-hair flex gap-2 wide:justify-center">
-        <IconButton label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={saved} variant="plain" className={`border-[1.5px] ${saved ? 'border-gold text-gold' : 'border-line'}`} size={52} onClick={() => toggleSave(p)}><Icon.Save on={saved} size={22} /></IconButton>
+        <IconButton label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={saved} variant="plain" className={`border-[1.5px] ${saved ? 'border-accent text-accent' : 'border-line'}`} size={52} onClick={() => toggleSave(p)}><Icon.Save on={saved} size={22} /></IconButton>
         <Button variant="outline" className="shrink-0 !px-4" onClick={() => nav('/checkin')}>Check in</Button>
         <Button className="flex-1 min-w-0 wide:max-w-[320px]" onClick={() => nav(`/go/${p.key}`)} aria-label={`Go there: ${p.name}`}><span className="flex flex-col items-center leading-none gap-[3px]"><span>Go there</span>{leg.real && <span className="text-mini font-bold opacity-80">{leg.text}{leg.ok && <span className="max-[359px]:hidden">, {leg.at}</span>}</span>}</span></Button>
       </div>

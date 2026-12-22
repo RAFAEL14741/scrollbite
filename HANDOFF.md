@@ -41,3 +41,8 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Server: guests read through guest_feed(), guest_reviews(place) and public columns of places only.
 - Invite links: /?invite=CODE fills the code in (src/invite.js).
 - Cravings (src/crave.js): 6 stock clips on Watch after the real ones, each with the nearest real places that fit; craving tiles on Discover; example photos for places by type. Always labelled as examples.
+
+## Dec 21 2026, late: "Plate" look (Rafael: white and warm orange, food changes the colour; logo version 1)
+- Replaces look C (black and gold). Tokens in src/index.css, food colours (tone) in src/crave.js, applied on the app frame in App.jsx: the food on Watch, the craving on Discover, the place on its pages.
+- gold = fill, accent = same colour for text. `.night` / [data-over] = dark values over video and photos and on Checked in.
+- One food colour per screen; only the craving row shows them all. Logo: src/mark.js, icons: python3 scripts/icons.py.
