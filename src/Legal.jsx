@@ -59,7 +59,7 @@ const Foot = ({ not }) => { const { nav } = useApp(); return <Card className="!m
 export function Privacy() {
   return (
     <Quiet testid="privacy" tone="salmon" human="And why" title={'What we\nkeep'} food="dumplings">
-      <Short list={[['croissant', 'No ads. Nothing is sold.'], ['coffee', 'Only friends can see where you check in.'], ['donut', 'You can take all of it with you, or delete it.']]} />
+      <Short list={[['bakery', 'No ads. Nothing is sold.'], ['coffee', 'Only friends can see where you check in.'], ['donut', 'You can take all of it with you, or delete it.']]} />
       <P t="Just looking"><p>You can look around without an account. Your settings, what you skip and what you saved stay on your phone. We count things like &#8220;the app was opened&#8221; as one number a day, with no name on it.</p><p>GitHub hosts this page and Supabase holds the clips and the data. Both can log your internet address, like any website.</p></P>
       <P t="With an account"><p>We keep your email, name, username, photo, the color and plates on your page, the month and year you were born, and the day you joined. The clips, photos, comments, likes, ratings and notes you send. The places you save and check in at, with the time. Who you follow, block or report.</p><p>We also keep a few taps, to see if the app gets people out to eat: opening the app, which clips you watched, Go there, opening Maps, leaving for a place, and I&#8217;m here. Which clips you watched is deleted after 30 days, the other taps after 180.</p></P>
       <P t="Your birthday"><p>Only the month and year. No member can see it. We use it to keep people under 18 out of sight: people who are not their friends see &#8220;A member&#8221; on their clips, and cannot find where they went.</p></P>
@@ -77,7 +77,7 @@ export function Privacy() {
 export function Terms() {
   return (
     <Quiet testid="terms" tone="butter" human="All of them, on one page" title={'The\nrules'} food="pretzel">
-      <Short list={[['pancake', 'You need to be 13 or older.'], ['burger', 'Your clips stay yours.'], ['fries', 'Be kind. Film the food.']]} />
+      <Short list={[['pancake', 'You need to be 13 or older.'], ['burger', 'Your clips stay yours.'], ['hot dog', 'Be kind. Film the food.']]} />
       <P t="Who can join"><p>People who are 13 or older. One account each, with your own birthday month. If you are under 18, show this page to a parent.</p></P>
       <P t="What you post"><p>It stays yours. By posting it you let us show it in ScrollBite to anyone who opens it. Delete it and it is gone from the app; copies on the way can take a day to clear.</p><p>Post only what you filmed yourself, at that place. Ask people before you film their face.</p></P>
       <P t="What we take down"><p>Nudity, violence, hate, bullying, anything that puts someone in danger, somebody else&#8217;s work, adverts, and clips that are not from that place. Two reports hide something until we looked at it. Who keeps doing it loses the account.</p></P>

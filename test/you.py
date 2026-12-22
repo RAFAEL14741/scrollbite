@@ -74,6 +74,7 @@ def settings(p):
     # my page
     s.go('/edit', 800); g.get_by_label('Name', exact=True).fill(''); s.b('Save', True).click(); ok('Type a name.' in s.text(), 'an empty name is refused'); g.get_by_label('Name', exact=True).fill('Kayla'); g.get_by_label('Username').fill('test.ana'); s.b('Save', True).click(); g.get_by_text('Someone has @test.ana').wait_for(); ok(True, 'a taken username')
     g.get_by_label('Username').fill('kayla.eats')
+    wait(lambda: g.get_by_role('radio', name='Sushi').count() > 0, 1500) # hidden while the server has no colors
     if g.get_by_role('radio', name='Sushi').count(): g.get_by_role('radio', name='Sushi').click()
     s.b('Save', True).click(); ok(wait(lambda: any(x['name'] == 'Kayla' and x['username'] == 'kayla.eats' for x in data()['profiles'])), 'name and username saved'); mine = next(x for x in data()['profiles'] if x['id'] == me)
     if 'tone' in mine: ok(mine['tone'] == 'salmon', 'and the color')
