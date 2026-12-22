@@ -16,6 +16,7 @@ import { useLayout } from './layout'
 const Svg = ({ size = 24, children, ...p }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" strokeLinecap="round" strokeLinejoin="round" {...p}>{children}</svg>
 const line = (sw = 2.6) => ({ fill: 'none', stroke: 'currentColor', strokeWidth: sw })
 const PIN = 'M12 1.6a8.7 8.7 0 0 0-8.7 8.7c0 5.5 5.3 9.4 7.6 11.4a1.7 1.7 0 0 0 2.2 0c2.3-2 7.6-5.9 7.6-11.4A8.7 8.7 0 0 0 12 1.6z'
+const BITTEN = 'M12 20.8l-8-7.6A5.6 5.6 0 0 1 12 5.4c1.4-1.5 3.2-2 4.9-1.7a3.5 3.5 0 0 0 2.4 4.700 3.5 3.5 0 0 0 2.300 2.300c-.2.900-.7 1.800-1.600 2.500z'
 const HEART = 'M12 20.8l-8-7.6A5.6 5.6 0 0 1 12 5.4a5.6 5.6 0 0 1 8 7.8z', FLAG = 'M7.2 2.5h9.6A2.2 2.2 0 0 1 19 4.7v15.6a1.2 1.2 0 0 1-1.9 1L12 17.6l-5.1 3.7a1.2 1.2 0 0 1-1.9-1V4.7a2.2 2.2 0 0 1 2.2-2.2z', SPEAKER = 'M11.6 4.3v15.4a1 1 0 0 1-1.7.7L5.6 16H3.4A1.4 1.4 0 0 1 2 14.6V9.4A1.4 1.4 0 0 1 3.4 8h2.2l4.3-4.4a1 1 0 0 1 1.7.7z'
 const g = f => function Glyph({ on: _on, ...p }) { return <Svg {...p}>{f}</Svg> }
 export const Icon = {
@@ -29,7 +30,8 @@ export const Icon = {
   Map: g(<path d="M2.5 6.7a1.3 1.3 0 0 1 .8-1.2L7.7 3.7v14.5l-3.5 1.5a1.2 1.2 0 0 1-1.7-1.1zM9.3 3.7l5.4 2.1v14.5l-5.4-2.1zM16.3 5.8l3.5-1.5a1.2 1.2 0 0 1 1.7 1.1v11.9a1.3 1.3 0 0 1-.8 1.2l-4.4 1.8z" />),
   Chat: g(<path d="M12 2.8c5.5 0 9.8 3.8 9.8 8.7s-4.3 8.7-9.8 8.7c-1 0-2-.1-2.9-.4l-4 1.9a.9.9 0 0 1-1.3-1l.7-3.6a8.2 8.2 0 0 1-2.3-5.6c0-4.9 4.3-8.7 9.8-8.7z" />),
   More: g(<><circle cx="4.8" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19.2" cy="12" r="2.2" /></>),
-  Heart: ({ on, solid, ...p }) => <Svg {...p}><path d={HEART} {...(!on && !solid && line(2.4))} /></Svg>,
+  /** on = liked: the heart with a bite gone. */
+  Heart: ({ on, solid, ...p }) => <Svg {...p}><path d={on ? BITTEN : HEART} {...(!on && !solid && line(2.4))} /></Svg>,
   Save: ({ on, solid, ...p }) => <Svg {...p}><path d={FLAG} {...(!on && !solid && line(2.4))} /></Svg>,
   Share: g(<path d="M13.2 4.2a1 1 0 0 1 1.7-.7l7 6.7a1.2 1.2 0 0 1 0 1.7l-7 6.7a1 1 0 0 1-1.7-.7v-3.4c-4.3 0-7.2 1.3-9.6 4.5a.7.7 0 0 1-1.3-.5C3.3 12.2 6.8 8.3 13.2 7.6z" />),
   Go: g(<path d="M13.3 2.7l7.3 16.5a1.3 1.3 0 0 1-1.7 1.7L12 18l-6.9 2.9a1.3 1.3 0 0 1-1.7-1.7l7.3-16.5a1.4 1.4 0 0 1 2.6 0z" />),
