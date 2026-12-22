@@ -6,6 +6,8 @@ import { isDemo } from './demo'
 import { byDbId, openNear, sortOpen } from './places'
 import { visible, covers } from './feed'
 import { useNear } from './near'
+import { guestSaves } from './db/guest'
+import { isApple } from './inapp'
 import { TONES } from './cuts'
 import { PlaceRow, ClipGrid, GuestPanel } from './rows'
 import { InstallRow } from './Install'
@@ -18,10 +20,10 @@ const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <di
 const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
 
 export function SavedList() {
-  const { saves, spot, now, go, demoOn } = useApp(), cov = useCovers(), all = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean)
+  const { saves, spot, now, go, demoOn, guest, nav } = useApp(), cov = useCovers(), kept = Object.keys(saves).filter(k => saves[k]).map(byDbId).filter(Boolean), all = guest ? [...kept.filter(isDemo), ...guestSaves().map(x => x.place)] : kept
   const rows = sortOpen(all.filter(p => !isDemo(p)), spot, now), yes = rows.filter(r => r.kind !== 'closed'), no = rows.filter(r => r.kind === 'closed'), demo = demoOn ? all.filter(isDemo) : []
   if (!rows.length && !demo.length) return <Empty cut="croissant" line="Nothing saved yet." action={<Bite onClick={() => go('discover')}>Find a place</Bite>} />
-  return <div data-testid="saved-list">{[['Still time tonight', yes.map(r => r.place)], ['Closed or too late', no.map(r => r.place)], ['Practice', demo]].map(([h, l], i) => l.length > 0 && <section key={h} className="mt-7"><Head demo={i === 2}>{i === 0 && now.mins < 960 ? 'You could go now' : h}</Head><ul className="mt-2">{l.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} sub={i === 2 ? p.street : undefined} />)}</ul></section>)}</div>
+  return <div data-testid="saved-list">{[['Still time tonight', yes.map(r => r.place)], ['Closed or too late', no.map(r => r.place)], ['Practice', demo]].map(([h, l], i) => l.length > 0 && <section key={h} className="mt-7"><Head demo={i === 2}>{i === 0 && now.mins < 960 ? 'You could go now' : h}</Head><ul className="mt-2">{l.map(p => <PlaceRow key={p.key} place={p} cover={cov[p.id]} sub={i === 2 ? p.street : undefined} />)}</ul></section>)}{guest && rows.length > 0 && <div className="px-5 mt-7"><p className="human text-say3 text-soft max-w-[320px]">{isApple ? 'Safari may clear these after a week.' : 'These live only on this phone.'} Join to keep them.</p><Button variant="text" onClick={() => nav('/join')}>Join</Button></div>}</div>
 }
 export function Saved() { const { go } = useApp(); return <Screen title="Saved" food={{ id: 'croissant' }} tab="saved" className="pb-10" testid="saved" left={<BackBtn onClick={() => go('you')} label="Back to You" />}><SavedList /></Screen> }
 
@@ -54,7 +56,7 @@ function Start() {
 export default function You({ active }) {
   const { guest, me, uid, feed, blocks, mine, load, refresh, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.user_id === uid && !c.anon), [feed, blocks, uid]), real = guest ? [] : once(mine), dBeen = demoOn ? once(demo.checkins) : [], dClips = demoOn ? demo.mine : [], dSaved = demoOn && Object.keys(saves).some(k => saves[k] && isDemo(k))
-  const first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved', four = guest ? [] : plateList(chosen, real.map(c => c.place_id))
+  const held = guest ? guestSaves().length : 0, first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved || held ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved', four = guest ? [] : plateList(chosen, real.map(c => c.place_id))
   useBar(!guest && active && route.depth === 0 ? TONES[tone][0] : null)
   const gear = <IconButton label="Settings" onClick={() => nav('/settings')}><Icon.Gear size={24} /></IconButton>
   if (guest && !first) return <Screen title="You" tab="you" testid="you" hero={false} right={gear}><GuestPanel title="Keep the places you find" text="Save spots for later, check in when you get there, and post what you ate." cut="st" /><InstallRow /></Screen>
@@ -62,7 +64,7 @@ export default function You({ active }) {
     <div key={t} className="fade-up">{t === 'saved' ? <SavedList /> : t === 'been' ? <Been real={real} demo={dBeen} /> : <Clips real={clips} demo={dClips} been={real.length} />}</div></>
   if (guest) return (
     <Screen title="You" tab="you" testid="you" className="pb-10" right={gear} human="So far, only on this phone" word="You" food={{ id: 'st' }} height={150}>
-      <div className="px-5 mt-6"><Button variant="outline" full onClick={() => nav('/join')}>Join to keep real places</Button><div className="mt-1 text-center"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></div>{tabs}<InstallRow className="mt-8" /></Screen>)
+      <div className="px-5 mt-6 flex flex-wrap items-center gap-x-6 gap-y-1"><Button size="md" onClick={() => nav('/join')}>Join to keep it</Button><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div>{tabs}<InstallRow className="mt-8" /></Screen>)
   const photo = !!me?.photo_path, plated = four.length > 0
   return (
     <div style={wear(tone)}>

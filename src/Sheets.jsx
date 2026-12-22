@@ -19,10 +19,12 @@ import Gate from './sheets/Gate'
 import Sure from './sheets/Sure'
 import Born from './sheets/Born'
 import Plate from './sheets/Plate'
-const Skip = Object.values(import.meta.glob('./sheets/Skip.jsx', { eager: true, import: 'default' }))[0] // made by PICK; until it is here the row in Settings does nothing worse than nothing
+import Skip from './sheets/Skip'
 
-const ALL = { area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet, safari: SafariSheet, sure: Sure, born: Born, plate: Plate, skip: Skip }
-export const hasSkip = !!Skip
+// Older doors to what are pages now.
+const To = path => function Page_() { const { nav } = useApp(); useEffect(() => { nav(path) }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
+
+const ALL = { settings: To('/settings'), editprofile: To('/edit'), area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet, safari: SafariSheet, sure: Sure, born: Born, plate: Plate, skip: Skip }
 
 /** Members from before we asked for a birthday are asked once, on a quiet tab and never over a clip. After that it waits in Settings, Privacy. */
 function useBornOnce() {
