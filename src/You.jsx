@@ -52,7 +52,7 @@ function Start() {
 }
 
 export default function You({ active }) {
-  const { guest, me, uid, feed, blocks, mine, load, refresh, setSheet, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
+  const { guest, me, uid, feed, blocks, mine, load, refresh, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.user_id === uid && !c.anon), [feed, blocks, uid]), real = guest ? [] : once(mine), dBeen = demoOn ? once(demo.checkins) : [], dClips = demoOn ? demo.mine : [], dSaved = demoOn && Object.keys(saves).some(k => saves[k] && isDemo(k))
   const first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved', four = guest ? [] : plateList(chosen, real.map(c => c.place_id))
   useBar(!guest && active && route.depth === 0 ? TONES[tone][0] : null)

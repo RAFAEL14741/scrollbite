@@ -129,3 +129,10 @@
 /* ---- neighborhoods, two across, all the same size */
 .q-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .q-areas > button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 52px; padding: 6px 14px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px #D9BF96; font-size: 16px; line-height: 19px; font-weight: 700; text-align: left; } .q-areas > button[aria-pressed=true] { background: #22130C; color: #FFFBF2; box-shadow: none; }
+
+/* ---- the desk */
+.q-alarm { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 18px; padding: 16px 18px; border-radius: 24px; background: #B3231B; color: #fff; text-align: left; box-shadow: var(--shadow-float); }
+.q-look { position: relative; flex-shrink: 0; width: 112px; height: 150px; border-radius: 18px; overflow: hidden; background: #22130C; } .q-look :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .q-look img[data-veil] { filter: blur(16px); scale: 1.2; }
+.q-look > button { position: absolute; inset: 0; display: grid; place-items: center; } .q-look > button > span { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 12px; border-radius: 24px; background: #fff; color: #22130C; font-size: 14px; font-weight: 700; }
+.q-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid #F1E3C8; font-size: var(--text-body); font-weight: 500; } .q-stats dd { font: 400 24px/1 var(--font-display); }
+.q-table { width: 100%; border-collapse: collapse; font-size: var(--text-body); } .q-table th { text-align: left; font-weight: 500; padding: 9px 0; } .q-table thead th { padding: 0 0 6px; font-size: var(--text-cap); font-weight: 600; color: var(--color-muted); } .q-table :is(td, thead th:not(:first-child)) { text-align: right; width: 76px; } .q-table td { font: 400 24px/1 var(--font-display); } .q-table tbody tr { border-top: 1px solid #F1E3C8; }
