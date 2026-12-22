@@ -55,8 +55,8 @@ export default function Shop({ k, part = '' }) {
   if (guest) return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="shop-guest"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Quiet>
   if (bad === 'none' || (shops && place && !shop)) return <Quiet title={'Kitchen\nonly'} tone="orange" food="pancakes" back={back} testid="shop-closed"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team. If you were on it, somebody took you off or the page was given back.</p><Bite className="mt-6" onClick={() => (place ? nav(`/place/${k}`, { replace: true }) : tab('watch'))}>{place ? 'See what guests see' : 'Back to ScrollBite'}</Bite></Quiet>
   if (!shop || !place) return <div className="min-h-full px-5 pt-[calc(env(safe-area-inset-top)+72px)]" aria-busy="true">{bad === 'net' ? <Failed className="!px-0" text="Your shop could not load." onRetry={load} /> : <><Bone className="h-16 w-3/4" /><Bone className="h-52 w-full mt-6" /></>}</div>
-  const owner = shop.role === 'owner', at = part.split('/')[0], C = PARTS[at] || Tonight, props = { shop, place, page, owner, go, reload, part }, tall = Math.min(26, Math.floor(224 / Math.max(1, ems(shop.name))))
-  if (C === Page && owner) return <div style={wear(tone)} className="h-full"><Page {...props} /></div>
+  const owner = shop.role === 'owner', at = part.split('/')[0], C = (owner || !/^(page|month)$/.test(at)) && PARTS[at] || Tonight, props = { shop, place, page, owner, go, reload, part }, tall = Math.min(26, Math.floor(224 / Math.max(1, ems(shop.name))))
+  if (C === Page) return <div style={wear(tone)} className="h-full"><Page {...props} /></div>
   const TABS = [['', 'Tonight', Moon], ...(flagsNow().ask ? [['answers', 'Answers', Icon.Chat]] : []), ['menu', 'Menu', Plate], ...(owner ? [['page', 'Page', Phone]] : [])], on = at === 'tonight' ? '' : at
   return (
     <div style={wear(tone)} className="sh" data-testid="shop">

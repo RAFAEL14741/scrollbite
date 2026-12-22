@@ -13,7 +13,7 @@ import { dishPad, heroOf, ShopHero, ShopSign } from './Hero'
 import { MenuShelf } from './Menu'
 
 export const Fact = ({ label, children, href, act, aria, onClick }) => (
-  <div className="flex items-start gap-3 py-[17px] border-b border-hair first:border-t"><span className="w-[72px] shrink-0 text-cap font-semibold text-muted pt-px">{label}</span><span className="flex-1 min-w-0 text-[16px] leading-5 font-bold [overflow-wrap:anywhere]">{children}</span>
+  <div className="fact flex items-start gap-3 py-[17px] border-b border-hair first:border-t"><span className="w-[72px] shrink-0 text-cap font-semibold text-muted pt-px">{label}</span><span className="flex-1 min-w-0 text-[16px] leading-5 font-bold [overflow-wrap:anywhere]">{children}</span>
     {href && <a href={href} aria-label={aria} onClick={onClick} target={/^http/.test(href) ? '_blank' : undefined} rel="noreferrer" className="btn-text -my-3">{act}</a>}</div>)
 const tidy = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 40)
 
@@ -51,13 +51,13 @@ export default function PageView({ place, page, cover, rating, top, notes, clips
     <div className="shop-page" data-sign={page.sign || 'slab'}>
       <ShopHero place={place} page={page} top={top} crop={crop} cover={cover} />
       <div className={`px-5 ${photo ? 'mt-[62px]' : 'mt-7'}`} style={photo || land ? undefined : { minHeight: W < 360 ? 74 : 104, paddingRight: dishPad(W) }}>
-        {photo && <Part id="known" on={!!page.known} empty={<span className="human text-say2 text-muted">Known for...</span>}><p className="human text-say text-balance mb-3">Known for {page.known}</p></Part>}
+        {photo && <Part id="known" text={{ cls: 'human text-say', before: 'Known for ' }} on={!!page.known} empty={<span className="human text-say2 text-muted">Known for...</span>}><p className="human text-say text-balance mb-3">Known for {page.known}</p></Part>}
         <Part id="hours" className="!w-fit"><p className="text-body font-bold"><OpenLine st={st} />{!st.known && !st.holiday && (E ? 'Add your hours' : food || 'Food')}</p></Part>
         <p className="mt-0.5 text-ui font-medium text-soft">{[rating, food, away || null].filter(Boolean).join(', ')}</p>
         {kind === 'example' && !cover && <p data-testid="example" className="mt-2 text-mini font-semibold text-muted">Example dish</p>}
         {notes}
       </div>
-      <div className="px-5"><Part id="line" on={!!page.line} empty={<p className="line-say text-muted pt-6">One line, in your own words</p>}><figure className="pt-6"><blockquote className="line-say">&ldquo;{page.line}&rdquo;</blockquote>{page.signed && <figcaption className="line-by">{page.signed}</figcaption>}</figure></Part></div>
+      <div className="px-5"><Part id="line" text={{ cls: 'line-say pt-6', quote: true }} on={!!page.line} empty={<p className="line-say text-muted pt-6">One line, in your own words</p>}><figure className="pt-6"><blockquote className="line-say">&ldquo;{page.line}&rdquo;</blockquote>{page.signed && <figcaption className="line-by">{page.signed}</figcaption>}</figure></Part></div>
       <Special page={page} />
       <Part id="menu" on={!!page.dishes?.length} empty={<div className="px-5 pt-9"><h2 className="display name text-t1 text-muted">Menu</h2><p className="mt-1 text-ui text-muted">Your dishes stand here, with your prices</p></div>}><MenuShelf place={place} page={page} onAllergy={onAllergy} /></Part>
       {clips}

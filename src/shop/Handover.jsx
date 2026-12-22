@@ -48,6 +48,13 @@ export default function Handover() {
       </div>
       <div className="px-5 pb-[max(20px,env(safe-area-inset-bottom))] max-w-[480px] w-full mx-auto"><Bite tone="plate" onClick={() => nav(owner ? `/shop/${mine.key}/page` : `/shop/${mine.key}`, { replace: true })}>{owner ? 'Make my page' : 'Open the shop'}</Bite>{owner && <Button variant="text" className="mt-2" onClick={() => nav(`/shop/${mine.key}`, { replace: true })}>Later</Button>}</div>
     </div>)
+  if (!token) return (
+    <Quiet title={'Your food\nis the ad'} tone="orange" food="burger_2" human="For people who cook" back={back} testid="run-info">
+      <p className="mt-9 text-body font-semibold max-w-[340px]">People nearby see your dishes on video and walk in tonight. You choose how your page looks: your photo, your colour, your words, your menu.</p>
+      <p className="mt-3 text-body max-w-[340px]">Free until ScrollBite has brought you 10 new guests who really came. Then $49 a month, flat. Nobody can pay to be first, not even you.</p>
+      <Bite className="mt-7" icon={<Icon.Chat />} onClick={() => setSheet({ type: 'feedback', start: 'I run a place and want its page. It is called ', screen: '/run' })}>Ask for my page</Bite>
+      <p className="mt-3 text-cap font-medium text-soft max-w-[340px]">Rafael comes by with it himself and shows you how it works. It takes about three minutes.</p>
+    </Quiet>)
   if (link && !link.ok) return link.reason === 'network' || link.reason === 'server'
     ? <Quiet title={'No\nsignal'} tone="orange" food="burger_2" back={back} testid="run-net"><p className="mt-8 text-body font-semibold">Your code is fine. We could not check it.</p><Bite className="mt-6" onClick={load}>Try again</Bite></Quiet>
     : <Quiet title={'Used\nup'} tone="orange" food="pretzel" back={back} testid="run-dead"><p className="mt-8 text-body font-semibold max-w-[320px]">This code works once, for 48 hours. Ask whoever showed it to you for a new one.</p><Bite className="mt-6" onClick={() => go('watch')}>Look around</Bite></Quiet>
@@ -58,12 +65,12 @@ export default function Handover() {
         <div className="relative z-10 px-4 pt-[max(14px,env(safe-area-inset-top))]"><IconButton label="Close" onClick={() => go('watch')}><Icon.Close size={22} /></IconButton></div>
         {!link ? <div className="px-5 mt-6"><Bone className="h-8 w-1/2" /><Bone className="h-24 w-4/5 mt-4" /></div> : <>
           <div className="relative z-10 px-5 mt-4 max-w-[480px] mx-auto"><p className="human text-say">{owner ? 'This is yours,' : 'You are on the team of'}</p><BigName name={link.name} max={76} lines={3} width={W - 40} className="mt-1" /></div>
-          <div aria-hidden className="absolute inset-x-0 top-0 -bottom-[70px] overflow-clip pointer-events-none"><Food id={food.id} px={short ? 210 : 290} eager shadow className="absolute -right-[64px] bottom-0 food-in" /></div></>}
+          <div aria-hidden className="absolute inset-x-0 top-0 -bottom-[6px] overflow-clip pointer-events-none"><Food id={food.id} px={short ? 210 : 310} eager shadow className="absolute -right-[70px] bottom-2 food-in" /></div></>}
       </div>
       <div className="relative px-5 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] max-w-[480px] w-full mx-auto">{link && (worker
         ? <div className="fade-up"><p className="text-body font-semibold max-w-[250px]">Then ask the owner to add you. It takes them 10 seconds, and this code stays good for them.</p><Bite className="mt-6" onClick={() => go('watch')}>Look around</Bite><Button variant="text" className="mt-2" onClick={() => setWorker(false)}>I am the owner</Button></div>
         : <>
-          {owner && <label className="flex items-start gap-3 min-h-11 pr-[120px] cursor-pointer"><input type="checkbox" checked={yes} onChange={e => { setYes(e.target.checked); setMiss(false); tick() }} className="sr-only peer" /><span aria-hidden className={`mt-0.5 w-7 h-7 shrink-0 rounded-[9px] grid place-items-center peer-focus-visible:outline-3 peer-focus-visible:outline-ink ${yes ? 'bg-ink text-white' : 'bg-white shadow-[inset_0_0_0_2px_#8A6F55]'}`}>{yes && <Icon.Check size={17} />}</span><span className="text-body font-semibold pt-0.5">I run this place and I am 18 or older</span></label>}
+          {owner && <label className="flex items-start gap-3 min-h-11 cursor-pointer"><input type="checkbox" checked={yes} onChange={e => { setYes(e.target.checked); setMiss(false); tick() }} className="sr-only peer" /><span aria-hidden className={`mt-0.5 w-7 h-7 shrink-0 rounded-[9px] grid place-items-center peer-focus-visible:outline-3 peer-focus-visible:outline-ink ${yes ? 'bg-ink text-white' : 'bg-white shadow-[inset_0_0_0_2px_#8A6F55]'}`}>{yes && <Icon.Check size={17} />}</span><span className="text-body font-semibold pt-0.5">I run this place and I am 18 or older</span></label>}
           {ratings[link.place_id] && <p className="mt-3 text-cap font-medium text-soft">Your own rating of it comes down. Nobody rates their own place.</p>}
           {(miss || err) && <p role="alert" className="mt-3 text-ui font-semibold text-danger">{miss ? 'Tick the box first.' : err}</p>}
           <Bite className="mt-5" busy={busy} icon={<Icon.Check />} onClick={take} sub={guest ? 'You make an account first, about a minute' : undefined}>{owner ? 'Make it mine' : 'I\u2019m in'}</Bite>

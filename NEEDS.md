@@ -1,0 +1,12 @@
+# NEEDS from builder SHOP (wave 2)
+1. **SQL, main runs it on live:** `/home/claude/plan2/sql/fix_shop.sql` (create or replace, safe to repeat, proven on my copy). Without it the page still works: "Dish on your colour" then looks empty to guests until Rafael has cut the dish out, and moving dishes takes one call per dish.
+2. **src/You.jsx** (no owner this wave). A person on a team finds their shop on You:
+   - `import MyShops from './shop/Row'`
+   - in `You`, right after the line with `<Plates .../>`: `<MyShops />` (draws nothing for people without a shop).
+3. **src/db.js, `clip` mapping** (one line): add `as_shop: !!x.as_shop, dish_id: x.dish_id || null,` after `dish: x.dish,`. Then dish pages find clips by dish and not only by its name, and a clip of the shop can be tagged.
+4. **src/rows.jsx, ClipGrid**, after the demo tag line: `{c.as_shop && <span className="absolute left-2 top-2 h-6 px-2 rounded-full bg-white text-ink text-mini font-bold grid place-items-center">From the shop</span>}`
+5. **src/Auth.jsx, Join**: a shop link is the invite (account v3 takes `shop`). In `Join`: `const [shop] = useState(() => { try { return sessionStorage.getItem('sb-run') || '' } catch { return '' } })`, then `form = !!code || !!shop`, in `send` the body gets `...(shop && { shop, code: '' })`, and `saveInvite(body.code)` only `if (body.code)`. Until then a new owner needs an invite link too: Rafael's phone can show `/?invite=..` first.
+6. **src/Sheets.jsx**: `import Allergy from './sheets/Allergy'` and `allergy: Allergy` in ALL, so that anybody can `setSheet({ type: 'allergy', place })` (Go, Ask, Pick). My own screens do not need it.
+7. **test/fake-supabase.mjs** (files of shops). Before `if (req.method === 'DELETE')` in the `/storage/v1/object/` branch: `if (u && req.method !== 'DELETE' && /^shops\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80}$/.test(k)) { files.set(k, { buf: raw, type: req.headers['content-type'] }); return out(200, { Key: k }) }` and `may` also says yes when `p.includes('/object/shops')`. test/shop.py and test/shop_scene.py need it.
+8. **GOING**: `wantAt(place)` from src/db/shops.js gives `{ id, name }` of the dish somebody wants there: Go can say "You are going for the tomato pie.", Checked in can ask "Did you get it?". `withHours(place, page, now)` + `getPage(id)` give the shop's own hours.
+9. **App start** (optional): `localStorage['sb-shop']` holds the key of the shop this phone was in last. A phone behind the counter could open on `/shop/<key>`.
