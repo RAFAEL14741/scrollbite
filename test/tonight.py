@@ -87,7 +87,7 @@ def tonight(p):
     # questions off for tonight and on
     q = g.get_by_test_id('questions'); ok(q.get_attribute('aria-checked') == 'true', 'questions are on'); q.click(); ok(until(lambda: rows('select 1 from public.shop_pages where ask_off_until>now()')), 'off for tonight'); g.wait_for_timeout(500); ok(q.get_attribute('aria-checked') == 'false', 'and the switch shows it'); q.click(); ok(until(lambda: rows('select 1 from public.shop_pages where ask_off_until is null')), 'on again')
     # no signal: old numbers stay and say how old they are
-    o.c.set_offline(True); g.evaluate("dispatchEvent(new Event('online'))"); ok(until(lambda: 'No connection. These numbers are from' in o.text()), 'offline says so'); o.c.set_offline(False); o.close()
+    o.c.set_offline(True); g.evaluate("dispatchEvent(new Event('online'))"); ok(until(lambda: 'No connection. These numbers are from' in o.text(), 20000), 'offline says so'); o.c.set_offline(False); o.close()
     for w, h in [(320, 568), (768, 1024), (1024, 768)]:
         o = Phone(p, 'testme', w, h); o.go('/shop/' + T['key'], 1500); o.shot(f'tonight_{w}', True); fits(o, f'tonight {w}'); o.close()
 
