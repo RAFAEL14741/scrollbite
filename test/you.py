@@ -76,7 +76,7 @@ def settings(p):
     g.get_by_label('Username').fill('kayla.eats')
     wait(lambda: g.get_by_role('radio', name='Sushi').count() > 0, 1500) # hidden while the server has no colors
     if g.get_by_role('radio', name='Sushi').count(): g.get_by_role('radio', name='Sushi').click()
-    s.b('Save', True).click(); ok(wait(lambda: any(x['name'] == 'Kayla' and x['username'] == 'kayla.eats' for x in data()['profiles'])), 'name and username saved'); mine = next(x for x in data()['profiles'] if x['id'] == me)
+    s.b('Save', True).click(); ok(wait(lambda: any(x['name'] == 'Kayla' and x['username'] == 'kayla.eats' for x in data()['profiles'])), 'name and username saved'); wait(lambda: '/edit' not in g.url); g.wait_for_timeout(500); mine = next(x for x in data()['profiles'] if x['id'] == me)
     if 'tone' in mine: ok(mine['tone'] == 'salmon', 'and the color')
     # sign out everywhere, and delete with the name typed
     s.go('/settings/delete'); red = s.b('Delete everything'); ok(red.is_disabled(), 'delete is dead'); g.get_by_label('To delete it').fill('kayla.eat'); ok(red.is_disabled(), 'until the whole username is typed'); s.shot('delete'); g.get_by_label('To delete it').fill('kayla.eats'); red.click(); ok(wait(lambda: not any(x['id'] == me for x in data()['profiles'])), 'the account is gone'); g.wait_for_timeout(600); ok(g.evaluate("!localStorage['scrollbite-auth']"), 'and the phone is signed out'); s.close()
