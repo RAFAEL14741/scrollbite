@@ -12,6 +12,7 @@
   /* The word of a food stands at the top like the name of a magazine: the food itself is free, from under the word to the name of the place. */
   .shade-word { height: calc(env(safe-area-inset-top) + 260px); background: linear-gradient(rgb(20 11 7 / .66) 0, rgb(20 11 7 / .56) 72px, rgb(20 11 7 / .4) 170px, rgb(20 11 7 / 0)); }
   .foot { z-index: 1; isolation: isolate; } .foot :is(button, a) { pointer-events: auto; }
+  .foot[data-plain] { color: inherit; } .foot[data-plain]::before { display: none; } .foot[data-plain] .rail-act { color: inherit; } .foot[data-plain] :is(p, .on-clip) { text-shadow: none; } .foot[data-plain] .rail-act svg { filter: none; }
   .foot p, .on-clip { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
 
   .foot-rail::before { content: ''; position: absolute; z-index: -1; inset: -56px -8px 0 -44px; background: linear-gradient(to left, rgb(20 11 7 / .56) 56px, rgb(20 11 7 / 0)); -webkit-mask: linear-gradient(#0000, #000 64px, #000 40%, #0000); mask: linear-gradient(#0000, #000 64px, #000 40%, #0000); } .foot[data-crave] .foot-rail::before { display: none; } /* for the small numbers, on a white plate */
@@ -33,6 +34,7 @@
     -webkit-mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); }
   @media (max-height: 640px) { .when-tall { display: none !important; } }
 
+  .feed-top button { transition-property: scale, opacity; } /* its colour changes with the card, not after it */
   /* The names at the top: the one you are on is heavy, the other one light. Both stay readable. */
   .feed-tab { position: relative; height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: var(--text-t4); font-weight: 600; color: #fff; }
   .feed-tab[aria-pressed=false] { color: rgb(255 255 255 / .86); font-weight: 500; } .feed-tab[aria-pressed=true] { font-weight: 800; }

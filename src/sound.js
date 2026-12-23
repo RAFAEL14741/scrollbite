@@ -35,6 +35,9 @@ export function claim(me, host, src) {
 }
 export const letGo = me => { const p = all.find(x => x.me === me); if (p) { p.me = null; try { p.v.pause() } catch { /* gone */ } } }
 
+/** You left the app: give back the clips nobody is looking at. A page that holds less is less often thrown away by the phone. */
+function lighten() { if (!document.hidden) return; for (const p of all) if (p.src && p.me?.mode !== 'play') { p.me = null; p.src = ''; p.v.style.visibility = 'hidden'; p.v.removeAttribute('src'); p.v.load() } }
+
 /** Start it, with sound when `loud`. What happened: 'loud' | 'quiet' (the phone refused the sound, so the clip plays without) | 'blocked' (it may not play at all, as in Low Power Mode). */
 export async function start(v, loud) {
   v.muted = !loud
@@ -62,7 +65,7 @@ export function hasSound(v) {
 // How the phone mixes us. ambient = its silent switch counts and your music goes on. playback = you pressed the sound button on a clip, so
 // you want to hear it, also with the switch on silent. Not proven on a real iPhone yet.
 export function mix(kind = 'ambient') { try { if (navigator.audioSession && navigator.audioSession.type !== kind) navigator.audioSession.type = kind } catch { /* older phones */ } }
-export function installSound() { mix() }
+export function installSound() { mix(); document.addEventListener('visibilitychange', lighten) }
 
 /** Kept because CheckIn.jsx still calls it at the moment the plate lands: silence until there is a real recording. */
 export const chime = noop

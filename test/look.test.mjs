@@ -1,6 +1,6 @@
 // node test/look.test.mjs — the order of the cards on Watch.
 import assert from 'node:assert'
-import { order, keepSeen, stopSays, REAL_FIRST, STOP_AT } from '../src/order.js'
+import { order, keepSeen, inOrder, stopSays, REAL_FIRST, STOP_AT } from '../src/order.js'
 const L = (p, foods) => foods.split(' ').map((food, i) => ({ k: `${p}-${food}-${i}`, food })), kinds = l => l.map(x => x.k.split('-')[0]).join(' ')
 const craves = L('crave', 'burger pizza sushi steak coffee'), demos = L('demo', 'pizza tacos burger noodles sushi chicken coffee toast steak curry'), rows = L('row', 'pizza sushi taco burger')
 let n = 0; const ok = (c, m) => { n++; assert(c, m) }
@@ -15,5 +15,7 @@ ok(order({ rows, craves, demos })[0].k === 'row-pizza-0', 'a real clip opens the
 ok(order({ lead: L('own', 'pizza'), rows, craves })[0].k === 'own-pizza-0', 'your own new clip plays first'); ok(order({}).length === 0 && order({ tail: L('first', 'x') }).length === 1, 'nothing at all is fine')
 ok(order({ rows: L('row', 'a b'), demos: L('demo', 'c d') }).map(x => x.k[0]).join('') === 'rrdd', 'fewer than four real ones: demo comes after them')
 const a = order({ craves }), b = keepSeen(a, 1, order({ rows, craves: craves.slice(1) })); ok(b[0].k === a[0].k && b[1].k === a[1].k && b.length === 1 + 4 + 4, 'cards you passed stay, also when the map says there is no burger here')
+{ const L = s => [...s].map(k => ({ k })), says = (was, now, k) => inOrder([...was], L(now), k).map(x => x.k).join('')
+  ok(says('abcdZ', 'abcdZ', 'b') === 'abcdZ' && says('abcdZ', 'dcbaZ', 'b') === 'abcdZ', 'a restart: the same cards in the order they had'); ok(says('abcdZ', 'nabcdZ', 'b') === 'abcndZ', 'a clip you just posted comes soon after your card, not above it and not right under it'); ok(says('abcdZ', 'abcdnZ', 'a') === 'abcdnZ', 'never behind the last card'); ok(says('abcdZ', 'nmabcdZ', 'a') === 'abnmcdZ', 'two new ones keep their order'); ok(says('abZ', 'an', 'b') === 'an', 'your card is not here yet: nothing is lost') }
 ok(stopSays(1261) === 'Still looking?' && stopSays(120) === 'Still looking?' && stopSays(1100) === 'Hungry yet?', 'no "Hungry yet?" after nine'); ok(REAL_FIRST === 4, 'four')
 console.log(n + ' checks ok')

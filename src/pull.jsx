@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { buzz, reduced } from './fx'
 
-const FIRE = 64 // px of (damped) pull needed to refresh
+const FIRE = 64 // px the arrow has travelled when it is ready
+// A refresh is asked for, never an accident: the list rested at its very top for half a second, one finger goes straight down, slowly, and far.
+const REST = 500, DEAD = 16, SLOW = 450, FAR = 0.36 // DEAD px mean nothing yet (a tap wobbles), then 180 px more fill the arrow, not faster than SLOW ms
 
-// Pull-to-refresh on a scroll container: touch drag down at the top, or scroll-wheel up while already at the top.
+/** Pull-to-refresh on a scroll container, with a finger only. It listens and never holds a touch back (no preventDefault): a tap stays a tap, a scroll stays the
+ *  browser's own. The bounce of the list itself is off (.feed in index.css), so nothing moves twice. */
 export function usePull(ref, onRefresh, on = true) {
   const [pull, setPull] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -12,39 +15,27 @@ export function usePull(ref, onRefresh, on = true) {
   cb.current = onRefresh
   useEffect(() => {
     const el = ref.current
-    if (!el || !on) return
-    let y0 = null, d = 0, acc = 0, wt, armed = false
-    const atTop = () => el.scrollTop <= 0
+    if (!el || !on) return undefined
+    let g = null, moved = 0 // g = { x, y, t, d, live, armed }, moved = when the list last scrolled
+    const drop = () => { if (g?.live) { setPull(0); setDrag(false) } g = null }
     const fire = () => {
       busyRef.current = true; setBusy(true); setDrag(false); setPull(FIRE); buzz(8)
       // The arrow spins until the server really answered (at least 400ms so it never blinks).
       Promise.all([Promise.resolve(cb.current()).catch(() => {}), new Promise(r => setTimeout(r, reduced() ? 100 : 400))]).then(() => { busyRef.current = false; setBusy(false); setPull(0) })
     }
-    const ts = e => { if (busyRef.current) return; y0 = atTop() ? e.touches[0].clientY : null; d = 0; armed = false; if (y0 != null) el.addEventListener('touchmove', tm, { passive: false }) }
+    const ts = e => { drop(); const t = e.touches[0]; if (!busyRef.current && e.touches.length === 1 && el.scrollTop <= 0 && performance.now() - moved > REST) g = { x: t.clientX, y: t.clientY, t: performance.now(), d: 0 } }
     const tm = e => {
-      if (y0 == null) return
-      const dy = e.touches[0].clientY - y0
-      if (dy <= 0 || !atTop()) { if (d) { d = 0; setPull(0); setDrag(false) } if (dy < 0) { y0 = null; el.removeEventListener('touchmove', tm) } return }
-      e.preventDefault() // stop the page from scrolling/bouncing while we pull
-      d = Math.min(110, dy * 0.5); setDrag(true); setPull(d)
-      if (d >= FIRE && !armed) { armed = true; buzz(4) } else if (d < FIRE) armed = false
+      if (!g) return
+      const dx = Math.abs(e.touches[0].clientX - g.x), dy = e.touches[0].clientY - g.y
+      if (el.scrollTop > 0 || e.touches.length > 1) { drop(); return }
+      if (!g.live) { if (Math.max(dx, Math.abs(dy)) < DEAD) return; if (dy < dx * 2) { g = null; return } g.live = true; setDrag(true) }
+      g.d = Math.max(0, Math.min(110, (dy - DEAD) * FAR)); setPull(g.d)
+      const was = g.armed; g.armed = g.d >= FIRE && performance.now() - g.t > SLOW; if (g.armed && !was) buzz(4)
     }
-    const te = () => { el.removeEventListener('touchmove', tm); if (y0 == null) return; y0 = null; setDrag(false); if (d >= FIRE) fire(); else setPull(0); d = 0 }
-    const wh = e => {
-      if (busyRef.current || !atTop() || e.deltaY >= 0) { acc = 0; return }
-      acc += -e.deltaY; clearTimeout(wt)
-      if (acc >= 240) { acc = 0; fire(); return }
-      setDrag(true); setPull(Math.min(FIRE - 4, acc * 0.3))
-      wt = setTimeout(() => { acc = 0; setDrag(false); if (!busyRef.current) setPull(0) }, 260)
-    }
-    el.addEventListener('touchstart', ts, { passive: true })
-    el.addEventListener('touchend', te); el.addEventListener('touchcancel', te)
-    el.addEventListener('wheel', wh, { passive: true })
-    return () => {
-      clearTimeout(wt)
-      el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm)
-      el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', te); el.removeEventListener('wheel', wh)
-    }
+    const te = () => { if (!g) return; const go = g.armed; if (go) { g = null; fire() } else drop() }
+    const sc = () => { moved = performance.now() }, o = { passive: true }
+    el.addEventListener('touchstart', ts, o); el.addEventListener('touchmove', tm, o); el.addEventListener('touchend', te, o); el.addEventListener('touchcancel', drop, o); el.addEventListener('scroll', sc, o)
+    return () => { drop(); el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm); el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', drop); el.removeEventListener('scroll', sc) }
   }, [ref, on])
   return { pull, busy, drag }
 }
