@@ -1,0 +1,27 @@
+/* try.css: "Try it". The first page, the pill on Watch, the way in on other pages, and /try with its tiles. */
+.try-front { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden auto; outline: none; }
+.try-top, .try-low { width: 100%; max-width: 480px; margin-inline: auto; padding-inline: 20px; }
+.try-top { flex: 1 0 auto; padding-top: calc(max(20px, env(safe-area-inset-top)) + 8px); }
+.try-low { position: relative; z-index: 3; flex-shrink: 0; padding-top: 14px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+[data-layout=land] .try-front { flex-direction: row; align-items: center; } [data-layout=land] .try-top { flex: 1 1 50%; } [data-layout=land] .try-low { flex: 1 1 50%; }
+
+.try-pill { position: relative; flex-shrink: 0; height: 32px; margin: 0 auto 0 6px; padding: 0 13px; border-radius: 16px; background: var(--color-gold); color: var(--color-on-gold); font-size: 14px; line-height: 32px; font-weight: 800; white-space: nowrap; text-shadow: none; }
+.try-pill[data-light] { background: #22130C; color: #FFFBF2; }
+.try-pill::after { content: ''; position: absolute; inset: -6px -2px; } .try-pill:active { scale: .94; }
+.try-pill[data-low] { position: absolute; right: 14px; top: 84px; } .try-pill[data-low][data-word] { top: calc(82px + min(146px, 25dvh)); }
+
+.try-line { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 22px; background: #fff; color: #22130C; text-align: left; box-shadow: inset 0 0 0 1.5px #8A6F55; }
+.try-line b { display: block; text-wrap: balance; font-size: 16px; line-height: 21px; font-weight: 700; } .try-line b + span { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; font-weight: 500; }
+.try-line:active { background: #F6E8CF; }
+.try-go { flex-shrink: 0; display: grid; place-items: center; min-width: 74px; height: 44px; padding: 0 16px; border-radius: 22px; background: #22130C; color: #FFFBF2; font-size: 15px; font-weight: 700; }
+.try-card { padding: 14px 18px 4px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-float); }
+
+.try-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 44px; }
+.try-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 222px; padding: 16px 14px 104px 16px; border-radius: 26px; overflow: hidden; text-align: left; transition: scale 160ms var(--ease-out); }
+.try-tiles > li:last-child:nth-child(odd) { grid-column: 1 / -1; } .try-tiles > li:last-child:nth-child(odd) .try-tile { min-height: 150px; padding-right: 150px; padding-bottom: 16px; }
+.try-tile:active { scale: .97; }
+.try-word { display: block; position: relative; z-index: 1; font-size: 27px; line-height: 1.08; } .try-say { display: block; text-wrap: balance; position: relative; z-index: 1; margin-top: 6px; font-size: 13px; line-height: 17px; font-weight: 600; }
+.try-food { position: absolute; right: -26px; bottom: -34px; }
+.try-name { margin-top: 36px; }
+@media (max-width: 359px) { .try-word { font-size: 24px; } .try-tiles { gap: 10px; } .try-tile { padding-inline: 13px 10px; } }
+@media (min-width: 768px) { .try-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } .try-tiles > li:last-child:nth-child(odd) { grid-column: auto; } .try-tiles > li:last-child:nth-child(odd) .try-tile { min-height: 222px; padding: 16px 14px 104px 16px; } }

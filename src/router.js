@@ -35,6 +35,7 @@ export function parse(p = '/') {
   if ((m = /^\/ask\/([a-z0-9-]+)$/.exec(p))) return { page: 'ask', id: m[1], depth: 1 }
   if ((m = /^\/shop\/([a-z0-9-]+)((?:\/[a-z0-9-]+)*)$/.exec(p))) return { page: 'shop', key: m[1], part: m[2].slice(1), depth: 1 }
   if ((m = /^\/place\/([a-z0-9-]+)\/menu(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'menu', key: m[1], id: m[2], depth: 1 }
+  if (p === '/try') return { page: 'try', depth: 1 }
   if (p === '/pick') return { page: 'pick', depth: 1 }
   if ((m = /^\/settings(?:\/([a-z]+))?$/.exec(p))) return { page: 'settings', key: m[1] || '', depth: 1 }
   if (p === '/edit' || p === '/terms' || p === '/about') return { page: p.slice(1), depth: 1 }
@@ -45,7 +46,7 @@ export function parse(p = '/') {
 }
 const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
-const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset', 'pick', 'settings', 'edit', 'help', 'terms', 'about', 't', 'at', 'run', 'shop', 'ask', 'chat'])
+const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset', 'pick', 'settings', 'edit', 'help', 'terms', 'about', 't', 'at', 'run', 'shop', 'ask', 'chat', 'try'])
 /** The folder the app is hosted in: '' or '/scrollbite'. */
 export const appBase = () => { try { return findBase(location) } catch { return '' } }
 const HASH = /(?:^#|&)reset=([a-f0-9]{64})(?=&|$)/i, OLD = /^\/reset\/([a-f0-9]{64})$/i

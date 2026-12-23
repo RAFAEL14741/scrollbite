@@ -18,6 +18,7 @@ import { foodOfTone, plates, useAge, useTone, wear } from './quiet/state'
 import { Icon, IconButton, Bite, Button, Screen, BackBtn, Face, FoodTile, DemoTag, Failed, RowBones, Empty, Seg, dayWord, useBar } from './ui'
 import { saidVisits } from './db/visits'
 import MyShops from './shop/Row'
+import { TesterCard, TryLine } from './try/parts'
 
 const Head = ({ children, demo }) => { const { setSheet } = useApp(); return <div className="px-5 flex items-center gap-3"><h2 className="display text-t3">{children}</h2>{demo && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}</div> }
 const useCovers = () => { const { feed, blocks, demo } = useApp(); return useMemo(() => ({ ...covers(demo.clips), ...covers(visible(feed, blocks)) }), [feed, blocks, demo]) }
@@ -58,7 +59,7 @@ function Start({ say = 'Nothing here yet.' }) {
 }
 
 export default function You({ active }) {
-  const { guest, me, uid, feed, blocks, mine, load, refresh, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
+  const { guest, tester, me, uid, feed, blocks, mine, load, refresh, nav, openPlace, demo, demoOn, saves, youTab, route } = useApp(), [tone] = useTone(), chosen = plates.use(uid), cov = useCovers()
   const clips = useMemo(() => visible(feed, blocks).filter(c => c.user_id === uid && !c.anon), [feed, blocks, uid]), real = guest ? [] : once(mine), dBeen = demoOn ? once(demo.checkins) : [], dClips = demoOn ? demo.mine : [], dSaved = demoOn && Object.keys(saves).some(k => saves[k] && isDemo(k))
   const held = guest ? guestSaves().length : 0, first = youTab || (dClips.length ? 'clips' : dBeen.length ? 'been' : dSaved || held ? 'saved' : null), [pick, setPick] = useState(null), t = pick || first || 'saved', four = guest ? [] : plateList(chosen, real.map(c => c.place_id))
   useBar(!guest && active && route.depth === 0 ? TONES[tone][0] : null)
@@ -70,7 +71,7 @@ export default function You({ active }) {
       {/* Nobody has to join to keep a place. What an account adds is said once, under it. */}
       {first ? tabs : <div data-testid="guest"><Start say="" /></div>}
       <section className="mx-5 mt-9 p-5 pb-3 rounded-lg bg-white shadow-float" data-testid="guest-join"><h2 className="display text-t3">{first ? 'Keep it for good' : 'Been somewhere?'}</h2><p className="mt-1.5 text-ui text-soft">{first ? 'An account keeps your places, lets you check in and post what you ate.' : 'With an account you check in, rate it and post what you ate.'}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1"><Button size="md" onClick={() => nav('/join')}>Join, it is free</Button><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></section><InstallRow className="mt-8" /></Screen>)
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1"><Button size="md" onClick={() => nav('/join')}>Join, it is free</Button><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div><TryLine className="mt-2 mb-2" /></section><InstallRow className="mt-8" /></Screen>)
   const photo = !!me?.photo_path, plated = four.length > 0
   return (
     <div style={wear(tone)}>
@@ -78,8 +79,9 @@ export default function You({ active }) {
         top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-2 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button>{plated && <div className="h-[46px]" />}</>}>
         {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
           {plated && <Plates full className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}
+          {tester && <TesterCard className={`mx-5 ${plated ? 'mt-6' : 'mt-5'}`} />}
           <MyShops />
-          <div style={wear('orange')}>{first || pick ? tabs : <Start />}<InstallRow className="mt-8" /></div>
+          <div style={wear('orange')}>{first || pick ? tabs : <Start />}{!tester && <InstallRow className="mt-8" />}</div>
         </>}
       </Screen>
     </div>)

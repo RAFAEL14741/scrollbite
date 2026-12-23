@@ -12,6 +12,7 @@ import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
 import { account, foodOfTone, useShare, useTone, wear } from './quiet/state'
 import { pushReady } from './push'
 import Edit from './quiet/Edit'
+import { TryLine, useReal } from './try/parts'
 
 const T = { eat: { name: 'taco' }, go: { name: 'burger' }, sound: { name: 'pretzel' }, buzz: { name: 'wrap' }, privacy: { name: 'dumpling' }, help: { name: 'coffee' }, desk: { name: 'pancake' }, demo: { name: 'donut' }, look: { name: 'crepe' } } // the food on each row
 export const SKIPS = { meat: 'meat', nothalal: 'what is not halal', notkosher: 'what is not kosher' }
@@ -23,14 +24,15 @@ const useWhere = () => { const { gps, phone } = useApp(); return gps ? 'Where yo
 function useBuzz() { const { uid, flags } = useApp(), [on, setOn] = useState(false); useEffect(() => { if (uid) pushReady().then(setOn) }, [uid, flags]); return on }
 function Home() {
   const buzz = useBuzz()
-  const { me, guest, nav, phone, setP, setSheet, signOut, demo, say } = useApp(), [tone] = useTone(), where = useWhere(), [share, , known] = useShare(), skip = skipWords(phone.skip), [out, setOut] = useState(false)
+  const { me, guest, tester, nav, phone, setP, setSheet, signOut, demo, say } = useApp(), { real, out: endTest } = useReal(), [tone] = useTone(), where = useWhere(), [share, , known] = useShare(), skip = skipWords(phone.skip), [out, setOut] = useState(false)
   const leave = async () => { setOut(true); if (await signOut()) say('Signed out'); else setOut(false) }
   return (
     <Quiet testid="settings" tone={guest ? 'butter' : tone} human="Just how you like it" title="Settings" food={foodOfTone(guest ? 'butter' : tone)} lap end="Made in Northeast Philadelphia">
       <Card className="q-lap">
-        {guest ? <div className="p-[18px]"><p className="text-t4 font-bold">You are just looking around</p><p className="mt-1 text-cap font-medium text-soft">With an account you can save places, check in and post.</p><Bite className="mt-4" onClick={() => nav('/join')}>Join</Bite><div className="mt-1"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div></div>
+        {guest ? <div className="p-[18px]"><p className="text-t4 font-bold">You are just looking around</p><p className="mt-1 text-cap font-medium text-soft">With an account you can save places, check in and post.</p><Bite className="mt-4" onClick={() => nav('/join')}>Join</Bite><div className="mt-1"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div><TryLine className="mt-2" /></div>
           : <button type="button" onClick={() => nav('/edit')} aria-label="Edit your profile" className="q-row !min-h-[92px]">{me ? <Face p={me} size={innerWidth < 360 ? 48 : 60} /> : <Dots />}<span className="flex-1 min-w-0"><span className={`block display name line-clamp-2 ${(me?.name || '').length > 14 ? 'text-[20px] leading-[23px] max-[359px]:text-[17px] max-[359px]:leading-[20px]' : 'text-t3'}`}>{me?.name}</span><span className="block mt-0.5 text-cap font-medium text-soft truncate">{me && `@${me.username}`}</span></span><span aria-hidden className="btn btn-ink" data-size="md">Edit</span></button>}
       </Card>
+      {tester && <Card><Row food={T.demo} title="What to try" sub="Test account. It lives on this phone only" onClick={() => nav('/try')} /><Row food={T.go} title="Make a real account" sub="You start fresh" onClick={real} /></Card>}
       {me?.is_admin && <Card><Row food={T.desk} title="Your desk" sub="Reports, people, places, invites" onClick={() => nav('/owner')} /></Card>}
       <Card>
         <Row food={T.eat} title="Eating" sub={[`Near ${where === 'Where you are' ? 'you' : where}`, skip, phone.localFirst && 'local places first'].filter(Boolean).join(', ')} onClick={() => nav('/settings/eating')} />
@@ -41,7 +43,8 @@ function Home() {
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />
       </Card>
-      {!guest && <Card><Row title={out ? 'Signing out' : 'Sign out'} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out?', text: 'Your saves and check-ins stay in your account. You need your email and password to come back.', yes: 'Sign out', no: 'Stay', onYes: leave })} /><Row title="Delete account" danger onClick={() => nav('/settings/delete')} /></Card>}
+      {tester && <Card><Row title="Sign out" sub="Deletes this test account and what you posted" plain onClick={endTest} /></Card>}
+      {!guest && !tester && <Card><Row title={out ? 'Signing out' : 'Sign out'} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out?', text: 'Your saves and check-ins stay in your account. You need your email and password to come back.', yes: 'Sign out', no: 'Stay', onYes: leave })} /><Row title="Delete account" danger onClick={() => nav('/settings/delete')} /></Card>}
     </Quiet>)
 }
 
@@ -56,7 +59,7 @@ function Eating() {
 }
 
 function Privacy() {
-  const { nav, blocks, uid, say, oops, setSheet, signOut } = useApp(), a = account.use(uid), [share, setShare, known] = useShare(), [busy, setBusy] = useState(''), n = Object.values(blocks).filter(Boolean).length
+  const { nav, blocks, uid, say, oops, setSheet, signOut, tester } = useApp(), a = account.use(uid), [share, setShare, known] = useShare(), [busy, setBusy] = useState(''), n = Object.values(blocks).filter(Boolean).length
   const flip = async v => { setBusy('share'); try { await setShare(v) } catch (e) { oops(e, 'That did not change.') } finally { setBusy('') } }
   const data = async () => {
     if (busy) return; setBusy('data')
@@ -71,7 +74,7 @@ function Privacy() {
       <Card className="q-lap">
         {known && <Toggle title="Friends can see where I went" sub={share ? 'The place, three hours later at the earliest.' : 'Only you can see it.'} on={share} busy={busy === 'share'} onChange={v => busy || flip(v)} />}
         <Row title="People you blocked" value={n || 'Nobody'} onClick={() => nav('/settings/blocked')} />
-        {a && a.birthday === false && <Row title="Your birthday month" value="Not set" onClick={() => setSheet({ type: 'born' })} />}
+        {a && a.birthday === false && !tester && <Row title="Your birthday month" value="Not set" onClick={() => setSheet({ type: 'born' })} />}
       </Card>
       <Note>Clips and ratings you post can be seen by anyone who opens ScrollBite.</Note>
       <Card title="Your data">
@@ -79,10 +82,10 @@ function Privacy() {
         {a && <Row title={busy === 'data' ? 'Packing it up' : 'Download my data'} plain onClick={data} />}
         <Row title="Take something down" onClick={() => nav('/help/remove')} />
       </Card>
-      <Card title="Your account">
+      {!tester && <Card title="Your account">
         {a?.email && <div className="q-row q-line"><span className="flex-1 min-w-0"><span className="block text-cap font-medium text-soft">You sign in with</span><span className="block text-t4 font-bold [overflow-wrap:anywhere] select-text">{a.email}</span></span></div>}
         <Row title="Sign out everywhere" value={a?.devices > 1 ? `${a.devices} phones` : ''} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out everywhere?', text: 'This phone and every other one. A phone that is open right now can keep going for up to an hour.', yes: 'Sign out', no: 'Stay', onYes: everywhere })} />
-      </Card>
+      </Card>}
     </Quiet>)
 }
 
@@ -101,7 +104,7 @@ function Help() {
     <Quiet testid="settings-help" tone="coffee" human="Rafael reads all of it" title="Help" food="c2" lap end="Made in Northeast Philadelphia">
       <Card className="q-lap">
         {!guest && <Row title="Tell Rafael what broke" sub="Or what you wish it did" onClick={() => setSheet({ type: 'feedback', screen: 'settings' })} />}
-        {canInstall(p) && <Row title="Put it on your Home Screen" sub="Full screen, like your other apps" onClick={() => setSheet({ type: 'install' })} />}
+        {canInstall(p) && !tester && <Row title="Put it on your Home Screen" sub="Full screen, like your other apps" onClick={() => setSheet({ type: 'install' })} />}
         <Row title="Take something down" sub="A picture of you, or your work. No account needed" onClick={() => nav('/help/remove')} />
       </Card>
       <Card><Row title="What we keep, and why" onClick={() => nav('/privacy')} /><Row title="The rules" onClick={() => nav('/terms')} /><Row title="About ScrollBite" onClick={() => nav('/about')} /></Card>

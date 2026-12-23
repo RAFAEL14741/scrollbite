@@ -21,6 +21,7 @@ import Born from './sheets/Born'
 import Plate from './sheets/Plate'
 import Skip from './sheets/Skip'
 import { Later, Closed, AutoHere } from './sheets/Going'
+import Try from './sheets/Try'
 import Ask from './sheets/Ask'
 import Notify from './sheets/Notify'
 
@@ -30,11 +31,11 @@ const To = path => function Page_() { const { nav } = useApp(); useEffect(() => 
 const ALL = { settings: To('/settings'), editprofile: To('/edit'), area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet, safari: SafariSheet, sure: Sure, born: Born, plate: Plate, skip: Skip }
 Object.assign(ALL, { later: Later, closed: Closed, autohere: AutoHere }) // Going
 Object.assign(ALL, Object.fromEntries(Object.entries(import.meta.glob('./sheets/Allergy.jsx', { eager: true, import: 'default' })).map(([, C]) => ['allergy', C]))) // Shop's, for any screen
-Object.assign(ALL, { ask: Ask, notify: Notify })
+Object.assign(ALL, { ask: Ask, notify: Notify, try: Try })
 
 /** Members from before we asked for a birthday are asked once, on a quiet tab and never over a clip. After that it waits in Settings, Privacy. */
 function useBornOnce() {
-  const { uid, me, phone, setP, sheet, setSheet, route, tab } = useApp(), a = account.use(uid), due = !!me && a?.birthday === false && phone.bornAsk !== uid && !sheet && route.depth === 0 && tab !== 'watch'
+  const { uid, me, phone, setP, sheet, setSheet, route, tab, tester } = useApp(), a = account.use(uid), due = !!me && !tester && a?.birthday === false && phone.bornAsk !== uid && !sheet && route.depth === 0 && tab !== 'watch'
   useEffect(() => { if (!due) return undefined; const t = setTimeout(() => { setP('bornAsk', uid); setSheet({ type: 'born' }) }, 1800); return () => clearTimeout(t) }, [due]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 export default function Sheets() {

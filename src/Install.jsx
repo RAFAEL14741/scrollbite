@@ -17,7 +17,7 @@ export const canInstall = p => hosted && !isApp() && (!!p || isIOS || /Android/.
 
 /** Once, after your first real post: the only time this opens by itself. */
 export function useInstallOnce() {
-  const { phone, setP, sheet, setSheet, route } = useApp(), p = usePrompt(), due = phone.posted === 1 && !phone.install && canInstall(p) && !sheet && route.depth === 0
+  const { phone, setP, sheet, setSheet, route, tester } = useApp(), p = usePrompt(), due = !tester /* the Home Screen starts with an empty phone: the test would be lost */ && phone.posted === 1 && !phone.install && canInstall(p) && !sheet && route.depth === 0
   useEffect(() => { if (!due) return undefined; const t = setTimeout(() => { setP('install', 1); setSheet({ type: 'install' }) }, 2600); return () => clearTimeout(t) }, [due]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 export function InstallRow({ className = '' }) {

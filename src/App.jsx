@@ -22,6 +22,10 @@ const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, Check
 addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), /\/t\/?$/.test(location.pathname) ? 20000 : 7000)
 const Owner = laterFrom('desk', () => import('./Owner'), 'default')
 const Plan = laterFrom('plan', () => import('./Plan'), 'default')
+const Try = laterFrom('try', () => import('./try/Page'), 'default')
+// The first page, once per phone, over Watch while that loads. The same orange as the boot screen until its file is here; without it the app just opens.
+const Boot = () => <div className="fixed inset-0 z-[45] grid place-items-center bg-[#FFB81C]"><Logo size={72} className="text-[#22130C]" /></div>
+const Front = lazy(() => import('./try/Front').catch(() => ({ default: function Gone({ onDone }) { useEffect(onDone, []); return null } }))) // eslint-disable-line react-hooks/exhaustive-deps
 const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
@@ -58,6 +62,7 @@ function page(path) {
     case 'shop': return <Ready><Shop k={r.key} part={r.part} /></Ready>
     case 'menu': return <WithPlace k={r.key} C={Menu} />
     case 'pick': return <Pick />
+    case 'try': return <Try />
     case 'settings': return <Settings sub={r.key} />
     case 'edit': return <Ready><EditMe /></Ready>
     case 'remove': return <Remove />
@@ -69,7 +74,7 @@ function page(path) {
 }
 
 // Every page tells the browser, the history list and a screen reader what it is: a title, and the focus on its own headline.
-const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop' }
+const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop', try: 'What to try' }
 function usePageNews(route) {
   const prev = useRef(route.path), from = useRef([])
   const at = route.key && byKey(route.key), name = at ? (route.page === 'go' ? `Go to ${at.name}` : at.name) : route.username ? '@' + route.username : TITLES[route.page || route.tab] || 'Nothing here'
@@ -92,6 +97,9 @@ function Shell() {
   const layout = useLayout(), rail = layout !== 'phone' && !(route.page === 't' && app.guest), dock = useDock(), [unread, setUnread] = useState(0), chatting = !!app.uid && !!flagsNow().chat, covered = route.depth > 0
   // A tap on a tab shows that tab at once, as you left it; what changed meanwhile is worked out right after, in small steps (late). Discover is
   // made ready in a quiet moment, so the first tap on it is not the slow one.
+  // Only for somebody new who opened the plain address or an invite link. A shared place, a vote or a table card is what they came for.
+  const [plain] = useState(() => route.path === '/'), shown = useRef(false), front = plain && app.phone.front === 'new' && (app.guest || shown.current); if (front) shown.current = true
+  useEffect(() => { if (app.uid && !shown.current && app.phone.front === 'new') app.setP('front', 'seen') }, [app.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); usePageNews(route)
   const cold = useRef(route.page === 't'); if (route.page !== 't') cold.current = false; if (!cold.current) alive.current.add(tab) // somebody who opens a plan link does not load Watch under it
   useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
@@ -110,9 +118,9 @@ function Shell() {
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(!covered && tab === 'watch' ? null : wear), ...room }}>
-      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet)} />}
+      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet || front)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-clip" data-content>
-        <div className="absolute inset-0" inert={off(sheet)}>
+        <div className="absolute inset-0" inert={off(sheet || front)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}
           {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app) + unread} inert={off(covered)} trip={bars} />}
@@ -123,6 +131,7 @@ function Shell() {
         </div>
         {chatting && <InboxWatch uid={app.uid} on={chatting} onCount={setUnread} />}
         {app.uid && flagsNow().ask && <AskWatch onAsk={dock.setAsk} />}
+        {front && <div inert={off(sheet)}><Suspense fallback={<Boot />}><Front onDone={() => app.setP('front', 'seen')} /></Suspense></div>}
         <Safe where="sheet"><Sheets now={!!sheet} /></Safe>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
