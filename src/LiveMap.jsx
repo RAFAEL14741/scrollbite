@@ -13,9 +13,10 @@ const STYLE = import.meta.env.VITE_MAP_STYLE || null // tests only
 const kindOf = (p, selected) => (p.cover ? '*' : p.cut || p.place.key === selected ? '+' : '.') + (p.state || 'open')[0]
 const SAYS = { o: '', u: ', hours not listed', c: ', closed now' }
 function pin(p, kind, onTap) {
-  const c = cutOf(p.place), el = document.createElement('button'); el.type = 'button'; el.className = `sb-pin ${{ '*': 'sb-photo', '+': 'sb-cut', '.': '' }[kind[0]]}`; el.dataset.st = kind[1]; el.setAttribute('aria-label', p.place.name + SAYS[kind[1]]); el.style.setProperty('--color-gold', c.tone[0])
+  const c = cutOf(p.place), el = document.createElement(onTap ? 'button' : 'div'); if (onTap) el.type = 'button'; else el.setAttribute('role', 'img'); el.className = `sb-pin ${{ '*': 'sb-photo', '+': 'sb-cut', '.': '' }[kind[0]]}`; el.dataset.st = kind[1]; el.setAttribute('aria-label', p.place.name + SAYS[kind[1]]); el.style.setProperty('--color-gold', c.tone[0])
   const dot = document.createElement('span'); if (kind[0] !== '.') { const im = new Image(); im.decoding = 'async'; im.src = kind[0] === '*' ? p.cover : c.s; im.alt = ''; im.onerror = () => { if (im.src !== c.s) { im.src = c.s; el.classList.replace('sb-photo', 'sb-cut') } }; dot.appendChild(im) } el.appendChild(dot)
-  el.addEventListener('click', e => { e.stopPropagation(); onTap(p.place.key) }); return el
+  if (onTap) el.addEventListener('click', e => { e.stopPropagation(); onTap(p.place.key) }); else el.style.cursor = 'default' // on the way to a place its pin is a picture, not a button that does nothing
+  return el
 }
 const EMPTY = { type: 'FeatureCollection', features: [] }, path = c => (c?.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY)
 
@@ -49,7 +50,7 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
     const m = map.current; if (!m || !ready) return
     const want = new Map(pins.map(p => [p.place.key + kindOf(p, selected), p]))
     Object.entries(mk.current).forEach(([k, x]) => { if (!want.has(k)) { x.remove(); delete mk.current[k] } })
-    want.forEach((p, k) => { if (!mk.current[k]) mk.current[k] = new maplibregl.Marker({ element: pin(p, k.slice(-2), key => cb.current.onPin?.(key)) }).setLngLat([p.place.lng, p.place.lat]).addTo(m) })
+    want.forEach((p, k) => { if (!mk.current[k]) mk.current[k] = new maplibregl.Marker({ element: pin(p, k.slice(-2), onPin && (key => cb.current.onPin?.(key))) }).setLngLat([p.place.lng, p.place.lat]).addTo(m) })
     Object.entries(mk.current).forEach(([k, x]) => { const on = k.slice(0, -2) === selected, el = x.getElement(); if (onPin) el.setAttribute('aria-pressed', on); el.toggleAttribute('data-on', on); el.style.zIndex = on ? 9 : { '*': 4, '+': 2, '.': 1 }[k.at(-2)] + (k.at(-1) === 'o' ? 2 : 0) })
   }, [ids, ready, selected]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const p = pins.find(x => x.place.key === selected); if (p && map.current && ready && !still && !route) map.current.easeTo({ center: [p.place.lng, p.place.lat], padding: { left: 0, right: 0, ...pad }, duration: reduced() ? 0 : 380 }) }, [selected, ready]) // eslint-disable-line react-hooks/exhaustive-deps

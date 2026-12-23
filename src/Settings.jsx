@@ -1,6 +1,6 @@
 // Settings.jsx — /settings and its pages: eating, privacy, blocked, help, delete. And /edit. Every row says what it is set to, and a
 // row is only there when it does something real. Same bones as the loud screens (quiet/parts.jsx).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import * as db from './db'
 import { downloadMyData, signOutEverywhere } from './db/account'
@@ -61,12 +61,13 @@ function Eating() {
 function Privacy() {
   const { nav, blocks, uid, say, oops, setSheet, signOut, tester } = useApp(), a = account.use(uid), [share, setShare, known] = useShare(), [busy, setBusy] = useState(''), n = Object.values(blocks).filter(Boolean).length
   const flip = async v => { setBusy('share'); try { await setShare(v) } catch (e) { oops(e, 'That did not change.') } finally { setBusy('') } }
-  const data = async () => {
+  const file = useRef(null), data = async () => { // the server takes a moment, and Safari opens its share sheet only right after a tap: then the file waits for the second one
     if (busy) return; setBusy('data')
     try {
-      const { blob, name } = await downloadMyData(), f = new File([blob], name, { type: 'application/json' })
+      const { blob, name } = file.current ||= await downloadMyData(), f = new File([blob], name, { type: 'application/json' })
       if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); say('Your data is in your downloads') }
-    } catch (e) { if (e.name !== 'AbortError') oops(e, e.code === 'off' ? 'Not possible yet. Ask Rafael and he sends it to you.' : 'Your data did not come through. Try again.') } finally { setBusy('') }
+      file.current = null
+    } catch (e) { if (e.name === 'NotAllowedError') say('Your data is ready. Tap once more.'); else if (e.name !== 'AbortError') oops(e, e.code === 'off' ? 'Not possible yet. Ask Rafael and he sends it to you.' : 'Your data did not come through. Try again.') } finally { setBusy('') }
   }
   const everywhere = async () => { const r = await signOutEverywhere(); if (!r.ok) { say(r.reason === 'network' ? 'No connection. Nobody was signed out.' : 'That did not go through. Try again.'); return } if (await signOut(true)) say('Signed out everywhere') }
   return (

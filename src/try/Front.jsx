@@ -10,7 +10,7 @@ import { useTry } from './parts'
 
 export default function Front({ onDone }) {
   const { nav, uid } = useApp(), box = useRef(null), w = useFrame(), tall = innerHeight, side = useLayout() === 'land', col = Math.min(w, 480); useBar('#FFB81C')
-  const away = (then, slow) => { const el = box.current, a = !el || reduced() ? null : el.animate([{ transform: 'none' }, { transform: 'translateY(-102%)' }], { duration: 340, delay: slow ? 380 : 0, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }); then?.(); if (a) a.onfinish = onDone; else setTimeout(onDone, slow ? 380 : 0) }
+  const away = (then, slow) => { const el = box.current, a = !el || reduced() ? null : el.animate([{ transform: 'none' }, { transform: 'translateY(-102%)' }], { duration: 340, delay: slow ? 380 : 0, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }); then?.(); if (a) { a.onfinish = onDone; setTimeout(onDone, slow ? 900 : 520) /* never leave the app asleep under a page that is gone */ } else setTimeout(onDone, slow ? 380 : 0) }
   const { go, busy, err } = useTry({ done: () => {}, young: onDone })
   // In, from here or from the sheet with the link: the page with everything to try comes, and this one leaves.
   useEffect(() => { if (uid) away(() => nav('/try'), true) }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
