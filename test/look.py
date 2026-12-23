@@ -44,7 +44,7 @@ with sync_playwright() as pw:
         s('touchEnd', [])
     up = lambda p: (touch(p, [(195, 640 - 55 * i) for i in range(9)]), p.wait_for_timeout(900))
     B = lambda p, name: p.get_by_role('button', name=name).and_(p.locator('button:not([inert] button)'))
-    now = lambda p: p.evaluate("(()=>{const f=document.querySelector('.feed');return f.children[Math.round(f.scrollTop/f.clientHeight)].dataset})()")
+    now = lambda p: p.evaluate("(()=>{const f=document.querySelector('.feed');return f.children[Math.round(f.scrollTop/f.clientHeight)].firstElementChild.dataset})()")
     vid = lambda p: p.evaluate("(()=>{const l=[...document.querySelectorAll('.feed video')],v=l.find(x=>{const r=x.getBoundingClientRect();return r.top>-9&&r.top<9&&r.left>-9&&r.left<9});return v&&{paused:v.paused,muted:v.muted,t:v.currentTime,n:l.length,id:(v.dataset.id||=String(Math.random()))}})()")
     away = lambda p: (p.goto(BASE + '/icons/icon-192.png'), p.evaluate("sessionStorage.removeItem('sb-watch')")) # gone for more than half an hour (sooner, Watch opens on the same card: test/feed.py)
     until = lambda f, s=4: next((True for _ in range(int(s * 10)) if f() or time.sleep(.1)), False)

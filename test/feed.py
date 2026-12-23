@@ -50,7 +50,7 @@ for _ in range(60):
     except Exception: time.sleep(.3)
 
 # ---- what is on the screen: the card under the middle, how far it is from resting, and its neighbours
-CARD = """(()=>{const f=document.querySelector('.feed');if(!f||!f.children.length)return null;const b=f.getBoundingClientRect(),y=b.top+b.height/2,l=[...f.children],i=l.findIndex(e=>{const r=e.getBoundingClientRect();return r.top<=y&&r.bottom>y}),k=e=>e?(e.dataset.place||e.dataset.crave||e.dataset.k||'?'):null;
+CARD = """(()=>{const f=document.querySelector('.feed');if(!f||!f.children.length)return null;const b=f.getBoundingClientRect(),y=b.top+b.height/2,l=[...f.children].map(e=>e.firstElementChild),i=l.findIndex(e=>{const r=e.getBoundingClientRect();return r.top<=y&&r.bottom>y}),k=e=>e?(e.dataset.place||e.dataset.crave||e.dataset.k||'?'):null;
  if(i<0)return null;return{k:k(l[i]),i,n:l.length,next:k(l[i+1]),prev:k(l[i-1]),off:Math.round(l[i].getBoundingClientRect().top-b.top),top:Math.round(f.scrollTop)}})()"""
 PHONE = {'duelled': True, 'swiped': True, 'filmed': False, 'opens': 5, 'front': 'seen'}
 AWAY = "(s=>{const d=document,say=()=>d.dispatchEvent(new Event('visibilitychange',{bubbles:true})),o={configurable:true};Object.defineProperty(d,'hidden',{...o,get:()=>true});say();const t=Date.now;Date.now=()=>t()+s*1000;delete d.hidden;say()})"
@@ -126,10 +126,10 @@ def pull(b):
 @part
 def top(b):
     'The words, the map and Try it at the top: always readable on the card that is under them, also in the middle of a swipe.'
-    INK = """()=>{const f=document.querySelector('.feed'),h=document.querySelector('[data-testid=watch-map]').parentElement.parentElement,y=h.getBoundingClientRect().top+28,c=[...f.children].find(e=>{const r=e.getBoundingClientRect();return r.top<=y&&r.bottom>y}),pale=!!c.dataset.k&&!c.querySelector('video,.player')&&!c.dataset.place&&!c.dataset.crave,
+    INK = """()=>{const f=document.querySelector('.feed'),h=document.querySelector('[data-testid=watch-map]').parentElement.parentElement,y=h.getBoundingClientRect().top+28,c=[...f.children].map(e=>e.firstElementChild).find(e=>{const r=e.getBoundingClientRect();return r.top<=y&&r.bottom>y}),pale=!!c.dataset.k&&!c.querySelector('video,.player')&&!c.dataset.place&&!c.dataset.crave,
       dark=e=>getComputedStyle(e).color.match(/[\\d.]+/g).slice(0,3).reduce((a,b)=>a+ +b,0)<300,m=h.querySelector('[data-testid=watch-map]'),t=h.querySelector('.feed-tab'),p=h.querySelector('.try-pill');return [c.dataset.k||c.dataset.place||c.dataset.crave,pale,dark(m),t.closest('[inert]')?pale:dark(t),p?getComputedStyle(p).backgroundColor==='rgb(34, 19, 12)':pale]}"""
     for W, H in ((390, 844), (1280, 800)):
-        reset('full'); f = Phone(b, {**PHONE, 'duelled': False}, W, H).go(); time.sleep(2.5); f.rest(); i = f.js("[...document.querySelectorAll('.feed>*')].findIndex(e=>e.dataset.k==='duel')"); step(i > 0, f'{W}: there is a yellow card'); seen = []
+        reset('full'); f = Phone(b, {**PHONE, 'duelled': False}, W, H).go(); time.sleep(2.5); f.rest(); i = f.js("[...document.querySelectorAll('.feed>*')].findIndex(e=>e.firstElementChild.dataset.k==='duel')"); step(i > 0, f'{W}: there is a yellow card'); seen = []
         f.js("document.querySelector('.feed').style.scrollSnapType='none'")
         for j in list(range(-10, 11)) + list(range(10, -11, -1)): f.js("y=>{const f=document.querySelector('.feed');f.scrollTop=y*f.clientHeight}", i + j / 10); time.sleep(.09); s = f.js(INK); seen.append(s); step(s[1] == s[2] == s[3] == s[4], f'{W}: {j / 10} cards from the yellow one: {s} (card, pale, map dark, name dark, pill dark)')
         step(any(s[1] for s in seen) and not all(s[1] for s in seen), f'{W}: both kinds were seen'); f.js("i=>{const f=document.querySelector('.feed');f.scrollTop=i*f.clientHeight}", i); time.sleep(.6); f.p.screenshot(path=f'{OUT}/top_{W}.png'); f.close()

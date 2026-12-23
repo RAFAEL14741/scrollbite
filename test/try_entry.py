@@ -120,7 +120,7 @@ def trouble(b):
     n = len(testers()); s = Phone(b); s.go(LINK, 0); s.front().wait_for(); s.g.evaluate("(()=>{const e=document.querySelector('[data-testid=front] .bite');e.click();e.click();e.click()})()"); s.id('try').wait_for(); s.g.wait_for_timeout(600); step(len(testers()) == n + 1, 'three quick taps are one try'); s.close()
     run("update private.invites set uses=max_uses where code='TEST-CODE'"); s = Phone(b); s.go(LINK, 0); s.front().wait_for(); s.tap(); s.g.get_by_text('Ask Rafael for a new one').wait_for(); step(True, 'a link that is full says so'); s.close(); run("update private.invites set uses=0 where code='TEST-CODE'")
     n = len(testers()); s = Phone(b); s.c.add_init_script("try{localStorage['sb-age-no']=String(Date.now())}catch{}"); s.go(LINK, 0); s.front().wait_for(); s.tap(); s.id('too-young').wait_for(); step(len(testers()) == n, 'a phone that said under 13 gets the same answer'); s.close()
-    ig = Phone(b, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 360.0.0.30.97'); ig.go(LINK, 0); ig.front().wait_for(); ig.tap(); ig.g.get_by_text('leave Instagram first').wait_for(); step(len(testers()) == n, 'inside Instagram: says what to do'); ig.b('Try it here anyway').click(); step(wait(lambda: len(testers()) == n + 1), 'or go on in there'); ig.close()
+    ig = Phone(b, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 360.0.0.30.97'); ig.go(LINK, 0); ig.front().wait_for(); ig.tap(); step(wait(lambda: len(testers()) == n + 1), 'inside Instagram: one tap and in'); ig.close()
 
 @part
 def end(b): # what a tester reads, and how it ends

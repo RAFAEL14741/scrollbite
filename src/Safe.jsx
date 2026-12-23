@@ -1,6 +1,7 @@
 // Safe.jsx — one broken screen never takes the whole app down, and we hear about it.
 import { Component } from 'react'
 import { logError } from './db/errors'
+import { appBase } from './router'
 export default class Safe extends Component {
   state = { bad: false }
   static getDerivedStateFromError() { return { bad: true } }
@@ -15,6 +16,8 @@ export default class Safe extends Component {
         <p className="text-t4 font-bold">That one is on us.</p>
         <p className="text-ui text-soft">Something broke on this screen. Your account is fine.</p>
         <button type="button" className="btn btn-md btn-outline" onClick={() => location.reload()}>Open it again</button>
+        {/* The same screen may break again: there is always a way out. */}
+        <button type="button" className="btn-text" onClick={() => location.assign(appBase() + '/')}>Back to Watch</button>
       </div>)
   }
 }

@@ -91,7 +91,7 @@ export default function Create({ start }) {
         <span className="flex-1 min-w-0"><span className="text-t4 font-bold line-clamp-2 [overflow-wrap:anywhere]">{p ? p.name : 'Which place?'}</span><span className="block mt-0.5 text-cap font-semibold text-muted">{p ? `You were here ${dayWord(lastVisit(p))}` : 'Pick one you checked in at'}</span></span>{change && <span className="btn-text" aria-hidden>{p ? 'Change' : 'Pick'}</span>}</button>
       {err && <p role="alert" data-testid="media-error" className="mx-5 mt-2 max-w-[480px] rounded-md bg-raised px-4 py-3 text-ui font-semibold fade-up">{err}</p>}
       <div className="mt-auto px-5 pt-4 w-full max-w-[520px] pb-[max(12px,env(safe-area-inset-bottom))]">
-        <Bite icon={<Icon.Video />} sub="7 to 9 seconds, no talking" onClick={() => camera(film)}>Film it</Bite>
+        <Bite icon={<Icon.Video />} sub="7 to 9 seconds, just the food" onClick={() => camera(film)}>Film it</Bite>
         <Button full variant="outline" className="mt-2.5" icon={<Icon.Camera size={22} />} onClick={() => camera(photo)}>Take a photo</Button>
         <div className="mt-1 flex flex-wrap justify-center gap-x-7"><Button variant="text" onClick={() => camera(lib)}>Pick from your phone</Button>{sample && <Button variant="text" onClick={() => { const x = MEDIA[sample.id]; setErr(''); setM({ sample: sample.id, kind: 'image', url: x.url }) }}>Use a sample photo</Button>}</div>
         {demo && <p className="text-center text-mini font-semibold text-muted">Only you will see this. It stays on this phone.</p>}

@@ -8,7 +8,7 @@ const name = e => { if (!e || !e.tagName) return 'nothing'; const c = String(e.g
 const word = b => (b.matches('input') ? 'field' : (b.dataset.testid || b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 16))
 const vv = () => { const v = window.visualViewport; return `${innerWidth}x${innerHeight}/${v ? `${Math.round(v.height)}+${Math.round(v.offsetTop)}` : '-'}/${document.documentElement.clientHeight}/${Math.round(scrollY)}` }
 const where = (p = location.pathname) => '/' + (p.replace(/^\/scrollbite/, '').split('/')[1] || '') // the kind of page, never whose or which
-const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box1' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
+const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box2' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
 
 /** What happens with this tap. Runs for every single short touch on something you can press. */
 function follow(t) {
@@ -33,13 +33,13 @@ export function record() {
   on('touchend', e => { finger = now(); const t = down; down = null; if (e.defaultPrevented && t) t.stopped = 1; if (t?.b && t.d < 14 && now() - t.at < 600) follow(t) })
   on('touchcancel', () => { finger = now(); const t = down; down = null; if (t?.b && t.d < 14) note('cancelled', `${word(t.b)} ${name(t.b)} after:${now() - t.at} scrolled:${t.moving}`) })
   on('click', () => { lastClick = now() })
-  new MutationObserver(() => { changed++ }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'aria-pressed', 'aria-checked', 'aria-expanded', 'inert', 'data-on'] })
+  new MutationObserver(() => { changed++ }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'aria-label', 'aria-busy', 'aria-pressed', 'aria-checked', 'aria-expanded', 'inert', 'data-on'] })
   // A list that was far down and stands at its top a moment later, with no finger that took it there.
   const at = new WeakMap()
   on('scroll', e => {
     const el = e.target === document ? document.scrollingElement : e.target; if (!el || el.scrollHeight < el.clientHeight * 1.5) return
     lastScroll = now(); const o = at.get(el) || { y: 0, t: 0 }, y = el.scrollTop
-    if (o.y > el.clientHeight * .9 && y < 4 && lastScroll - o.t < 1500) note('jumped to the top', `${name(el)} from:${Math.round(o.y)} high:${el.clientHeight} long:${el.scrollHeight} finger:${lastScroll - finger} click:${lastScroll - lastClick}`)
+    if (o.y > el.clientHeight * .9 && y < 4 && lastScroll - o.t < 1500) { const n = Math.round(o.y / el.clientHeight), k = (el.children[n]?.querySelector('[data-k]')?.dataset.k || '').replace(/[-:].*/, ''), f = lastScroll - finger, c = Math.min(99999, lastScroll - lastClick); setTimeout(() => note('jumped to the top', `${name(el)} from:${Math.round(o.y)} high:${el.clientHeight} long:${el.scrollHeight} finger:${f} click:${c} card:${n}${k ? '/' + k : ''} now:${Math.round(el.scrollTop)}`), 500) }
     at.set(el, { y, t: lastScroll })
   })
   // Started again: the page was open a moment ago. gone = it was left the normal way, else Safari threw it away.
@@ -49,5 +49,5 @@ export function record() {
     const t0 = Date.now(), keep = gone => { try { sessionStorage.setItem(K, JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), path: where(), gone })) } catch { /* full */ } }
     keep(0); setInterval(() => document.hidden || keep(0), 4000); addEventListener('pagehide', () => keep(1)); addEventListener('pageshow', () => keep(0))
   } catch { /* storage is off */ }
-  let last = now(), hid = false; slow = 0, told = 0; const beat = () => { const t = now(), gap = t - last; if (gap > 900) { if (!document.hidden && !hid && !slow && told < 3 && t > 4000) { told++; note('froze', `${gap}ms`) } slow = 1 } else slow = 0; hid = document.hidden; last = t; requestAnimationFrame(beat) } // a browser that draws a covered window once a second is not frozen; requestAnimationFrame(beat)
+  let last = now(), hid = false, slow = 0, told = 0; const beat = () => { const t = now(), gap = t - last; if (gap > 900) { if (!document.hidden && !hid && !slow && told < 3 && t > 4000) { told++; note('froze', `${gap}ms`) } slow = 1 } else slow = 0; hid = document.hidden; last = t; requestAnimationFrame(beat) } // a browser that draws a covered window once a second is not frozen; requestAnimationFrame(beat)
 }

@@ -135,7 +135,10 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
 [data-content] { container-type: inline-size; }
 .feed { container-type: size; height: calc(100dvh - var(--navfull)); overflow-y: scroll; overscroll-behavior-y: none; /* no bounce: pull.jsx draws its own */ -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
-.reel { height: 100cqh; scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden; background: var(--color-bg); }
+/* The cell is what the finger snaps to and it is never taken out while the list lives; the card in it changes (an empty box far away, a film close by).
+   Without it iPhones lost the thing they had snapped to and went to the top (seen in Instagram's browser, Dec 23 2026). */
+.cell { height: 100cqh; scroll-snap-align: start; scroll-snap-stop: always; position: relative; }
+.reel { height: 100%; position: relative; overflow: hidden; background: var(--color-bg); }
 .screen { height: calc(100dvh - var(--navfull)); overflow-y: auto; overflow-x: clip; scrollbar-width: none; --gut: 0px; }
 /* Wide: the scroller spans the area, its content sits in a centred column (about 720px). Colour blocks run to both edges. */
 [data-layout="wide"] .screen { --gut: max(0px, calc((100cqw - 720px) / 2)); padding-inline: var(--gut); }

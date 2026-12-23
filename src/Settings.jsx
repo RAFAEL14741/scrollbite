@@ -100,7 +100,7 @@ function Blocked() {
 }
 
 function Help() {
-  const { nav, setSheet, guest } = useApp(), p = usePrompt()
+  const { nav, setSheet, guest, tester } = useApp(), p = usePrompt()
   return (
     <Quiet testid="settings-help" tone="coffee" human="Rafael reads all of it" title="Help" food="c2" lap end="Made in Northeast Philadelphia">
       <Card className="q-lap">

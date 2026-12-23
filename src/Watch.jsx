@@ -334,8 +334,8 @@ export default function Watch({ active }) {
   const itemsNow = useRef(items); itemsNow.current = items
   const note = () => { const l = itemsNow.current, r = l[idxRef.current]; if (r && !back.current) keep({ k: r.k, ks: l.map(x => x.k), clip: r.row ? CLIP : null, first, chose: CHOSE }) }
   useEffect(() => { const f = () => { if (document.hidden) note() }; document.addEventListener('visibilitychange', f); addEventListener('pagehide', note); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', note) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const step = d => { const el = ref.current; if (el) el.scrollTo({ top: (idxRef.current + d) * pitch(el), behavior: reduced() ? 'auto' : 'smooth' }) }
-  useEffect(() => { const f = e => { if (e.detail === 'watch') ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
+  const step = d => { const el = ref.current; if (d < -1) asked.current = performance.now(); if (el) el.scrollTo({ top: (idxRef.current + d) * pitch(el), behavior: reduced() ? 'auto' : 'smooth' }) }
+  useEffect(() => { const f = e => { if (e.detail !== 'watch') return; asked.current = performance.now(); ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
   // The rest of the app hears which food is on the screen once the card has settled, so a swipe itself does as little as possible.
   const cur = items[idx], rest = items[mid], food = rest ? rest.crave || (rest.row && foodOf(rest.row.place)) || null : null
   useEffect(() => { if (active) setSeen(food?.id || null) }, [food?.id, active])
@@ -344,8 +344,12 @@ export default function Watch({ active }) {
   const settle = useRef(0), peek = useRef(null)
   // It rests: no finger, no movement. Now the pictures around it are made, what arrived meanwhile is put in, and your place is written down.
   const still = () => { clearTimeout(settle.current); settle.current = setTimeout(() => { setMid(idxRef.current); if (hand.current) return; if (moving()) { still(); return } note(); if (dirty.current) { dirty.current = false; flush(x => x + 1) } }, 110) }
+  const lastY = useRef(0), asked = useRef(-1e9) // asked = when you wanted the top (the tab, "Watch again from the top")
   const scroll = e => {
     const el = e.currentTarget, h = pitch(el); if (!h) return
+    // From far down to the very top in one step: no finger can do that, one swipe is one card. The phone did it, so you go back to your card.
+    const from = lastY.current; lastY.current = el.scrollTop
+    if (el.scrollTop < 4 && from > h * 1.5 && idxRef.current > 1 && performance.now() - asked.current > 3000) { el.scrollTop = lastY.current = idxRef.current * h; return }
     if (Math.abs(h - high.current) > 0.4) { high.current = h; el.scrollTop = idxRef.current * h; return } // the size changed, not your place
     rolled.current = performance.now(); still(); const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / h))); wear(el, items, i); if (i === idxRef.current) return
     back.current = null; idxRef.current = i; KEEP = items[i].k; CLIP = null; setIdx(i); setHeard(null); if (!phone.swiped) setP('swiped', true)
@@ -390,10 +394,11 @@ export default function Watch({ active }) {
         {down ? <div className="day h-full bg-bg grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} /></div> : !shown ? <Skeleton />
           : <main ref={ref} tabIndex={-1} onClickCapture={touch} onScroll={scroll} className="feed !h-full outline-none" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
               {items.map((r, i) => { const o = on && i === idx, n = active ? (i === idx + 1 ? 1 : i === idx - 1 || i === idx ? -1 : 0) : 0, h = i === 0 && !phone.swiped && items.length > 1
-                if (Math.abs(i - mid) > 1 && i !== idx) return <section key={r.k} className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} />
-                return r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} hint={h} />
-                  : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} ready={ready} state={around.state} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
-                  : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} on={o} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : r.more ? <FoodCard c={r.more} rows={others.find(x => x.c.id === r.more.id)?.rows || NONE} /> : r.k === 'end' ? <EndCard onTop={() => step(-idx)} /> : <FirstClip active={active} />}</section> })}
+                const far = Math.abs(i - mid) > 1 && i !== idx
+                return <div key={r.k} className="cell">{far ? <section className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} />
+                  : r.row ? <Reel row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} hint={h} />
+                  : r.crave ? <CraveReel c={r.crave} i={i} on={o} near={n} ready={ready} state={around.state} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
+                  : <section className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} on={o} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : r.more ? <FoodCard c={r.more} rows={others.find(x => x.c.id === r.more.id)?.rows || NONE} /> : r.k === 'end' ? <EndCard onTop={() => step(-idx)} /> : <FirstClip active={active} />}</section>}</div> })}
             </main>}
       </div>
       {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}

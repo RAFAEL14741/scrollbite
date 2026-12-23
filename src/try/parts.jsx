@@ -1,8 +1,7 @@
 // try/parts.jsx: the pieces of "Try it" that other screens show: the way in, the pill on Watch, and what a tester reads on You and in Settings.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import { savedInvite } from '../invite'
-import { inApp } from '../inapp'
 import { wasTooYoung } from '../db/account'
 import { success } from '../fx'
 import { Dots } from '../kit'
@@ -10,19 +9,19 @@ import { enter, leave } from './in'
 import '../try.css'
 
 export const WHY = { network: 'No connection. Try again.', slow: 'Too many tries from here. Wait a few minutes and try again.', server: 'That did not work. Try again.' }
-/** go() makes them a tester and signs them in. It opens a sheet by itself when something is missing: the link, or a real browser.
+/** go() makes them a tester and signs them in. It opens a sheet by itself when the link is missing.
+ *  Inside Instagram too, in one tap: that browser forgets, but a test is thrown away anyway (friends got stuck at "open it in Safari", Dec 23 2026).
  *  done(name) runs once they are in; without it they stay where they are and what they tapped before goes on by itself. */
 export function useTry({ done, young } = {}) {
   const { setSheet, sheet, nav, say, flags } = useApp(), [busy, setBusy] = useState(false), [err, setErr] = useState(''), open = useRef(sheet); open.current = sheet
-  const go = async ({ code = savedInvite(), stay = false } = {}) => {
+  const go = async ({ code = savedInvite() } = {}) => {
     if (busy) return
     if (wasTooYoung()) { young?.(); nav('/join'); return } // the same answer as last time, from the page that says it
-    if (inApp() && !stay) { setSheet({ type: 'safari', why: 'keep your test', path: '/', stay: () => go({ code, stay: true }) }); return }
     if (!code && !flags.open_join) { setSheet({ type: 'try', link: true }); return }
     setBusy(true); setErr(''); const r = await enter(code || ''); setBusy(false)
     if (r.reason === 'code') { setSheet({ type: 'try', link: true, dead: !!code }); return }
     if (r.reason === 'age') { young?.(); nav('/join'); return }
-    if (!r.ok) { const m = WHY[r.reason] || WHY.server; setErr(m); if (stay) say(m); return }
+    if (!r.ok) { const m = WHY[r.reason] || WHY.server; setErr(m); return }
     success(); if (/^(gate|try|safari)$/.test(open.current?.type)) setSheet(null)
     if (done) done(r.name); else say(`You\u2019re in, ${r.name}.`, () => nav('/try'), 'What to try')
   }

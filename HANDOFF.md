@@ -86,3 +86,8 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Deploy to gh-pages: keep the asset files of the last versions, phones with the app open still ask for them. A phone that had the app sees a new version the second time it opens.
 - Tests before a release: tour.py --only=flows, test/{try_entry,try_shop,try_chat,shop,people,feed,taps,smooth_checks,lock,look,pick}.py. One vite preview per project at a time. `going.py --only=ask` stops at one step, also on the version before: not looked into.
 - Not proven: a real iPhone (momentum, folding toolbar, sound, camera).
+
+## Dec 23 2026, 2pm: what the first friends hit (live)
+- 3 iPhones, two of them inside Instagram. Settings > Help broke on every iPhone without a test account: a variable nobody declared. `test/undef.test.mjs` finds that kind in seconds, run it before every release; `test/jump.py` opens all pages as an iPhone, in Safari and in Instagram.
+- The feed was thrown from card 19 and card 12 to the top. Every card now lies in a `.cell` that never leaves the list, and `scroll()` in Watch.jsx goes back to your card when the top comes in one step without anybody asking. The cause on the phone itself is not proven; the black box (`box2`) now also says which card and where the list ended up.
+- `src/firm.js`: Back and Close answer while the page is still rolling. "Try it" inside Instagram is one tap, no wall. A broken screen has a second way out.

@@ -1,0 +1,1 @@
+{ "env": { "browser": true, "es2024": true }, "globals": { "scheduler": "readonly", "webkitSpeechRecognition": "readonly" }, "rules": { "no-undef": "error", "react/rules-of-hooks": "error" }, "plugins": ["react"], "categories": { "correctness": "off" }, "ignorePatterns": ["src/parked/**"] }
