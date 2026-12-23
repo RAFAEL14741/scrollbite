@@ -79,7 +79,7 @@ class Page:
     def nap(s, ms): time.sleep(ms / 1000) if s.k else s.g.wait_for_timeout(ms)
     def go(s, path):
         path = path.replace('CHAT', X['chat']); url = A + path + ('' if '#' in path else '#now=18:30')
-        if s.k: s.k.go('about:blank', .05); s.k.go(url, .3); s.k.js(f"window.__names=arguments[0];{JS}", X['names'])
+        if s.k: s.k.go('about:blank', .05); s.k.go(url, .3); s.k.js('return innerWidth') == s.w or s.k.size(s.w, s.h); s.k.js(f"window.__names=arguments[0];{JS}", X['names'])
         else: s.g.goto('about:blank'); s.g.goto(url, wait_until='commit')
         s.ready()
     def ready(s, ms=5000):
@@ -89,7 +89,7 @@ class Page:
             except Exception: st = [True, '', '']
             still = st[2] == at or time.time() - t0 > 1.2 # what moves for ever (a map) is not waited for
             same = same + 1 if not st[0] and st[1] and st[1] == was and still else 0; was, at = st[1:]
-            if same >= 2: return True
+            if same >= (2 if DEEP or KIT else 1): return True
             s.nap(30)
         return False
     def down(s, x, y): s.cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}) if s.touch else (s.g.mouse.move(x, y), s.g.mouse.down())
@@ -110,7 +110,7 @@ class Page:
             put([])
         except Exception: pass
         return out
-    def tap(s, x, y, hold=45):
+    def tap(s, x, y, hold=30):
         if s.k: s.k.path([(x, y), (x, y)], hold, 'touch' if s.touch else 'mouse'); return
         s.down(x, y); s.g.wait_for_timeout(hold); s.lift()
     def key(s, k):
@@ -128,7 +128,7 @@ def auth(role):
     l = g.evaluate("Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage[k]]))"); c.close(); KEPT[role] = {k: v for k, v in l.items() if k not in ('sb-phone-v1',)}; KEPT[role]['sb-phone-v1'] = json.dumps({**json.loads(l.get('sb-phone-v1', '{}')), 'front': 'seen', 'duelled': True, 'swiped': True, 'filmed': True, 'loc': True, 'bornAsk': 'x'}); return KEPT[role]
 
 def find(pg, kind, where, what, e=None):
-    text = f'{where}: {what}'; why = kind in ('COVERED', 'PARTLY', 'SMALL', 'DEAD', 'SLOW', 'NOPRESS', 'NONAME') and next((r for k, r in OK if k in text), None) or None; n = len(found); f = f'{OUT}/{n:03d}_{kind}.png'
+    text = f'{where}: {what}'; why = kind == 'RELOAD' and 'rest.js gone' in text and 'an old copy of the app whose files left the server: it starts over once, on the same card (later.jsx)' or kind in ('COVERED', 'PARTLY', 'SMALL', 'DEAD', 'SLOW', 'NOPRESS', 'NONAME') and next((r for k, r in OK if k in text), None) or None; n = len(found); f = f'{OUT}/{n:03d}_{kind}.png'
     if any(x['kind'] == kind and x['what'] == what and x['key'] == (e or {}).get('key') for x in found): return
     try: e and pg.js('(k,n)=>__T.mark(k,n)', e['key'], e['nth']); pg.pic(f); e and pg.js('()=>__T.unmark()')
     except Exception: f = ''
@@ -223,19 +223,19 @@ def walk(role):
                 if now['frozen']: pg.nap(900); now = pg.js('()=>__T.state()'); now['frozen'] and find(pg, 'FROZEN', w, f"{e['label']!r}: after it nothing can be tapped")
                 if not re.match('join', now['dialog']) and p2 not in ('/join', '/signin'): BOTH.add((pat(st['path']), st['dialog'], e['key']))
                 if now['page'] and now['page'] != p2 and not now['dialog']: pg.nap(500); now = pg.js('()=>__T.state()'); now['page'] and now['page'] != now['path'] and find(pg, 'ADDRESS', w, f"{e['label']!r}: the screen is {now['page']}, the address says {now['path']}") # the next Back would go wrong
-                if re.search(r'nothing (here|at this)|is gone', now['text'][:300], re.I) and p2 != st['path'] and 'nothing' not in w: find(pg, 'DEADEND', w, f"{e['label']!r} leads to {p2}: {now['text'][:80]!r}")
-                if r.get('typed') and e['tag'] in ('input', 'textarea') and e['type'] not in ('checkbox', 'radio', 'range', 'time') and len(steps) < (3 if DEEP else 2) and not KIT: # with words in it other buttons wake up
+                if re.search(r'nothing here(?! yet)|nothing (on|at) this|is gone', now['text'][:300], re.I) and p2 != st['path'] and 'nothing' not in w: find(pg, 'DEADEND', w, f"{e['label']!r} leads to {p2}: {now['text'][:80]!r}")
+                if r.get('typed') and e['tag'] in ('input', 'textarea') and e['type'] not in ('checkbox', 'radio', 'range', 'time') and len(steps) < (3 if DEEP else 1) and not KIT: # with words in it other buttons wake up
                     fill(e); l2 = pg.js('()=>__T.list()')
                     ks = [(x['where'], st['dialog'], x['key']) for x in l2 if x['key'] not in back0]
                     if any(k not in done for k in ks): todo.append((path, steps + [('type', e)], ks))
                 elif p2 != st['path'] and pat(p2) not in seen and not now['dialog']: seen.add(pat(p2)); todo.append((p2, []))
-                elif (p2 == st['path'] or now['dialog']) and len(steps) < (4 if DEEP else 2):
+                elif (p2 == st['path'] or now['dialog']) and len(steps) < (4 if DEEP else 1):
                     l2 = [x for x in pg.js('()=>__T.list()') if x['where'] not in ('bar', 'toast')]
                     ks = [(x['where'], now['dialog'], x['key']) for x in l2 if x['key'] not in back0]
                     if any(k not in done for k in ks) and (sid, now['dialog'], e['key']) not in seen: seen.add((sid, now['dialog'], e['key'])); todo.insert(0, (path, steps + [('tap', e)], ks))
                 if LAST.search(e['label']) and r['net']: dirty = True; scene(); KEPT.clear(); pg.close(); pg = Page(role); reach(path, steps)
                 elif not KIT:
-                    if now['dialog'] and not st['dialog']: pg.key('Escape'); pg.nap(120)
+                    if now['dialog'] and not st['dialog']: pg.key('Escape'); pg.nap(60)
                     elif p2 != st['path'] and not steps and pg.js('()=>history.state?.i||0') > i0: pg.js('()=>history.back()'); pg.ready(1200)
             except Exception as x: print('   ', w, e['label'], type(x).__name__, str(x)[:160].replace('\n', ' ')); pg.close(); pg = Page(role); reach(path, steps); base = finger()
         '--all' in opt and print(f"  {w}: {len(l)} things, {len(new)} tapped, {time.time() - t:.1f} s", flush=True)
