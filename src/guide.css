@@ -8,6 +8,7 @@
 .go-sheet.way-foot { padding-top: 18px; }
 .way-num b { font-size: calc(76px * var(--td, 1)); } .way-num span { font-size: calc(22px * var(--td, 1)); }
 .way-buttons { position: absolute; z-index: 14; right: 12px; bottom: 58px; display: flex; pointer-events: none; } .way-buttons > * { pointer-events: auto; }
+.way-map .maplibregl-ctrl-bottom-left { max-width: calc(100% - 132px); } [data-state=led] .way-map .maplibregl-ctrl-bottom-left { max-width: 100%; }
 /* You, on the way: an arrow in the direction you go. */
 .sb-you[data-way] { width: 64px; height: 64px; background: rgb(47 107 255 / .2); }
 .sb-you[data-way]::after { width: 36px; height: 36px; border: 0; border-radius: 0; box-shadow: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.300 2.700l7.300 16.500a1.300 1.300 0 0 1-1.700 1.700L12 18l-6.900 2.900a1.300 1.300 0 0 1-1.700-1.700l7.300-16.500a1.400 1.400 0 0 1 2.600 0z' fill='%232F6BFF' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
