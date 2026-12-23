@@ -18,6 +18,9 @@ export function fitName(name, width, max, lines = 2) {
   return Math.min(max, 30)
 }
 // The width of the phone column, followed when the phone turns.
-const frame = () => (typeof innerWidth === 'number' ? Math.min(innerWidth, 480) : 390)
+const read = () => (typeof innerWidth === 'number' ? Math.min(innerWidth, 480) : 390)
+// Kept between turns of the phone: reading innerWidth makes the browser lay the whole page out, and every name on every screen asks for it.
+let wide = read(); const frame = () => wide
+if (typeof addEventListener === 'function') addEventListener('resize', () => { wide = read() })
 const sub = f => { addEventListener('resize', f); return () => removeEventListener('resize', f) }
 export const useFrame = () => useSyncExternalStore(sub, frame, () => 390)

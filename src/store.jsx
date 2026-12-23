@@ -12,7 +12,7 @@ import { clearDraft } from './invite'
 import { locate, follow } from './live'
 import * as visits from './db/visits'
 import { phaseOf, sane, fromRow, atPlace, sureAt } from './trip'
-import { vt, success, buzz } from './fx'
+import { skipVT, vt, success, buzz } from './fx'
 import * as saves0 from './db/guest'
 import { countIt, hushCounts } from './db/truth'
 import { isTester } from './try/mark'
@@ -413,7 +413,7 @@ export function Provider({ children }) {
     if (document.activeElement?.blur) document.activeElement.blur() // the keyboard goes away with the page
     vt(() => { commit(); apply(p); setSheetRaw(null) }, { type, dir, hero, leaving })
   }
-  useEffect(() => router.listen((p, type, dir) => run(p, type, dir, () => {})), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => router.listen((p, type, dir, seen) => { if (seen) skipVT(); run(p, type, dir, () => {}) }), []) // eslint-disable-line react-hooks/exhaustive-deps
   const go = t => {
     const cur = routeRef.current, p = router.tabPath(t)
     if (cur.path === p) { setSheet(null); dispatchEvent(new CustomEvent('sb:top', { detail: t })); return } // the tab you are on: back to the top

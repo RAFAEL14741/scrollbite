@@ -63,6 +63,7 @@ function findBase({ hostname, pathname }) {
   return /\.github\.io$/.test(hostname) && first && !ROOTS.has(first) && !/\.html?$/.test(first) ? '/' + first : ''
 }
 let mode = 'memory', base = '', stack = ['/'], idx = 0, listener = null, pending = null, started = false, layer = false
+const APPLE = typeof navigator !== 'undefined' && /^Apple/.test(navigator.vendor || '') // Safari: hasUAVisualTransition only since 18, and older ones swipe too
 const layerBacks = [] // newest first wins
 const url = p => base + p + location.search + location.hash
 const write = (p, i, replace, isLayer) => {
@@ -106,11 +107,13 @@ export function start() {
       const st = e.state
       if (!st || typeof st.sb !== 'string') return
       if (pending?.type === 'layer') { pending = null; idx = st.i; return } // our own popLayer()
-      if (layer && st.i < idx && st.sb === stack[idx]) { layer = false; idx = st.i; layerBacks[layerBacks.length - 1]?.(); return } // Back with a sheet open
+      // Safari's own swipe (and Android's) already moved the picture, and its Back button changes at once: then the app must not play its own move on top.
+      const seen = !pending && (e.hasUAVisualTransition === true || APPLE)
+      if (layer && st.i < idx && st.sb === stack[idx]) { layer = false; idx = st.i; layerBacks[layerBacks.length - 1]?.(seen); return } // Back with a sheet open
       layer = !!st.layer
       const type = pending?.type || (st.i < idx ? 'pop' : 'push'), dir = pending?.dir || 0
       pending = null; idx = st.i; stack[idx] = st.sb
-      listener?.(st.sb, type, dir)
+      listener?.(st.sb, type, dir, seen)
     })
     // A hash change (e.g. #now=14:00) adds a history entry with no state: stamp it with the current route.
     addEventListener('hashchange', () => { try {

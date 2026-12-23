@@ -8,7 +8,12 @@ import { useSyncExternalStore } from 'react'
 const Q = { wide: '(min-width: 768px) and (min-height: 500px)', land: '(min-width: 560px) and (max-height: 499px)' }
 const mq = typeof matchMedia === 'function' ? { wide: matchMedia(Q.wide), land: matchMedia(Q.land) } : null
 
-export const layoutNow = () => (!mq ? 'phone' : mq.wide.matches ? 'wide' : mq.land.matches ? 'land' : 'phone')
+const read = () => (!mq ? 'phone' : mq.wide.matches ? 'wide' : mq.land.matches ? 'land' : 'phone')
+// Kept, because every part of every screen asks, and asking the browser can make it lay the page out.
+let now = read()
+const news = () => { now = read() }
+if (mq) { mq.wide.addEventListener('change', news); mq.land.addEventListener('change', news); addEventListener('resize', news) }
+export const layoutNow = () => now
 const subscribe = fn => {
   if (!mq) return () => {}
   mq.wide.addEventListener('change', fn); mq.land.addEventListener('change', fn)
