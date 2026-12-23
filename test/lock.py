@@ -167,7 +167,7 @@ LINKS_ONLY = {'aomediacodec.github.io', 'www.webmproject.org', 'maps.apple.com',
 @part
 def csp(_):
     import functools, glob, http.server, threading, time; sys.path.insert(0, '/home/claude/wk'); d = tempfile.mkdtemp(prefix='sb-csp-'); q, q2 = free(), free()
-    env = {**os.environ, 'VITE_SB_URL': F, 'VITE_OVERPASS': f'{F}/overpass-down,{F}/overpass', 'VITE_TILES': F + '/tiles-down', 'VITE_MAP_STYLE': F + '/style', 'VITE_ROUTER': F}
+    env = {**os.environ, 'SB_CSP': '1', 'VITE_SB_URL': F, 'VITE_OVERPASS': f'{F}/overpass-down,{F}/overpass', 'VITE_TILES': F + '/tiles-down', 'VITE_MAP_STYLE': F + '/style', 'VITE_ROUTER': F}
     sp.run(['npx', 'vite', 'build', '--mode', 'pages', '--outDir', f'{d}/pages', '--emptyOutDir', '--logLevel', 'error'], check=True, cwd=ROOT); rule = lambda f: re.search(r'Content-Security-Policy" content="([^"]+)"', open(f).read())
     for f in ('index.html', 't/index.html'):
         r = rule(f'{d}/pages/{f}'); step(r and "'unsafe-inline'" not in r[1].split('style-src')[0] and 'localhost' not in r[1], f'{f}: a policy without open doors for scripts'); h = open(f'{d}/pages/{f}').read(); step(r and h.index('Content-Security-Policy') < h.index('<script'), f'{f}: it stands before the first script')
@@ -189,7 +189,7 @@ def csp(_):
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']); c = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, geolocation={'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}, permissions=['geolocation', 'camera', 'microphone']); g = c.new_page(); g.set_default_timeout(9000); js = lambda code, *a: g.evaluate('([c, a]) => new Function(c).apply(null, a)', [code, list(a)]); bad = []; g.on('console', lambda m: 'Content Security Policy' in m.text and 'evil' not in m.text and bad.append(m.text[:160]))
         for r in ROUTES[:12]: g.goto(U + r); g.wait_for_timeout(1100)
-        g.goto(U + '/signin'); g.get_by_label('Email').fill('testme@example.com'); g.get_by_label('Password').fill('password1'); g.get_by_role('button', name='Sign in', exact=True).click(); g.wait_for_function("!/signin/.test(location.pathname)")
+        g.goto(U + '/signin'); g.get_by_label('Email').fill('testme@example.com'); g.get_by_label('Password').fill('password1'); g.get_by_role('button', name='Sign in', exact=True).click(); g.wait_for_url(lambda u: '/signin' not in u)
         for r in ROUTES: g.goto('about:blank'); g.goto(U + r); g.wait_for_timeout(1300)
         g.goto(U + '/map'); g.locator('canvas').first.wait_for(); step(js("return [...document.querySelectorAll('canvas')].some(c=>c.width>100)"), 'the map draws')
         g.goto(U + '/checkin'); g.get_by_role('button', name=re.compile('^Check in at Test Taqueria')).first.click(); g.get_by_test_id('checked-in').wait_for(); g.goto(U + '/create/node-101'); g.locator('input[type=file]').first.set_input_files({'name': 'IMG_2.mov', 'mimeType': 'video/quicktime', 'buffer': mov}); g.get_by_test_id('preview').wait_for(timeout=30000); g.wait_for_timeout(1500); step(js("return [...document.querySelectorAll('video')].some(v=>v.src.startsWith('blob:')&&v.videoWidth>0)"), 'the clip somebody just filmed plays'); g.get_by_role('button', name='Post', exact=True).click(); t = time.time()
