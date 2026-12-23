@@ -27,8 +27,10 @@ function times(txt) {
   return out
 }
 const cache = new Map()
-/** -> [7 lists of [open, close] minutes, Monday first] or null when unknown. */
-export function parseHours(raw) {
+/** -> [7 lists of [open, close] minutes, Monday first] or null when unknown. A week with a day nobody told us about ("Th,Fr unknown", facts/*.js) counts as unknown here: use weekOf for those. */
+export function parseHours(raw) { const w = weekOf(raw); return w && w.every(Boolean) ? w : null }
+/** The same, but a day we do not know is null in it. */
+export function weekOf(raw) {
   if (!raw || typeof raw !== 'string') return null
   if (cache.has(raw)) return cache.get(raw)
   const out = read(raw.trim()); cache.set(raw, out); return out
@@ -36,32 +38,39 @@ export function parseHours(raw) {
 function read(raw) {
   if (/^(24\/7|00:00-24:00|Mo-Su 00:00-24:00)$/.test(raw)) return DAYS.map(() => [[0, 1440]])
   // A comma between two full rules means "also": "Mo-Fr 11:00-22:00, Sa 12:00-23:00".
-  const rules = raw.replace(/(\d{2}|off|closed)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, '$1;+').split(';').map(x => x.trim()).filter(Boolean)
-  const week = DAYS.map(() => null)
+  const rules = raw.replace(/(\d{2}|off|closed|unknown)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, '$1;+').split(';').map(x => x.trim()).filter(Boolean)
+  const week = DAYS.map(() => null), blank = new Set()
   for (let r of rules) {
     const add = r.startsWith('+'); if (add) r = r.slice(1).trim()
     if (/^PH\b/.test(r)) { if (/^PH\s+(off|closed|[\d:,\s-]+)$/.test(r)) continue; return null } // holidays: see openState
-    const m = /^([A-Z][A-Za-z,\s-]*?)\s+(\d.*|off|closed)$/.exec(r)
+    const m = /^([A-Z][A-Za-z,\s-]*?)\s+(\d.*|off|closed|unknown)$/.exec(r)
     const ds = m ? days(m[1].replace(/\s/g, '').replace(/,PH$|^PH,/, '')) : /^\d/.test(r) ? [0, 1, 2, 3, 4, 5, 6] : null
     if (!ds) return null
+    if (m?.[2] === 'unknown') { ds.forEach(d => { week[d] = null; blank.add(d) }); continue }
     const t = m ? m[2] : r, ts = /^(off|closed)$/.test(t) ? [] : times(t)
     if (!ts) return null
-    ds.forEach(d => { week[d] = add && week[d] ? [...week[d], ...ts] : ts })
+    ds.forEach(d => { week[d] = add && week[d] ? [...week[d], ...ts] : ts; blank.delete(d) })
   }
-  return week.some(Boolean) ? week.map(x => x || []) : null
+  return week.some(Boolean) ? week.map((x, d) => x || (blank.has(d) ? null : [])) : null
 }
+/** One day: "off" -> [], "11:00-20:30" -> [[660, 1230]]. */
+export const parseDay = t => (/^(off|closed)$/.test(t) ? [] : times(t))
+const BIG = ['1/1', '7/4', '12/24', '12/25', '12/31'], big = (m, d, thursday) => BIG.includes(`${m}/${d}`) || (m === 11 && thursday && d >= 22 && d <= 28)
+/** The day n days after '2026-12-23'. */
+export const dayAfter = (ymd, n) => new Date(Date.parse(ymd + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+/** A day when posted hours are often wrong (Christmas, Thanksgiving...). */
+export const bigDay = ymd => { const t = new Date(ymd + 'T12:00:00Z'); return big(t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCDay() === 4) }
 
-// Now in Philadelphia: { day: 0..6 (Monday first), mins, holiday }. `#now=18:30` in the URL overrides the clock (tests).
+// Now in Philadelphia: { day: 0..6 (Monday first), mins, holiday, ymd: '2026-12-23' }. `#now=18:30` in the URL overrides the clock (tests).
 export function nowPhl() {
   const d = new Date(), out = { day: (d.getDay() + 6) % 7, mins: d.getHours() * 60 + d.getMinutes(), holiday: false }
   try {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]))
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]))
     out.day = DAYS.indexOf(p.weekday.slice(0, 2)); out.mins = (+p.hour % 24) * 60 + +p.minute
-    const md = `${p.month}/${p.day}`
-    out.holiday = ['1/1', '7/4', '12/24', '12/25', '12/31'].includes(md) || (+p.month === 11 && out.day === 3 && +p.day >= 22 && +p.day <= 28)
+    out.holiday = big(+p.month, +p.day, out.day === 3); out.ymd = `${p.year}-${p.month.padStart(2, '0')}-${p.day.padStart(2, '0')}`
   } catch { /* device time */ }
   const m = /now=(\d{1,2}):(\d{2})/.exec(typeof location !== 'undefined' ? location.hash : '')
-  if (m) { out.mins = (+m[1] % 24) * 60 + +m[2]; out.holiday = false }
+  if (m) { out.mins = (+m[1] % 24) * 60 + +m[2]; out.holiday = false; delete out.ymd } // a made-up time: no date, so no holidays either
   return out
 }
 export const clock = mins => {
@@ -82,18 +91,25 @@ export function openState(place, now) {
   return ago >= 0 && ago < SHUT && !(st.open && st.since < ago / 6e4) ? { known: true, open: false, left: 0, told: true, label: `Someone found it closed at ${clockAt(place.shut)}` } : st
 }
 function posted(place, now) {
-  if (now.holiday) return { known: false, holiday: true }
-  const week = parseHours(place?.hours); if (!week) return { known: false }
-  const spans = []
-  for (let o = -1; o < 8; o++) week[(now.day + o + 7) % 7].forEach(([a, b]) => spans.push([a + o * 1440, b + o * 1440]))
+  // Days a source named (Dec 24 till 3pm) beat the normal week, holiday or not. They belong to the hours text they came with: a shop that set its own hours is not touched by them.
+  const f = place?.facts, days = now.ymd && f?.days?.length && f.of === place.hours ? f.days : [], said = o => days.find(d => d.day === dayAfter(now.ymd, o))
+  if (now.holiday && !said(0)) return { known: false, holiday: true }
+  const week = weekOf(place?.hours); if (!week && !said(0)) return { known: false }
+  // One day, null when we cannot say: nobody told us, or a holiday ahead of us that nobody spoke about.
+  const of = o => { const s = said(o); return s ? s.ranges : o > 0 && now.ymd && bigDay(dayAfter(now.ymd, o)) ? null : week ? week[(now.day + o + 7) % 7] : null }
+  if (!of(0)) return { known: false }
+  const spans = []; let blind = 9 // the first day ahead we know nothing about: no promise reaches past it
+  for (let o = -1; o < 8; o++) { const l = of(o); if (l) l.forEach(([a, b]) => spans.push([a + o * 1440, b + o * 1440])); else if (o > 0) blind = Math.min(blind, o) }
   spans.sort((x, y) => x[0] - y[0])
   const joined = []; spans.forEach(s => { const l = joined[joined.length - 1]; if (l && s[0] <= l[1]) l[1] = Math.max(l[1], s[1]); else joined.push([...s]) })
   const cur = joined.find(([a, b]) => now.mins >= a && now.mins < b)
   if (cur) {
-    const left = cur[1] - now.mins
+    // Open round the clock and tomorrow is a holiday nobody spoke about: we do not know that it closes at midnight either.
+    const left = cur[1] === blind * 1440 && week?.[(now.day + blind) % 7]?.[0]?.[0] === 0 ? 1441 : cur[1] - now.mins
     return { known: true, open: true, left, since: now.mins - cur[0], label: left > 1440 ? 'Open now' : left <= 45 ? `Closes soon, ${clock(cur[1])}` : `Open until ${clock(cur[1])}` }
   }
-  const next = joined.find(([a]) => a > now.mins); if (!next) return { known: true, open: false, left: 0, label: 'Closed' }
+  if (now.mins < 300 && !of(-1)) return { known: false } // maybe still open from last night
+  const next = joined.find(([a]) => a > now.mins && a < blind * 1440); if (!next) return { known: true, open: false, left: 0, label: 'Closed' }
   const inDays = Math.floor(next[0] / 1440)
   return { known: true, open: false, left: 0, label: `Closed, opens ${clock(next[0])}${inDays === 0 ? '' : inDays === 1 ? ' tomorrow' : ` ${DAY_NAME[(now.day + inDays) % 7]}`}` }
 }

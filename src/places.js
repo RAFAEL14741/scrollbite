@@ -4,6 +4,10 @@
 //   (names and spots) and Overpass (hours, street, phone, when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
 import { arrival, openKind, openRank, SHUT } from './hours.js'
+// What we looked up ourselves (facts.js, src/facts/): hours, phone, street, menu of places near Mayfair. It arrives late and is then put on every place already known.
+let FACTS = null, factJob = null
+const facts = () => (factJob ||= import('./facts.js').then(m => { FACTS = m; for (const [k, p] of PLACES) PLACES.set(k, known(p)); stamp++ }, () => { factJob = null }))
+const known = p => { const x = FACTS ? FACTS.withFacts(p, c => PLAIN.has(c)) : p; return x.facts ? { ...x, ...toldOf(x) } : x }
 const tiles = () => import('./tiles.js'), tileElements = (...a) => tiles().then(m => m.tileElements(...a)), squareElements = (...a) => tiles().then(m => m.squareElements(...a)), elementOf = (...a) => tiles().then(m => m.elementOf(...a)) // the tile reader is not in the first file
 import { isDemo, placeOf } from './demo.js'
 
@@ -23,7 +27,7 @@ export function put(p) {
   FIELDS.forEach(f => { out[f] = (p.id && CONTACT.includes(f) ? old?.[f] ?? p[f] : p[f] ?? old?.[f]) ?? null })
   if (old?.cuisine && PLAIN.has(p.cuisine)) out.cuisine = old.cuisine // "Restaurant" from the tiles never replaces "Mexican"
   out.diet = p.diet?.length ? p.diet : old?.diet || []
-  Object.assign(out, toldOf(out)); PLACES.set(key, out); stamp++; return out
+  Object.assign(out, toldOf(out)); facts(); const it = known(out); PLACES.set(key, it); stamp++; return it
 }
 export const byKey = key => PLACES.get(key) || placeOf(key) || (/^[0-9a-f-]{36}$/.test(key || '') ? byDbId(key) : undefined) // links in notifications carry the row's id
 const idx = new Map()
@@ -37,7 +41,7 @@ let news = null, mine = null // { key or id: ['gone' | 'shut', ms] }: what the s
 const learnNews = () => { if (!news) { news = load(NEWS, {}); mine = load(TOLD, {}) } }
 function toldOf(p) {
   learnNews(); const l = [news[p.key], news[p.id], mine[p.key]].filter(x => x && !(x === mine[p.key] && Date.now() - x[1] > WEEKS2)), shut = Math.max(0, ...l.filter(x => x[0] === 'shut').map(x => x[1]))
-  return { gone: l.some(x => x[0] === 'gone'), shut: Date.now() - shut < SHUT ? shut : null }
+  return { gone: l.some(x => x[0] === 'gone') || !!FACTS?.factOf(p)?.closed, shut: Date.now() - shut < SHUT ? shut : null }
 }
 function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
 /** rows of place_news(): [{ place_id, osm_id, what, at }], the whole list each time. true = a place we know changed. */
@@ -180,6 +184,7 @@ async function collect(k, tiles, detail) {
 // Our own files first. whole = they cover all of it, so nobody else is asked and your position stays here.
 const ours = async (spot, meters, only = () => true) => { const { elements, whole } = await squareElements(spot, meters); return { list: parse(elements.filter(only)).map(put), whole } }
 async function first(spot, meters, only, others) {
+  await facts()
   const o = await ours(spot, meters, only); if (o.whole) return o.list
   try { const have = new Set(o.list.map(p => p.key)); return [...o.list, ...(await others()).filter(p => !have.has(p.key))] } catch (e) { if (o.list.length) return o.list; throw e }
 }
@@ -238,6 +243,7 @@ export async function searchOsm(text, spot, signal) {
 /** One place by its key, with hours and phone. From our own files when it is in there, else Overpass (which learns the id, not where you are). null = there is no such place. */
 export async function loadOsm(key) {
   const o = osmOf(key); if (!o) return null
+  await facts()
   const [type, id] = o.split('/'), e = await elementOf(key, PLACES.get(key)), p = e && fromOsm(e); if (p) return put(p)
   const list = await once(`i${key}`, async () => (await overpass(`${type}(${id});out center;`)).map(fromOsm).filter(Boolean))
   return list[0] ? put(list[0]) : null
