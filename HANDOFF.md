@@ -70,3 +70,10 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Tests against the real SQL: `SB_REAL=1 SB_TEMPLATE=.. python3 tour.py --only=flows` (test/real-server.mjs), plus test/{going,people,shop,tonight,you,look,pick}.py.
 - Not done: push keys, our own places file (scripts/places.py is ready, the export is missing), an email address (CONTACT in src/quiet/removal.js), cut-outs of cheesesteak, hoagie, gyro, curry.
 - Not proven: a real iPhone.
+
+## Dec 22 2026, 10:50pm: "Try it" (live)
+- One tap makes a throwaway test account (email ends in `@try.scrollbite.invalid`, `src/try/*`), signing out deletes it. /try lists everything to try. Needs the invite in the link; each try uses one place.
+- Practice shop `/shop/practice` and practice chat `/chat/practice` live on the phone only (`src/practice/*`), never on the server.
+- Live SQL now = 21 migrations + fix3_break + try + try2 (199 functions). Testers never count for a shop, and cannot close, rate for others, report away or add real places. Apply SQL to a test copy as `psql -U app`.
+- Tests: test/try_entry.py, try_shop.py, try_chat.py (SB_REAL, template with try.sql + try2.sql). people.py has 3 fails after 9pm (no "Tonight?" line then): run it earlier.
+- Open: $49 has to buy something; nobody cleans up tests that were never ended; a shop's own hours and photos are not used in Pick, Discover and Map; a real iPhone.
