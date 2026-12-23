@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The mistakes that made the app feel broken, each as a yes or no. Same servers as smooth.py:  flock /tmp/browser.lock python3 test/smooth_checks.py [--base=..] [--fake=..]
+"""The mistakes that made the app feel broken, each as a yes or no. Same servers as smooth.py:  flock -o /tmp/browser.lock python3 test/smooth_checks.py [--base=..] [--fake=..]
 Real touch events in Chromium. Exit code 1 when anything fails."""
 import sys, time; sys.path.insert(0, __file__.rsplit('/', 1)[0]); import smooth as S
 from playwright.sync_api import sync_playwright
@@ -52,11 +52,16 @@ with sync_playwright() as pw:
     # 5. the file with the sheets is not here (a slow line, a lost signal): something comes up, it closes, and everything still listens
     for how in ('slow', 'gone'):
         p = S.Phone(b); held = []; p.c.route('**/rest-*.js*', (lambda r: held.append(r)) if how == 'slow' else (lambda r: r.fulfill(status=404, body='')))
-        p.go('/', 2500); p.tap("[data-tab=watch] .reel [aria-label^='Share'], [data-tab=watch] .reel [aria-label^='Send']"); p.g.wait_for_timeout(500)
+        p.go('/', 2500); p.tap("[data-tab=watch] .reel [aria-label^='Share'], [data-tab=watch] .reel [aria-label^='Send']"); p.g.wait_for_timeout(500 if how == 'slow' else 4500) # gone: the app starts again once by itself (later.jsx), on the same card
         up = p.g.evaluate("!!document.querySelector('[role=dialog]')")
         if up: p.g.evaluate("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()=='Close').click()"); p.g.wait_for_timeout(500)
         free = p.g.evaluate("!document.querySelector('[data-content]>[inert]')"); p.tap('.tab[aria-label=Friends]'); p.g.wait_for_timeout(500)
-        step(up and free and p.g.evaluate('location.pathname') == '/friends' and p.g.evaluate("document.querySelector('[data-page=\"/friends\"]').childElementCount>0"), f'sheet file {how}: a waiting sheet, it closes, the tabs work and are not white'); [r.continue_() for r in held]; p.close()
-    # 6. reduced motion: nothing slides
+        step((up or how == 'gone') and free and p.g.evaluate('location.pathname') == '/friends' and p.g.evaluate("document.querySelector('[data-page=\"/friends\"]').childElementCount>0"), f'sheet file {how}: a waiting sheet, it closes, the tabs work and are not white'); [r.continue_() for r in held]; p.close()
+    # 6. a message covers no button of the clip, and a broken link says so
+    p = S.Phone(b); p.go('/', 3500); p.tap("[data-tab=watch] .reel [aria-label^='Save ']"); p.g.wait_for_selector('[data-testid=toast]'); p.g.wait_for_timeout(400)
+    over = p.g.evaluate("(()=>{const t=document.querySelector('[data-testid=toast]').getBoundingClientRect();return[...document.querySelectorAll('[data-tab=watch] .reel button,[data-navbar] button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.width*r.height<90000&&r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top}).map(e=>e.getAttribute('aria-label')||e.textContent)})()")
+    p.g.screenshot(path='/tmp/sm/toast.png'); step(not over, f'the message covers no button {over}'); p.close()
+    p = S.Phone(b); p.go('/place/nonsense', 2500); step('Nothing on this plate' in p.g.inner_text('body') and 'could not load' not in p.g.inner_text('body'), 'a broken link says there is nothing there'); p.close()
+    # 7. reduced motion: nothing slides
     p = S.Phone(b, motion='reduce'); p.go('/discover', 2000); r = p.film(lambda: p.tap('[data-testid=place-row] button'), 700); step(all(abs(q[1]) < 2 for f in r['frames'] for q in f['p']), 'with less motion no page slides'); p.close(); b.close()
 print(f'{n[0]} checks, {len(bad)} fails'); sys.exit(1 if bad else 0)

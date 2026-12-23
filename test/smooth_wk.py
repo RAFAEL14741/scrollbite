@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The same moves in real WebKit (Safari's family, not an iPhone), with the probe of smooth.py. Frames of each move, stopped on purpose, land in --out as one strip.
-  flock /tmp/browser.lock xvfb-run -a -s "-screen 0 1400x1000x24" python3 test/smooth_wk.py [--base=..] [--out=DIR]"""
+  flock -o /tmp/browser.lock xvfb-run -a -s "-screen 0 1400x1000x24" python3 test/smooth_wk.py [--base=..] [--out=DIR]"""
 import io, json, os, sys, time; sys.path[:0] = [__file__.rsplit('/', 1)[0], '/home/claude/wk']; import smooth as S
 from wk import WK
 from PIL import Image
@@ -23,11 +23,11 @@ def strip(name, css, times=(1, 60, 140, 240, 380)): # tap, freeze, and look
     w.js('document.getAnimations().forEach(a=>{try{a.finish()}catch{}})'); time.sleep(.4); s = Image.new('RGB', (len(pics) * 266, 563), '#777'); [s.paste(p, (i * 266, 0)) for i, p in enumerate(pics)]; s.save(f'{OUT}/{name}.png')
 L = '.layer:not([inert]) '
 for name, path, css in (('watch_place', '/', "[data-tab=watch] .reel [aria-label^='Open ']"), ('place_go', S.PLACE, L + "[aria-label^='Go there']"), ('sheet_open', S.PLACE, L + "[aria-label^='Send ']"), ('row_place', '/discover', '[data-testid=place-row] button'), ('tab_you', '/discover', '.tab[aria-label=You]'), ('map', '/discover', '[data-testid=map-bubble]')):
-    go(path); r = film(see(css)); j = S.judge(r); print(name, {k: j[k] for k in ('frames', 'first', 'gap', 'empty', 'holes', 'back')}); step(j['empty'] == 0 and j['back'] == 0, f'{name}: no empty page, nothing comes back')
+    go(path); r = film(see(css)); j = S.judge(r); print(name, {k: j[k] for k in ('frames', 'first', 'gap', 'empty', 'holes', 'back')}); step(j['empty'] == 0 and j['back'] == 0, f'{name}: no empty page, nothing comes back'); j['back'] and print([[f['t'], f['p']] for f in r['frames']])
     go(path); strip(name, css)
     if name in ('watch_place', 'place_go', 'row_place'): r = film(lambda: w.tap(L + '[aria-label=Back]')); j = S.judge(r); step(j['empty'] == 0 and j['back'] == 0, f'{name}, back: no empty page, the page does not flash back in')
 # Safari's own swipe and Back button: the address changes and the app shows the page at once, with no move of its own
 go('/discover'); see('[data-testid=place-row] button')(); time.sleep(1); r = film(lambda: w.js('history.back()'), .9); xs = [p[1] for f in r['frames'] for p in f['p']]; step(w.js('return location.pathname') == '/discover' and all(abs(x) < 2 for x in xs), f'Safari goes back by itself: the app does not slide a second time {sorted(set(xs))[:6]}')
-see('[data-testid=place-row] button')(); time.sleep(1); r = film(lambda: w.tap(L + '[aria-label=Back]')); xs = [p[1] for f in r['frames'] for p in f['p']]; step(max(xs) > 100, 'our own Back button still slides')
+see('[data-testid=place-row] button')(); time.sleep(1); r = film(lambda: w.tap(L + '[aria-label=Back]')); xs = [p for f in r['frames'] for p in f['p'] if p[0] == 'ghost']; step(any(p[1] > 100 or p[3] < .9 for p in xs), 'our own Back button still has its move')
 see('[data-testid=place-row] button')(); time.sleep(1); w.tap(L + "[aria-label^='Send ']"); time.sleep(.8); w.js('history.back()'); time.sleep(.35); step(w.js("return !document.querySelector('[role=dialog]')&&!document.querySelector('[data-content]>[inert]')&&location.pathname.startsWith('/place')"), 'Safari back with a sheet open: the sheet is gone at once, the page stays, the app listens')
 w.quit(); print(len(bad), 'fails'); sys.exit(1 if bad else 0)

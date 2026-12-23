@@ -176,6 +176,7 @@ export function Provider({ children }) {
   }
   const openKey = async key => { // a link to a place this phone has not seen yet
     if (byKey(key) || isDemo(key)) return byKey(key)
+    if (!osmOf(key) && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(key)) return null // not a key of ours: there is nothing to try again
     const osm = osmOf(key), row = await (osm ? db.getPlaceByOsm(osm) : db.getPlaceById(key)); const p = row ? put(row) : osm ? await loadOsm(key) : null
     if (row && osm && !p.hours) loadOsm(key).then(x => x && touch(), () => {}) // our own table has no hours: ask the map, without waiting
     if (p) touch(); return p

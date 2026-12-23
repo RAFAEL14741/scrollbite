@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Does every move from one place to another look whole? Films each move frame by frame, on a phone that is four times slower than this machine.
-  /home/claude/wk/up.sh 5740 .  then  flock /tmp/browser.lock python3 test/smooth.py [--base=http://localhost:5741] [--fake=http://localhost:5740] [--only=a,b] [--slow=4] [--json=FILE] [--free]
+  /home/claude/wk/up.sh 5740 .  then  flock -o /tmp/browser.lock python3 test/smooth.py [--base=http://localhost:5741] [--fake=http://localhost:5740] [--only=a,b] [--slow=4] [--json=FILE] [--free]
 Per move: press = ms until the thing you touch looks pressed, first = ms from letting go to the first change of the screen, longest task, all tasks over 50 ms, layout shift, frames with an empty page, a grey stand-in,
 a picture that is not there yet, a page that jumps back. --free = only measure, no limits. Exit code 1 when a limit is broken.
 Frame rates here are not an iPhone's: compare before and after. WebKit (Safari's family): test/smooth_wk.py."""
