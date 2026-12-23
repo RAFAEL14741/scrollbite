@@ -77,3 +77,12 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Live SQL now = 21 migrations + fix3_break + try + try2 (199 functions). Testers never count for a shop, and cannot close, rate for others, report away or add real places. Apply SQL to a test copy as `psql -U app`.
 - Tests: test/try_entry.py, try_shop.py, try_chat.py (SB_REAL, template with try.sql + try2.sql). people.py has 3 fails after 9pm (no "Tonight?" line then): run it earlier.
 - Open: $49 has to buy something; nobody cleans up tests that were never ended; a shop's own hours and photos are not used in Pick, Discover and Map; a real iPhone.
+
+## Dec 23 2026, noon: taps, feed, sheets, loading, security (live)
+- Three ways the app could freeze are gone: a tap before `rest.js` had arrived, a finger on a sheet that was closing, a sheet that closed while a page opened (`src/router.js`: whatever is asked for during the late step back waits; `test/router.test.mjs`).
+- Watch keeps its place (`src/kept.js`): no jump to the top on a list change, a restart within 30 minutes opens the same card. Pull to refresh needs a long pull.
+- `src/twice.js` a quick double tap is one tap (off for test robots, `test/taps.py` turns it on). `src/blackbox.js` reports crashes, dead taps and jumps to private.errors, place `box`: kind of page only, no names.
+- Server: `lock.sql` (ceilings for test accounts, they no longer use up the invite), function `account` v4, a Content-Security-Policy in the page (`scripts/csp.js`): a new outside host must be added there or it is blocked.
+- Deploy to gh-pages: keep the asset files of the last versions, phones with the app open still ask for them. A phone that had the app sees a new version the second time it opens.
+- Tests before a release: tour.py --only=flows, test/{try_entry,try_shop,try_chat,shop,people,feed,taps,smooth_checks,lock,look,pick}.py. One vite preview per project at a time. `going.py --only=ask` stops at one step, also on the version before: not looked into.
+- Not proven: a real iPhone (momentum, folding toolbar, sound, camera).
