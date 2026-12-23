@@ -60,7 +60,9 @@ function Wrong({ p }) {
 export default function Place({ p, menu }) {
   const page = useShopPage(p), [allergy, setAllergy] = useState(false)
   // A shop's page is looked at once before anything is drawn, so the page never changes its clothes in front of you.
-  const [late, setLate] = useState(false), wait = !late && p.id && (!isDemo(p) || isPractice(p)) && page === undefined, ask = () => setAllergy(true)
+  const drawn = useRef(null), [late, setLate] = useState(false), wait = drawn.current !== p.key && !late && p.id && (!isDemo(p) || isPractice(p)) && page === undefined, ask = () => setAllergy(true)
+  // Once drawn it stays: the first check-in at a place gives it its id, and going back to grey boxes then threw the check-in and its answer away.
+  useEffect(() => { if (!wait) drawn.current = p.key }, [wait, p.key])
   useEffect(() => { if (!wait) return undefined; const t = setTimeout(() => setLate(true), 900); return () => clearTimeout(t) }, [wait])
   if (wait) return <div className="min-h-full" aria-busy="true"><div data-hero={p.key} className="sk h-[46dvh] w-full" /><div className="px-5"><Bone className="h-6 w-1/2 mt-8" /><Bone className="h-5 w-1/3 mt-3" /></div></div>
   const look = page ? wear(shopTone(p, page)) : undefined
@@ -68,7 +70,7 @@ export default function Place({ p, menu }) {
 }
 function Front({ p, page, onAllergy }) {
   useBar(page ? TONES[shopTone(p, page)][0] : null)
-  const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, demo, doCheckIn, check, openPlace, myRating, removeRating, flags, leaveFor } = useApp(), { clips, menu } = useMenu(p, page), fake = isDemo(p), layout = useLayout()
+  const { guest, patch, uid, feed, blocks, spot, now, back, nav, setSheet, isSaved, toggleSave, visited, lastVisit, friendsAt, people, learnPeople, demo, doCheckIn, check, openPlace, myRating, removeRating, flags } = useApp(), { clips, menu } = useMenu(p, page), fake = isDemo(p), layout = useLayout()
   const [rev, setRev] = useState({ state: 'busy', list: [] })
   const loadRev = async () => {
     if (!p.id) { setRev({ state: 'ok', list: [] }); return }
