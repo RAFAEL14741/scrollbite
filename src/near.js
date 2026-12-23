@@ -23,6 +23,7 @@ export function useNear(meters = 1000, on = true, within = 1.6) {
     })()
     return () => { live = false }
   }, [k, meters, on, n]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (st !== 'error' || !on) return undefined; const f = () => setN(x => x + 1); addEventListener('online', f); return () => removeEventListener('online', f) }, [st, on]) // the signal is back: ask again by itself
   const stamp = placesStamp()
   const rows = useMemo(() => [...PLACES.values()].filter(p => !p.gone).map(place => ({ place, mi: miles(spot, place) })).filter(x => x.mi <= within).sort((a, b) => a.mi - b.mi), [stamp, spot.lat, spot.lng, within]) // eslint-disable-line react-hooks/exhaustive-deps
   return { rows, state: st, retry: () => setN(x => x + 1) }
