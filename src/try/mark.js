@@ -2,4 +2,4 @@
 export const MAIL = '@try.scrollbite.invalid'
 export const isTester = email => String(email || '').toLowerCase().endsWith(MAIL)
 /** Pages of the practice that are there. false = its tile on /try does not show. */
-export const PAGES = { chat: false, shop: false }
+export const PAGES = { chat: true, shop: true }
