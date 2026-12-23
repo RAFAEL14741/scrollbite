@@ -27,7 +27,13 @@ export function keepSeen(was, i, now) {
   const has = new Map(now.map(x => [x.k, x])), seen = was.slice(0, i + 1).map(x => has.get(x.k) || (x.row && !x.row.demo ? null : x)).filter(Boolean), ks = new Set(seen.map(x => x.k))
   return [...seen, ...now.filter(x => !ks.has(x.k))]
 }
-/** After a restart: the cards in the order they had (ks), then whatever is new. */
-export const inOrder = (ks, now) => { const at = new Map(ks.map((k, i) => [k, i])); return [...now.filter(x => at.has(x.k)).sort((a, b) => at.get(a.k) - at.get(b.k)), ...now.filter(x => !at.has(x.k))] }
+/** After a restart, on card k: the cards in the order they had (ks). What is new (a clip you just posted) goes where it belongs, but not above the card
+ *  you are on, nor right under it, and never behind the card that says it was the last. */
+export function inOrder(ks, now, k) {
+  const at = new Map(ks.map((x, i) => [x, i])), out = now.filter(x => at.has(x.k)).sort((a, b) => at.get(a.k) - at.get(b.k)), here = out.findIndex(x => x.k === k)
+  let low = Math.min(out.length, here + 2)
+  now.forEach((x, j) => { if (at.has(x.k)) return; const p = out.indexOf(now[j - 1]) + 1; if (here < 0) out.push(x); else if (p > low) out.splice(p, 0, x); else out.splice(low++, 0, x) })
+  return out
+}
 /** "Hungry yet?", but nobody needs that question late at night. */
 export const stopSays = mins => (mins >= 1260 || mins < 300 ? 'Still looking?' : 'Hungry yet?')

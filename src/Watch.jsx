@@ -298,7 +298,7 @@ export default function Watch({ active }) {
       tail: want && feed ? [...others.map(x => ({ k: 'more-' + x.c.id, more: x.c })), { k: rows.length ? 'end' : 'first' }] : [] })
     const w = was.current, mine = lead.length > 0 && lead[0].row.clips[0].id !== FRESH // you just made one: it goes first, wherever you were
     if (w.length && !mine && (moving() || (!feed && !all.length))) { dirty.current = true; return w }
-    if (back.current) return (was.current = inOrder(back.current, all)) // the page started again: the same cards in the same order, while they come in
+    if (back.current) return (was.current = inOrder(back.current, all, KEEP)) // the page started again: the same cards in the same order, while they come in
     // What you passed stays put, and so does the card you look at, unless you asked for new ones or the map says that nobody near here makes it.
     const stay = !mine && (idxRef.current > 0 || (!anew.current && all.some(x => x.k === w[0]?.k)))
     return (was.current = w.length && stay ? keepSeen(w, idxRef.current, all) : all)
@@ -309,8 +309,11 @@ export default function Watch({ active }) {
   useEffect(() => { if (found && back.current === null) return undefined; const over = () => { if (!hand.current) { back.current = null; if (!items.some(r => r.k === KEEP)) KEEP = null } setGaveUp(true) }, t = setTimeout(over, load.state === 'ok' || load.state === 'error' ? (around.state === 'busy' ? 2500 : 400) : 4000); return () => clearTimeout(t) }, [found, load.state, around.state, list]) // eslint-disable-line react-hooks/exhaustive-deps
   // A refresh puts the newest first, for somebody who waits for it on the first card. Who swiped on meanwhile stays where they are.
   const again = async () => { anew.current = true; try { return await refresh() } finally { setTimeout(() => { anew.current = false }, 300) } }, { pull, busy, drag } = usePull(ref, again, shown)
+  // The row at the top wears the colour of the card that is under it: during a swipe that is the card above for almost the whole way, not the one that fills the screen.
+  const head = useRef(null), headY = useRef(28), [above, setAbove] = useState(false)
+  const wear = (el, l, i) => { const h = high.current; setAbove(i > 0 && h > 0 && Math.floor((el.scrollTop + headY.current) / h) < i && (pale(l[i - 1]) || pale(l[i])) && l[i - 1].k !== l[i].k) }
   const pitch = el => el.firstElementChild?.getBoundingClientRect().height || 0, high = useRef(0) // the height of one card, also when it is not a whole number; 0 while Watch is hidden
-  const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) el.scrollTop = i * h }
+  const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) el.scrollTop = i * h; if (head.current) headY.current = head.current.offsetTop + 28; wear(el, items, i) }
   const wasOn = useRef(active)
   useLayoutEffect(() => {
     const left = wasOn.current && !active; wasOn.current = active; if (left) return // you go to another tab: measuring Watch now lays all of it out once more, in the middle of that tap
@@ -344,7 +347,7 @@ export default function Watch({ active }) {
   const scroll = e => {
     const el = e.currentTarget, h = pitch(el); if (!h) return
     if (Math.abs(h - high.current) > 0.4) { high.current = h; el.scrollTop = idxRef.current * h; return } // the size changed, not your place
-    rolled.current = performance.now(); still(); const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / h))); if (i === idxRef.current) return
+    rolled.current = performance.now(); still(); const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / h))); wear(el, items, i); if (i === idxRef.current) return
     back.current = null; idxRef.current = i; KEEP = items[i].k; CLIP = null; setIdx(i); setHeard(null); if (!phone.swiped) setP('swiped', true)
   }
   // First visit: the next card looks round the corner once, so you know it is there.
@@ -368,7 +371,7 @@ export default function Watch({ active }) {
 
   const area = () => setSheet({ type: 'area' })
   const tab = (v, l, click = () => { setP('mode', v); KEEP = null; back.current = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
-  const light = down || (cur && !cur.row && !cur.crave), bare = cur?.k === 'duel' || cur?.k === 'stop' // a colour page, not a video
+  const topCard = above ? items[idx - 1] || cur : cur, light = down || pale(topCard), noName = topCard?.k === 'duel'
   useEffect(() => { if (feed || load.state !== 'error') return undefined; const f = () => refresh(); addEventListener('online', f); return () => removeEventListener('online', f) }, [!!feed, load.state]) // eslint-disable-line react-hooks/exhaustive-deps
   // The foods still play when the server does not answer, but nobody is left to think that this is all there is.
   const missing = !feed && load.state === 'error' && !down
@@ -376,9 +379,9 @@ export default function Watch({ active }) {
   return (
     <div className="night bg-bg relative h-full wide:flex wide:justify-center wide:py-4" data-testid="watch">
       <div className="relative h-full wide:w-[430px] wide:rounded-card wide:overflow-hidden">
-        <div className={`absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-[var(--barh)] pt-1 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto ${light ? '' : 'on-clip'}`}>
-          <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={bare && cur.k === 'duel' ? { opacity: 0 } : undefined} inert={(bare && cur.k === 'duel') || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
-          <Pill word={!!cur?.crave} light={light} />
+        <div ref={head} className={`feed-top absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-[var(--barh)] pt-1 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto ${light ? '' : 'on-clip'}`}>
+          <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={noName ? { opacity: 0 } : undefined} inert={noName || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
+          <Pill word={!!topCard?.crave} light={light} />
           <span className="flex items-center"><button type="button" onClick={() => app.go('map')} aria-label="Show the map" data-testid="watch-map" className={`w-11 h-11 grid place-items-center ${light ? 'day !text-ink' : 'text-white'}`}><Icon.Map size={25} /></button>
           {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}</span>
         </div>
@@ -396,4 +399,6 @@ export default function Watch({ active }) {
       {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}
     </div>)
 }
+/** A colour page, not a video: dark words on it. */
+const pale = r => !!r && !r.row && !r.crave
 const NONE = [], Pill = later('TryPill', undefined, true) // "Try it", for guests and testers

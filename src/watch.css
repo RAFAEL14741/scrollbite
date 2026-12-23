@@ -34,6 +34,7 @@
     -webkit-mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); mask: radial-gradient(circle at calc(100% + .005em) .33em, #0000 .125em, #000 .135em); }
   @media (max-height: 640px) { .when-tall { display: none !important; } }
 
+  .feed-top button { transition-property: scale, opacity; } /* its colour changes with the card, not after it */
   /* The names at the top: the one you are on is heavy, the other one light. Both stay readable. */
   .feed-tab { position: relative; height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: var(--text-t4); font-weight: 600; color: #fff; }
   .feed-tab[aria-pressed=false] { color: rgb(255 255 255 / .86); font-weight: 500; } .feed-tab[aria-pressed=true] { font-weight: 800; }

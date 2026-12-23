@@ -103,8 +103,8 @@ def late(b):
             while time.time() - t < 2.4: low.append(f.js("document.querySelector('.feed')?.scrollTop ?? -1")); time.sleep(.06)
             step(mid['top'] > 90 and min(low) >= mid['top'] - 2, f'{who}: the feed stays under a resting finger ({mid["top"]} -> {min(low)})')
             c = f.card(); step(c and c['next'] == a['next'] and c['k'] == a['k'], f'{who}: the two cards you see do not change under the finger ({a["k"]}, {a["next"]} -> {c})')
-            for i in range(1, 6): f.ev('touchMove', (195, 440 - 40 * i)); time.sleep(.02)
-            f.ev('touchEnd'); f.at(a['next'], f'{who}: and the swipe lands on the next card'); f.close()
+            t = time.time(); [(f.ev('touchMove', (195, 440 - 40 * i), at=t + .02 * i), time.sleep(.02)) for i in range(1, 6)]
+            f.ev('touchEnd', at=t + .11); f.at(a['next'], f'{who}: and the swipe lands on the next card'); f.close()
             # quick: two swipes before anything answers, the answers land in between
             reset(sc); SLOW.update(slow); f = Phone(b, phone).go(); f.rest(.6); f.swipe(f'{who}: swipe 1'); x = f.swipe(f'{who}: swipe 2'); time.sleep(2.2); f.at(x['k'], f'{who}: the answers do not move you'); f.close()
 
@@ -122,6 +122,17 @@ def pull(b):
     f.ev('touchStart', (60, 300)); [(f.ev('touchMove', (60 + 28 * i, 300 + 25 * i)), time.sleep(.06)) for i in range(1, 11)]; f.ev('touchEnd'); time.sleep(.7); step(ask() == q, 'a sideways slide that also goes down does not refresh')
     f.drag(260, 700, 900, 18); step(f.wait(lambda: ask() > q, 2), 'a long deliberate pull does'); time.sleep(1.2); step(f.rest()['i'] == 0, f'and you are on the first card {f.card()}')
     q = ask(); SLOW['guest_feed'] = 1.6; f.drag(260, 700, 900, 18); f.wait(lambda: ask() > q, 2); f.swipe('swipe while it loads'); x = f.swipe('and again'); time.sleep(1.8); f.at(x['k'], 'a refresh that answers late does not move somebody who went on'); f.close()
+
+@part
+def top(b):
+    'The words, the map and Try it at the top: always readable on the card that is under them, also in the middle of a swipe.'
+    INK = """()=>{const f=document.querySelector('.feed'),h=document.querySelector('[data-testid=watch-map]').parentElement.parentElement,y=h.getBoundingClientRect().top+28,c=[...f.children].find(e=>{const r=e.getBoundingClientRect();return r.top<=y&&r.bottom>y}),pale=!!c.dataset.k&&!c.querySelector('video,.player')&&!c.dataset.place&&!c.dataset.crave,
+      dark=e=>getComputedStyle(e).color.match(/[\\d.]+/g).slice(0,3).reduce((a,b)=>a+ +b,0)<300,m=h.querySelector('[data-testid=watch-map]'),t=h.querySelector('.feed-tab'),p=h.querySelector('.try-pill');return [c.dataset.k||c.dataset.place||c.dataset.crave,pale,dark(m),t.closest('[inert]')?pale:dark(t),p?getComputedStyle(p).backgroundColor==='rgb(34, 19, 12)':pale]}"""
+    for W, H in ((390, 844), (1280, 800)):
+        reset('full'); f = Phone(b, {**PHONE, 'duelled': False}, W, H).go(); time.sleep(2.5); f.rest(); i = f.js("[...document.querySelectorAll('.feed>*')].findIndex(e=>e.dataset.k==='duel')"); step(i > 0, f'{W}: there is a yellow card'); seen = []
+        f.js("document.querySelector('.feed').style.scrollSnapType='none'")
+        for j in list(range(-10, 11)) + list(range(10, -11, -1)): f.js("y=>{const f=document.querySelector('.feed');f.scrollTop=y*f.clientHeight}", i + j / 10); time.sleep(.09); s = f.js(INK); seen.append(s); step(s[1] == s[2] == s[3] == s[4], f'{W}: {j / 10} cards from the yellow one: {s} (card, pale, map dark, name dark, pill dark)')
+        step(any(s[1] for s in seen) and not all(s[1] for s in seen), f'{W}: both kinds were seen'); f.js("i=>{const f=document.querySelector('.feed');f.scrollTop=i*f.clientHeight}", i); time.sleep(.6); f.p.screenshot(path=f'{OUT}/top_{W}.png'); f.close()
 
 @part
 def many(b):
@@ -183,6 +194,7 @@ def pages(b):
     'Discover, a place, You: in and out, news from the server, and a restart keep how far down you were.'
     reset('full'); f = Phone(b).go(); time.sleep(1.2); f.tab('Discover'); down = lambda y: (f.drag(700, 700 - y, 500, 14, hold=.12), time.sleep(.5)); down(400); down(300); y = dict(f.js(TOPS))['/discover']; step(y > 250, f'Discover scrolls ({y})')
     f.js(AWAY + '(400)'); time.sleep(1); f.js("location.hash='now=19:10'"); time.sleep(.5); z = dict(f.js(TOPS))['/discover']; step(abs(z - y) < 3, f'Discover stays through a refresh and another hour ({y} -> {z})')
+    down(200) # until a whole row is between the bars
     pt = f.js("(()=>{const e=[...document.querySelectorAll('[data-page=\"/discover\"] li')].find(e=>{const r=e.getBoundingClientRect();return r.top>150&&r.bottom<690&&r.width>200}),r=e.getBoundingClientRect();return [r.left+110,r.top+r.height/2]})()"); f.p.touchscreen.tap(*pt); time.sleep(1); k = f.js('location.pathname'); step(k.startswith('/place/'), f'a row opens the place ({k})'); down(350); q = dict(f.js(TOPS)); step(q[k] > 100, f'the place scrolls ({q})')
     f.p.reload(); time.sleep(2.5); z = dict(f.js(TOPS)); step(abs(z.get(k, 0) - q[k]) < 3, f'a restart on a place: as far down as before ({q} -> {z})')
     f.p.go_back(); time.sleep(.8); f.tab('Discover'); down(400); y = dict(f.js(TOPS))['/discover']; f.tab('You'); f.tab('Discover'); z = dict(f.js(TOPS))['/discover']; step(y > 100 and abs(z - y) < 3, f'back from another tab ({y} -> {z})')
@@ -199,8 +211,9 @@ def offline(b):
 @part
 def files(b):
     'The file with every sheet and tab (rest.js) is slow or never comes: every tap answers, and nothing stays dead.'
-    for name in ('slow', 'never'):
-        reset(); f = Phone(b); held = []; f.c.route(re.compile(r'assets/rest-.*[.]js'), lambda r: held.append(r) if name == 'slow' else r.abort()); f.c.add_init_script("try{sessionStorage['sb-again']='1'}catch{}"); f.go(); f.p.locator('.rail-act').first.wait_for(); time.sleep(.5); a = f.rest()
+    for name in ('slow', 'once', 'never'):
+        reset(); f = Phone(b); held = []; f.c.route(re.compile(r'assets/rest-.*[.]js'), lambda r: held.append(r) if name == 'slow' else r.continue_() if name == 'once' and '?again=' in r.request.url else r.abort()); f.c.add_init_script("try{sessionStorage['sb-again']='1'}catch{}"); f.go(); f.p.locator('.rail-act').first.wait_for(); time.sleep(.5); a = f.rest()
+        if name == 'once': f.tab('Discover'); step(f.wait(lambda: f.p.get_by_test_id('discover').count() == 1, 5), 'once: a file that failed one time is asked for under a new address (Safari never repeats the old one)'); f.tab('Watch'); f.at(a['k'], 'once: and back'); f.close(); continue
         r = f.p.locator('.rail-act').first.bounding_box(); f.p.touchscreen.tap(r['x'] + 20, r['y'] + 20); time.sleep(.5); step(f.p.get_by_role('dialog').count() == 1, f'{name}: a tap on Share brings something up at once'); f.p.screenshot(path=f'{OUT}/sheet_{name}.png')
         if name == 'never': step(f.p.get_by_role('button', name='Try again').count() == 1, 'never: it says so, with a way to try again')
         f.p.touchscreen.tap(195, 120); time.sleep(.5); step(not f.js("!!document.querySelector('.feed').closest('[inert]')"), f'{name}: it closes and the app listens again'); f.at(a['k'], f'{name}: on the same card')
