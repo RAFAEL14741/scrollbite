@@ -6,9 +6,10 @@ import { useApp, setSeen } from './store'
 import { PLACES, miles, legOf, byDbId, nextOpen, openNear, sortOpen, craveNear } from './places'
 import { openState } from './hours'
 import { useNear } from './near'
-import { CRAVES, craveOrder, foodOf, tone } from './crave'
+import { CRAVES, MORE, craveOrder, foodOf, tone } from './crave'
 import { watchRows, demoRows, mediaUrl, coverUrl, dayOnly } from './feed'
-import { order, keepSeen, stopSays } from './order'
+import { order, keepSeen, inOrder, stopSays } from './order'
+import { kept, keep } from './kept'
 import { claim, letGo, start, unlock, wake, hasSound, mix, players } from './sound'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
@@ -27,8 +28,10 @@ const num = n => (n >= 10000 ? Math.round(n / 1000) + 'K' : n >= 1000 ? (n / 100
 const low = t => t.charAt(0).toLowerCase() + t.slice(1)
 /** What to call saving a place that is shut now. */
 export const saveFor = st => (/tomorrow|day$/.test(st.label || '') || st.open || st.label === 'Closed' ? 'Save for tomorrow' : 'Save for later')
-// For this visit: the card you were on, the practice clip already shown first, whether you chose a place (then nobody asks "Hungry yet?"), what you have seen.
-let KEEP = null, FRESH = null, CHOSE = false, NOW = null
+// For this visit: the card you were on (and which clip of it), the practice clip already shown first, whether you chose a place (then nobody asks "Hungry yet?"), what you have seen.
+// BACK = the page started again within half an hour: open on that card, not at the top.
+const BACK = kept()
+let KEEP = BACK?.k || null, CLIP = BACK?.clip || null, FRESH = null, CHOSE = !!BACK?.chose, NOW = null
 const SEEN = new Set()
 
 // ============================================================ one moving picture
@@ -131,13 +134,17 @@ const Foot = memo(function Foot({ row, c }) {
 })
 const Reel = memo(function Reel({ row, i, on, near, ready, loud, onHeard, hint }) {
   const { likes, toggleLike, setSheet, log, guest } = useApp()
-  const { place, clips, demo } = row, [k, setK] = useState(0), box = useRef(null), fill = useRef(null)
+  const { place, clips, demo } = row, [k, setK] = useState(() => (row.k === KEEP && CLIP ? Math.max(0, clips.findIndex(x => x.id === CLIP)) : 0)), box = useRef(null), fill = useRef(null)
   const c = clips[Math.min(k, clips.length - 1)], liked = !!likes[c.id]
   // A view counts after two seconds on screen, once per clip per visit.
   useEffect(() => { if (!on || SEEN.has(c.id)) return undefined; const t = setTimeout(() => { SEEN.add(c.id); log('clip_view', place, c) }, 2000); return () => clearTimeout(t) }, [on, c.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // You just posted here: a fresh row, so yours plays first. (Any other new clip: the browser stays on the one you watch.)
   const own0 = clips[0].mine && clips[0].fresh ? clips[0].id : 'row'
-  useLayoutEffect(() => { setK(0) }, [own0])
+  const born = useRef(true), kNow = useRef(k); kNow.current = k
+  useLayoutEffect(() => { if (born.current) { born.current = false; if (k && box.current) box.current.scrollLeft = k * box.current.clientWidth; return } setK(0) }, [own0]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (on) CLIP = c.id }, [on, c.id])
+  // The phone turned: the same clip, not the one that happens to be at that distance now.
+  useEffect(() => { const el = box.current; if (!el || clips.length < 2 || typeof ResizeObserver === 'undefined') return undefined; let w = el.clientWidth; const o = new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== w) { w = el.clientWidth; el.scrollLeft = kNow.current * w } }); o.observe(el); return () => o.disconnect() }, [own0, clips.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
   const step = d => { const el = box.current, to = k + d; if (!el || clips.length < 2 || to < 0) return; el.scrollTo({ left: (to % clips.length) * el.clientWidth, behavior: reduced() || to === clips.length ? 'auto' : 'smooth' }) }
   const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) { if (guest && !demo) setTimeout(() => toggleLike(c), 700); else toggleLike(c) } }) // a guest sees the heart eaten before the app asks them to join
   const keys = useRef(null); keys.current = e => { if (/^Arrow(Left|Right)$/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1); else if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); setHeld(h => !h) } else if (e.key === 'l' && !e.metaKey && !e.ctrlKey) toggleLike(c) }
@@ -167,13 +174,13 @@ const Hint = ({ className = 'absolute z-[2] right-4 bottom-[calc(9px+var(--under
 
 // ============================================================ a food, and where to get it
 // The clip is an example and says so. The place under the word is real, open if any is, and close. These open the app until people here have filmed.
-const CraveFoot = memo(function CraveFoot({ c, state, rows, hint }) {
+const CraveFoot = memo(function CraveFoot({ c, state, rows, hint, plain }) {
   const { spot, now, openPlace, nav, go, setCrave, setSheet, toggleSave, isSaved } = useApp(), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), mark = useRef(null)
   const list = useMemo(() => sortOpen(rows.map(r => r.place), spot, now), [rows, spot, now]), best = list[0], p = best?.place, leg = best?.leg, st = p && openState(p, now), shut = best?.kind === 'closed' || (best?.kind === 'unknown' && LATE(now.mins)), more = list.length - 1, busy = !best && state === 'busy', saved = !!p && isSaved(p)
   useOnChange(saved, (_p, v) => { if (v) drop(mark.current) })
-  const all = () => { setCrave(list.length ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : LATE(now.mins) ? 'Hours not listed, call first' : 'Hours not listed')
+  const all = () => { setCrave(list.length || busy ? c.id : null); go('discover') }, line = p && (st.known ? st.label : st.holiday ? 'Holiday, call first' : LATE(now.mins) ? 'Hours not listed, call first' : 'Hours not listed')
   return (
-    <div data-over data-pass data-crave className="foot land:[&>*]:max-w-[440px]">
+    <div data-over={plain ? undefined : true} data-pass data-crave data-plain={plain} className="foot land:[&>*]:max-w-[440px]">
       <div className="foot-text">
         <div className="min-w-0 min-h-[78px] flex flex-col justify-end">
           {p ? <button type="button" onClick={() => { CHOSE = true; openPlace(p) }} className="block max-w-full text-left min-h-11" aria-label={`Open ${p.name}`}><BigName as="h3" name={p.name} max={innerHeight < 640 ? 32 : 44} lines={2} width={W - 92} className="!block line-clamp-2" /><span className="mt-1.5 flex items-center gap-1.5 text-cap font-semibold">{st.open && <span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />}<span className="truncate">{line}</span></span></button>
@@ -182,8 +189,8 @@ const CraveFoot = memo(function CraveFoot({ c, state, rows, hint }) {
         </div>
         {p && <div className="foot-rail"><Act label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={28} /></Act><Act label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} on={saved} hold={mark} onClick={() => toggleSave(p)}><Icon.Save solid size={27} /></Act></div>}
       </div>
-      <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite busy={busy} onClick={all}>{busy || shut ? `See ${low(c.many.split(' and ')[0])}` : 'See what is open'}</Bite>}</div>
-      <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4 text-white"><span className="text-mini font-semibold" data-testid="stock">Example clip, not filmed here</span>{hint ? <Hint className="" /> : more > 0 && <button type="button" className="btn-text decoration-white text-white" onClick={all}>{more === 1 ? '1 more place' : `${more} more`}</button>}</div>
+      <div className="mt-3.5">{p && !shut ? <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={whereOf(p, leg)} onClick={() => { CHOSE = true; nav(`/go/${p.key}`) }} aria-label={`Go there: ${p.name}`}>Go there</Bite> : <Bite onClick={all}>{busy || shut ? `See ${low(c.many.split(' and ')[0])}` : 'See what is open'}</Bite>}</div>
+      <div className="-mb-[22px] mt-0.5 min-h-11 flex items-center justify-between gap-4"><span className="text-mini font-semibold" data-testid="stock">{plain ? 'Example picture' : 'Example clip, not filmed here'}</span>{hint ? <Hint className="" /> : more > 0 && <button type="button" className={`btn-text ${plain ? '' : 'decoration-white text-white'}`} onClick={all}>{more === 1 ? '1 more place' : `${more} more`}</button>}</div>
     </div>)
 })
 const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, hint }) {
@@ -197,6 +204,17 @@ const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, 
       <h2 data-pass data-over className="crave-word display" style={{ fontSize: size }}>{word}</h2>
       <CraveFoot c={c} state={state} rows={rows} hint={hint} />
     </section>)
+})
+
+/** The other foods, for somebody who saw every clip: a picture, and again a real place that has it now. */
+const FoodCard = memo(function FoodCard({ c, rows }) {
+  const layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), word = `${c.short}?`, small = innerHeight < 640
+  return (
+    <div className="day on-food relative h-full overflow-hidden" data-tone style={tone(c)} data-testid="food-card">
+      <h2 className="crave-word display !text-current" style={{ fontSize: Math.floor(Math.min(layout === 'land' ? 76 : small ? 96 : 140, (W - 34) / ems(word))) }}>{word}</h2>
+      <div aria-hidden className="absolute inset-x-0 grid place-items-center land:left-auto land:right-10 top-[calc(env(safe-area-inset-top)+190px)] bottom-[calc(250px+var(--under))] land:top-10 land:bottom-6"><Food id={c.cut} px={layout === 'land' ? 260 : small ? 170 : 310} shadow rotate={-6} /></div>
+      <CraveFoot c={c} state="ok" rows={rows} plain />
+    </div>)
 })
 
 // ============================================================ this or that, and enough for now
@@ -216,6 +234,18 @@ function StopCard({ near, onMore }) {
 }
 function Skeleton() { return <div className="h-full flex flex-col justify-end px-4 pb-[calc(36px+var(--under))]" data-testid="watch-bones" aria-label="Loading" role="status"><Bone className="h-4 w-32 rounded-[8px]" /><Bone className="h-12 w-3/5 mt-2" /><Bone className="h-5 w-2/5 mt-3 rounded-[8px]" /><Bone className="h-[60px] w-full mt-6" /></div> }
 
+/** The honest end, once people here have filmed: you saw it all. One way on, and the way back up for who wants it. */
+function EndCard({ onTop }) {
+  const { nav, spot, whereLabel } = useApp(), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), short = layout === 'phone' && innerHeight < 640
+  return (
+    <div className="day on-food relative h-full overflow-hidden" data-testid="end-card" style={tone(null)}>
+      <Food id="burger_hero" px={short ? 170 : 330} shadow className={`absolute ${short ? '-right-[40px] bottom-[calc(108px+var(--under))]' : '-right-[74px] bottom-[calc(122px+var(--under))] land:bottom-4'}`} />
+      <div className="relative h-full flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+72px)] pb-[calc(36px+var(--under))] land:pt-14 land:max-w-[440px]">
+        <BigName as="h2" name="You saw it all" max={short ? 52 : 64} lines={2} width={Math.min(W, 420) - 40} /><p className={`mt-3 font-semibold max-w-[300px] ${short ? 'text-ui' : 'text-body land:text-ui'}`}>That is everything near {spot.real ? 'you' : whereLabel} right now. Three quick taps and you know what to eat.</p>
+        <div className="mt-auto"><Bite onClick={() => nav('/pick')}>Pick for me</Bite><div className="-mb-6 mt-1"><button type="button" className="btn-text" onClick={onTop}>Watch again from the top</button></div></div>
+      </div>
+    </div>)
+}
 // The end of the feed while nothing real is posted near you: the nearest real place nobody has filmed, and one button to go be the first.
 function FirstClip({ active }) {
   const { gps, gpsState, findMe, mine, nav, go, spot, now } = useApp(), near = useNear(1000, active && !!gps), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), short = layout === 'phone' && innerHeight < 640
@@ -237,7 +267,7 @@ function FirstClip({ active }) {
 export default function Watch({ active }) {
   const { minor } = useAge(), may = r => !(minor && r.place.kind === 'bars') // a bar is not for somebody under 18
   const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, now, gps, whereLabel, route, sheet, setSheet, isFriend, places, demo, demoOn, demoPlaces } = app
-  const ref = useRef(null), [ready, setReady] = useState(false), [idx, setIdx] = useState(0), [mid, setMid] = useState(0), nowRef = useRef(now), wide = useLayout() === 'wide'; nowRef.current = now
+  const ref = useRef(null), hand = useRef(false), rolled = useRef(-1e9), anew = useRef(false), back = useRef(BACK && KEEP === BACK.k ? BACK.ks : null), dirty = useRef(false), [tick, flush] = useState(0), [gaveUp, setGaveUp] = useState(!back.current), [ready, setReady] = useState(false), [idx, setIdx] = useState(0), [mid, setMid] = useState(0), nowRef = useRef(now), wide = useLayout() === 'wide'; nowRef.current = now
   const on = active && !route.depth && !sheet
   // Friends: only when a friend, real or demo, has a clip there.
   const hasFriends = (feed || []).some(c => !blocks[c.user_id] && isFriend(c.user_id)) || (demoOn && demoPlaces.length > 0 && demo.clips.some(c => demo.isFriend(c.user_id) && demoPlaces.some(p => p.id === c.place_id)))
@@ -248,7 +278,7 @@ export default function Watch({ active }) {
   const rows = useMemo(() => { const m = new Map(watchRows(feed, blocks, spot, nowRef.current, who).map(r => [r.k, r])); return sort.map(k => m.get(k)).filter(Boolean) }, [feed, blocks, sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const practice = useMemo(() => demoRows(demo, demoPlaces, who).filter(may), [minor, demo, demoPlaces, friends]) // eslint-disable-line react-hooks/exhaustive-deps
   // The first food does not wait for the server: it plays while the clips are asked for. Only someone who saw real clips here last time waits for those.
-  const [first] = useState(() => !phone.duelled), hold = !feed && !!phone.filmed && load.state !== 'error', want = !friends && !hold
+  const [first] = useState(() => !phone.duelled || !!BACK?.first), hold = !feed && !!phone.filmed && load.state !== 'error', want = !friends && !hold
   useEffect(() => { if (feed) setP('filmed', rows.length > 0) }, [!!feed, rows.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const around = useNear(2600, active && want, 3), part = Math.floor(now.mins / 360), far = around.rows.length + around.state
   const craves = useMemo(() => {
@@ -256,37 +286,71 @@ export default function Watch({ active }) {
     const l = craveNear(craveOrder(nowRef.current.mins), around.rows, around.state, feed || []).filter(x => !x.empty), rank = x => { if (!x.n) return around.state === 'busy' ? 0 : 3; const k = sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind; return k === 'open' ? 0 : k === 'closed' || LATE(nowRef.current.mins) ? 2 : 1 }
     return l.map(x => ({ ...x, rank: rank(x) })).sort((a, b) => a.rank - b.rank) // known to be open first, then hours not listed, then closed; the clock decides the rest
   }, [want, far, part, Math.floor(now.mins / 15), at, !!feed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const was = useRef([]), idxRef = useRef(0); idxRef.current = idx
+  // The other foods, after the last clip: only those a place near here really has, and is open for.
+  const others = useMemo(() => (want && around.state === 'ok' ? MORE.map(c => ({ c, rows: around.rows.filter(r => may(r) && (c.re.test(r.place.name) || c.re.test(r.place.cuisine || ''))) })).filter(x => x.rows.length && sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind === 'open').slice(0, 5) : []), [want, far, at, minor, Math.floor(now.mins / 15)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const was = useRef([]), idxRef = useRef(0) // idxRef = the card you are on, known at once (idx follows with the next picture)
+  // A finger on the feed, or the feed still rolling: then nothing in the list changes and nobody but you moves it. What came meanwhile is put in when it rests.
+  const moving = () => hand.current || performance.now() - rolled.current < 140
   const [noDuel, setNoDuel] = useState(false)
   const items = useMemo(() => {
     const it = r => ({ k: r.k, row: r, food: foodOf(r.place).id }), lead = practice.filter(r => r.lead).map(it), demos = practice.filter(r => !r.lead).map(it)
-    const l = order({ lead, rows: rows.map(it), demos, craves: craves.map(x => ({ k: 'crave-' + x.crave.id, crave: x.crave, food: x.crave.id })), duel: want && first && !noDuel, fresh: first, stop: want && !CHOSE, tail: want && feed && !rows.length ? [{ k: 'first' }] : [] })
-    // What you passed stays put. The very first food too, unless the map says that nobody near here makes it.
-    const w = was.current, stay = (idxRef.current > 0 && !(lead.length && lead[0].row.clips[0].id !== FRESH)) /* you just made one: it goes first, wherever you were */ || (w[0]?.crave && !lead.length && l.some(x => x.k === w[0].k))
-    const kept = w.length && stay ? keepSeen(w, idxRef.current, l) : l
-    return (was.current = kept)
-  }, [rows, practice, want, craves, first, noDuel, active]) // eslint-disable-line react-hooks/exhaustive-deps
-  const list = items.map(r => r.k).join(), again = async q => { was.current = []; KEEP = null; const r = await refresh(q); return r }, { pull, busy, drag } = usePull(ref, again, items.length > 0), lead = practice.find(r => r.lead)?.clips[0].id || null
+    const all = order({ lead, rows: rows.map(it), demos, craves: craves.map(x => ({ k: 'crave-' + x.crave.id, crave: x.crave, food: x.crave.id })), duel: want && first && !noDuel, fresh: first, stop: want && !CHOSE,
+      tail: want && feed ? [...others.map(x => ({ k: 'more-' + x.c.id, more: x.c })), { k: rows.length ? 'end' : 'first' }] : [] })
+    const w = was.current, mine = lead.length > 0 && lead[0].row.clips[0].id !== FRESH // you just made one: it goes first, wherever you were
+    if (w.length && !mine && (moving() || (!feed && !all.length))) { dirty.current = true; return w }
+    if (back.current) return (was.current = inOrder(back.current, all)) // the page started again: the same cards in the same order, while they come in
+    // What you passed stays put, and so does the card you look at, unless you asked for new ones or the map says that nobody near here makes it.
+    const stay = !mine && (idxRef.current > 0 || (!anew.current && all.some(x => x.k === w[0]?.k)))
+    return (was.current = w.length && stay ? keepSeen(w, idxRef.current, all) : all)
+  }, [rows, practice, want, craves, others, first, noDuel, active, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+  const list = items.map(r => r.k).join(), lead = practice.find(r => r.lead)?.clips[0].id || null
+  const found = gaveUp || items.some(r => r.k === KEEP), down = !feed && load.state === 'error' && !idx && (navigator.onLine === false || !craves.some(x => x.n)), shown = !down && found && items.length > 0
+  // Your card is not coming back (gone, or the server is slow): start at the top rather than wait.
+  useEffect(() => { if (found && back.current === null) return undefined; const over = () => { if (!hand.current) { back.current = null; if (!items.some(r => r.k === KEEP)) KEEP = null } setGaveUp(true) }, t = setTimeout(over, load.state === 'ok' || load.state === 'error' ? (around.state === 'busy' ? 2500 : 400) : 4000); return () => clearTimeout(t) }, [found, load.state, around.state, list]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A refresh puts the newest first, for somebody who waits for it on the first card. Who swiped on meanwhile stays where they are.
+  const again = async () => { anew.current = true; try { return await refresh() } finally { setTimeout(() => { anew.current = false }, 300) } }, { pull, busy, drag } = usePull(ref, again, shown)
+  const pitch = el => el.firstElementChild?.getBoundingClientRect().height || 0, high = useRef(0) // the height of one card, also when it is not a whole number; 0 while Watch is hidden
+  const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) el.scrollTop = i * h }
   useLayoutEffect(() => {
-    const el = ref.current; if (!el) return
+    const el = ref.current; if (!el || !shown || !pitch(el)) return
     if (lead && lead !== FRESH) { FRESH = lead; KEEP = null } // you just made one: it plays first
-    const at = items.findIndex(r => r.k === KEEP), i = at >= 0 ? at : KEEP ? Math.min(idx, items.length - 1) : 0; if (el.scrollTop !== i * el.clientHeight) el.scrollTop = i * el.clientHeight; setIdx(i); setMid(i)
-  }, [list, lead]) // eslint-disable-line react-hooks/exhaustive-deps
-  const step = d => { const el = ref.current; el?.scrollTo({ top: (Math.round(el.scrollTop / el.clientHeight) + d) * el.clientHeight, behavior: reduced() ? 'auto' : 'smooth' }) }
+    if (anew.current && idxRef.current === 0) KEEP = null
+    const at = items.findIndex(r => r.k === KEEP), i = at >= 0 ? at : KEEP ? Math.max(0, Math.min(idxRef.current, items.length - 1)) : 0
+    place_(el, i); idxRef.current = i; setIdx(i); setMid(i)
+  }, [list, lead, shown, active]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The finger, and the size: a turned phone or Safari's toolbar changes the height of every card, and you stay on yours.
+  useEffect(() => {
+    const el = ref.current; if (!el || !shown) return undefined
+    const o = { passive: true }, touch = () => { hand.current = true; back.current = null; peek.current?.cancel() }, off = e => { if (!e.touches.length) { hand.current = false; still() } }
+    el.addEventListener('touchstart', touch, o); el.addEventListener('touchend', off, o); el.addEventListener('touchcancel', off, o)
+    const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { const h = pitch(el); if (h && Math.abs(h - high.current) > 0.4) { high.current = h; el.scrollTop = idxRef.current * h } }); size?.observe(el)
+    return () => { hand.current = false; size?.disconnect(); el.removeEventListener('touchstart', touch); el.removeEventListener('touchend', off); el.removeEventListener('touchcancel', off) }
+  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  const itemsNow = useRef(items); itemsNow.current = items
+  const note = () => { const l = itemsNow.current, r = l[idxRef.current]; if (r && !back.current) keep({ k: r.k, ks: l.map(x => x.k), clip: r.row ? CLIP : null, first, chose: CHOSE }) }
+  useEffect(() => { const f = () => { if (document.hidden) note() }; document.addEventListener('visibilitychange', f); addEventListener('pagehide', note); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', note) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const step = d => { const el = ref.current; if (el) el.scrollTo({ top: (idxRef.current + d) * pitch(el), behavior: reduced() ? 'auto' : 'smooth' }) }
   useEffect(() => { const f = e => { if (e.detail === 'watch') ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
   // The rest of the app hears which food is on the screen once the card has settled, so a swipe itself does as little as possible.
   const cur = items[idx], rest = items[mid], food = rest ? rest.crave || (rest.row && foodOf(rest.row.place)) || null : null
   useEffect(() => { if (active) setSeen(food?.id || null) }, [food?.id, active])
   useEffect(() => { if (cur?.k === 'duel' && !phone.duelled) setP('duelled', true) }, [cur?.k]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!on) return undefined; const h = e => { if (/^Arrow(Down|Up)$/.test(e.key)) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1) } }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
-  const settle = useRef(0), still = i => { clearTimeout(settle.current); settle.current = setTimeout(() => setMid(i), 110) }
-  const scroll = e => { const el = e.currentTarget, i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / Math.max(1, el.clientHeight)))); still(i); if (i !== idx) { setIdx(i); setHeard(null); KEEP = items[i].k; if (!phone.swiped) setP('swiped', true) } }
+  const settle = useRef(0), peek = useRef(null)
+  // It rests: no finger, no movement. Now the pictures around it are made, what arrived meanwhile is put in, and your place is written down.
+  const still = () => { clearTimeout(settle.current); settle.current = setTimeout(() => { setMid(idxRef.current); if (hand.current) return; if (moving()) { still(); return } note(); if (dirty.current) { dirty.current = false; flush(x => x + 1) } }, 110) }
+  const scroll = e => {
+    const el = e.currentTarget, h = pitch(el); if (!h) return
+    if (Math.abs(h - high.current) > 0.4) { high.current = h; el.scrollTop = idxRef.current * h; return } // the size changed, not your place
+    rolled.current = performance.now(); still(); const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / h))); if (i === idxRef.current) return
+    back.current = null; idxRef.current = i; KEEP = items[i].k; CLIP = null; setIdx(i); setHeard(null); if (!phone.swiped) setP('swiped', true)
+  }
   // First visit: the next card looks round the corner once, so you know it is there.
   useEffect(() => {
     if (!on || phone.swiped || idx || items.length < 2 || reduced()) return undefined
-    const t = setTimeout(() => { const up = 'translateY(calc(-28px - var(--under)))'; run(ref.current?.querySelectorAll('.reel')[1], [{ transform: 'none', easing: EASE.out }, { transform: up, offset: 0.35 }, { transform: up, offset: 0.6, easing: EASE.drawer }, { transform: 'none' }], { duration: 1200, id: 'peek' }) }, 3200)
+    const t = setTimeout(() => { if (moving()) return; const up = 'translateY(calc(-28px - var(--under)))'; peek.current = run(ref.current?.querySelectorAll('.reel')[1], [{ transform: 'none', easing: EASE.out }, { transform: up, offset: 0.35 }, { transform: up, offset: 0.6, easing: EASE.drawer }, { transform: 'none' }], { duration: 1200, id: 'peek' }) }, 3200)
     return () => clearTimeout(t)
-  }, [on, idx, items.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, idx, items.length > 1, shown]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready) return undefined; const f = () => setReady(true), t = setTimeout(f, 6000); addEventListener('playing', f, true); return () => { clearTimeout(t); removeEventListener('playing', f, true) } }, [ready]) // the next clip waits until this one plays
 
   // ---- sound. It starts silent, always (phones allow nothing else). The button says what you hear, not what you wished for.
@@ -301,9 +365,9 @@ export default function Watch({ active }) {
   useEffect(() => { if (!on || !wide) return undefined; const h = e => { if (e.key === 'm' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && heard) press() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }) // eslint-disable-line react-hooks/exhaustive-deps
 
   const area = () => setSheet({ type: 'area' })
-  const tab = (v, l, click = () => { setP('mode', v); KEEP = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
-  const light = cur && !cur.row && !cur.crave, bare = cur?.k === 'duel' || cur?.k === 'stop' // a colour page, not a video
-  const down = !feed && load.state === 'error' && (navigator.onLine === false || !craves.some(x => x.n))
+  const tab = (v, l, click = () => { setP('mode', v); KEEP = null; back.current = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
+  const light = down || (cur && !cur.row && !cur.crave), bare = cur?.k === 'duel' || cur?.k === 'stop' // a colour page, not a video
+  useEffect(() => { if (feed || load.state !== 'error') return undefined; const f = () => refresh(); addEventListener('online', f); return () => removeEventListener('online', f) }, [!!feed, load.state]) // eslint-disable-line react-hooks/exhaustive-deps
   // The foods still play when the server does not answer, but nobody is left to think that this is all there is.
   const missing = !feed && load.state === 'error' && !down
   useEffect(() => { if (missing && active) app.say('Clips from people here did not load.', () => { app.setToast(null); refresh() }, 'Try again') }, [missing, active]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -313,18 +377,18 @@ export default function Watch({ active }) {
         <div className={`absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-[var(--barh)] pt-1 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto ${light ? '' : 'on-clip'}`}>
           <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={bare && cur.k === 'duel' ? { opacity: 0 } : undefined} inert={(bare && cur.k === 'duel') || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
           <Pill word={!!cur?.crave} light={light} />
-          <span className="flex items-center"><button type="button" onClick={() => app.go('map')} aria-label="Show the map" data-testid="watch-map" className={`w-11 h-11 grid place-items-center ${light ? '!text-ink' : 'text-white'}`}><Icon.Map size={25} /></button>
+          <span className="flex items-center"><button type="button" onClick={() => app.go('map')} aria-label="Show the map" data-testid="watch-map" className={`w-11 h-11 grid place-items-center ${light ? 'day !text-ink' : 'text-white'}`}><Icon.Map size={25} /></button>
           {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}</span>
         </div>
         <h1 className="sr-only">Food near {spot.real ? 'you' : whereLabel}</h1>
         <PullIndicator pull={pull} busy={busy} drag={drag} top={70} />
-        {down ? <div className="day h-full bg-bg grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} /></div> : !items.length ? <Skeleton />
+        {down ? <div className="day h-full bg-bg grid place-items-center"><Failed text={load.msg} onRetry={() => refresh()} /></div> : !shown ? <Skeleton />
           : <main ref={ref} tabIndex={-1} onClickCapture={touch} onScroll={scroll} className="feed !h-full outline-none" style={{ transform: pull ? `translateY(${pull * 0.6}px)` : undefined, transition: drag ? 'none' : 'transform .3s var(--ease-out)' }}>
               {items.map((r, i) => { const o = on && i === idx, n = active ? (i === idx + 1 ? 1 : i === idx - 1 || i === idx ? -1 : 0) : 0, h = i === 0 && !phone.swiped && items.length > 1
                 if (Math.abs(i - mid) > 1 && i !== idx) return <section key={r.k} className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} />
                 return r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} hint={h} />
                   : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} ready={ready} state={around.state} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
-                  : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} on={o} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : <FirstClip active={active} />}</section> })}
+                  : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} on={o} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : r.more ? <FoodCard c={r.more} rows={others.find(x => x.c.id === r.more.id)?.rows || NONE} /> : r.k === 'end' ? <EndCard onTop={() => step(-idx)} /> : <FirstClip active={active} />}</section> })}
             </main>}
       </div>
       {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}

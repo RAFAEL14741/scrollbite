@@ -21,10 +21,13 @@ export function order({ lead = [], rows = [], craves = [], demos = [], tail = []
   if (stop && out.length > STOP_AT + 1) out.splice(STOP_AT, 0, { k: 'stop', food: null })
   return [...out, ...tail]
 }
-/** The same list again after something changed (the map answered, a clip came in): what you have already passed, and the card you are on, stay where they are. */
+/** The same list again after something changed (the map answered, a clip came in): what you have already passed, and the card you are on, stay where they are.
+ *  Only a real clip that is gone (deleted, or somebody you blocked) leaves; a food, a demo or the stop card you passed stays, or everything after it would move up. */
 export function keepSeen(was, i, now) {
-  const has = new Map(now.map(x => [x.k, x])), seen = was.slice(0, i + 1).map(x => has.get(x.k) || (x.k.startsWith('crave-') ? x : null)).filter(Boolean), ks = new Set(seen.map(x => x.k))
+  const has = new Map(now.map(x => [x.k, x])), seen = was.slice(0, i + 1).map(x => has.get(x.k) || (x.row && !x.row.demo ? null : x)).filter(Boolean), ks = new Set(seen.map(x => x.k))
   return [...seen, ...now.filter(x => !ks.has(x.k))]
 }
+/** After a restart: the cards in the order they had (ks), then whatever is new. */
+export const inOrder = (ks, now) => { const at = new Map(ks.map((k, i) => [k, i])); return [...now.filter(x => at.has(x.k)).sort((a, b) => at.get(a.k) - at.get(b.k)), ...now.filter(x => !at.has(x.k))] }
 /** "Hungry yet?", but nobody needs that question late at night. */
 export const stopSays = mins => (mins >= 1260 || mins < 300 ? 'Still looking?' : 'Hungry yet?')

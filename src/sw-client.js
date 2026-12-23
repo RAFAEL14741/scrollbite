@@ -9,17 +9,21 @@ function tapped({ go, heard: yes }) {
   if (yes) heard(); if (!go || go === '/heard') return
   if (dispatchEvent(new CustomEvent('sb:go', { detail: go, cancelable: true }))) location.assign(appBase() + go)
 }
+const free = () => !parse(current()).depth && !hasLayer() && !snapshot().length
 export function register() {
   if (!('serviceWorker' in navigator)) return
   let had = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!had) { had = true; return } if (document.hidden) { location.reload(); return }
-    addEventListener('visibilitychange', () => document.hidden && location.reload(), { once: true }) // another tab took the new version: never reload under somebody who is typing
+    if (!had) { had = true; return }
+    // Only while nobody looks, and nothing is open or on its way up. Watch opens on the same card again (kept.js).
+    const go = () => { if (document.hidden && free()) location.reload() }
+    go(); addEventListener('visibilitychange', go)
   })
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) tapped(e.data) }); navigator.serviceWorker.startMessages?.()
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').then(reg => {
+    if (!reg) return
     addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (reg.waiting && !parse(current()).depth && !hasLayer() && !snapshot().length) reg.waiting.postMessage('go') } else reg.update().catch(() => {})
+      if (document.hidden) { if (reg.waiting && free()) reg.waiting.postMessage('go') } else reg.update().catch(() => {})
     })
   }).catch(() => {})
   // Opened by a tap on a notification while the app was closed: ?heard=1
