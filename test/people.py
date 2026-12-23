@@ -68,8 +68,7 @@ def evening(b): # "Where are we eating?" to four people on their way. One has an
     for x, n in ((r, 'Rafa'), (k, 'Kayla'), (d, 'Dev'), (m, 'Mo')): step(wait(lambda: x.g.get_by_test_id('plan-settled').count() == 1), f'{n} sees the outcome'); x.g.wait_for_timeout(500)
     step('4 more' not in k.text() and 'You, Rafa, ' in k.text(), 'who is in, you first: ' + re.search(r'.* are in\.', k.text()).group(0)); k.shot('6_settled')
     for x in (k, d, m):
-        a = x.g.get_by_role('link', name='Go there: Sakura'); step('daddr' in a.get_attribute('href') or 'destination=40.0385' in a.get_attribute('href'), 'go there opens the map'); a.evaluate("e=>e.addEventListener('click',x=>x.preventDefault())"); a.click()
-        step(wait(lambda: x.g.evaluate("JSON.parse(localStorage['sb-phone-v1']).trip?.place.name") == 'Sakura'), 'and the phone knows they are on their way')
+        x.b('Go there: Sakura').click(); x.g.wait_for_url('**/go/node-902**'); step(wait(lambda: x.g.get_by_test_id('go').count() == 1 and 'SAKURA' in x.g.inner_text('body').upper()), 'a guest is led there inside the app too'); step('#' not in x.g.url, 'and the secret stays behind')
     r.b('Go there: Sakura').click(); r.g.wait_for_url('**/go/node-902**'); step('#' not in r.g.url, 'the secret does not stay in the address of the next page'); step(time.time() - t0 < 120, f'all of it in {time.time() - t0:.0f} s'); print(f'  evening {time.time() - t0:.0f} s')
     [x.close() for x in (r, k, d, m)]
 
