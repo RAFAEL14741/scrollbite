@@ -128,7 +128,7 @@ def auth(role):
     l = g.evaluate("Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage[k]]))"); c.close(); KEPT[role] = {k: v for k, v in l.items() if k not in ('sb-phone-v1',)}; KEPT[role]['sb-phone-v1'] = json.dumps({**json.loads(l.get('sb-phone-v1', '{}')), 'front': 'seen', 'duelled': True, 'swiped': True, 'filmed': True, 'loc': True, 'bornAsk': 'x'}); return KEPT[role]
 
 def find(pg, kind, where, what, e=None):
-    text = f'{where}: {what}'; why = next((r for k, r in OK if k in text), None); n = len(found); f = f'{OUT}/{n:03d}_{kind}.png'
+    text = f'{where}: {what}'; why = kind in ('COVERED', 'PARTLY', 'SMALL', 'DEAD', 'SLOW', 'NOPRESS', 'NONAME') and next((r for k, r in OK if k in text), None) or None; n = len(found); f = f'{OUT}/{n:03d}_{kind}.png'
     if any(x['kind'] == kind and x['what'] == what and x['key'] == (e or {}).get('key') for x in found): return
     try: e and pg.js('(k,n)=>__T.mark(k,n)', e['key'], e['nth']); pg.pic(f); e and pg.js('()=>__T.unmark()')
     except Exception: f = ''
@@ -222,6 +222,7 @@ def walk(role):
                 pg.ready(1500); now = pg.js('()=>__T.state()'); p2 = now['path']
                 if now['frozen']: pg.nap(900); now = pg.js('()=>__T.state()'); now['frozen'] and find(pg, 'FROZEN', w, f"{e['label']!r}: after it nothing can be tapped")
                 if not re.match('join', now['dialog']) and p2 not in ('/join', '/signin'): BOTH.add((pat(st['path']), st['dialog'], e['key']))
+                if now['page'] and now['page'] != p2 and not now['dialog']: pg.nap(500); now = pg.js('()=>__T.state()'); now['page'] and now['page'] != now['path'] and find(pg, 'ADDRESS', w, f"{e['label']!r}: the screen is {now['page']}, the address says {now['path']}") # the next Back would go wrong
                 if re.search(r'nothing (here|at this)|is gone', now['text'][:300], re.I) and p2 != st['path'] and 'nothing' not in w: find(pg, 'DEADEND', w, f"{e['label']!r} leads to {p2}: {now['text'][:80]!r}")
                 if r.get('typed') and e['tag'] in ('input', 'textarea') and e['type'] not in ('checkbox', 'radio', 'range', 'time') and len(steps) < (3 if DEEP else 2) and not KIT: # with words in it other buttons wake up
                     fill(e); l2 = pg.js('()=>__T.list()')

@@ -17,6 +17,6 @@ export default function Close({ t, place, owner, onClose, onDone, go }) {
           {times.length > 0 && <><p className="eyebrow">We close early, at</p><div className="cl-times">{times.map(x => <button key={x} type="button" className="cl-time display" disabled={!!busy} onClick={() => set('t' + x, 'early', x, `Closing at ${at(x)}. Guests see it now.`)}>{busy === 't' + x ? <Dots /> : at(x)}</button>)}</div></>}
           <div className="cl-two">{big('kitchen', 'kitchen', 'Kitchen closed', 'No more food tonight')}{big('sold', 'sold', 'Sold out', 'Nothing left tonight')}{big('all', 'early', t.open !== false ? 'Closed now' : 'Closed today', 'We are not open')}</div>
           <p className="mt-4 text-ui text-soft">Tomorrow is a normal day by itself.</p>
-          <div className="mt-1 flex flex-wrap gap-x-6"><Button variant="text" onClick={() => { onClose(); go('menu') }}>Only one dish is sold out</Button>{t.open === null && owner && <Button variant="text" onClick={() => { onClose(); go('page') }}>Set your normal hours</Button>}</div></>}
+          <div className="mt-1 flex flex-wrap gap-x-6"><Button variant="text" onClick={() => { go('menu'); onClose() }}>Only one dish is sold out</Button>{t.open === null && owner && <Button variant="text" onClick={() => { go('page'); onClose() }}>Set your normal hours</Button>}</div></>}
     </Sheet>)
 }
