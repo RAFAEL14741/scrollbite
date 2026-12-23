@@ -80,6 +80,9 @@ function morph(fromEl, A, toEl, B, pop) {
   Object.assign(outer.style, { position: 'fixed', left: B.left + 'px', top: B.top + 'px', width: B.width + 'px', height: B.height + 'px', overflow: 'hidden', zIndex: '46', pointerEvents: 'none', transformOrigin: '0 0', contain: 'strict' })
   outer.setAttribute('aria-hidden', 'true')
   const la = ghostLayer(fromEl, A.width, A.height), lb = ghostLayer(toEl, B.width, B.height)
+  // The page it grows into may still be a grey stand-in, or its photo is not here yet: then the photo you tapped goes all the way by itself.
+  const pics = [...toEl.querySelectorAll('img')], whole = !toEl.matches('.sk') && pics.every(n => n.complete && n.naturalWidth && n.style.visibility !== 'hidden')
+  if (!whole) lb.style.visibility = 'hidden'
   outer.append(la, lb); document.body.appendChild(outer)
   const show = toEl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1, offset: 0.64 }, { opacity: 1 }], { duration: DUR, id: 'hero-show' })
   const N = 24, w = (2 * Math.PI) / 0.4, o = [], ka = [], kb = []

@@ -33,7 +33,7 @@ def judge(r):
     key = lambda x: json.dumps([x['p'], x['d']]) if x else ''
     change = next((x['t'] - up for x in f if x['t'] >= up and key(x) != key(first)), None); out['first'] = change; out['press'] = r.get('press')
     paint = [d for n, d, _ in r['tap'] if n == 'click'] or [d for _, d, _ in r['tap']]; out['tap'] = max(paint or [0])
-    empty = bones = holes = back = 0; was = {}
+    empty = bones = holes = back = 0; was = {}; stood = set() # stood: it was in its place before, so it is not one that comes in
     for x in f:
         vis = [p for p in x['p'] if -300 < p[1] < 385 and p[3] > .3]
         top = vis[-1] if vis else None
@@ -42,8 +42,9 @@ def judge(r):
         if any(p[5] for p in vis): holes += 1
         for i, p in enumerate(x['p']): # a page that goes out and is back at its old spot the next frame
             q = was.get(p[0])
-            if q is not None and abs(p[1]) < 6 and abs(q) > 120 and not any(o[1] <= 6 and o[3] > .98 for o in x['p'][i + 1:]): back += 1 # not when another page covers it
+            if q is not None and p[0] in stood and abs(p[1]) < 6 and abs(q) > 120 and not any(o[1] <= 6 and o[3] > .98 for o in x['p'][i + 1:]): back += 1 # not when another page covers it
             was[p[0]] = p[1]
+            if abs(p[1]) < 6: stood.add(p[0])
     gaps = [b['t'] - a['t'] for a, b in zip(f, f[1:])]; out.update(empty=empty, bones=bones, holes=holes, back=back, gap=max(gaps or [0]), over100=sum(g > 100 for g in gaps)); return out
 
 class Phone:

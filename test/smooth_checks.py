@@ -62,6 +62,10 @@ with sync_playwright() as pw:
     over = p.g.evaluate("(()=>{const t=document.querySelector('[data-testid=toast]').getBoundingClientRect();return[...document.querySelectorAll('[data-tab=watch] .reel button,[data-navbar] button')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.width*r.height<90000&&r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top}).map(e=>e.getAttribute('aria-label')||e.textContent)})()")
     p.g.screenshot(path='/tmp/sm/toast.png'); step(not over, f'the message covers no button {over}'); p.close()
     p = S.Phone(b); p.go('/place/nonsense', 2500); step('Nothing on this plate' in p.g.inner_text('body') and 'could not load' not in p.g.inner_text('body'), 'a broken link says there is nothing there'); p.close()
-    # 7. reduced motion: nothing slides
+    # 7. the photo that grows into the page of a place is a photo from the first to the last frame, never the grey stand-in
+    p = S.Phone(b); p.go('/discover', 2500)
+    p.g.evaluate("window.__h=[];new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(o=>{if(o.nodeType!==1||o.style.zIndex!=='46')return;const top=[...o.children].filter(c=>c.style.visibility!=='hidden').pop(),i=top.querySelector('img')||(top.matches('img')?top:null);__h.push(top.matches('.sk')?'grey':i&&!(i.complete&&i.naturalWidth)?'empty':'photo')}))).observe(document.body,{childList:true})")
+    p.tap('[data-testid=place-row] button'); p.g.wait_for_timeout(900); h = p.g.evaluate('__h'); step(h == ['photo'], f'the growing photo is a photo {h}'); p.close()
+    # 8. reduced motion: nothing slides
     p = S.Phone(b, motion='reduce'); p.go('/discover', 2000); r = p.film(lambda: p.tap('[data-testid=place-row] button'), 700); step(all(abs(q[1]) < 2 for f in r['frames'] for q in f['p']), 'with less motion no page slides'); p.close(); b.close()
 print(f'{n[0]} checks, {len(bad)} fails'); sys.exit(1 if bad else 0)
