@@ -183,7 +183,8 @@ export function Reset({ token }) {
 
 /** The join and sign-in pages. Opened from the "join to ..." sheet or from You; Back goes right back to looking around. */
 export default function Door({ start }) {
-  const { back, uid } = useApp(), [at, setAt] = useState({ k: start }), leave = () => (at.k === start ? back() : setAt({ k: start }))
+  const { back, uid, go: tab } = useApp(), [at, setAt] = useState({ k: start }), leave = () => (at.k === start ? back() : setAt({ k: start }))
+  useEffect(() => { if (!uid) return undefined; const t = setTimeout(() => tab('watch'), 900); return () => clearTimeout(t) }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps -- signed in already (the page was opened again from a link or a reload): there is nothing to do here
   if (uid) return <div className="h-full grid place-items-center"><Dots /></div>
   if (inApp()) return <Outside why={at.k === 'join' ? 'join' : 'sign in'} onBack={back} />
   return at.k === 'join' ? <Join onBack={leave} onSignIn={(email, note) => setAt({ k: 'signin', email, note })} /> : <SignIn onBack={leave} email={at.email} note={at.note} onJoin={() => setAt({ k: 'join' })} />
