@@ -7,7 +7,8 @@ let left = 12, lastClick = -1e9, lastScroll = -1e9, finger = -1e9, changed = 0, 
 const name = e => { if (!e || !e.tagName) return 'nothing'; const c = String(e.getAttribute('class') || '').split(/\s+/)[0].slice(0, 18); return `${e.tagName.toLowerCase()}${e.dataset?.testid ? '#' + e.dataset.testid : c ? '.' + c : ''}` }
 const word = b => (b.matches('input') ? 'field' : (b.dataset.testid || b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 16))
 const vv = () => { const v = window.visualViewport; return `${innerWidth}x${innerHeight}/${v ? `${Math.round(v.height)}+${Math.round(v.offsetTop)}` : '-'}/${document.documentElement.clientHeight}/${Math.round(scrollY)}` }
-const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${location.pathname.replace(/^\/scrollbite/, '').slice(0, 24)} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box1' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
+const where = (p = location.pathname) => '/' + (p.replace(/^\/scrollbite/, '').split('/')[1] || '') // the kind of page, never whose or which
+const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box1' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
 
 /** What happens with this tap. Runs for every single short touch on something you can press. */
 function follow(t) {
@@ -20,6 +21,7 @@ function follow(t) {
   setTimeout(() => { if (lastClick >= at && location.pathname === was.path && changed === was.n && !b.matches('input,label,a[href]')) note('click, nothing changed', `${word(b)} ${name(b)}${b.disabled ? ' off' : ''} scrolled:${moving}`) }, 1300)
 }
 export function record() {
+  if (navigator.webdriver && !/[?&]box\b/.test(location.search)) return // our own test robots
   const on = (k, f) => addEventListener(k, f, { capture: true, passive: true })
   on('touchstart', e => {
     finger = now(); const p = e.touches[0]; if (e.touches.length > 1) { down = null; return }
@@ -43,8 +45,8 @@ export function record() {
   // Started again: the page was open a moment ago. gone = it was left the normal way, else Safari threw it away.
   const K = 'sb-box'; try {
     const o = JSON.parse(sessionStorage.getItem(K) || 'null'), n = performance.getEntriesByType('navigation')[0]?.type || '?'
-    if (o && Date.now() - o.at < 18e5) note('started again', `after:${Math.round((Date.now() - o.at) / 1000)}s how:${n} ${o.gone ? 'left' : 'KILLED'} was:${o.path} open:${o.s}s`)
-    const t0 = Date.now(), keep = gone => { try { sessionStorage.setItem(K, JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), path: location.pathname.slice(-24), gone })) } catch { /* full */ } }
+    if (o && Date.now() - o.at < 18e5 && (!o.gone || n === 'reload')) note('started again', `after:${Math.round((Date.now() - o.at) / 1000)}s how:${n} ${o.gone ? 'left' : 'KILLED'} was:${o.path} open:${o.s}s`)
+    const t0 = Date.now(), keep = gone => { try { sessionStorage.setItem(K, JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), path: where(), gone })) } catch { /* full */ } }
     keep(0); setInterval(() => document.hidden || keep(0), 4000); addEventListener('pagehide', () => keep(1)); addEventListener('pageshow', () => keep(0))
   } catch { /* storage is off */ }
   let last = now(), hid = false; slow = 0, told = 0; const beat = () => { const t = now(), gap = t - last; if (gap > 900) { if (!document.hidden && !hid && !slow && told < 3 && t > 4000) { told++; note('froze', `${gap}ms`) } slow = 1 } else slow = 0; hid = document.hidden; last = t; requestAnimationFrame(beat) } // a browser that draws a covered window once a second is not frozen; requestAnimationFrame(beat)
