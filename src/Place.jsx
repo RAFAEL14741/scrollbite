@@ -120,7 +120,7 @@ function Front({ p, page, onAllergy }) {
           {!fake && !page && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">Do you run this place?</span><button type="button" className="btn-text" onClick={() => nav('/run')}>Make it yours</button></div>}
           {!fake && <OsmCredit className="px-5 mt-2" />}
         </section></>
-  const gone = p.gone && <p data-testid="gone" className="mt-3 text-body font-bold">Closed for good, people told us.</p>
+  const gone = p.gone && <p data-testid="gone" className="mt-3 text-body font-bold">{p.off ? 'This shop is not on ScrollBite.' : 'Closed for good, people told us.'}</p>
   const nextButton = other && <button type="button" className="btn-text max-w-full text-left" onClick={() => openPlace(other.place)}>Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</button>
   return (
     <div className="min-h-full flex flex-col" data-testid="place">

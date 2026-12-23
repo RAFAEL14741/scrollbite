@@ -47,6 +47,10 @@ assert.equal(weekOf('Mo-We unknown; Tu 11:00-20:00')[1][0][0], 660)
 const t = (ymd, h, m = 0) => { const d = new Date(ymd + 'T12:00:00Z'); return { ymd, day: (d.getUTCDay() + 6) % 7, mins: h * 60 + m, holiday: ['12-24', '12-25', '12-31', '01-01'].includes(ymd.slice(5)) } }
 assert.equal(t('2026-12-23', 1).day, 2); assert.equal(dayAfter('2026-12-31', 1), '2027-01-01')
 const get = n => withFacts({ ...at('node-0', n, ...FACTS.find(f => f.name === n).at), hours: null }, undefined, now), st = (n, ...a) => openState(get(n), t(...a))
+// Order hours of a Slice page are not opening hours: they are in no fact.
+FACTS.forEach(f => assert.ok(![].concat(f.src?.hours || []).some(u => /slicelife/.test(u)), `${f.name}: hours from Slice`))
+// The rules below, on hours put in here by hand (a week with two unknown days and two stated holidays).
+Object.assign(FACTS.find(f => f.name === "Shef's Pizza"), { hours: 'Mo-We 11:00-21:45; Sa 11:00-22:45; Su 12:00-21:45; Th,Fr unknown', days: [['2026-12-24', '11:00-20:30'], ['2026-12-25', 'off']] })
 assert.equal(st("Shef's Pizza", '2026-12-23', 18).label, 'Open until 9:45pm')
 assert.equal(st("Shef's Pizza", '2026-12-23', 22).label, 'Closed, opens 11am tomorrow') // because Dec 24 is stated
 assert.equal(st("Shef's Pizza", '2026-12-24', 18).label, 'Open until 8:30pm'); assert.equal(st("Shef's Pizza", '2026-12-24', 21).label, 'Closed, opens 11am Saturday') // Christmas is stated too

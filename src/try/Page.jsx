@@ -33,6 +33,7 @@ export default function TryPage() {
       {guest && <TryLine className="mt-9" />}
       {tester && <Name />}
       <ul className="try-tiles">
+        {demoOn && <Tile food="pizza_whole" word="Swipe a menu" line="Left and right, dish by dish" onClick={() => nav('/place/demo-pizza/menu')} />}
         <Tile food="bowl" word="Pick what to eat" line="Three taps, one place" onClick={() => nav('/pick')} />
         {demoOn && <Tile food="pizza_marg" word="Go and check in" line="A demo place, from your couch" turn={-6} onClick={() => nav(`/go/${eat.key}`)} />}
         {demoOn && <Tile food="tacos" word="Post a clip" line="Practice, only you see it" onClick={post} />}

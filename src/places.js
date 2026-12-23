@@ -41,7 +41,7 @@ let news = null, mine = null // { key or id: ['gone' | 'shut', ms] }: what the s
 const learnNews = () => { if (!news) { news = load(NEWS, {}); mine = load(TOLD, {}) } }
 function toldOf(p) {
   learnNews(); const l = [news[p.key], news[p.id], mine[p.key]].filter(x => x && !(x === mine[p.key] && Date.now() - x[1] > WEEKS2)), shut = Math.max(0, ...l.filter(x => x[0] === 'shut').map(x => x[1]))
-  return { gone: l.some(x => x[0] === 'gone') || !!FACTS?.factOf(p)?.closed, shut: Date.now() - shut < SHUT ? shut : null }
+  return { gone: l.some(x => x[0] === 'gone') || (x => !!(x?.closed || x?.off))(FACTS?.factOf(p)), shut: Date.now() - shut < SHUT ? shut : null }
 }
 function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
 /** rows of place_news(): [{ place_id, osm_id, what, at }], the whole list each time. true = a place we know changed. */

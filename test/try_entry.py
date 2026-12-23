@@ -49,7 +49,7 @@ def link(b): # one tap, and every button works for real
     s.tap(); s.id('try').wait_for(); step(wait(lambda: s.front().count() == 0), 'one tap and the first page is gone'); l = testers(); step(len(l) == n + 1, 'one account'); me = l[-1]
     step(me['email'].endswith(END) and re.match(r'^[a-z]+\.\d{4}$', me['username']) and re.match(r'^[A-Z][a-z]+ [A-Z][a-z]+$', me['name']), f"made up: {me['username']}, {me['name']}"); step(me['born'] is None, 'no birthday, the age is not known')
     step(sql(f"select private.kid('{me['id']}') k, private.adult('{me['id']}') a") == [{'k': True, 'a': False}], 'the server treats them as somebody under 18'); s.shot('2_try')
-    step(s.id('try').locator('.try-tile').count() == 7 and 'chat with' in s.text().lower() and 'run a shop' in s.text().lower(), 'all seven tiles')
+    step(s.id('try').locator('.try-tile').count() == 8 and 'chat with' in s.text().lower() and 'run a shop' in s.text().lower(), 'all eight tiles')
     name = g.get_by_label('What should friends call you?'); name.fill('Kiko'); name.press('Enter'); step(wait(lambda: testers()[-1]['name'] == 'Kiko'), 'a nickname saves')
     # the server: like, comment, save, check in, rate, post
     s.go('/', 1500); mine = lambda t, k='user_id': [x for x in T.data()[t] if x[k] == me['id']]

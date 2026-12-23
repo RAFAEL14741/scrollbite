@@ -4,6 +4,8 @@
 //   hours  a normal week, written like OpenStreetMap; "Th,Fr unknown" = nobody told us, the app then says nothing about that day
 //   days   only holidays the source names: [day, 'off' or times]
 //   dishes from their own menu: [name, price or nothing, 1 = "from" (more sizes)]
+//   Hours on a Slice page are when you can order THERE, not when the door is open (Baby Boss, Shef's): never written down as hours.
+//   off    true = the shop asked us to leave it out: it is on no list, no map and no card
 //   src    where each fact came from. checked = the day somebody looked. A fact older than 120 days only fills gaps (facts.js).
 // Careful: before a holiday many pages show that week's hours as "the" hours (Baby Boss, Shef's, Chipotle: Thursday Dec 24 and Friday Dec 25 2026). Those are days, not hours.
 const slice = p => `https://slicelife.com/restaurants/pa/philadelphia/${p}/menu`
@@ -17,9 +19,8 @@ export default { checked: '2026-12-23', places: [
     dishes: [['Cheesesteak', 12.99], ['Three pancakes', 8.99], ['Reuben', 14.99], ['Baked meatloaf', 15.99], ['Cheese steak breakfast skillet', 14.99]],
     src: { street: DINER, phone: DINER, website: DINER, hours: DINER, cuisine: DINER, menu: DINER, dishes: DINER + 'local-diner-menu' } },
   { osm: 'node-1687517173', name: "Baby Boss Concetta's Pizza", also: ['Baby Boss Pizza & Grill'], at: [40.028744, -75.039201], street: '4625 Princeton Ave', zip: '19135', phone: '215-338-9200', order: BB, menu: BB, cuisine: 'Pizza, Mexican',
-    hours: 'Mo-We,Sa 11:00-20:45; Su 12:15-20:45; Th,Fr unknown', days: [['2026-12-24', 'off'], ['2026-12-25', 'off']],
     dishes: [['Plain cheese pizza', 11.5, 1], ["Concetta's Special pizza", 16.49], ['Supreme pizza', 16.49], ['Buffalo wings', 9.99], ['Sopes', 4.25]],
-    src: { street: BB, phone: BB, order: BB, menu: BB, cuisine: BB, hours: BB, days: BB, dishes: BB } },
+    src: { street: BB, phone: BB, order: BB, menu: BB, cuisine: BB, dishes: BB } },
   { osm: 'way-965517588', name: 'Four Seasons Diner', at: [40.044138, -75.053004], street: '2811 Cottman Ave', zip: '19149', phone: '215-331-0797', cuisine: 'Diner, Breakfast', hours: '24/7',
     src: { street: FOUR, phone: FOUR, hours: FOUR, cuisine: FOUR } },
   { osm: 'node-1687517318', name: "Fink's Hoagies", also: ['Finks Hoagies'], at: [40.028559, -75.039099], street: '4633 Princeton Ave', zip: '19135', phone: '215-335-2828', website: FINK, menu: FINK + 'menu', cuisine: 'Hoagies',
@@ -29,9 +30,8 @@ export default { checked: '2026-12-23', places: [
   { osm: 'node-14444501138', name: "Asad's Hot Chicken", at: [40.045058, -75.054914], street: '7300 Roosevelt Blvd', zip: '19149', cuisine: 'Hot chicken',
     src: { street: ['https://www.zabihah.com/restaurants/cbf7d1e7-7767-11ef-95ae-6045bdeb9f57/asads-hot-chicken-philadelphia-pa', 'https://ubereats.com/store/asads-hot-chicken-7300-roosevelt-boulevard/v___XFitXwevU7tGS6eOnQ'], cuisine: ['https://www.zabihah.com/restaurants/cbf7d1e7-7767-11ef-95ae-6045bdeb9f57/asads-hot-chicken-philadelphia-pa', 'https://theinfatuation.com/philadelphia/reviews/hot-clucks'] } },
   { osm: 'node-1712004131', name: "Shef's Pizza", at: [40.036597, -75.031815], street: '4330 Sheffield Ave', zip: '19136', phone: '215-876-0195', order: SH, menu: SH, cuisine: 'Pizza, Cheesesteaks',
-    hours: 'Mo-We 11:00-21:45; Sa 11:00-22:45; Su 12:00-21:45; Th,Fr unknown', days: [['2026-12-24', '11:00-20:30'], ['2026-12-25', 'off']],
     dishes: [["Shef's Special pizza", 18.55], ['Fresh Margherita pizza', 18.6], ['Cheese pizza', 13.2, 1], ['Cheese steak sandwich', 12.6]],
-    src: { street: SH, phone: SH, order: SH, menu: SH, cuisine: SH, hours: SH, days: SH, dishes: SH } },
+    src: { street: SH, phone: SH, order: SH, menu: SH, cuisine: SH, dishes: SH } },
   { osm: 'node-6028520824', name: "Chickie's & Pete's", at: [40.027405, -75.059972], street: '4010 Robbins Ave', zip: '19135', phone: '215-338-3060', website: ROB, menu: CP + 'menu', order: 'https://order.online/business/~86262/en-US', cuisine: 'Seafood, Bar food', hours: 'Su-Th 11:00-23:00; Fr,Sa 11:00-24:00',
     dishes: [['Crabfries', 9], ['Mussels or clams', 18], ['Snow crab legs, 1 lb', 35], ['Cheesesteak', 15], ['Seafood Sauté', 28]],
     src: { street: ROB, phone: ROB, website: ROB, menu: ROB, order: ROB, cuisine: ROB, hours: ROB, dishes: ROB } },

@@ -23,7 +23,7 @@ export function withFacts(p, plainFood = () => false, at = Date.now()) {
   const fresh = at - Date.parse(f.checked) < OLD, out = { ...p }
   FILL.forEach(k => { out[k] = (fresh ? f[k] ?? p[k] : p[k] ?? f[k]) ?? null })
   if (f.cuisine && (!p.cuisine || plainFood(p.cuisine))) out.cuisine = f.cuisine
-  if (f.closed) out.gone = true
+  if (f.closed || f.off) out.gone = true; if (f.off) out.off = true
   const same = out.hours && out.hours === f.hours
   out.facts = { checked: f.checked, zip: out.street === f.street ? f.zip || null : null, menu: f.menu || null, order: f.order || null, dishes: f.dishes || [], ours: FILL.filter(k => f[k] && out[k] === f[k]), of: same ? f.hours : null, days: same ? (f.days || []).map(([day, t]) => ({ day, ranges: parseDay(t) })) : [] }
   return out
