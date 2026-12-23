@@ -52,10 +52,10 @@ export default function MapScreen({ active }) {
   const pins = useMemo(() => rows.map((r, i) => ({ place: r.p, cover: cov[r.p.id], cut: i < 24, state: r.kind })), [rows, cov]), list = rows.slice(0, 40)
   // The row and the map follow each other. byHand = the row is moving because a pin was tapped: then it must not pick one itself.
   const byHand = useRef(0), t = useRef(0)
-  const last = useRef(null); last.current = { sel, rows }
+  const last = useRef(null), picked = useRef(0); last.current = { sel, rows }
   const pick = useCallback(k => {
-    if (k && k === last.current.sel) { const r = last.current.rows.find(r => r.p.key === k); if (r && Date.now() > byHand.current) openPlace(r.p); return } // the pin that is chosen already: its place opens, a tap never does nothing
-    byHand.current = Date.now() + 700; setSel(k); const el = k && cards.current?.querySelector(`[data-card="${k}"]`); if (el) cards.current.scrollTo({ left: el.offsetLeft - (cards.current.clientWidth - el.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    if (k && k === last.current.sel) { const r = last.current.rows.find(r => r.p.key === k); if (r && Date.now() - picked.current > 350) openPlace(r.p); return } // the pin that is chosen already: its place opens, a tap never does nothing
+    picked.current = Date.now(); byHand.current = picked.current + 700; setSel(k); const el = k && cards.current?.querySelector(`[data-card="${k}"]`); if (el) cards.current.scrollTo({ left: el.offsetLeft - (cards.current.clientWidth - el.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const swipe = () => { clearTimeout(t.current); t.current = setTimeout(() => { const box = cards.current; if (!box || Date.now() < byHand.current) return; const mid = box.scrollLeft + box.clientWidth / 2, el = [...box.children].reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a)); if (el?.dataset.card) setSel(el.dataset.card) }, 90) }
   useEffect(() => () => clearTimeout(t.current), [])
   useEffect(() => (active ? () => { mapFrom.tab = 'watch' } : undefined), [active])
