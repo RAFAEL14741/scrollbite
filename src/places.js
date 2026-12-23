@@ -73,12 +73,22 @@ export function legOf(place, spot, now) {
   const a = arrival(place, now, mins)
   return { mi, dist: spot.real ? miText(mi) : `${miText(mi)} from ${spot.label}`, mode, mins, real: spot.real, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !spot.real ? '' : a.text }
 }
-export function mapsUrl(p, mode = 'walk') {
+/** Another map app instead of ours: 'google' | 'apple' | 'waze'. The one picked last on this phone, else the phone's own. Waze only drives. */
+export const onApple = (ua = navigator.userAgent) => /iP(hone|ad|od)|Macintosh/.test(ua)
+export function mapsApp(mode = 'walk', set = null) {
+  try { if (set) localStorage.setItem('sb-maps', set) } catch { /* storage is off */ }
+  let k = set; try { k ||= localStorage.getItem('sb-maps') } catch { /* storage is off */ }
+  return (k === 'google' || (k === 'apple' && onApple()) || (k === 'waze' && mode === 'drive')) ? k : onApple() ? 'apple' : 'google'
+}
+/** The address that opens that app at the way there, or its web page when it is not installed. As their own manuals say (read Dec 23 2026):
+ *  developers.google.com/maps/documentation/urls/get-started, developer.apple.com/documentation/mapkit/unified-map-urls, developers.google.com/waze/deeplinks */
+export function mapsUrl(p, mode = 'walk', app = mapsApp(mode)) {
   if (isDemo(p)) return null
-  const q = `${p.lat},${p.lng}`
-  return /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)
-    ? `https://maps.apple.com/?daddr=${q}&q=${encodeURIComponent(p.name)}&dirflg=${mode === 'walk' ? 'w' : 'd'}`
-    : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${mode === 'walk' ? 'walking' : 'driving'}`
+  const q = `${p.lat},${p.lng}`, walk = mode === 'walk'
+  if (app === 'waze') return `https://waze.com/ul?ll=${encodeURIComponent(q)}&navigate=yes`
+  if (app === 'google') return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}&travelmode=${walk ? 'walking' : 'driving'}&dir_action=navigate`
+  const v = / OS (\d+)_(\d+)/.exec(navigator.userAgent), mac = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent), [, a, b] = (/iP(hone|ad|od)/.test(navigator.userAgent) ? v : mac) || [0, 0, 0] // the new address needs iOS 18.4 or macOS 15.4, both came with Safari 18.4
+  return +a > 18 || (+a === 18 && +b >= 4) ? `https://maps.apple.com/directions?destination=${encodeURIComponent(q)}&mode=${walk ? 'walking' : 'driving'}` : `https://maps.apple.com/?daddr=${q}&dirflg=${walk ? 'w' : 'd'}`
 }
 
 // ---- what to show first: open now, then hours unknown, then closed. Inside each, nearest first.

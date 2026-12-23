@@ -42,7 +42,11 @@ class Phone:
     def mem(s, js): return s.p.evaluate("js=>{const k='sb-phone-v1',x=JSON.parse(localStorage[k]);const r=new Function('x',js)(x);localStorage[k]=JSON.stringify(x);return r}", js)
     def start(s, key='node-101'):
         s.open('/go/' + key, 1300)
-        with s.c.expect_page() as pop: s.p.get_by_role('link', name=re.compile('Start (walking|driving)')).click()
+        s.leave()
+    def leave(s):
+        """Off in another map app (the way inside ours is test/guide.py)."""
+        s.b('Open in Maps').first.click()
+        with s.c.expect_page() as pop: s.p.get_by_role('dialog').get_by_role('link', name='Google Maps').click()
         pop.value.close(); s.p.wait_for_timeout(700)
     def nudge(s): return s.p.get_by_test_id('nudge')
 def until(f, ms=5000):
@@ -95,7 +99,8 @@ def ask(b):
     runq(f"insert into public.checkins(user_id,place_id,created_at) values({ME()},{PL('node/101')},now()-interval '20 minutes')"); a.open('/', 2600); step(a.nudge().count() == 0, 'twenty minutes: too early for stars'); runq(f"update public.checkins set created_at=now()-interval '40 minutes' where user_id={ME()} and place_id={PL('node/101')}"); a.open('/', 600); a.nudge().wait_for(); step(a.nudge().get_attribute('data-kind') == 'rate', 'forty minutes: how was it?')
     a.p.get_by_role('radio', name='4 stars').click(); step(until(lambda: sql(f"select stars from public.reviews where user_id={ME()} and place_id={PL('node/101')}") == [{'stars': 4}]), 'one tap saves'); a.p.get_by_test_id('extra').wait_for(); step(a.p.get_by_test_id('extra').get_attribute('data-kind') == 'paid', 'one more question: the price'); a.b('$10 to 15').click(); step(until(lambda: sql(f"select paid from public.checkins where user_id={ME()} and place_id={PL('node/101')}") == [{'paid': 2}]), 'kept'); a.open('/', 2600); step(a.nudge().count() == 0, 'once'); a.c.close()
     # three answers about the price: now it is what the place is good for
-    runq(f"insert into public.checkins(user_id,place_id,created_at,day,paid) select id,{PL('node/104')},now()-interval '2 days',current_date-2,2 from public.profiles where username in ('test.ana','test.bo','test.cy') on conflict do nothing; insert into public.checkins(user_id,place_id,created_at) values({ME('test.bo')},{PL('node/104')},now()-interval '50 minutes')"); c = Phone(b, 'testbo', geo=FAR); c.open('/', 600); c.nudge().wait_for(); c.p.get_by_role('radio', name='5 stars').click(); c.p.get_by_test_id('extra').wait_for(); step(c.p.get_by_test_id('extra').get_attribute('data-kind') == 'good', 'the questions take turns'); c.c.close()
+    c = Phone(b, 'testbo', geo=FAR) # signed in first: the card is shown once, and with the visit already there it came up on the very page the sign-in ends on, before anybody looked
+    runq(f"insert into public.checkins(user_id,place_id,created_at,day,paid) select id,{PL('node/104')},now()-interval '2 days',current_date-2,2 from public.profiles where username in ('test.ana','test.bo','test.cy') on conflict do nothing; insert into public.checkins(user_id,place_id,created_at) values({ME('test.bo')},{PL('node/104')},now()-interval '50 minutes')"); c.open('/', 600); c.nudge().wait_for(); c.p.get_by_role('radio', name='5 stars').click(); c.p.get_by_test_id('extra').wait_for(); step(c.p.get_by_test_id('extra').get_attribute('data-kind') == 'good', 'the questions take turns'); c.c.close()
 
 def later(b):
     reset(); a = Phone(b, geo=FAR); a.open('/go/node-101', 1300); a.b('Later tonight').click(); a.p.get_by_role('dialog').wait_for(); a.b('8:30pm').click(); a.b(re.compile('going')).click(); a.p.wait_for_timeout(700); step(a.p.get_by_test_id('go').get_attribute('data-state') == 'later' and '8:30PM' in a.p.inner_text('body').upper(), 'planned for later'); step(until(lambda: trips()[-1]['eta_at'] and 100 < sql("select extract(epoch from eta_at-now())/60 m from public.trips order by started_at desc limit 1")[0]['m'] < 125), 'with its time, on the server')
@@ -120,10 +125,9 @@ def posting(b):
     a.open('/create/node-101', 900); post('/__fail', {'match': 'storage/v1/object/clips', 'times': 1}); a.p.get_by_label('Take a photo file').set_input_files(ROOT + '/src/parked/photos/bowl_acai.webp'); a.p.get_by_test_id('preview').wait_for(); a.b('Steak plate').click(); a.b('Post', True).click(); a.p.get_by_text('is waiting').wait_for(); a.open('/', 900); step(until(lambda: len(sql(f"select 1 from public.clips where user_id={ME()} and kind='image' and dish='Steak plate'")) == 1, 9000), 'the app was closed on a stuck photo: it goes up when it opens'); a.c.close()
 
 def states(b):
-    reset(); a = Phone(b, geo=None, loc=False); a.open('/go/node-101', 1200); step(a.b('Where am I?').count() == 1 and a.p.get_by_role('link', name='Start walking').count() == 1, 'no location: Go still works'); a.open('/checkin', 1500); step(a.p.get_by_test_id('gps-off').count() == 1, 'check in says how to turn it on'); a.open('/map', 1500); step('Mayfair' in a.p.locator('.map-pill').inner_text(), 'the map says which area it shows'); a.c.close()
+    reset(); a = Phone(b, geo=None, loc=False); a.open('/go/node-101', 1200); step(a.b('Where am I?').count() == 1 and a.b('Start walking').count() == 1 and a.b('Open in Maps').count() == 1, 'no location: Go still works'); a.open('/checkin', 1500); step(a.p.get_by_test_id('gps-off').count() == 1, 'check in says how to turn it on'); a.open('/map', 1500); step('Mayfair' in a.p.locator('.map-pill').inner_text(), 'the map says which area it shows'); a.c.close()
     a = Phone(b, geo=FAR); a.open('/go/node-101', 1200); post('/__fail', {'match': 'rpc/trip_start', 'times': 1})
-    with a.c.expect_page() as pop: a.p.get_by_role('link', name=re.compile('Start')).click()
-    pop.value.close(); a.p.wait_for_timeout(500); step(not trips(), 'the signal dropped'); a.open('/', 1500); step(until(lambda: len(trips()) == 1), 'the trip goes up the next time'); a.c.close()
+    a.leave(); step(not trips(), 'the signal dropped'); a.open('/', 1500); step(until(lambda: len(trips()) == 1), 'the trip goes up the next time'); a.c.close()
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
