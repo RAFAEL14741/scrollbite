@@ -313,7 +313,9 @@ export default function Watch({ active }) {
   const head = useRef(null), headY = useRef(28), [above, setAbove] = useState(false)
   const wear = (el, l, i) => { const h = high.current; setAbove(i > 0 && h > 0 && Math.floor((el.scrollTop + headY.current) / h) < i && (pale(l[i - 1]) || pale(l[i])) && l[i - 1].k !== l[i].k) }
   const pitch = el => el.firstElementChild?.getBoundingClientRect().height || 0, high = useRef(0) // the height of one card, also when it is not a whole number; 0 while Watch is hidden
-  const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) el.scrollTop = i * h; if (head.current) headY.current = head.current.offsetTop + 28; wear(el, items, i) }
+  const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) { const t = performance.now(); aim.current = t - rolled.current < 400 ? { i, until: t + 700 } : null; el.sbPut = t; el.scrollTop = i * h } if (head.current) headY.current = head.current.offsetTop + 28; wear(el, items, i) }
+  // Safari 27 lets a list that still rolls go on to where it was going, also after we put it somewhere else (WebKit 187449). aim = where we put it: it stays there until a finger comes.
+  const aim = useRef(null)
   const wasOn = useRef(active)
   useLayoutEffect(() => {
     const left = wasOn.current && !active; wasOn.current = active; if (left) return // you go to another tab: measuring Watch now lays all of it out once more, in the middle of that tap
@@ -334,8 +336,8 @@ export default function Watch({ active }) {
   const itemsNow = useRef(items); itemsNow.current = items
   const note = () => { const l = itemsNow.current, r = l[idxRef.current]; if (r && !back.current) keep({ k: r.k, ks: l.map(x => x.k), clip: r.row ? CLIP : null, first, chose: CHOSE }) }
   useEffect(() => { const f = () => { if (document.hidden) note() }; document.addEventListener('visibilitychange', f); addEventListener('pagehide', note); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', note) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const step = d => { const el = ref.current; if (d < -1) asked.current = performance.now(); if (el) el.scrollTo({ top: (idxRef.current + d) * pitch(el), behavior: reduced() ? 'auto' : 'smooth' }) }
-  useEffect(() => { const f = e => { if (e.detail !== 'watch') return; asked.current = performance.now(); ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
+  const step = d => { const el = ref.current; aim.current = null; if (d < -1) asked.current = performance.now(); if (el) el.scrollTo({ top: (idxRef.current + d) * pitch(el), behavior: reduced() ? 'auto' : 'smooth' }) }
+  useEffect(() => { const f = e => { if (e.detail !== 'watch') return; aim.current = null; asked.current = performance.now(); ref.current?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) }; addEventListener('sb:top', f); return () => removeEventListener('sb:top', f) }, [])
   // The rest of the app hears which food is on the screen once the card has settled, so a swipe itself does as little as possible.
   const cur = items[idx], rest = items[mid], food = rest ? rest.crave || (rest.row && foodOf(rest.row.place)) || null : null
   useEffect(() => { if (active) setSeen(food?.id || null) }, [food?.id, active])
@@ -347,11 +349,13 @@ export default function Watch({ active }) {
   const lastY = useRef(0), asked = useRef(-1e9) // asked = when you wanted the top (the tab, "Watch again from the top")
   const scroll = e => {
     const el = e.currentTarget, h = pitch(el); if (!h) return
+    const a = aim.current; if (a && (hand.current || performance.now() > a.until)) aim.current = null; else if (a && Math.round(el.scrollTop / h) !== a.i) { el.scrollTop = lastY.current = a.i * h; return }
     // From far down to the very top in one step: no finger can do that, one swipe is one card. The phone did it, so you go back to your card.
     const from = lastY.current; lastY.current = el.scrollTop
     if (el.scrollTop < 4 && from > h * 1.5 && idxRef.current > 1 && performance.now() - asked.current > 3000) { el.scrollTop = lastY.current = idxRef.current * h; return }
     if (Math.abs(h - high.current) > 0.4) { high.current = h; el.scrollTop = idxRef.current * h; return } // the size changed, not your place
     rolled.current = performance.now(); still(); const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / h))); wear(el, items, i); if (i === idxRef.current) return
+    const f = document.activeElement; if (f && f !== el && el.contains(f) && !el.children[i]?.contains(f)) el.focus({ preventScroll: true }) // Safari 27.0 to 27.2 goes back to the card that holds the focus with every change in the list
     back.current = null; idxRef.current = i; KEEP = items[i].k; CLIP = null; setIdx(i); setHeard(null); if (!phone.swiped) setP('swiped', true)
   }
   // First visit: the next card looks round the corner once, so you know it is there.

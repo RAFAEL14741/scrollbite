@@ -8,7 +8,7 @@ const name = e => { if (!e || !e.tagName) return 'nothing'; const c = String(e.g
 const word = b => (b.matches('input') ? 'field' : (b.dataset.testid || b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 16))
 const vv = () => { const v = window.visualViewport; return `${innerWidth}x${innerHeight}/${v ? `${Math.round(v.height)}+${Math.round(v.offsetTop)}` : '-'}/${document.documentElement.clientHeight}/${Math.round(scrollY)}` }
 const where = (p = location.pathname) => '/' + (p.replace(/^\/scrollbite/, '').split('/')[1] || '') // the kind of page, never whose or which
-const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box2' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
+const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box3' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
 
 /** What happens with this tap. Runs for every single short touch on something you can press. */
 function follow(t) {
@@ -39,7 +39,7 @@ export function record() {
   on('scroll', e => {
     const el = e.target === document ? document.scrollingElement : e.target; if (!el || el.scrollHeight < el.clientHeight * 1.5) return
     lastScroll = now(); const o = at.get(el) || { y: 0, t: 0 }, y = el.scrollTop
-    if (o.y > el.clientHeight * .9 && y < 4 && lastScroll - o.t < 1500) { const n = Math.round(o.y / el.clientHeight), k = (el.children[n]?.querySelector('[data-k]')?.dataset.k || '').replace(/[-:].*/, ''), f = lastScroll - finger, c = Math.min(99999, lastScroll - lastClick); setTimeout(() => note('jumped to the top', `${name(el)} from:${Math.round(o.y)} high:${el.clientHeight} long:${el.scrollHeight} finger:${f} click:${c} card:${n}${k ? '/' + k : ''} now:${Math.round(el.scrollTop)}`), 500) }
+    if (o.y > el.clientHeight * .9 && y < 4 && lastScroll - o.t < 1500) { const n = Math.round(o.y / el.clientHeight), k = (el.children[n]?.querySelector('[data-k]')?.dataset.k || '').replace(/[-:].*/, ''), f = lastScroll - finger, c = Math.min(99999, lastScroll - lastClick), long = el.scrollHeight, own = lastScroll - (el.sbPut || -1e9) < 400, hold = [...el.children].findIndex(x => x.contains(document.activeElement)); setTimeout(() => note('jumped to the top', `${name(el)} from:${Math.round(o.y)} high:${el.clientHeight} long:${long}/${el.scrollHeight} finger:${f} click:${c} card:${n}${k ? '/' + k : ''} focus:${hold}${own ? ' by:app' : ''} now:${Math.round(el.scrollTop)}`), 500) }
     at.set(el, { y, t: lastScroll })
   })
   // Started again: the page was open a moment ago. gone = it was left the normal way, else Safari threw it away.

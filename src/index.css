@@ -133,7 +133,7 @@ input:focus-visible, textarea:focus-visible, [role=dialog]:focus-visible, [tabin
 
 /* ---- screen layers: tab screens sit above the tab bar; pages (.layer) cover everything ---- */
 [data-content] { container-type: inline-size; }
-.feed { container-type: size; height: calc(100dvh - var(--navfull)); overflow-y: scroll; overscroll-behavior-y: none; /* no bounce: pull.jsx draws its own */ -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.feed { container-type: size; height: calc(100dvh - var(--navfull)); overflow-y: scroll; overflow-anchor: none; /* Safari 27 has scroll anchoring: Watch.jsx keeps your card itself */ overscroll-behavior-y: none; /* no bounce: pull.jsx draws its own */ -webkit-overflow-scrolling: touch; contain: layout paint; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
 /* The cell is what the finger snaps to and it is never taken out while the list lives; the card in it changes (an empty box far away, a film close by).
    Without it iPhones lost the thing they had snapped to and went to the top (seen in Instagram's browser, Dec 23 2026). */
