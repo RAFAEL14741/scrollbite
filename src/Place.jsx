@@ -38,7 +38,7 @@ const Reply = ({ r, place }) => (r?.body ? <div className="reply" data-testid="r
 const askFile = Object.values(import.meta.glob('./sheets/Ask.jsx'))[0]
 function AskSlot({ place, page }) { const [C, setC] = useState(null); useEffect(() => { let on = true; askFile?.().then(m => on && setC(() => m.AskButton || null), () => {}); return () => { on = false } }, []); return C ? <C place={place} page={page} /> : null }
 
-// What INFO's facts file knows (hours, phone, what it is known for). A slot right under the name; empty until src/PlaceFacts.jsx exists.
+// Street, hours, phone, website: our looked-up facts (PlaceFacts.jsx). It takes the place of Find; until that file is here, Find stays. Its dishes are ours to show, so it gets none.
 const Facts = Object.values(import.meta.glob('./PlaceFacts.jsx', { eager: true }))[0]?.default || null
 
 /** One or two clips: the clip, and beside it what the one who filmed it said. Never a big stamp of the picture that is on top already. */
@@ -94,6 +94,7 @@ function Front({ p, page, onAllergy }) {
           {fr.length > 0 && <p className="mt-3 flex items-center gap-2 text-cap font-semibold text-soft"><FaceStack people={fr.map(f => f.person)} size={26} />{fr[0].person.name} was here{fr[0].demo ? '' : ' ' + dayWord(fr[0].at)}</p>}
           {been && <p className="mt-2 text-cap font-semibold text-soft flex items-center gap-1.5"><Icon.Check size={14} />You were here {dayWord(lastVisit(p))}</p>}
   </>
+  const bare = useMemo(() => (p.facts ? { ...p, facts: { ...p.facts, dishes: [] } } : p), [p])
   const clipsPart = (
         <section className={page || clips.length ? 'mt-9' : 'mt-6'} data-testid="place-clips">
           {clips.length > 2 || (page && clips.length > 0) ? <ClipGrid clips={clips} place={p} lead /> : clips.length > 0 ? <Voices clips={clips} place={p} fake={fake} onDemo={() => setSheet({ type: 'demo' })} /> : !feed && <div className="px-5"><Bone className="h-24 w-full" /></div>}
@@ -139,12 +140,13 @@ function Front({ p, page, onAllergy }) {
           {gone}{nextButton}
           {notes}
         </div>
-        {Facts && !fake && <Facts place={p} />}
         {dishes.length > 2 && <SwipeCard menu={menu} onOpen={toDish} />}
+        {Facts && !fake && <Facts place={bare} />}
         {(menu?.kind === 'demo' || dishes.length > 2) && <MenuWords menu={menu} onOpen={toDish} />}
 
         {clipsPart}
         {fake ? p.street && <div className="px-5 pt-9" data-testid="place-info"><p className="display name text-t2">{p.street}</p><p className="mt-1 text-ui font-medium text-soft">A made-up street, so it is not on the map</p></div>
+          : Facts ? <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>
           : <Find place={p} dist={leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist} map={mapsUrl(p)} onMap={() => leaveFor(p)} week={parseHours(p.hours)} now={now} links={{ phone: p.phone?.split(/[;,]/)[0], site: p.website }} />}
 
         {ratings}{end}</>}

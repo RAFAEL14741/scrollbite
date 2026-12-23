@@ -9,13 +9,13 @@ import { coverUrl, visible } from './feed'
 import { demoMenu } from './demo/menu.js'
 import { dishesHere } from './plates.js'
 
-/** What a real place is known for, as the facts file says it: ["Tomato pie"] or [{ name, price | cents, words, source, at }]. The only line to change when that file has another shape. */
-export const knownFor = p => (import.meta.env?.MODE === 'fake' && globalThis.__known?.[p?.name]) || p?.knownFor || p?.facts?.knownFor || [] // __known: only in the test build
+/** Dishes from a real place's own menu, looked up by us: facts.dishes = [[name, dollars, 1 = "from"]], facts.checked = the day (facts.js). Also ["Tomato pie"] or [{ name, price, words, source, at }]. */
+export const knownFor = p => ((import.meta.env?.MODE === 'fake' && globalThis.__known?.[p?.name]) || p?.facts?.dishes || []).map(x => (Array.isArray(x) ? { name: x[0], price: x[1], from: x[2], source: 'menu', at: p.facts?.checked } : x)) // __known: only in the test build
 export function menuOf(place, page, clips = []) {
   if (page?.dishes?.length) return { ...page, kind: 'shop', title: 'Menu' }
   if (isPractice(place)) return null
   if (isDemo(place)) { const l = demoMenu(place), first = clips.map(c => l.find(d => d.name === c.dish)).find(Boolean); const all = first ? [first, ...l.filter(d => d !== first)] : l, parts = [...new Set(all.map(d => d.section))]; return l.length ? { kind: 'demo', title: 'Menu', dishes: parts.flatMap(s => all.filter(d => d.section === s)) } : null } // the dish you just saw on Watch comes first
-  const l = dishesHere(clips, knownFor(place), coverUrl); return l.length ? { kind: 'here', title: l.every(d => d.known) ? 'Known for' : 'What people get', dishes: l } : null
+  const l = dishesHere(clips, knownFor(place), coverUrl); return l.length ? { kind: 'here', title: l.some(d => d.known) ? 'On their menu' : 'What people get', dishes: l } : null
 }
 /** The clips you may see from a place, newest first. */
 export const clipsAt = ({ feed, blocks, demo }, place) => (isDemo(place) ? [...demo.mine, ...demo.clips] : visible(feed, blocks)).filter(c => c.place_id === place.id)

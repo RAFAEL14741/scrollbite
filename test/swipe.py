@@ -93,9 +93,9 @@ def chain(b):
 @part
 def names(b):
     'A dish we only know by name: an example picture that says so, or a plate with the name.'
-    reset('empty', False); f = Phone(b).go('/place/node-105', '.deck-row'); t = f.text(); step(f.at('.deck-row')['n'] == 4 and f.p.locator('.deck .name-plate').count() == 2, 'a cheesesteak lies on a plate with its name, no wrong picture'); step('KNOWN FOR' in t.upper() and 'MENU' not in t.upper().split('\n'), 'known for, not a menu'); f.p.screenshot(path=OUT + '/known.png')
+    reset('empty', False); f = Phone(b).go('/place/node-105', '.deck-row'); t = f.text(); step(f.at('.deck-row')['n'] == 4 and f.p.locator('.deck .name-plate').count() == 2, 'a cheesesteak lies on a plate with its name, no wrong picture'); step('ON THEIR MENU' in t.upper(), 'some dishes on their menu'); f.p.screenshot(path=OUT + '/known.png')
     f.drag(330, 420, 60, 420, 110); f.rest('.deck-row'); step(f.p.locator('.deck-cell:not([inert])').inner_text().count('Example picture') == 1, 'the cut-out says it is an example'); f.p.screenshot(path=OUT + '/known_2.png')
-    f.go('/place/node-105/menu/roast-pork-sandwich', '.dishes-row'); t = f.text(); step('$14' in t and 'Nov 2026' in t and 'changed' in t, 'a price says how old it is'); f.p.screenshot(path=OUT + '/known_price.png'); f.c.close()
+    f.go('/place/node-105/menu/roast-pork-sandwich', '.dishes-row'); t = f.text(); step('$14' in t and 'Nov 2' in t and 'can change' in t, 'a price says how old it is'); f.p.screenshot(path=OUT + '/known_price.png'); f.c.close()
 
 @part
 def hands(b):

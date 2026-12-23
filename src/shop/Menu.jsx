@@ -16,7 +16,7 @@ import { useDeck } from '../deck'
 import { wear } from '../quiet/state'
 import { useLayout } from '../layout'
 import { Bite, Bone, Button, DemoTag, Food, Icon, IconButton, toneOfFood } from '../ui'
-import { DishArt, shotOf } from './Dish'
+import { DishArt, priceSay, shotOf } from './Dish'
 import { shopTone } from './Hero'
 import { picSmall } from './PageParts'
 
@@ -45,9 +45,9 @@ export function MenuShelf({ place, page, onAllergy }) {
 }
 
 // ---- the whole screen
-const low = t => t.charAt(0).toLowerCase() + t.slice(1), monthOf = at => new Date(at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+const low = t => t.charAt(0).toLowerCase() + t.slice(1), dayOf = at => new Date(at + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 /** What stands under the button: where the price comes from. Nothing when there is no price. */
-const priceNote = (menu, d, checked) => (menu.kind === 'demo' ? 'Made up, like the place. Nothing is sold here.' : menu.kind === 'shop' ? checked && `Prices from the shop, checked ${checked}. You pay there.` : d.cents != null ? `Price seen ${d.at && !Number.isNaN(Date.parse(d.at)) ? monthOf(d.at) : 'online'}. It may have changed.` : '')
+const priceNote = (menu, d, checked) => (menu.kind === 'demo' ? 'Made up, like the place. Nothing is sold here.' : menu.kind === 'shop' ? checked && `Prices from the shop, checked ${checked}. You pay there.` : d.cents != null ? `Price from their own menu${d.at ? `, seen ${dayOf(d.at)}` : ''}. It can change.` : '')
 function Slide({ d, menu, place, near, eager, checked, clips, wanted, onWant, onGo, mins, W, artPx, onAllergy }) {
   const { setSheet } = useApp(), shot = shotOf(d), isPick = d.id === menu.pick_dish, plate = !shot && !d.cut, size = fitName(d.name, W - 40, useLayout() === 'land' ? 36 : 56, 2)
   return (
@@ -55,8 +55,8 @@ function Slide({ d, menu, place, near, eager, checked, clips, wanted, onWant, on
       <div className="dish-pic"><DishArt d={d} near={near} eager={eager} alt={d.name} px={menu.dishes.some(x => x.section) && innerWidth < 560 ? artPx * 0.86 : artPx} />{isPick && <span className="shelf-tab">{pickTag(menu)}</span>}{d.example && <span className="dish-ex">Example picture</span>}</div>
       <div className="dish-say">
         <h2 className={plate ? 'sr-only' : 'display name'} style={{ fontSize: size, lineHeight: 1.04 }}>{d.name}</h2>
-        <p className={`${plate ? '' : 'mt-2 '}text-t4 font-bold tabular`}>{d.off ? 'Sold out today, back tomorrow' : priceOf(d)}</p>
-        {isPick && menu.pick_why ? <p className="human text-say2 mt-2.5 text-balance">&ldquo;{menu.pick_why}&rdquo;</p> : d.words ? <p className="mt-2 text-body font-medium max-w-[340px]">{d.words}</p> : menu.kind === 'here' && d.known && <p className="human text-say2 mt-1">What {place.name} is known for</p>}
+        <p className={`${plate ? '' : 'mt-2 '}text-t4 font-bold tabular`}>{d.off ? 'Sold out today, back tomorrow' : priceSay(d)}</p>
+        {isPick && menu.pick_why ? <p className="human text-say2 mt-2.5 text-balance">&ldquo;{menu.pick_why}&rdquo;</p> : d.words ? <p className="mt-2 text-body font-medium max-w-[340px]">{d.words}</p> : menu.kind === 'here' && d.known && <p className="human text-say2 mt-1">On the menu of {place.name}</p>}
         {plate && menu.kind === 'here' && <p className="mt-2 text-body font-medium max-w-[340px]">Nobody has filmed it yet. Go, check in, and show us.</p>}
         {clips.length > 0 && <div className="mt-4 flex items-center gap-2.5">{clips.slice(0, 3).map(c => <button key={c.id} type="button" aria-label={`Clip of the ${d.name} by ${c.author.name}`} onClick={() => setSheet({ type: 'clip', clip: c, place, play: true })} className="dish-clip">{coverUrl(c) && <img src={coverUrl(c)} alt="" loading="lazy" />}<Icon.Play size={18} /></button>)}<span className="text-cap font-bold">{clips.length === 1 ? 'A guest filmed it' : `${clips.length} guests filmed it`}</span></div>}
         <div className="flex-1 min-h-4" />

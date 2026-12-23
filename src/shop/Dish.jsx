@@ -12,6 +12,8 @@ import { Food, Icon, IconButton } from '../ui'
 import { pic, picSmall } from './PageParts'
 import '../swipe.css'
 
+/** "$12", or "from $12" when there are more sizes. */
+export const priceSay = d => (d.from && d.cents != null ? 'from ' : '') + priceOf(d)
 export const shotOf = d => d.photo || pic(d.photo_path)
 export const smallOf = d => d.photo || picSmall(d.photo_path)
 /** The white plate with the name on it. px = its size. */
@@ -40,9 +42,9 @@ export function DishDeck({ place, dishes, W, lift = 0, poster, head = 0, room = 
     <div className="deck" data-poster={poster || undefined} role="group" aria-roledescription="carousel" aria-label={`Dishes at ${place.name}`} data-testid="dish-deck">
       <div ref={box} className="deck-row hide-scroll" onScroll={onScroll}><div ref={track} className="deck-track">
         {dishes.map((d, k) => (
-          <button key={d.id} type="button" className="deck-cell" inert={k !== i || undefined} onClick={() => onOpen(d)} aria-label={[d.name, priceOf(d), 'open it'].filter(Boolean).join(', ')} data-dish={d.id} data-photo={!!shotOf(d) || undefined} style={{ '--head': `${head}px`, '--lift': `${lift}px` }}>
+          <button key={d.id} type="button" className="deck-cell" inert={k !== i || undefined} onClick={() => onOpen(d)} aria-label={[d.name, priceSay(d), 'open it'].filter(Boolean).join(', ')} data-dish={d.id} data-photo={!!shotOf(d) || undefined} style={{ '--head': `${head}px`, '--lift': `${lift}px` }}>
             <DishArt d={d} near={Math.abs(k - i) < 2} eager={k === 0} px={poster ? Math.min(300, W * 0.72, room * 0.92) : Math.min(330, W * 0.78)} />
-            <span className="deck-say">{(shotOf(d) || d.cut) && <span className="human text-say line-clamp-2">{d.name}</span>}<span className="deck-price tabular">{(d.off || priceOf(d)) && <span>{d.off ? 'Sold out today' : priceOf(d)}</span>}{d.example && <span className="text-mini font-semibold">Example picture</span>}</span></span>
+            <span className="deck-say">{(shotOf(d) || d.cut) && <span className="human text-say line-clamp-2">{d.name}</span>}<span className="deck-price tabular">{(d.off || priceOf(d)) && <span>{d.off ? 'Sold out today' : priceSay(d)}</span>}{d.example && <span className="text-mini font-semibold">Example picture</span>}</span></span>
           </button>))}
       </div></div>
       {n > 1 && <span className="deck-n tabular" aria-live="polite" style={{ bottom: lift + 16 }}>{i + 1} of {n}</span>}
@@ -64,7 +66,7 @@ export function MenuWords({ menu, onOpen }) {
     <section className="pt-9 px-5" data-testid="menu-words">
       <h2 className="display name text-t1">{menu.title}</h2>{made && <p className="human text-say3 mt-0.5 text-soft">Made up, like the place</p>}
       {parts.map(s => <div key={s} className="mt-4">{parts.length > 1 && <h3 className="text-cap font-bold text-accent">{s || 'More'}</h3>}
-        <ul>{l.filter(d => (d.section || '') === s).map(d => <li key={d.id}><button type="button" onClick={() => onOpen(d)} className="menu-line row-press"><span className="flex-1 min-w-0"><span className="block text-t4 font-bold [overflow-wrap:anywhere]">{d.name}</span>{(d.words || d.films > 0) && <span className="block mt-0.5 text-cap font-medium text-soft">{d.words || (d.films === 1 ? 'Filmed by a guest' : `Filmed by ${d.films} guests`)}</span>}</span>{priceOf(d) && <span className="tabular text-t4 font-bold">{priceOf(d)}</span>}</button></li>)}</ul></div>)}
-      {src && <p className="mt-3 text-mini font-semibold text-muted">Prices seen {src.at ? `${new Date(src.at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}, ` : ''}they may have changed</p>}
+        <ul>{l.filter(d => (d.section || '') === s).map(d => <li key={d.id}><button type="button" onClick={() => onOpen(d)} className="menu-line row-press"><span className="flex-1 min-w-0"><span className="block text-t4 font-bold [overflow-wrap:anywhere]">{d.name}</span>{(d.words || d.films > 0) && <span className="block mt-0.5 text-cap font-medium text-soft">{d.words || (d.films === 1 ? 'Filmed by a guest' : `Filmed by ${d.films} guests`)}</span>}</span>{priceOf(d) && <span className="tabular text-t4 font-bold shrink-0">{priceSay(d)}</span>}</button></li>)}</ul></div>)}
+      {src && <p className="mt-3 text-cap font-medium text-muted">Prices from their own menu{src.at ? `, seen ${new Date(src.at + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. They can change.</p>}
     </section>)
 }

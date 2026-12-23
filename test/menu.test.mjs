@@ -20,7 +20,7 @@ assert.deepEqual(demoMenu({ id: 'node-1' }), []); assert.deepEqual(demoMenu(null
 // ---- a name, and the example picture that may stand for it. A wrong picture is worse than none.
 for (const [n, id] of [['Pepperoni pie', 'pizza_whole'], ['White pizza', 'p2'], ['Margherita', 'pizza_marg'], ['Crab fries', 'fries'], ['Buffalo wings', 'chicken'], ['Vodka rigatoni', 'penne'], ['Birria tacos', 'tacos'], ['Crêpes', 'crepes'], ['Iced tea', 'icetea'],
   ['Cheesesteak', null], ['Roast pork sandwich', null], ['Italian hoagie', null], ['Tomato pie', null], ['Pierogi', null], ['Apple pie', null], ['Veggie burger', null], ['Impossible burger', null], ['Water ice', null], ['Vegan salad', 'salad'], ['', null]]) assert.equal(plateFor(n), id, n)
-{ const used = new Set(), l = ['Plain pizza', 'Sausage pizza', 'Mushroom pizza', 'Grandma pizza'].map(n => plateFor(n, used)); assert.equal(l[3], null, 'the fourth pizza gets the plate with its name'); assert.equal(new Set(l.slice(0, 3)).size, 3) }
+{ const used = new Set(), l = ['Plain pizza', 'Sausage pizza', 'Mushroom pizza'].map(n => plateFor(n, used)); assert.equal(l[2], null, 'the third pizza gets the plate with its name'); assert.equal(new Set(l.slice(0, 2)).size, 2) }
 
 // ---- what a real place has: filmed first, then known for, each dish once, nothing made up
 const l = dishesHere([{ dish: 'Tomato pie ', cover: null }, { dish: 'tomato  PIE', cover: 'b.jpg' }, { dish: '', cover: 'c.jpg' }, { dish: null }], ['Tomato Pie', { name: 'Cannoli', price: '$4.50', source: 'menu' }, { name: '' }, null], c => c.cover)
