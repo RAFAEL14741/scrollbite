@@ -106,7 +106,7 @@ export function start() {
     addEventListener('popstate', e => {
       const st = e.state
       if (!st || typeof st.sb !== 'string') return
-      if (pending?.type === 'layer') { pending = null; idx = st.i; return } // our own popLayer()
+      if (pending?.type === 'layer') { if (!waiting.length) idx = st.i; settle(); return } // our own popLayer()
       // Safari's own swipe (and Android's) already moved the picture, and its Back button changes at once: then the app must not play its own move on top.
       const seen = !pending && (e.hasUAVisualTransition === true || APPLE)
       if (layer && st.i < idx && st.sb === stack[idx]) { layer = false; idx = st.i; layerBacks[layerBacks.length - 1]?.(seen); return } // Back with a sheet open
@@ -123,6 +123,13 @@ export function start() {
   return stack[idx]
 }
 
+// Closing a sheet steps back in the history, and that step arrives a moment LATER. Whatever is asked for in between (a page, another sheet, Back)
+// waits for it, else the late step lands on the new page: the address says one thing, the screen another, and the app stays asleep (Dec 23 2026).
+let waiting = [], net = 0
+const settle = () => { clearTimeout(net); pending = null; const l = waiting; waiting = []; l.forEach(f => f()) }
+const later = f => { if (pending?.type !== 'layer') return false; waiting.push(f); return true }
+const put = (p, i, over, sheet) => { const f = () => { try { write(p, i, over, sheet) } catch { mode = 'memory' } }; if (!later(f)) f() }
+
 export const listen = fn => { listener = fn; return () => { if (listener === fn) listener = null } }
 // fn runs when the phone's Back button is pressed while a layer (sheet) is open. The top sheet sets it.
 export const onLayerBack = fn => { layerBacks.push(fn); return () => { const i = layerBacks.lastIndexOf(fn); if (i >= 0) layerBacks.splice(i, 1) } }
@@ -133,20 +140,21 @@ export const previous = () => (idx > 0 ? stack[idx - 1] : null)
 export const routeMode = () => mode
 export const hasLayer = () => layer
 export function push(p) {
-  if (layer) { layer = false; stack[idx] = p; try { write(p, idx, true) } catch { mode = 'memory' } return } // a sheet's entry becomes the page
+  if (layer) { layer = false; stack[idx] = p; put(p, idx, true); return } // a sheet's entry becomes the page
   stack = stack.slice(0, idx + 1); stack.push(p); idx++
-  try { write(p, idx, false) } catch { mode = 'memory' }
+  put(p, idx, false)
 }
 export function replace(p) {
   layer = false
   stack[idx] = p
-  try { write(p, idx, true) } catch { mode = 'memory' }
+  put(p, idx, true)
 }
 // Go back one entry. Returns false when there is nothing to go back to (caller then replaces).
 export function back(type = 'pop', dir = 0) {
+  if (later(() => back(type, dir) || listener?.(stack[idx], type, dir))) return true
   let steps = 1
   if (layer) { layer = false; idx--; steps = 2 } // skip the sheet's entry too
-  if (idx <= 0) { if (steps === 2 && mode !== 'memory') { pending = { type: 'layer' }; try { history.back() } catch { pending = null } } return false }
+  if (idx <= 0) { if (steps === 2 && mode !== 'memory') { pending = { type: 'layer' }; clearTimeout(net); net = setTimeout(settle, 500); try { history.back() } catch { settle() } } return false }
   if (mode === 'memory') { idx--; listener?.(stack[idx], type, dir); return true }
   pending = { type, dir }
   try { history.go(-steps) } catch { pending = null; mode = 'memory'; idx--; listener?.(stack[idx], type, dir) }
@@ -156,14 +164,15 @@ export function back(type = 'pop', dir = 0) {
 export function pushLayer() {
   if (layer || mode === 'memory') return
   layer = true; stack = stack.slice(0, idx + 1); stack.push(stack[idx]); idx++
-  try { write(stack[idx], idx, false, true) } catch { layer = false; mode = 'memory' }
+  put(stack[idx], idx, false, true)
 }
 export function popLayer() {
   if (!layer) return
   layer = false
   if (mode === 'memory') return
-  pending = { type: 'layer' }; idx--
-  try { history.back() } catch { pending = null }
+  if (later(popLayer.bind(null, true))) { layer = true; return }
+  pending = { type: 'layer' }; idx--; clearTimeout(net); net = setTimeout(settle, 500) // the net: a step back that never answers
+  try { history.back() } catch { settle() }
 }
 /** The secret of a link: /t#abc123 -> 'abc123'. '' when there is none. Read it once, keep it in state. */
 export const hashKey = () => (typeof location === 'undefined' ? '' : /^#([A-Za-z0-9_-]{6,90})(?=&|$)/.exec(location.hash)?.[1] || '')
