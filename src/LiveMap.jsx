@@ -30,7 +30,8 @@ export default function LiveMap({ still, pins = [], user, selected, onPin, onMov
     let dead = false, loaded = false, m = null, ro = null; const fail = () => { if (!dead && !loaded) { dead = true; cb.current.onFail?.() } }, t = setTimeout(fail, 12000)
     mapFonts().then(() => {
       if (dead || !box.current) return
-      try { m = new maplibregl.Map({ container: box.current, style: STYLE || mapStyle(), center: [user.lng, user.lat], zoom: 14.8, minZoom: 9, maxZoom: 18, attributionControl: { compact: true, ...(route && { customAttribution: CREDIT }) }, interactive: !still, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: reduced() ? 0 : 160, localIdeographFontFamily: false }) } catch { fail(); return }
+      try { m = new maplibregl.Map({ container: box.current, style: STYLE || mapStyle(), center: [user.lng, user.lat], zoom: 14.8, minZoom: 9, maxZoom: 18, attributionControl: route ? false : { compact: true }, interactive: !still, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: reduced() ? 0 : 160, localIdeographFontFamily: false }) } catch { fail(); return }
+      if (route) m.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: CREDIT }), 'bottom-left') // at the left: the clip you chose lies over the right corner
       map.current = m; m.touchZoomRotate.disableRotation(); m.keyboard?.disableRotation?.()
       m.on('error', e => { if (!loaded && !/glyph/i.test(e?.error?.message || '')) fail() })
       m.on('load', () => {

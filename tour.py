@@ -29,7 +29,7 @@ JS_SMALL = '''[...document.querySelectorAll('body *')].filter(e=>{if(e.closest('
  const t=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!t)return false;const s=getComputedStyle(e);
  const r=e.getBoundingClientRect();return parseFloat(s.fontSize)<12&&s.visibility!=='hidden'&&r.width>0&&r.bottom>0&&r.top<innerHeight}).map(e=>e.textContent.trim().slice(0,30)+':'+getComputedStyle(e).fontSize).slice(0,6)'''
 JS_TAP = '''[...document.querySelectorAll('button,a[href],[role=switch],[role=tab]')].filter(e=>{
- if(e.closest('[inert],[aria-hidden=true]')||e.classList.contains('sr-only'))return false;const r=e.getBoundingClientRect();
+ if(e.closest('[inert],[aria-hidden=true],.maplibregl-ctrl-attrib')||e.classList.contains('sr-only'))return false; /* the credits on a map are words in a line, not buttons */ const r=e.getBoundingClientRect();
  if(!r.width||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;
  const cx=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),cy=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1),h=document.elementFromPoint(cx,cy);
  if(!h||!(e.contains(h)||h.contains(e)))return false; /* covered or clipped away: not tappable now */
