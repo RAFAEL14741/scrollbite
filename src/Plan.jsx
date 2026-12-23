@@ -15,6 +15,8 @@ import { run, shake, EASE } from './motion'
 import { rise } from './Burger'
 import * as db from './db/plans'
 import { Band, Giant, Letters, openThen, paint, tonesFor, useAgain, useFlip } from './plan/parts'
+import { DemoTag } from './ui'
+import { isPractice, onPractice } from './practice/door'
 import { byVotes, calendar, friendText, list, timeOf, whenIn, whenLine } from './plan/words'
 import { Bite, Bone, Button, Failed, Food, Icon, IconButton, Logo, useBar } from './ui'
 import './quiet.css'
@@ -25,11 +27,12 @@ const NO = { name: 'Letters only, like a first name.', slow: 'That was a lot of 
 const first = n => String(n || '').trim().split(/\s+/)[0].replace(/[^\p{L}' \u2019-]/gu, '').slice(0, 20).replace(/^./u, c => c.toUpperCase())
 
 /** The top row: back when you came from the app, our name when the link is the first thing you ever saw of us. */
-function Top({ p, menu, light }) {
-  const { back, guest, nav, flags } = useApp()
+function Top({ p, menu, light, made = isPractice(p?.id) }) {
+  const { back, guest, nav, flags, setSheet } = useApp()
   return (
-    <div className="pl-top">{guest ? <button type="button" className="pl-mark" onClick={() => nav('/')} aria-label="ScrollBite, see food near you"><Logo size={30} className="text-current" /><span className="display">ScrollBite</span></button> : <IconButton label="Back" onClick={back} variant={light ? 'light' : 'plain'} data-fx="back" className={light ? '' : '-ml-2.5'}><Icon.Back size={24} /></IconButton>}
-      <span className="flex gap-2">{p?.chat && flags.chat && <IconButton label="Talk about it" variant={light ? 'light' : 'plain'} onClick={() => nav(`/chat/${p.chat}`)}><Icon.Chat size={23} /></IconButton>}{menu && <IconButton label="More about this plan" variant={light ? 'light' : 'plain'} onClick={menu}><Icon.More size={22} /></IconButton>}</span></div>)
+    <div className="pl-top">{guest && !made ? <button type="button" className="pl-mark" onClick={() => nav('/')} aria-label="ScrollBite, see food near you"><Logo size={30} className="text-current" /><span className="display">ScrollBite</span></button> : <IconButton label="Back" onClick={back} variant={light ? 'light' : 'plain'} data-fx="back" className={light ? '' : '-ml-2.5'}><Icon.Back size={24} /></IconButton>}
+      {made && <DemoTag onClick={() => setSheet({ type: 'demo' })} />}
+      <span className="flex gap-2">{p?.chat && (flags.chat || made) && <IconButton label="Talk about it" variant={light ? 'light' : 'plain'} onClick={() => nav(`/chat/${p.chat}`)}><Icon.Chat size={23} /></IconButton>}{menu && <IconButton label="More about this plan" variant={light ? 'light' : 'plain'} onClick={menu}><Icon.More size={22} /></IconButton>}</span></div>)
 }
 /** One spoken line, one giant word, and food: for a link that has nothing (left) to ask. */
 function Shut({ human, word, text, food = 'pretzel', act, children }) {
@@ -59,9 +62,9 @@ function NameIt({ onDone, busy, err, one }) {
 
 export default function Plan() {
   const app = useApp(), { uid, me, say, setSheet, touch } = app, W = Math.min(useFrame(), 480)
-  const [token] = useState(() => db.planToken(hashKey())), [p, setP] = useState(null), [bad, setBad] = useState(''), [picks, setPicks] = useState([]), [edit, setEdit] = useState(false), [step, setStep] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ghost, setGhost] = useState(null), [late, setLate] = useState(() => !!db.waitingVote(token))
+  const [token] = useState(() => db.planToken(hashKey())), made = isPractice(token), [p, setP] = useState(null), [bad, setBad] = useState(''), [picks, setPicks] = useState([]), [edit, setEdit] = useState(false), [step, setStep] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ghost, setGhost] = useState(null), [late, setLate] = useState(() => !!db.waitingVote(token))
   const box = useRef(null), root = useRef(null), cur = useRef(null), from = useRef(null), run_ = useRef(0); cur.current = p
-  useEffect(() => { countIt('plan_open'); document.title = 'Where are we eating?'; return () => db.closePlan(token) }, [token])
+  useEffect(() => { if (!made) countIt('plan_open'); document.title = 'Where are we eating?'; return () => db.closePlan(token) }, [token])
   useEffect(() => { if (app.route.path !== '/t') db.closePlan(token) }, [app.route.path]) // eslint-disable-line react-hooks/exhaustive-deps -- another page over this one: the secret is not in its address
   // Everything the server says comes in here. When it settles while you look, we keep the old page for half a second and grow the winner out of it.
   const take = r => {
@@ -78,7 +81,8 @@ export default function Plan() {
   // The link opens a file of its own first (public/t/index.html) that already shows the question: it goes when we have something to show.
   useEffect(() => { if (p || bad) requestAnimationFrame(() => document.getElementById('t-first')?.remove()) }, [!p, bad])
   const live = p && !['off', 'over'].includes(p.state)
-  useAgain(get, !token || bad === 'gone' ? 0 : !p ? 4000 : live ? (p.state === 'settled' ? 15000 : 4000) : 0)
+  useAgain(get, !token || made || bad === 'gone' ? 0 : !p ? 4000 : live ? (p.state === 'settled' ? 15000 : 4000) : 0)
+  useEffect(() => (made ? onPractice(() => get()) : undefined), [token]) // eslint-disable-line react-hooks/exhaustive-deps -- practice: the phone says when a vote came in
   // The minute it closes everybody sees it, not four seconds later.
   useEffect(() => { if (p?.state !== 'open') return undefined; const ms = p.closes - Date.now() - p.skew + 250; if (ms > 9e5 || ms < 0) return undefined; const t = setTimeout(get, ms); return () => clearTimeout(t) }, [p?.state, p?.closes]) // eslint-disable-line react-hooks/exhaustive-deps
   // Joined after voting: the vote moves to the account, so the plan is under Friends and in its chat.
@@ -86,12 +90,13 @@ export default function Plan() {
   useEffect(() => { if (!uid || !p?.mine || moved.current || p.state !== 'open') return; moved.current = true; if (!p.chat && !p.yours) db.planVote(token, p.mine).then(take) }, [uid, !!p?.mine]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tones = useMemo(() => (p ? tonesFor(p.options) : []), [p?.options.map(o => o.place_id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p) setPicks(l => (l.every(x => p.options.some(o => o.place_id === x)) ? l : l.filter(x => p.options.some(o => o.place_id === x)))) }, [tones]) // eslint-disable-line react-hooks/exhaustive-deps -- other places under the same link: what you tapped before is gone, the server would refuse it
   const vote = async (answer, ids, name) => {
-    const n = first(name || p.mine?.name || (me && me.name) || db.myName()); if (!n) { flushSync(() => { setErr(''); setStep({ answer, ids }) }); document.getElementById('pl-name')?.focus({ preventScroll: true }); return }
+    const n = first(name || p.mine?.name || (me && me.name) || db.myName() || (made ? 'You' : '')); if (!n) { flushSync(() => { setErr(''); setStep({ answer, ids }) }); document.getElementById('pl-name')?.focus({ preventScroll: true }); return }
     if (busy) return; buzz(8); setBusy(true); setErr(''); const before = p, mine = { name: n, picks: ids, answer }, v = n; run_.current++
     // It shows at once. The server has the last word.
     if (name || p.mine || me) setP({ ...p, mine, votes: [...p.votes.filter(x => !(p.mine && x.name === p.mine.name && x.answer === p.mine.answer)), mine] })
-    setStep(null); setEdit(false); db.setMyName(v)
+    setStep(null); setEdit(false); if (!made) db.setMyName(v)
     const r = await db.planVote(token, mine); setBusy(false)
     if (r.reason === 'network') { setLate(true); return }
     if (r.ok === false) { if (r.reason === 'closed' && r.options) { take(r); if (answer !== 'out') say('The vote had just closed.') } else { setP(before); if (r.reason === 'name') { setErr(NO.name); setStep({ answer, ids }) } else if (r.reason === 'gone') setBad('gone'); else say(NO[r.reason] || NO.server) } return }
@@ -103,7 +108,7 @@ export default function Plan() {
   if (p.state === 'off') return <Shut human={p.yours ? 'You called it off.' : `${host} called it off.`} word={'Not this\ntime'} food="donuts" />
   if (p.state === 'over') { const w = p.options.find(o => o.place_id === p.winner); return <Shut human={w ? `It was ${w.place.name}.` : 'It is over.'} word={'Until\nnext time'} food="pizza_whole" /> }
 
-  const askNow = async () => { const url = db.planUrl(token), text = friendText({ names: p.options.map(o => o.place.name), at: p.eat }); try { if (navigator.share) await navigator.share({ text: `${text} ${url}` }); else { await navigator.clipboard.writeText(`${text} ${url}`); say('Copied. Paste it in your group chat.') } } catch { /* closed */ } }
+  const askNow = async () => { if (made) { say('Practice. Your demo friends have it already.'); return } const url = db.planUrl(token), text = friendText({ names: p.options.map(o => o.place.name), at: p.eat }); try { if (navigator.share) await navigator.share({ text: `${text} ${url}` }); else { await navigator.clipboard.writeText(`${text} ${url}`); say('Copied. Paste it in your group chat.') } } catch { /* closed */ } }
   const pick = async id => { const r = await db.planPick(token, p.id, id); if (r.ok === false) say('That did not go through. Try again.'); else take(r) }
   const menu = p.yours ? () => setSheet({ type: 'share', what: 'plan', plan: p, take, askNow, pick, off: async () => { await db.planOff(p.id); get() }, drop: async n => { await db.planDrop(p.id, n); get() } }) : null
   const said = p.votes.filter(v => v.answer === 'vote'), out = p.votes.filter(v => v.answer === 'out'), none = p.votes.filter(v => v.answer === 'none')
@@ -124,7 +129,7 @@ function Vote({ p, tones, W, box, picks, setPicks, edit, setEdit, step, vote, bu
   // What the room is worth: the bands share what the words and the button leave, and a place with more votes gets more of it.
   const H = typeof innerHeight === 'number' ? innerHeight : 844, tap = id => { tick(); setPicks(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id])) }, weight = r => (done ? 1 + r.n * 0.55 : 1), all = rows.reduce((n, r) => n + weight(r), 0)
   const others = p.votes.filter(v => !p.mine || v.name !== p.mine.name).map(v => v.name), size = w => Math.floor(Math.min(small ? 46 : H < 740 ? 58 : rows.length > 3 ? 66 : 82, (W - 40) / Math.max(...w.split('\n').map(ems))))
-  const [human, word] = p.state === 'none_worked' ? [p.yours ? 'None of these worked.' : `None of these worked. ${p.host} is on it.`, 'Back to\nthe menu'] : p.state === 'no_votes' ? [p.yours ? 'Nobody voted.' : `Nobody voted. ${p.host} picks.`, p.yours ? 'So you\npick' : 'Hang on'] : done ? [p.mine.answer === 'out' ? 'Next time then. We know at' : `You\u2019re in${p.mine.name ? `, ${p.mine.name}` : ''}. We know at`, timeOf(p.closes)] : [p.yours ? 'You asked' : `${who} is asking`, rows.length > 3 && H < 740 ? 'Where are we eating?' : 'Where are\nwe eating?']
+  const [human, word] = p.state === 'none_worked' ? [p.yours ? 'None of these worked.' : `None of these worked. ${p.host} is on it.`, 'Back to\nthe menu'] : p.state === 'no_votes' ? [p.yours ? 'Nobody voted.' : `Nobody voted. ${p.host} picks.`, p.yours ? 'So you\npick' : 'Hang on'] : done ? [p.mine.answer === 'out' ? 'Next time then. We know at' : `You\u2019re in${p.mine.name && p.mine.name !== 'You' ? `, ${p.mine.name}` : ''}. We know at`, timeOf(p.closes)] : [p.yours ? 'You asked' : `${who} is asking`, rows.length > 3 && H < 740 ? 'Where are we eating?' : 'Where are\nwe eating?']
   const open = p.state === 'open', words = word.split('\n').length * size(word), space = H - (small ? 50 : 56) - 32 - words - (small ? 24 : 34) - (!done && open && H >= 740 ? 18 : 0) - 14 - 128, high = r => Math.max(small ? 74 : 84, Math.round((space * weight(r)) / all))
   return <>
     <Top p={p} menu={menu} />
@@ -140,16 +145,16 @@ function Vote({ p, tones, W, box, picks, setPicks, edit, setEdit, step, vote, bu
         : over ? (p.yours ? <><Bite icon={<Icon.Arrow />} onClick={anew}>Try other places</Bite><p className="mt-2 text-ui font-semibold">Or tap one of these and it is settled.</p></> : <Button variant="outline" full onClick={() => nav('/pick')}>Look for a place yourself</Button>)
         : done ? <>
           {(out.length > 0 || none.length > 0) && <p className="mb-2.5 text-ui font-semibold text-soft">{[none.length && `${list(named(p, none))} would eat at none of these.`, out.length && `${list(named(p, out))} can\u2019t come.`].filter(Boolean).join(' ')}</p>}
-          {p.yours ? (lead ? <Bite sub="Ends the vote now" aria-label={`Make it ${lead}`} onClick={() => pick(rows[0].o.place_id)} icon={<Icon.Check />}>{lead.length < 18 ? `It\u2019s ${lead}` : 'End the vote'}</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>Send the link</Bite>) : guest ? <Button variant="outline" full onClick={() => nav('/')}>See food near you meanwhile</Button> : null}
-          <div className="pl-links"><Button variant="text" onClick={() => { setPicks(p.mine.picks); setEdit(true) }}>Change my vote</Button>{p.yours ? <Button variant="text" onClick={askNow}>Send it again</Button> : p.mine.answer !== 'out' && <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button>}</div></>
+          {p.yours ? (lead ? <Bite sub="Ends the vote now" aria-label={`Make it ${lead}`} onClick={() => pick(rows[0].o.place_id)} icon={<Icon.Check />}>{lead.length < 18 ? `It\u2019s ${lead}` : 'End the vote'}</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>{isPractice(p.id) ? 'Waiting for them' : 'Send the link'}</Bite>) : guest ? <Button variant="outline" full onClick={() => nav('/')}>See food near you meanwhile</Button> : null}
+          <div className="pl-links"><Button variant="text" onClick={() => { setPicks(p.mine.picks); setEdit(true) }}>Change my vote</Button>{p.yours ? !isPractice(p.id) && <Button variant="text" onClick={askNow}>Send it again</Button> : p.mine.answer !== 'out' && <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button>}</div></>
         : <><Bite disabled={!picks.length} busy={busy} icon={<Icon.Arrow />} sub={picks.length ? others.length ? `${list(others, 3)} voted` : undefined : undefined} onClick={() => vote('vote', picks)}>{picks.length ? 'Send my vote' : 'Tap what you\u2019d eat'}</Bite>
           <div className="pl-links">{edit && p.mine.answer === 'vote' ? <Button variant="text" onClick={() => setEdit(false)}>Leave it</Button> : <Button variant="text" onClick={() => vote('none', [])}>None of these</Button>}<Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button></div></>}
       {step && <Button variant="text" className="mt-1" onClick={() => setStep(null)}>Back to the vote</Button>}
     </div></>
 }
 
-function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, err, late, menu, out, askNow, host }) {
-  const { nav, guest, spot, now, leaveFor, openPlace, need } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out', alone = going.length < 2; useBar(tone[0])
+function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, err, late, menu, out, askNow, host, pick }) {
+  const { nav, guest, spot, now, leaveFor, openPlace, need } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, made = isPractice(p.id), yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out', alone = going.length < 2; useBar(tone[0])
   // The band you were looking at opens to the whole screen; the words come up when the food has landed.
   useLayoutEffect(() => {
     if (reduced()) return; const e = root.current
@@ -172,15 +177,15 @@ function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, e
           {late && <p role="status" className="mt-2 text-ui font-bold">No signal. Your answer goes out as soon as you&#8217;re back.</p>}
           <div data-in className="mt-4">
             {step ? <NameIt busy={busy} err={err} one={step.answer !== 'out'} onDone={n => vote(step.answer, step.ids, n)} />
-              : settled ? (guest ? <Bite {...go} mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : 'Opens your map'} aria-label={`Go there: ${o.place.name}`}>Go there</Bite> : <Bite mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : undefined} aria-label={`Go there: ${o.place.name}`} onClick={() => nav(`/go/${o.place.key}`)}>Go there</Bite>)
-              : p.yours ? <Bite icon={<Icon.Share />} onClick={askNow}>Send the link</Bite>
+              : settled ? (guest && !made ? <Bite {...go} mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : 'Opens your map'} aria-label={`Go there: ${o.place.name}`}>Go there</Bite> : <Bite mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : undefined} aria-label={`Go there: ${o.place.name}`} onClick={() => nav(`/go/${o.place.key}`)}>Go there</Bite>)
+              : p.yours ? (made && going.length > 1 ? <Bite icon={<Icon.Check />} sub="Ends the vote now" onClick={() => pick(o.place_id)}>Settle it</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>{made ? 'Waiting for them' : 'Send the link'}</Bite>)
               : yes ? <Bite done icon={<Icon.Check />} disabled className="pl-yes" sub={`We know at ${timeOf(p.closes)}`}>You&#8217;re in</Bite>
               : <Bite busy={busy} icon={<Icon.Check />} onClick={() => vote('vote', [o.place_id])}>I&#8217;m in</Bite>}
           </div>
           {step ? <div className="pl-links"><Button variant="text" onClick={() => setStep(null)}>Back</Button></div> : <div data-in className="pl-links">
-            {settled && <a className="btn-text" href={calendar({ name: o.place.name, street: o.place.street, at: p.eat, url: db.planUrl(db.planToken('')) })} download="dinner.ics">Add to calendar</a>}
+            {settled && !made && <a className="btn-text" href={calendar({ name: o.place.name, street: o.place.street, at: p.eat, url: db.planUrl(db.planToken('')) })} download="dinner.ics">Add to calendar</a>}
             {settled && p.yours && p.options.length > 1 ? <Button variant="text" onClick={menu}>Change it</Button> : !p.yours && !no ? <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button> : no ? <Button variant="text" onClick={() => vote('vote', [o.place_id])}>I can come after all</Button> : settled ? null : <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t make it</Button>}</div>}
-          {settled && guest && <p data-in className="pl-join">Keep places like this. <button type="button" className="q-inline" onClick={join}>Join ScrollBite</button></p>}
+          {settled && guest && !made && <p data-in className="pl-join">Keep places like this. <button type="button" className="q-inline" onClick={join}>Join ScrollBite</button></p>}
         </div>
       </div>
     </div>)

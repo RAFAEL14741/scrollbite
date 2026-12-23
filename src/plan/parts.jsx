@@ -20,6 +20,7 @@ export function tonesFor(options) {
 export const paint = ([a, on, t, c]) => ({ '--color-gold': a, '--color-on-gold': on, '--color-accent': t, '--color-circle': c })
 /** Open at the time they want to eat? { ok: true | false | null, text }. null = we do not know, and say so. */
 export function openThen(o, at) {
+  if (o.place?.demo) return { ok: true, text: 'Made up place' }
   if (o.place?.gone) return { ok: false, text: 'Closed for good' }
   const st = openState({ ...o.place, shut: null }, phl(at)); if (!st.known) return o.open_at === false ? { ok: false, text: `Closed at ${timeOf(at)}` } : { ok: o.open_at ?? null, text: st.holiday ? 'Holiday, call first' : 'Hours not listed' }
   return st.open ? { ok: true, text: st.label } : { ok: false, text: `Closed at ${timeOf(at)}` }

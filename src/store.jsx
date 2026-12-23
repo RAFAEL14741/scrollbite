@@ -323,7 +323,7 @@ export function Provider({ children }) {
   const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
   const forgetPhone = () => {
-    try { Object.keys(localStorage).filter(k => /^sb-(draft-|ticket-|plans-v1$|shop$|wants$|pick-v1$)/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sb-run') } catch { /* storage is off */ }
+    try { Object.keys(localStorage).filter(k => /^sb-(draft-|ticket-|plans-v1$|shop$|wants$|pick-v1$|demo-v1:practice)/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sb-run') } catch { /* storage is off */ }
     import('./db/plans').then(m => m.forgetPlans()).catch(() => {})
   }
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.

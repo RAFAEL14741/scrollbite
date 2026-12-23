@@ -6,10 +6,11 @@ import { watchNews } from './db/truth.js'
 
 /** { rows: [{ place, mi }] nearest first, state: 'busy'|'ok'|'error', retry }. meters = how far to look, within = miles to show.
  *  Places closed for good are not in it; one that somebody just found closed has place.shut (openState says it). */
+/** on = null: nothing at all is asked, not even the news (practice). */
 export function useNear(meters = 1000, on = true, within = 1.6) {
   const { spot, touch } = useApp(), [st, setSt] = useState('busy'), [n, setN] = useState(0)
   const k = `${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`
-  useEffect(() => watchNews(touch), [touch])
+  useEffect(() => (on === null ? undefined : watchNews(touch)), [touch, on === null])
   useEffect(() => {
     if (!on) return undefined
     let live = true; setSt('busy')

@@ -1,0 +1,7 @@
+/* pchat.css — only in the practice chat (practice/Bar.jsx): the bar under the header and the clips you can send. */
+.pchat-bar { flex-shrink: 0; position: relative; z-index: 4; display: flex; align-items: center; gap: 14px; width: 100%; max-width: 640px; margin-inline: auto; padding: 10px 16px 6px 14px; }
+.pchat-ask { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px 8px 16px; border-radius: 20px; background: #D92D23; color: #FFFBF2; text-align: left; }
+.pchat-ask .display { font-size: clamp(16px, 5vw, 19px); line-height: 23px; white-space: nowrap; }
+.pchat-clips { display: flex; gap: 10px; margin: 8px -20px 0; padding: 0 20px 2px; overflow-x: auto; scrollbar-width: none; } .pchat-clips::-webkit-scrollbar { display: none; }
+.pchat-clips > li { flex-shrink: 0; width: 96px; } .pchat-clips button { display: block; width: 100%; text-align: left; } .pchat-clips img { width: 96px; height: 124px; object-fit: cover; border-radius: 16px; }
+.pchat-try { margin-top: 12px; }

@@ -3,6 +3,8 @@
 //   'network' | 'off' (the server has no plans yet) | 'signin' | 'server' | 'slow' | and at plan_vote: gone, closed, full, name, bad. plan_make: places, time.
 import { ask } from '../db.js'
 import { put } from '../places.js'
+import { isDemo, placeOf } from '../demo.js'
+import { act, isPractice } from '../practice/door.js' // a practice plan is answered by this phone
 import { appBase } from '../router.js'
 
 // ---- what this phone remembers: its secret for each plan (128 bits, the server keeps only a hash) and the first name you gave
@@ -22,24 +24,26 @@ const hold = (token, v) => { voter(token); read().keys[token].vote = v; write() 
 export const planUrl = token => `${location.origin}${appBase()}/t/#${token}`
 
 // ---- the answer of the server, ready for a screen: every option knows its place
-const ready = r => (r?.options ? { ...r, at: Date.now(), skew: Date.parse(r.now) - Date.now(), eat: Date.parse(r.eat_at), closes: Date.parse(r.closes_at), options: r.options.map(o => ({ ...o, place: put({ osm_id: o.osm_id, id: o.place_id, name: o.name, cuisine: o.cuisine, kind: o.kind, street: o.street, lat: o.lat, lng: o.lng, hours: o.hours }) })) } : r)
+const ready = r => (r?.options ? { ...r, at: Date.now(), skew: Date.parse(r.now) - Date.now(), eat: Date.parse(r.eat_at), closes: Date.parse(r.closes_at), options: r.options.map(o => ({ ...o, place: isDemo(o.place_id) ? placeOf(o.place_id) : put({ osm_id: o.osm_id, id: o.place_id, name: o.name, cuisine: o.cuisine, kind: o.kind, street: o.street, lat: o.lat, lng: o.lng, hours: o.hours }) })) } : r)
 export async function planSee(token) {
+  if (isPractice(token)) return ready(await act('planSee', token))
   const early = globalThis.sbEarly?.plan; if (early) { delete globalThis.sbEarly.plan; const r = await early.catch(() => null); if (r?.ok && !waitingVote(token)) return ready(r) } // asked by t/index.html before this file was here
   return ready(await ask('plan_see', { p_token: token, p_voter: voter(token) }))
 }
 /** v = { name, picks: [place ids], answer: 'vote' | 'none' | 'out' }. No signal: it is kept, and answers { ok: false, reason: 'network' }. */
 export async function planVote(token, v) {
+  if (isPractice(token)) return ready(await act('planVote', token, v))
   const r = await ask('plan_vote', { p_token: token, p_voter: voter(token), p_name: v.name || null, p_picks: v.picks || [], p_answer: v.answer }); hold(token, r.reason === 'network' ? v : null); return ready(r)
 }
 /** places = [{ id, meters }], the ids of rows in `places`. The server only needs to know which one is closer (that settles a tie), so it gets
  *  1, 2, 3, 4 instead of real distances: with those, anybody with the link could work out where you live. */
-export const planMake = (places, at, friends = []) => ask('plan_make', { p_places: places.map(p => p.id), p_eat_at: new Date(Math.max(at, Date.now())).toISOString(), p_meters: near(places), p_clips: places.map(p => p.clip || null), p_friends: friends })
-export const planAgain = async (id, places) => ready(await ask('plan_again', { p_id: id, p_places: places.map(p => p.id), p_meters: near(places) }))
+export const planMake = (places, at, friends = []) => places.some(p => isDemo(p.id)) ? act('planMake', places.map(p => p.id), at, friends) : ask('plan_make', { p_places: places.map(p => p.id), p_eat_at: new Date(Math.max(at, Date.now())).toISOString(), p_meters: near(places), p_clips: places.map(p => p.clip || null), p_friends: friends })
+export const planAgain = async (id, places) => ready(await (isPractice(id) ? act('planAgain', id, places.map(p => p.id)) : ask('plan_again', { p_id: id, p_places: places.map(p => p.id), p_meters: near(places) })))
 const near = places => { const l = [...places].sort((a, b) => a.meters - b.meters); return places.map(p => (l.indexOf(p) + 1) * 100) }
 /** Answers the plan as you see it, your own vote included (the server leaves that out here). */
-export const planPick = async (token, id, place) => { const r = await ask('plan_pick', { p_id: id, p_place: place }); return r.ok === false ? r : planSee(token) }
-export const planOff = id => ask('plan_off', { p_id: id })
-export const planDrop = (id, name) => ask('plan_drop', { p_id: id, p_name: name })
+export const planPick = async (token, id, place) => { const r = await (isPractice(id) ? act('planPick', id, place) : ask('plan_pick', { p_id: id, p_place: place })); return r.ok === false ? r : planSee(token) }
+export const planOff = id => isPractice(id) ? act('planOff', id) : ask('plan_off', { p_id: id })
+export const planDrop = (id, name) => isPractice(id) ? act('planDrop', id, name) : ask('plan_drop', { p_id: id, p_name: name })
 /** Yours, the ones you voted in and the ones you were asked to, until a day after. [] when there are none, null when it could not be read. */
 export const myPlans = async () => { const r = await ask('my_plans'); return Array.isArray(r) ? r.map(ready) : null }
 
