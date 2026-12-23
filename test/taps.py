@@ -17,10 +17,10 @@ import json, os, re, subprocess, sys, time, atexit, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT); sys.path.insert(0, ROOT + '/test'); os.environ.setdefault('SB_PORT', '5720'); os.environ.setdefault('SB_TEMPLATE', 'fixall')
 import shop_scene as S
 P = int(os.environ['SB_PORT']); F, A = f'http://localhost:{P}', f'http://localhost:{P + 1}'; JS = open('test/taps.js').read()
-opt = {a.split('=', 1)[0]: (a.split('=', 1) + ['1'])[1] for a in sys.argv[1:]}; ONLY = opt.get('--only', 'guest,member,tester,shop,look,hard,cold,gate').split(','); OUT = opt.get('--out', '/tmp/taps'); W0, H0 = map(int, opt.get('--size', '390x844').split('x')); KIT = '--webkit' in opt
+opt = {a.split('=', 1)[0]: (a.split('=', 1) + ['1'])[1] for a in sys.argv[1:]}; ONLY = opt.get('--only', 'guest,member,tester,shop,look,hard,cold,gate').split(','); OUT = opt.get('--out', '/tmp/taps'); W0, H0 = map(int, opt.get('--size', '390x844').split('x')); KIT = '--webkit' in opt; DEEP = '--deep' in opt
 os.makedirs(OUT, exist_ok=True); HOME = {'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}; found, counts, T0 = [], {'taps': 0, 'looked': 0, 'screens': 0}, time.time()
 # What stays, and why: (part of the finding, reason)
-OK = [('OpenStreetMap', 'the map credit is a line of text'), ('div.bars', 'the line to scrub a clip: a picture of the time, a finger drags it'), ('pp-clock', 'the clock of the phone lies over it: that is what the tap opens'), ('Another time', 'opens the clock of the phone'), ('edge-back', 'the strip for swiping back hands a tap on, see hard')]
+OK = [('Change: Your photo', 'the sign with the name lies on the photo, it has its own pencil'), ('on the map:', 'in the editor: the box for phone and links lies over a corner of the map picture'), ('in nudge', 'the one question after a visit lies over the page until it is answered, swiped away or told Not now'), ('OpenStreetMap', 'the map credit is a line of text'), ('div.bars', 'the line to scrub a clip: a picture of the time, a finger drags it'), ('pp-clock', 'the clock of the phone lies over it: that is what the tap opens'), ('Another time', 'opens the clock of the phone'), ('edge-back', 'the strip for swiping back hands a tap on, see hard')]
 LAST = re.compile(r'sign out|delete|block|leave|call it off|take it (down|back)|remove|end the|hide|yes, |make a real|start fresh|close the trip|close early|sold out|closed', re.I) # what ends something is tapped last, the server is made new after it
 
 def up(u):
@@ -81,24 +81,33 @@ class Page:
         else: s.g.goto('about:blank'); s.g.goto(url, wait_until='commit')
         s.ready()
     def ready(s, ms=5000):
-        end, was, same = time.time() + ms / 1000, None, 0
-        while time.time() < end:
-            try: st = s.js("()=>window.__T?[__T.state().sk,__T.names().join('|')]:[true,'']")
-            except Exception: st = [True, '']
-            same = same + 1 if not st[0] and st[1] and st[1] == was else 0; was = st[1]
+        t0, was, at, same = time.time(), None, None, 0
+        while time.time() - t0 < ms / 1000:
+            try: st = s.js("()=>window.__T?[__T.state().sk,__T.names().join('|'),__T.spots()]:[true,'','']")
+            except Exception: st = [True, '', '']
+            still = st[2] == at or time.time() - t0 > 1.2 # what moves for ever (a map) is not waited for
+            same = same + 1 if not st[0] and st[1] and st[1] == was and still else 0; was, at = st[1:]
             if same >= 2: return True
-            s.nap(45)
+            s.nap(30)
         return False
     def down(s, x, y): s.cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}) if s.touch else (s.g.mouse.move(x, y), s.g.mouse.down())
     def lift(s): s.cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}) if s.touch else s.g.mouse.up()
-    def press(s, e):
-        """Does it look different while a finger is on it? The style engine is asked, Chromium shows :active late inside a scroller."""
-        if s.k: return None
+    def press(s, l):
+        """Do they look different while a finger is on them? The style engine is asked for all of them at once: Chromium shows :active late inside a scroller."""
+        if s.k: return {}
+        ids, out = [], {}; call = lambda o, f: s.cdp.send('Runtime.callFunctionOn', {'objectId': o, 'functionDeclaration': f, 'returnByValue': True})['result'].get('value')
+        try: s.cdp.send('DOM.getDocument', {'depth': 0}); s.cdp.send('CSS.enable')
+        except Exception: return out
+        for e in l:
+            try: o = s.cdp.send('Runtime.evaluate', {'expression': f"__T.find({json.dumps(e['key'])},{e['nth']})"})['result']['objectId']; call(o, 'function(){this.__l=__T.looks(this)}'); ids.append((e['key'], o, s.cdp.send('DOM.requestNode', {'objectId': o})['nodeId']))
+            except Exception: pass
+        put = lambda v: [s.cdp.send('CSS.forcePseudoState', {'nodeId': n, 'forcedPseudoClasses': v}) for _, _, n in ids]
         try:
-            o = s.cdp.send('Runtime.evaluate', {'expression': f"__T.find({json.dumps(e['key'])},{e['nth']})"})['result'].get('objectId'); s.cdp.send('DOM.getDocument', {'depth': 0}); n = s.cdp.send('DOM.requestNode', {'objectId': o})['nodeId']
-            lab = s.cdp.send('Runtime.callFunctionOn', {'objectId': o, 'functionDeclaration': 'function(){window.__l=__T.looks(this)}'}); s.cdp.send('CSS.enable'); s.cdp.send('CSS.forcePseudoState', {'nodeId': n, 'forcedPseudoClasses': ['active']}); s.g.wait_for_timeout(70)
-            v = s.cdp.send('Runtime.callFunctionOn', {'objectId': o, 'functionDeclaration': 'function(){return __T.looks(this)!==window.__l}', 'returnByValue': True})['result']['value']; s.cdp.send('CSS.forcePseudoState', {'nodeId': n, 'forcedPseudoClasses': []}); return v
-        except Exception: return None
+            put(['active']); s.g.wait_for_timeout(90)
+            for k, o, _ in ids: out[k] = call(o, 'function(){return __T.looks(this)!==this.__l}')
+            put([])
+        except Exception: pass
+        return out
     def tap(s, x, y, hold=45):
         if s.k: s.k.path([(x, y), (x, y)], hold, 'touch' if s.touch else 'mouse'); return
         s.down(x, y); s.g.wait_for_timeout(hold); s.lift()
@@ -146,10 +155,11 @@ def judge(pg, where, e, r, net):
     for k in ('share', 'copy', 'paste', 'file'):
         if (r.get(k) or 0) > 60: find(pg, 'LATE', where, f'{n}: {k} {r[k]} ms after the tap, Safari may refuse')
 
+SAME = re.compile(r'^/(discover|map|pick|about|terms|privacy|help|settings/(eating|help)|place/[^/]*/menu)'); BOTH = set() # screens that are the same for everybody are tapped once, in the first walk
 def walk(role):
     scene(); KEPT.clear(); pg = Page(role); done, todo, know = set(), [(p, []) for p in (opt['--at'].split(',') if '--at' in opt else SEEDS[role]()[slice(*map(int, opt['--part'].split(':'))) if '--part' in opt else slice(None)])], set(); seen = {pat(p) for p, _ in todo}; dirty = False
-    def tap(e, press=False):
-        p = pg.press(e) if press else None
+    def tap(e, press=None):
+        p = press; 'sb-pin' in e['key'] and pg.nap(450) # the map still moves to the pin before this one
         xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth'])
         if not xy: return None
         net = pg.net; pg.tap(*xy); end = time.time() + .7
@@ -158,7 +168,7 @@ def walk(role):
             except Exception: pg.ready(); return {'gone': 1, 'net': 0, 'ok': 1, 'click': 1}
             if r: break
             pg.nap(20)
-        pg.nap(130 if not KIT else 500)
+        pg.nap(50 if not KIT else 500)
         try: r = pg.js('()=>__T.done(true)') or {'gone': 1, 'ok': 1, 'click': 1}
         except Exception: r = {'gone': 1, 'ok': 1, 'click': 1}
         r['net'] = pg.net - net; r['press'] = p; return r
@@ -173,26 +183,33 @@ def walk(role):
         v = next((v for k, v in TYPE if k in (e['label'] + e['key']).lower()), 'Good food'); xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.tap(*xy) if xy else None; pg.nap(60)
         if not KIT: pg.g.keyboard.insert_text(v); pg.nap(250)
     while todo:
-        path, steps = todo.pop(0); w = f"{role} {pat(path)}{''.join(' > ' + s[1]['label'][:24] for s in steps)}"; t = time.time()
-        try: reach(path, steps)
-        except Exception as x: print('  could not reach', w, str(x)[:120]); continue
+        path, steps, *more = todo.pop(0)
+        if more and all(k in done for k in more[0]): continue
+        w = f"{role} {pat(path)}{''.join(' > ' + s[1]['label'][:24] for s in steps)}"; t = time.time()
+        for again in (0, 1):
+            try: reach(path, steps); break
+            except Exception as x:
+                pg.close(); pg = Page(role)
+                if again: print('  could not reach', w, str(x)[:120])
+        else: continue
         st = pg.js('()=>__T.state()'); st['dialog'] = re.sub('^join to.*', 'join', st['dialog']); sid = f"{role[:5]}|{pat(st['path'])}|{st['dialog']}"
         if st['frozen']: find(pg, 'FROZEN', w, 'nothing on this screen can be tapped'); continue
         l = pg.js('()=>__T.list(true)'); new = [e for e in l if e['key'] not in know and (e['where'], st['dialog'], e['key']) not in done]; look(pg, w, new)
+        if SAME.match(st['path']) and not DEEP: new = [e for e in new if (st['dialog'], e['key']) not in BOTH]; BOTH.update((st['dialog'], e['key']) for e in new)
         base = finger(); back0 = {e['key'] for e in l}; new = [e for e in new if e['nth'] == 1 and not (e['where'] == 'bar' and ('bar', e['key']) in done)]; new.sort(key=lambda e: bool(LAST.search(e['label'])))
         if any('*' in e['key'].split('|')[2] for e in new): # rows of the same kind: the first two stand for all
             kinds, keep = {}, []
             for e in new:
-                k = e['key'].split('|'); g = (k[1], k[2] if '*' not in k[2] else k[2][:6]); kinds[g] = kinds.get(g, 0) + 1; keep += [e] if kinds[g] < 3 else []
+                k = e['key'].split('|'); g = (k[1], k[2] if '*' not in k[2] else k[2][:6]); kinds[g] = kinds.get(g, 0) + 1; keep += [e] if kinds[g] < (3 if DEEP else 2) else []
             new = keep
-        if '--quick' in opt and steps: new = new[:6]
+        look_ = pg.press(new)
         for e in new:
             done.add((e['where'], st['dialog'], e['key'])); e['where'] == 'bar' and done.add(('bar', e['key']))
             try:
                 if finger() != base:
                     reach(path, steps)
                     if finger() != base: base = finger()
-                loads = pg.loads; i0 = pg.js('()=>history.state?.i||0'); r = tap(e, True)
+                loads = pg.loads; i0 = pg.js('()=>history.state?.i||0'); r = tap(e, look_.get(e['key']))
                 if not r: continue
                 counts['taps'] += 1
                 if r.get('gone') and pg.loads > loads: find(pg, 'RELOAD', w, f"{e['label']!r}: the whole page loads again")
@@ -201,13 +218,15 @@ def walk(role):
                 pg.ready(1500); now = pg.js('()=>__T.state()'); p2 = now['path']
                 if now['frozen']: pg.nap(900); now = pg.js('()=>__T.state()'); now['frozen'] and find(pg, 'FROZEN', w, f"{e['label']!r}: after it nothing can be tapped")
                 if re.search(r'nothing (here|at this)|is gone', now['text'][:300], re.I) and p2 != st['path'] and 'nothing' not in w: find(pg, 'DEADEND', w, f"{e['label']!r} leads to {p2}: {now['text'][:80]!r}")
-                if r.get('typed') and e['tag'] in ('input', 'textarea') and e['type'] not in ('checkbox', 'radio', 'range', 'time') and len(steps) < 3 and not KIT: # with words in it other buttons wake up
+                if r.get('typed') and e['tag'] in ('input', 'textarea') and e['type'] not in ('checkbox', 'radio', 'range', 'time') and len(steps) < (3 if DEEP else 2) and not KIT: # with words in it other buttons wake up
                     fill(e); l2 = pg.js('()=>__T.list()')
-                    if any(x['key'] not in back0 and (x['where'], st['dialog'], x['key']) not in done for x in l2): todo.append((path, steps + [('type', e)]))
+                    ks = [(x['where'], st['dialog'], x['key']) for x in l2 if x['key'] not in back0]
+                    if any(k not in done for k in ks): todo.append((path, steps + [('type', e)], ks))
                 elif p2 != st['path'] and pat(p2) not in seen and not now['dialog']: seen.add(pat(p2)); todo.append((p2, []))
-                elif (p2 == st['path'] or now['dialog']) and len(steps) < 4:
+                elif (p2 == st['path'] or now['dialog']) and len(steps) < (4 if DEEP else 2):
                     l2 = [x for x in pg.js('()=>__T.list()') if x['where'] not in ('bar', 'toast')]
-                    if any(x['key'] not in back0 and (x['where'], now['dialog'], x['key']) not in done for x in l2) and (sid, now['dialog'], e['key']) not in seen: seen.add((sid, now['dialog'], e['key'])); todo.insert(0, (path, steps + [('tap', e)]))
+                    ks = [(x['where'], now['dialog'], x['key']) for x in l2 if x['key'] not in back0]
+                    if any(k not in done for k in ks) and (sid, now['dialog'], e['key']) not in seen: seen.add((sid, now['dialog'], e['key'])); todo.insert(0, (path, steps + [('tap', e)], ks))
                 if LAST.search(e['label']) and r['net']: dirty = True; scene(); KEPT.clear(); pg.close(); pg = Page(role); reach(path, steps)
                 elif not KIT:
                     if now['dialog'] and not st['dialog']: pg.key('Escape'); pg.nap(120)
@@ -232,9 +251,10 @@ def point(pg, e): xy = pg.js('(k,n)=>{const e=__T.find(k,n);return e&&__T.at(e)}
 def quick(b=None):
     """People are faster than the screen: twice, too early, right after."""
     scene(); KEPT.clear(); where = lambda pg: (lambda st: (st['path'], st['dialog']))(pg.js('()=>__T.state()'))
-    PLACES = {'guest': [('/', ['Show the map', 'Pick', 'Go there|See ', 'Share', 'Like', 'Save', 'Comments', 'Try it', 'Discover', 'You']), ('/discover', ['Show the map|.*map', 'Go there', 'Save', 'Near|Mayfair']), ('/you', ['Settings', 'Join']), ('/settings', ['Join', 'Help', 'Eating']), ('/place/node-101', ['Go there', 'Save', 'Check in', 'Send|Share', 'Clip', 'Rate'])],
+    ONE = opt.get('--hard', 'guest,member,shop,edge,rest').split(','); PLACES = {'guest': [('/', ['Show the map', 'Pick', 'Go there|See ', 'Share', 'Like', 'Save', 'Comments', 'Try it', 'Discover', 'You']), ('/discover', ['Show the map|.*map', 'Go there', 'Save', 'Near|Mayfair']), ('/you', ['Settings', 'Join']), ('/settings', ['Join', 'Help', 'Eating']), ('/place/node-101', ['Go there', 'Save', 'Check in', 'Send|Share', 'Clip', 'Rate'])],
         'member': [('/friends', ['Add', 'Messages|Chats', 'Open']), ('/you', ['Settings']), ('/settings', ['Privacy', 'Edit', 'Help', 'Check me in']), ('/go/node-101', ['Start|Go|I.m on|Open in', 'Later|Not now']), ('/place/node-9001', ['Rate', 'Ask', 'Menu|See the menu', 'Post'])], 'shop': [('/shop/node-9001', ['Close|Closing', 'Menu', 'Page', 'Month', 'More|Doors'])]}
     for role, l in PLACES.items():
+        if role not in ONE: continue
         pg = Page(role, motion='no-preference')
         for path, words in l:
             for w in words:
@@ -242,22 +262,32 @@ def quick(b=None):
                 if not e: continue
                 n, a = f"{role} {pat(path)} {e['label']!r}", where(pg); xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.nap(60); xy = point(pg, e) or xy; pg.tap(*xy); counts['taps'] += 1; pg.nap(700); pg.ready(2500); one = where(pg)
                 if one == a: continue
-                out = near(pg, '(Back|Close)( |$)'); out = out and point(pg, out)
+                out = near(pg, '(Back|Close)( |$)'); rest = out and point(pg, out)
+                if one[0] != a[0]: pg.js('()=>history.back()'); pg.nap(650); home = where(pg)
                 # twice, 60 ms apart
                 pg.go(path); pg.nap(400); e = near(pg, w) or e; pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.nap(60); xy = point(pg, e) or xy; pg.tap(*xy, 25); pg.nap(60); pg.tap(*xy, 25); pg.nap(900); pg.ready(2500); two = where(pg)
                 if two != one: find(pg, 'DOUBLE', n, f'one tap: {one}, two quick taps: {two}')
                 elif one[0] != a[0]:
                     pg.js('()=>history.back()'); pg.nap(650); b = where(pg)
-                    if b[0] != a[0]: find(pg, 'DOUBLE', n, f'after two quick taps one Back goes to {b}, not to {a}')
+                    if b[0] != home[0]: find(pg, 'DOUBLE', n, f'after two quick taps one Back goes to {b}, not to {home}')
                 if not out: continue
                 # Back or Close while it still moves
-                pg.go(path); pg.nap(400); e = near(pg, w) or e; pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.nap(60); xy = point(pg, e) or xy; pg.tap(*xy, 25); pg.nap(180); pg.tap(*out, 25); pg.nap(120)
+                pg.go(path); pg.nap(400); e = near(pg, w) or e; pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.nap(60); xy = point(pg, e) or xy; pg.tap(*xy, 25); now = None
+                for _ in range(60): # as soon as it is as good as in its place: nobody hits a button that still flies
+                    pg.nap(16); o = near(pg, '(Back|Close)( |$)'); now = o and o['key'].split('|')[1:] == out['key'].split('|')[1:] and where(pg) != a and point(pg, o)
+                    if now and abs(now[0] - rest[0]) < 12 and abs(now[1] - rest[1]) < 12: break
+                if not now: continue
+                pg.tap(*now, 25); pg.nap(120)
                 bar = pg.touch and path in ('/', '/discover', '/you', '/friends') and one[1] and path != '/discover' # and right after that a tab, while the sheet still leaves
                 if bar: pg.tap(pg.w * .3, pg.h - 45, 25)
                 pg.nap(900); c = where(pg); want = ('/discover', '') if bar else a
                 if c != want: find(pg, 'EARLY', n, f"{'Close at once, then Discover' if bar else 'Back while it still slides in'}: {c}, not {want}")
         pg.close()
     # the strip at the left edge, and a tap right after a scroll
+    if 'edge' in ONE: edge()
+    if 'rest' in ONE: slow()
+def edge():
+    where = lambda pg: (lambda st: (st['path'], st['dialog']))(pg.js('()=>__T.state()'))
     pg = Page('guest', motion='no-preference')
     for x in (12, 18): pg.go('/settings/help'); pg.nap(300); y = point(pg, near(pg, 'Back'))[1]; pg.tap(x, y); pg.nap(700); where(pg)[0] == '/settings/help' and find(pg, 'EDGE', 'guest /settings/help', f'a tap at x {x}, on the Back button, does nothing')
     for path in ('/discover', '/friends', '/settings/eating', '/about'):
@@ -267,7 +297,8 @@ def quick(b=None):
         if not e: continue
         xy = pg.js('(k,n)=>__T.arm(k,n,true)', e['key'], e['nth']); pg.tap(*xy, 30); pg.nap(500); r = pg.js('()=>__T.done(true)'); (r and r['click']) or find(pg, 'SCROLL', path, f"{e['label']!r}: a tap right after a scroll is lost")
     pg.close()
-    # rest.js, the file with every sheet and every other screen, slow or gone
+def slow():
+    """rest.js, the file with every sheet and every other screen, slow or gone."""
     for how in ('slow', 'gone'):
         for w in ('Like', 'Share', 'Try it', 'Go there|See '):
             pg = Page('guest', motion='no-preference'); pg.go('/'); pg.close(); pg = Page('guest', motion='no-preference'); pg.c.route('**/assets/rest-*.js*', lambda r: r.fulfill(status=404, body='') if how == 'gone' else None); pg.go('/'); pg.nap(600)
@@ -285,7 +316,7 @@ UNKNOWN = ['/place/node-999999', '/place/nonsense', '/go/node-999999', '/create/
 def cold():
     """Every address from outside, with things that do not exist, and with no connection."""
     scene(); KEPT.clear(); S.run("delete from public.follows where follower=(select id from public.profiles where username='test.cy') or followee=(select id from public.profiles where username='test.cy'); delete from public.saves where user_id=(select id from public.profiles where username='test.cy'); delete from public.checkins where user_id=(select id from public.profiles where username='test.cy')"); WHO['empty'] = 'testcy'; pics = []
-    for role, net in (('guest', 1), ('empty', 1), ('guest', 0), ('empty', 0)):
+    for role, net in [(('guest', 1), ('empty', 1), ('guest', 0), ('empty', 0))[int(i)] for i in opt.get('--cold', '0123')]:
         pg = Page(role); pg.go('/'); net or pg.c.route(F + '/**', lambda r: r.abort())
         for path in [p for p in dict.fromkeys((SEEDS['guest']() if role == 'guest' else SEEDS['member']()) + UNKNOWN) if net or p in UNKNOWN[:12] + ['/', '/discover', '/friends', '/you', '/map', '/pick', '/checkin', '/place/node-101', '/go/node-101', '/chat', '/create', '/settings', '/join', '/edit', '/t#tok-abcdefghijklmnopqrst4', '/at#abc234', '/run#tok-abc-123456789']]:
             n = f"{role}{'' if net else ', no connection'} {path[:40]}"; pg.go(path); ok = pg.ready(4500 if net else 7000); st = pg.js('()=>__T.state()'); counts['screens'] += 1; f = f"{OUT}/cold_{len(pics):03d}.png"; pg.pic(f); pics.append((f, n))
@@ -307,19 +338,24 @@ def cold():
 def gate():
     """A guest taps something for members: the sheet offers Try it, and then does the thing they tapped."""
     ID = "(select id from auth.users where email like '%@try.scrollbite.invalid' order by created_at desc limit 1)"; one = lambda t, k='user_id': S.sql(f'select count(*) n from public.{t} where {k}={ID}')[0]['n'] > 0
-    CASES = [('/', 'Like$', lambda pg: one('likes')), ('/', 'Save', lambda pg: one('saves')), ('/', 'Comments', lambda pg: 'comment' in pg.js('()=>__T.state()')['text'].lower()), ('/place/node-101', 'Save ', lambda pg: one('saves')), ('/place/node-101', 'Rate', lambda pg: 'check in' in pg.js('()=>__T.state()')['text'].lower() or 'rate' in pg.js('()=>__T.state()')['dialog']), ('/place/node-101', 'Check in', lambda pg: one('checkins')), ('/checkin', 'Check in at Test Taq', lambda pg: one('checkins')), ('/checkin', 'Not listed', lambda pg: pg.js('()=>__T.state()')['dialog'] or 'test' in pg.js('()=>__T.state()')['text'].lower()), ('/u/test.ana', 'Add friend|Join', lambda pg: one('follows', 'follower') or pg.js('()=>location.pathname') == '/u/test.ana'), ('/settings', 'Try it', lambda pg: 'Test account' in pg.js('()=>__T.state()')['text']), ('/friends', 'Join|Add|Find', lambda pg: pg.js('()=>location.pathname') in ('/friends', '/try')), ('/create', 'Join|Check in|.*', lambda pg: True)]
+    at = lambda pg: pg.js('()=>location.pathname'); st = lambda pg: pg.js('()=>__T.state()'); says = lambda w: lambda pg: re.search(w, st(pg)['dialog'] + ' ' + st(pg)['text'], re.I)
+    CASES = [('/', 'Like$', lambda pg: one('likes')), ('/', 'Comments', says('^# comment')), ('/place/node-101', 'Rate', says('check in|rate')), ('/place/node-101', 'Check in', lambda pg: one('checkins')), ('/checkin', 'Check in at Test Taq', lambda pg: one('checkins')),
+        ('/place/node-101', ('Something wrong', 'Closed right now'), says('Thank you. A second')), ('/u/test.ana', 'Join', lambda pg: at(pg) == '/u/test.ana' and says('add friend')(pg)), ('/settings', 'Just testing', says('Test account')), ('/friends', 'Join', lambda pg: at(pg) == '/friends' and not says('Free, about a minute')(pg)), ('/checkin', 'Not listed', None)] # None: a test account cannot do it, so Try it must not be offered
     scene(); KEPT.clear()
-    for path, w, ok in CASES:
+    for path, w0, ok in CASES:
+        w = w0[0] if isinstance(w0, tuple) else w0
         pg = Page('guest'); pg.go(path.split('#')[0] + '?invite=TEST-CODE#now=18:30'); pg.nap(200); e = None
         for i in range(10):
             e = next((e for e in pg.js('()=>__T.list()') if re.match(w, e['label']) and e['where'] in ('tab', 'page')), None)
             if e or path != '/': break
             pg.js('i=>{const f=document.querySelector(".feed");f.scrollTo({top:i*f.clientHeight,behavior:"instant"})}', i + 1); pg.nap(350)
         n = f'guest {path} {w}'
+        if e and isinstance(w0, tuple): pg.tap(*(pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']))); pg.js('()=>__T.done(true)'); pg.nap(400); e = near(pg, w0[1])
         if not e: find(pg, 'GATE', n, 'button not found'); pg.close(); continue
-        xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.tap(*xy); pg.nap(500); pg.ready(2500); t = near(pg, 'Try it|Or try it')
-        if not t and w != 'Try it':
-            if path not in ('/create', '/friends'): find(pg, 'GATE', n, f"no Try it: {pg.js('()=>__T.state()')['text'][:80]!r}")
+        xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.tap(*xy); pg.nap(500); pg.ready(2500); t = near(pg, 'Try it$|Just testing') if w != 'Just testing' and (pg.js('()=>__T.state()')['dialog'] or at(pg) == '/join') else None
+        if ok is None: t and find(pg, 'GATE', n, 'offers Try it, and a test account cannot do this')
+        elif not t and w != 'Just testing':
+            if not ok(pg): find(pg, 'GATE', n, f"no Try it: {pg.js('()=>__T.state()')['text'][:80]!r}")
         else:
             if t: pg.tap(*(pg.js('(k,n)=>__T.arm(k,n)', t['key'], t['nth']) or point(pg, t)))
             end = time.time() + 7

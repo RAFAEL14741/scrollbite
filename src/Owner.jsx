@@ -8,7 +8,7 @@ import { ownerRemovals, ownerRemovalDone, ownerCounts, ownerPlaceGone, REMOVAL_K
 import { inviteUrl, resetUrl } from './invite'
 import { byDbId } from './places'
 import { Icon, Bite, Button, Dots, Face, Failed, Field, FoodTile, RowBones, SearchField, Seg, useCopy, ago } from './ui'
-import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
+import { Quiet, Card, Row, SignFirst, Toggle, Note } from './quiet/parts'
 import { switches } from './quiet/state'
 import { pushKey } from './db/push'
 import { ownerClaims } from './db/desk'
@@ -37,7 +37,7 @@ function Look({ r }) {
 }
 
 export default function Owner() {
-  const { me, back, oops, say, refresh, places, touch, demo, setSheet } = useApp(), [d, setD] = useState(null), [bad, setBad] = useState(false), [t, setT] = useState('home'), [busy, setBusy] = useState(''), [made, setMade] = useState({}), [label, setLabel] = useState(''), [stuck, setStuck] = useState(null), [q, setQ] = useState('')
+  const { me, guest, back, oops, say, refresh, places, touch, demo, setSheet } = useApp(), [d, setD] = useState(null), [bad, setBad] = useState(false), [t, setT] = useState('home'), [busy, setBusy] = useState(''), [made, setMade] = useState({}), [label, setLabel] = useState(''), [stuck, setStuck] = useState(null), [q, setQ] = useState('')
   const [demoOn, setDemoOn] = useState(null), [rem, setRem] = useState([]), [num, setNum] = useState(null), [fit, setFit] = useState(null), [sw, setSw] = useState(null), [note, setNote] = useState({}), [who, setWho] = useState(''), [key, setKey] = useState(undefined), [asks, setAsks] = useState(null)
   const more = useCallback(() => { ownerRemovals().then(setRem, () => {}); ownerCounts().then(setNum, () => {}); ownerHealth().then(setFit); pushKey().then(setKey); ownerClaims().then(setAsks, () => {}); flags().then(x => { setSw(x); switches.set(x) }) }, [])
   const load = useCallback(() => { setBad(false); more(); return db.ownerDesk().then(setD, () => setBad(true)) }, [more])
@@ -63,6 +63,7 @@ export default function Owner() {
   const s = d?.stats, B = p => <Button size="md" variant="outline" disabled={!!busy} {...p} />, known = [...places.values()].filter(p => p.id && p.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => !!b.gone - !!a.gone || a.name.localeCompare(b.name))
   const told = num?.told || [], today = num?.days?.find(x => x.day === day(Date.now()))?.n || {}, sum = w => (num?.days || []).slice(0, 7).reduce((n, x) => n + (x.n[w] || 0), 0), urgent = rem[0] && hoursLeft(rem[0].due), shopN = (asks?.claims.length || 0) + (asks?.changes.length || 0), wait = rem.length + (d?.reports.length || 0) + told.length + shopN, lap = (rem.length > 0 && t !== 'removals') || (t === 'home' && wait > 0)
   const NUM = [['open', 'Opened the app'], ['pick_open', 'Asked Pick'], ['pick_go', 'Went with a pick'], ['go', 'Set off for a place'], ['went', 'Arrived and checked in'], ['join_open', 'Looked at Join']]
+  if (guest) return <SignFirst back={back} text="This page is only for the owner." />
   if (me && !me.is_admin) return <Quiet title="Your desk" tone="orange" back={back} testid="owner"><None>This page is only for the owner.</None></Quiet>
   return (
     <Quiet title="Your desk" tone="orange" human={!d ? 'One moment' : rem.length ? `${rem.length === 1 ? 'Somebody waits' : `${rem.length} people wait`} for you` : wait ? `${wait} ${wait === 1 ? 'thing needs' : 'things need'} you` : 'All quiet'} food="pancakes" lap={!!d && lap} back={back} testid="owner">

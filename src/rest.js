@@ -1,4 +1,5 @@
 // rest.js — every screen but Watch, in one file of its own. It is fetched in the quiet after the first clip plays (App.jsx).
+import './twice'
 export { default as Discover } from './Discover'
 export { default as Nudge } from './Nudge'
 export { default as MapScreen } from './Map'

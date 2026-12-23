@@ -18,6 +18,7 @@ import { useAgain } from './plan/parts'
 import { list as names } from './plan/words'
 import { wear } from './quiet/state'
 import { BackBtn, Bite, Bone, Button, Empty, Failed, Food, Icon, IconButton, useBar } from './ui'
+import { SignFirst } from './quiet/parts'
 import { TONES } from './cuts'
 import { isDemo } from './demo'
 import { isPractice, onPractice, usePractice } from './practice/door'
@@ -61,13 +62,14 @@ export default function Chat({ id }) {
   const mark = async (m, k) => { setHeld(null); const had = m.marks.find(x => x.user_id === uid)?.mark, v = had === k ? null : k, put = l => setL(o => o?.map(x => (x.id === m.id ? { ...x, marks: l } : x))); tick(); put([...m.marks.filter(x => x.user_id !== uid), ...(v ? [{ user_id: uid, mark: v }] : [])]); const r = await chatMark(m.id, v); if (!r.ok && r.reason) { put(m.marks); say('That did not go through.') } }
   const takeBack = async m => { setHeld(null); const old = L; setL(o => o?.filter(x => x.id !== m.id)); out.drop(m.id); const r = await chatTakeBack(m.id); if (r.ok === false) { setL(old); say('It is still there. Try again.') } else if (m.send_id) refresh(true) }
   if (!flags.chat && !made) return <Off back={back} nav={nav} />
+  if (app.guest && !made) return <SignFirst back={back} text="This chat is between friends." />
   const who = x => people[x] || known.find(p => p.id === x), title = c ? (c.kind === 'plan' ? planTitle(plan, known) : friend?.name || 'Chat') : '', ended = c && (c.ended || (c.kind === 'friend' && c.can === false)), gone = made ? !app.demo.on : box.state === 'ok' && !c && L !== null && !L.length
   const last = all[all.length - 1], eat = plan && plan.state !== 'off' ? (plan.eat - Date.now()) / 6e4 : pr.plan?.name ? (pr.plan.eat - Date.now()) / 6e4 : null, quick = readyFor({ mins: now.mins, weekday: now.day, eat, last: last && { mine: last.from_id === uid, kind: last.kind, body: last.body, ago: (Date.now() - last.at) / 6e4 } })
   const lead = [...all].reverse().find(m => m.place_id)?.id, own = c && c.text === null, none = L && !all.length
   return (
     <div className="ch-page" data-testid="chat" style={W}>
       <header className="ch-top on-food"><BackBtn light onClick={back} />
-        <button type="button" className="ch-who" disabled={!c} onClick={() => (plan ? openPlan(plan.token, nav) : friend?.username ? nav(`/u/${friend.username}`) : null)}>{c ? <><Faces people={known} size={44} /><span className="min-w-0"><span className="display name block text-t3 truncate !mt-0">{title}</span>{c.kind === 'plan' && <span className="block text-mini font-bold truncate">{known.length ? names(known.map(p => firstName(p.name))) : 'Nobody else yet'}</span>}{made && <span className="block text-mini font-bold">Demo friend. Only on this phone.</span>}</span></> : <Bone className="h-6 w-32" />}</button>
+        <button type="button" className="ch-who" disabled={!c} onClick={() => (plan ? openPlan(plan.token, nav) : friend?.username ? nav(`/u/${friend.username}`) : null)}>{c ? <><Faces people={known} size={44} /><span className="min-w-0"><span className="display name block text-t3 truncate !mt-0">{title}</span>{c.kind === 'plan' && <span className="block text-mini font-bold truncate">{known.length ? names(known.map(p => firstName(p.name))) : 'Nobody else yet'}</span>}{made && <span className="block text-mini font-bold">Demo friend. Only on this phone.</span>}</span></> : gone ? null : <Bone className="h-6 w-32" />}</button>
         {c && !made && <IconButton label="More about this chat" onClick={() => setSheet({ type: 'share', what: 'thread', chat: c, plan, onGone: back })}><Icon.More size={22} /></IconButton>}</header>
       {made && !gone && <Bar plan={pr.plan} all={all} onAgain={() => { mine.forEach(m => out.drop(m.id)); read.current = 0; pinned.current = true; setHeld(null); setTxt('') }} />}
       <div ref={scroll} className="ch-list" onScroll={e => { const s = e.currentTarget; pinned.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80 }} inert={held ? true : undefined}><div className="ch-in" role="log" aria-label={`Messages with ${title}`}>
