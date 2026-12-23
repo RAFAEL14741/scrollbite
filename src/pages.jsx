@@ -119,7 +119,8 @@ export const OsmCredit = ({ className = '' }) => <p className={`text-mini text-m
 // cut = a cut-out id: food that sits on the top right corner. The outer box moves and never clips, the inner one scrolls.
 let LAST = null // height of the sheet that closed in this very moment: the next one starts from there, and the dark behind it never blinks
 export function Sheet({ title, onClose, children, label, cut }) {
-  const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null)
+  const id = useId(), box = useRef(null), dim = useRef(null), xb = useRef(null), root = useRef(null), late = useRef(0)
+  const [soon] = useState(() => document.querySelector('[data-testid=soon-sheet] [role=dialog]')?.offsetHeight) // the stand-in that was here until this file came (later.jsx)
   const dlg = useLayout() === 'wide' // tablet / desktop: a centred dialog that fades and lifts 36px instead of a bottom sheet
   const OFF = () => (dlg ? 36 : H()), born = useRef(performance.now())
   const closeRef = useRef(onClose), anim = useRef(null), yRef = useRef(0), st = useRef(null), closing = useRef(false)
@@ -146,20 +147,30 @@ export function Sheet({ title, onClose, children, label, cut }) {
     a.onfinish = () => done?.()
     anim.current = { cancel() { if (a.playState !== 'running') return; let y = to; try { y = new DOMMatrix(getComputedStyle(el).transform).m42 } catch { /* detached */ } a.cancel(); b?.cancel(); draw(y) } }
   }
-  const close = (v0 = 0) => {
-    if (closing.current) return; closing.current = true
+  // Leaving: from here on the app under it listens again, so the next tap is not lost. Whatever happens to the animation, it does leave (gone).
+  const app = useApp(), appRef = useRef(app); appRef.current = app
+  const under = on => { const b = root.current?.closest('[data-content]')?.firstElementChild; if (b && !document.querySelector('.try-front')) b.inert = on; if (root.current) { root.current.style.pointerEvents = on ? '' : 'none'; box.current.style.pointerEvents = 'auto' } }
+  const close = (v0 = 0, now) => {
+    if (closing.current) return; closing.current = true; st.current = null; const mine = appRef.current.sheet; let left = false
+    const gone = () => { if (left) return; left = true; clearTimeout(late.current)
+      if (mine && appRef.current.sheet && appRef.current.sheet !== mine) { closing.current = false; under(true); glide(0); return } // a tap asked for this sheet again while it left
+      closeRef.current() }
+    late.current = setTimeout(gone, 700)
+    if (now) { gone(); return }
+    under(false)
     turn(xb.current?.firstElementChild, 90, 280)
-    if (reduced()) { closeRef.current(); return }
-    if (v0 && !dlg) go(H() + 8, v0, 0, () => closeRef.current())
-    else glide(dlg ? OFF() : H() + 8, () => closeRef.current())
+    if (reduced()) { gone(); return }
+    if (v0 && !dlg) go(H() + 8, v0, 0, gone)
+    else glide(dlg ? OFF() : H() + 8, gone)
   }
   useLayoutEffect(() => {
-    const prev = LAST && performance.now() - LAST.at < 120 ? LAST : null, el = box.current
+    const prev = soon ? { h: soon } : LAST && performance.now() - LAST.at < 120 ? LAST : null, el = box.current
     if (prev && !dlg && !reduced()) {
       const d = el.offsetHeight - prev.h; draw(0) // taller: it rises the missing part. Shorter: it sinks to its size, white under it meanwhile
       el.animate([{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 260, easing: EASE.drawer, id: 'sheet-swap' })
       ;[...el.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out', fill: 'backwards' }))
     } else { draw(OFF()); glide(0) }
+    if (appRef.current.sheet) under(true) // the one before it may have let go already
     document.documentElement.dataset.sheet = '1'
     return () => { LAST = closing.current ? null : { h: el.offsetHeight, at: performance.now() }; delete document.documentElement.dataset.sheet }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,8 +187,8 @@ export function Sheet({ title, onClose, children, label, cut }) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', h)
-    const off = router.onLayerBack(() => close())
-    return () => { window.removeEventListener('keydown', h); off(); anim.current?.cancel(); prev?.focus?.() }
+    const off = router.onLayerBack(seen => close(0, seen))
+    return () => { window.removeEventListener('keydown', h); off(); clearTimeout(late.current); anim.current?.cancel(); prev?.focus?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // What is in it got shorter or taller (a report sent, a row gone): the edge travels there, it never jumps.
   useLayoutEffect(() => {
@@ -187,7 +198,7 @@ export function Sheet({ title, onClose, children, label, cut }) {
     o.observe(el); return () => o.disconnect()
   }, [dlg])
   const down = e => {
-    if (dlg || e.target.closest('button,a,input,textarea')) return
+    if (dlg || closing.current || e.target.closest('button,a,input,textarea')) return
     anim.current?.cancel()
     st.current = { y0: e.clientY, base: yRef.current, s: [[performance.now(), e.clientY]] }
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -213,7 +224,7 @@ export function Sheet({ title, onClose, children, label, cut }) {
   }
   const x = <button ref={xb} onClick={() => close()} aria-label="Close" className="icon-btn !bg-raised"><Icon.Close size={20} /></button>
   return (
-    <div className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => performance.now() - born.current > 380 && close() /* the second half of a quick double tap opened it, it does not close it */}>
+    <div ref={root} className="absolute inset-0 z-50 flex items-end justify-center wide:items-center wide:p-6" style={{ paddingBottom: 'var(--kb, 0px)' }} onClick={() => performance.now() - born.current > 380 && close() /* the second half of a quick double tap opened it, it does not close it */}>
       <div ref={dim} className="absolute inset-0" style={{ background: 'rgb(34 19 12 / .45)', opacity: 0 }} />
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} onClick={e => e.stopPropagation()} className="relative flex flex-col w-full max-h-[88%] land:max-w-[620px] wide:max-w-[520px] wide:max-h-full rounded-t-xl wide:rounded-xl bg-surface outline-none after:content-[''] after:absolute after:inset-x-0 after:top-[calc(100%-1px)] after:h-[60vh] after:bg-surface wide:after:hidden" style={{ transform: dlg ? 'translate3d(0,36px,0)' : 'translate3d(0,100%,0)', opacity: dlg ? 0 : undefined, willChange: 'transform' }}>
         {cut && <Food id={cut} px={96} eager shadow className="food-land absolute z-20 -top-[42px] right-[72px]" />}

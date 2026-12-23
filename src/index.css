@@ -150,7 +150,7 @@ header[data-clear]:not([data-stuck]) { background: none; } /* at the top the blo
 @layer base {
   :root { --press: .97; }
   :where(button, a[href], [data-press]) { transition: scale var(--dur-snap) var(--spring-snap), opacity var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast); }
-  :where(button:not(:disabled), a[href], [data-press]):active { scale: var(--press); transition-duration: var(--dur-press-in), var(--dur-fast), var(--dur-fast), var(--dur-fast); transition-timing-function: var(--ease-out); }
+  :where(button:not(:disabled), a[href], [data-press]):is(:active, [data-down]) { scale: var(--press); transition-duration: var(--dur-press-in), var(--dur-fast), var(--dur-fast), var(--dur-fast); transition-timing-function: var(--ease-out); }
 }
 
 /* ================= PARTS (ui.jsx renders these) ================= */
@@ -167,16 +167,16 @@ header[data-clear]:not([data-stuck]) { background: none; } /* at the top the blo
   .bite-sub { width: 0; min-width: 100%; margin-top: 1px; font-size: calc(13px * var(--ts, 1)); line-height: calc(16px * var(--ts, 1)); font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .bite-disc { position: absolute; right: 0; top: 50%; margin-top: -30px; width: 60px; height: 60px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-content: center; justify-items: center; overflow: hidden; transition: translate 260ms var(--spring-snap), background-color 120ms; }
   .bite-disc svg { width: 26px; height: 26px; }
-  .bite:active { scale: none; }
-  .bite:active .bite-body { background: color-mix(in srgb, var(--bite) 88%, #22130C); }
-  .bite:active .bite-disc { translate: -4px 0; transition-duration: 90ms; }
+  .bite:is(:active, [data-down]) { scale: none; }
+  .bite:is(:active, [data-down]) .bite-body { background: color-mix(in srgb, var(--bite) 88%, #22130C); }
+  .bite:is(:active, [data-down]) .bite-disc { translate: -4px 0; transition-duration: 90ms; }
   .bite:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
   .on-food .bite, .bite[data-tone=plate] { --bite: #FFFBF2; --on-bite: #22130C; }
   .on-food .bite:focus-visible, .on-food :focus-visible { outline-color: currentColor; }
   :is(.night, [data-over]) .bite:not([data-off]) .bite-disc { background: #FFFBF2; color: #22130C; } /* ink would sink into a dark video */
   .bite[data-off] .bite-body { background: #FFE9BF; color: #75604F; }
   .bite[data-off] .bite-disc { background: #fff; color: #75604F; box-shadow: inset 0 0 0 1.5px #8A6F55; }
-  .bite[data-off]:active .bite-disc { translate: none; }
+  .bite[data-off]:is(:active, [data-down]) .bite-disc { translate: none; }
 
   /* The number in a disc: minutes. */
   .mins { font: 400 24px/24px var(--font-display); font-synthesis: none; }
@@ -197,33 +197,33 @@ header[data-clear]:not([data-stuck]) { background: none; } /* at the top the blo
      There is no pale filled button: cream on cream (1.2:1) does not look like a button. .btn-soft now looks like outline. */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 20px; border-radius: 18px; font-size: calc(16px * var(--ts, 1)); line-height: calc(20px * var(--ts, 1)); font-weight: 700; text-align: center; text-decoration: none; }
   .btn[data-size=md] { min-height: 44px; padding: 4px 16px; } .btn[data-size=xl] { min-height: 60px; }
-  .btn-ink { background: #22130C; color: #FFFBF2; } .btn-ink:active { background: #4A3428; }
+  .btn-ink { background: #22130C; color: #FFFBF2; } .btn-ink:is(:active, [data-down]) { background: #4A3428; }
   :is(.night, [data-over]) .btn-ink { background: #FFFBF2; color: #22130C; } .day .btn-ink { background: #22130C; color: #FFFBF2; }
-  .btn-delete { background: #B3231B; color: #fff; } .btn-delete:active { background: #8E1A14; }
+  .btn-delete { background: #B3231B; color: #fff; } .btn-delete:is(:active, [data-down]) { background: #8E1A14; }
   .btn-outline, .btn-soft { background: #fff; color: #22130C; box-shadow: inset 0 0 0 1.5px #8A6F55; }
-  .btn-outline:active, .btn-soft:active { background: #F6E8CF; }
+  .btn-outline:is(:active, [data-down]), .btn-soft:is(:active, [data-down]) { background: #F6E8CF; }
   [data-over] .btn-outline, .btn-media { background: rgb(34 19 12 / .55); color: #fff; box-shadow: none; }
   .btn-text, .btn-tertiary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0; border-radius: 10px; color: var(--color-ink); font-size: var(--text-ui); line-height: calc(20px * var(--ts, 1)); font-weight: 700; text-align: left; text-decoration: underline 2px var(--color-gold); text-underline-offset: 5px; }
   .on-food :is(.btn-text, .btn-tertiary) { color: inherit; text-decoration-color: currentColor; }
-  .btn-text:active, .btn-tertiary:active { scale: none; text-decoration-thickness: 4px; }
+  .btn-text:is(:active, [data-down]), .btn-tertiary:is(:active, [data-down]) { scale: none; text-decoration-thickness: 4px; }
   .btn-danger { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; color: var(--color-danger); font-size: var(--text-t4); line-height: var(--text-t4--line-height); font-weight: 600; text-align: left; }
-  .btn-danger:active { scale: none; text-decoration: underline 2px; text-underline-offset: 5px; }
+  .btn-danger:is(:active, [data-down]) { scale: none; text-decoration: underline 2px; text-underline-offset: 5px; }
   .btn:disabled { background: #FFE9BF; color: #75604F; box-shadow: none; }
 
   .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: #fff; color: #22130C; }
   .icon-btn[data-plain] { background: transparent; color: inherit; } .icon-btn[data-square] { border-radius: 18px; box-shadow: inset 0 0 0 1.5px #8A6F55; }
   .icon-btn[data-float] { box-shadow: var(--shadow-float); }
-  .icon-btn:active { scale: .92; } .icon-btn[data-square]:active { background: #FFE9BF; }
+  .icon-btn:is(:active, [data-down]) { scale: .92; } .icon-btn[data-square]:is(:active, [data-down]) { background: #FFE9BF; }
 
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 16px; border-radius: 22px; background: #fff; color: #22130C; box-shadow: inset 0 0 0 1.5px #8A6F55; font-size: var(--text-cap); line-height: var(--text-cap--line-height); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
-  .chip:active { background: #F6E8CF; }
+  .chip:is(:active, [data-down]) { background: #F6E8CF; }
   .chip[aria-pressed="true"], .chip.on { background: #22130C; color: #fff; box-shadow: none; }
 
   /* Minutes in a row */
   .min-disc { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; display: grid; place-content: center; justify-items: center; background: #FFE3A6; color: #22130C; }
   .min-disc .mins { font-size: 20px; line-height: 20px; }
   .min-disc[data-off] { background: #fff; color: #75604F; box-shadow: inset 0 0 0 1.5px #8A6F55; }
-  .min-disc:active { background: #22130C; color: #fff; scale: .94; }
+  .min-disc:is(:active, [data-down]) { background: #22130C; color: #fff; scale: .94; }
 
   /* Fields: 56px, white. On a colour block no outline, they float. */
   .field { background: #fff; color: #22130C; border: 1.5px solid #8A6F55; border-radius: 18px; min-height: 56px; font-weight: 500; }
@@ -240,7 +240,7 @@ header[data-clear]:not([data-stuck]) { background: none; } /* at the top the blo
   .choice-body { display: flex; align-items: flex-end; height: 100%; min-height: 108px; padding: 44px 14px 12px 16px; border-radius: 22px; background: var(--color-gold); font: 400 22px/24px var(--font-display); font-synthesis: none; letter-spacing: .02em;
     -webkit-mask: radial-gradient(circle 35px at calc(100% - 22px) 22px, #0000 33.7px, #000 34.3px); mask: radial-gradient(circle 35px at calc(100% - 22px) 22px, #0000 33.7px, #000 34.3px); }
   .choice-disc { position: absolute; top: 0; right: -8px; width: 60px; height: 60px; border-radius: 50%; background: #22130C; color: #FFFBF2; display: grid; place-items: center; transition: translate 260ms var(--spring-snap); }
-  .choice:active { scale: none; } .choice:active .choice-body { background: color-mix(in srgb, var(--color-gold) 88%, #22130C); } .choice:active .choice-disc { translate: -3px 3px; transition-duration: 90ms; }
+  .choice:is(:active, [data-down]) { scale: none; } .choice:is(:active, [data-down]) .choice-body { background: color-mix(in srgb, var(--color-gold) 88%, #22130C); } .choice:is(:active, [data-down]) .choice-disc { translate: -3px 3px; transition-duration: 90ms; }
 
   .hairline { border-color: var(--color-hair); }
   /* Quiet rows (Rows, Line, Switch): a hairline between two, an 8px band of plate between two groups. */
@@ -293,8 +293,8 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
   .stagger > *, .food-in, .food-land { animation: none !important; }
   .word-in, .sheet-up, .check-pop, .swap-in, .empty-in, .fadein, .fade-up, .dropin { animation: fade-only .15s ease-out both !important; }
   * { transition-duration: .15s !important; }
-  :where(button, a[href], [data-press], .icon-btn, .min-disc):active { scale: none; opacity: .8; }
-  .bite .bite-disc { transition: none !important; } .bite:active .bite-disc { translate: none; }
+  :where(button, a[href], [data-press], .icon-btn, .min-disc):is(:active, [data-down]) { scale: none; opacity: .8; }
+  .bite .bite-disc { transition: none !important; } .bite:is(:active, [data-down]) .bite-disc { translate: none; }
 }
 @keyframes fade-only { from { opacity: 0 } to { opacity: 1 } }
 
@@ -322,8 +322,8 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 .tab { position: relative; flex: 1 1 0; min-width: 44px; height: 62px; padding-top: 44px; color: #75604F; font-size: calc(12px * min(var(--ts, 1), 1.15)); line-height: 16px; font-weight: 600; white-space: nowrap; }
 .tab[aria-current] { color: #22130C; font-weight: 800; }
 .tab [data-ic] { position: absolute; left: 50%; top: 14px; margin-left: -13px; width: 26px; height: 26px; display: block; transition: scale var(--dur-snap) var(--spring-snap); }
-.tab:active, .rail-btn:active { scale: none; }
-.tab:active [data-ic], .rail-btn:active [data-ic] { scale: .9; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
+.tab:is(:active, [data-down]), .rail-btn:is(:active, [data-down]) { scale: none; }
+.tab:is(:active, [data-down]) [data-ic], .rail-btn:is(:active, [data-down]) [data-ic] { scale: .9; transition-duration: var(--dur-press-in); transition-timing-function: var(--ease-out); }
 /* Pick, the button in the middle (PickDisc in kit.jsx). The plate is masked, so the bite shows what is behind it. */
 @property --chomp { syntax: '<length>'; inherits: true; initial-value: 0px; }
 .tab-pick { --chomp: 0px; color: #22130C; }
@@ -339,7 +339,7 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 .pick-out { animation: pick-out 420ms var(--ease-out) both; }
 .pick-word { font: 400 calc(15px * var(--td, 1))/calc(16px * var(--td, 1)) var(--font-display); letter-spacing: .02em; color: #22130C; }
 .pick-pin { position: absolute; right: -5px; bottom: 1px; width: 38%; min-width: 22px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #fff; }
-.tab-pick:active { scale: none; } .tab-pick:active .pick-plate { scale: .95; --chomp: 8%; transition-duration: 120ms; }
+.tab-pick:is(:active, [data-down]) { scale: none; } .tab-pick:is(:active, [data-down]) .pick-plate { scale: .95; --chomp: 8%; transition-duration: 120ms; }
 [data-dock] .tab .pick-disc { top: -3px; }
 .tab-pick .pick-word { white-space: nowrap; } .tab-pick { flex-basis: 6px; } /* a little wider: PICK FOR ME */
 @media (max-width: 359px) { .tab-pick .pick-word { font-size: 13px; letter-spacing: 0; } }
@@ -374,12 +374,14 @@ input.real-switch { position: absolute; inset: 0 0 0 auto; width: 84px; height: 
 label:has(> input.real-switch:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 10px; }
 button { touch-action: manipulation; }
 /* Tabs stay mounted: the hidden ones keep their scroll and stop painting. */
+/* A page on its way out (fx.js): it was drawn already, nothing in it starts again. */
+[data-ghost], [data-ghost] * { animation: none !important; }
 [data-idle] { visibility: hidden; content-visibility: hidden; pointer-events: none; }
 @keyframes sk { from { opacity: .5 } to { opacity: 1 } }
 .sk { background: var(--color-raised); animation: sk .9s ease-in-out infinite alternate; }
 @keyframes dotp { from { opacity: .25 } to { opacity: 1 } }
 .dotp { animation: dotp .45s ease-in-out infinite alternate; }
-.row-press { transition: background-color var(--dur-fast); } .row-press:active { background-color: var(--color-raised); scale: none; transition-duration: 0s; }
+.row-press { transition: background-color var(--dur-fast); } .row-press:is(:active, [data-down]) { background-color: var(--color-raised); scale: none; transition-duration: 0s; }
 .clip-row { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .clip-row::-webkit-scrollbar { display: none; }
 .clip-row > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; height: 100%; overflow: hidden; }
 .layer, .screen { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }

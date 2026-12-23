@@ -102,7 +102,7 @@ function Cut({ id, size, style, ...p }) {
   const sizes = [...new Set([size, 'm', 's', 'l'].map(s => cutUrl(id, s)))].filter(Boolean), n = useRef(0), src = sizes[0]
   const el = useCallback(e => { if (e && !WHOLE.has(src) && !(e.complete && e.naturalWidth)) e.style.visibility = 'hidden' }, [src])
   useLayoutEffect(() => { n.current = 0 }, [src])
-  return <img key={src} ref={el} src={src} alt="" aria-hidden draggable={false} decoding="async" onLoad={e => { WHOLE.add(src); e.currentTarget.style.visibility = '' }}
+  return <img key={src} ref={el} src={src} alt="" aria-hidden draggable={false} decoding="async" onLoad={e => { const x = e.currentTarget; WHOLE.add(src); if (x.style.visibility) { x.style.visibility = ''; run(x, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }) } }}
     onError={e => { const next = sizes[++n.current]; e.currentTarget.style.visibility = 'hidden'; if (next) e.currentTarget.src = next }} style={style} {...p} />
 }
 /** One cut-out. id from cuts.js, px = its longest side. Decoration only: the words beside it say what it is. */
@@ -170,11 +170,15 @@ export const Who = ({ p, name = p?.name || 'Someone', onDemo, className = '' }) 
 // button row at the foot), 'watch' (the row over the clip), else the tab bar. top = at the top, while a sheet is open.
 export function Toast({ top, over }) {
   const { toast, setToast } = useApp()
-  const card = useRef(null), g = useRef(null), last = useRef(null), [, bump] = useState(0)
+  const slot = useRef(null), card = useRef(null), g = useRef(null), last = useRef(null), [, bump] = useState(0)
   if (toast) last.current = toast
   const show = toast || last.current, leaving = !toast && !!last.current
   useLayoutEffect(() => {
     const el = card.current; if (!el || !toast) return
+    if (over === 'watch' && !top) { // over the clip: above the name and all the buttons of the card you look at, whatever their height
+      const box = slot.current.parentElement.getBoundingClientRect(), foot = [...document.querySelectorAll('[data-tab=watch] .foot')].map(x => x.getBoundingClientRect()).find(q => q.top > box.top + 150 && q.bottom < box.bottom + 40)
+      if (foot) Object.assign(slot.current.style, { bottom: Math.round(box.bottom - foot.top + 12) + 'px', paddingRight: '76px' }) // and beside the heart, not on it
+    }
     if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }); return }
     run(el, [{ translate: `0 ${top ? -16 : 16}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 220, easing: EASE.out, id: 'toast-in' })
   }, [toast?.k]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -193,7 +197,7 @@ export function Toast({ top, over }) {
     if (Math.max(Math.abs(st.dx || 0), top ? -(st.dy || 0) : st.dy || 0) > 44) { last.current = null; setToast(null) }
   }
   return (
-    <div aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: over === 'page' ? 'calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--kb, 0px))' : `calc(var(--navfull) + ${over === 'watch' ? 104 : 28}px)` }}>
+    <div ref={slot} key={over === 'watch'} aria-live="polite" role="status" className="absolute z-[60] inset-x-0 flex justify-center px-5 pointer-events-none" style={top ? { top: 'max(16px, env(safe-area-inset-top))' } : { bottom: over === 'page' ? 'calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--kb, 0px))' : `calc(var(--navfull) + ${over === 'watch' ? 104 : 28}px)` }}>
       {show && <div ref={card} key={show.k} data-testid="toast" inert={leaving || undefined} aria-hidden={leaving || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release}
         className={`max-w-full flex items-center gap-2 rounded-md bg-[#22130C] text-white text-ui font-semibold min-h-12 shadow-float ring-1 ring-[rgb(255_251_242/.18)] pointer-events-auto ${show.undo ? 'pl-5 pr-1.5 py-0.5' : 'px-5 py-3 text-center'}`} style={{ touchAction: 'none' }}>
         <span>{show.m}</span>
@@ -282,7 +286,7 @@ export const Bone = ({ className = '' }) => <span aria-hidden className={`sk blo
 const bars = []; let base = '#FFFBF2'
 const paint = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', bars.at(-1)?.c || base)
 export const setBar = c => { base = c; paint() }
-export const useBar = c => useEffect(() => { if (!c) return undefined; const x = { c }; bars.push(x); paint(); return () => { bars.splice(bars.indexOf(x), 1); paint() } }, [c])
+export const useBar = c => useLayoutEffect(() => { if (!c) return undefined; const x = { c }; bars.push(x); paint(); return () => { bars.splice(bars.indexOf(x), 1); paint() } }, [c])
 
 // App mark: a plate with a bite out of it and a play cut through. Same drawing as the Home Screen icon (scripts/icons.py).
 export const Logo = ({ size = 64, className = 'text-[#FFB81C]' }) => <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className={className} dangerouslySetInnerHTML={{ __html: MARK }} />

@@ -42,8 +42,9 @@ export function TryLine({ className = '' }) {
 /** On Watch, always there for guests and testers. In the row at the top when there is room, else right under it. */
 export function TryPill({ word, light }) {
   const { guest, tester, setSheet, nav } = useApp(), me = useRef(null), [low, setLow] = useState(false), show = guest || tester
-  const fit = () => { const el = me.current, row = el?.parentElement; if (!row) return; const rest = [...row.children].filter(x => x !== el).reduce((n, x) => n + x.scrollWidth, 0); setLow(rest + el.offsetWidth + 14 > row.clientWidth - 16) }
-  useLayoutEffect(fit); useEffect(() => { addEventListener('resize', fit); document.fonts?.ready.then(fit); return () => removeEventListener('resize', fit) }, [])
+  const fit = () => { const el = me.current, row = el?.parentElement; if (!row?.clientWidth || row.closest('[data-idle]')) return; const rest = [...row.children].filter(x => x !== el).reduce((n, x) => n + x.scrollWidth, 0); setLow(rest + el.offsetWidth + 14 > row.clientWidth - 16) }
+  // Watched, not measured after every render: that made the phone lay the whole page out again with each swipe and each tab.
+  useLayoutEffect(() => { const row = me.current?.parentElement; if (!row) return undefined; const o = new ResizeObserver(fit); [row, ...row.children].forEach(x => o.observe(x)); return () => o.disconnect() }, [show, guest, word, light])
   if (!show) return null
   return <button ref={me} type="button" className="try-pill" data-low={low || undefined} data-word={word || undefined} data-light={light || undefined} data-testid="try-pill" onClick={() => (guest ? setSheet({ type: 'try' }) : nav('/try'))}>{guest ? 'Try it' : 'What to try'}</button>
 }

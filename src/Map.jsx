@@ -4,23 +4,26 @@ import { useApp } from './store'
 import { findNear, legOf, miles } from './places'
 import { visible, covers, byPlace } from './feed'
 import { useNear } from './near'
-import { reduced } from './fx'
+import { reduced, settled } from './fx'
 import { openState, openKind } from './hours'
 import { cutOf } from './cuts'
 import { Icon, IconButton, Button, Bone, MinDisc, OsmCredit, Food, TopBar, toneOfFood } from './ui'
 import './map.css'
 import { previous } from './router'
 function NoMap({ onFail }) { useEffect(() => { onFail?.() }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
-const load = () => lazy(() => import('./LiveMap').catch(() => ({ default: NoMap })))
+const load = () => { let p; const get = () => (p ||= import('./LiveMap').catch(() => ({ default: NoMap }))), C = lazy(get); C.get = get; return C }
 let LiveMap = load()
-const canMap = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
+// Asked once: it makes a real drawing context, which costs time, and an iPhone only has room for a few.
+let can = null
+const canMap = () => { if (can === null) try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'); can = !!gl; gl?.getExtension('WEBGL_lose_context')?.loseContext() } catch { can = false } return can }
 
 export function PlaceMap({ className = '', ...p }) {
-  const [bad, setBad] = useState(() => !canMap()), [n, setN] = useState(0)
+  const [bad, setBad] = useState(() => can === false), [n, setN] = useState(0), [still, setStill] = useState(false)
+  useEffect(() => { let on = true; if (!bad) LiveMap.get(); settled().then(() => { if (!on) return; if (!canMap()) setBad(true); setStill(true) }); return () => { on = false } }, []) // eslint-disable-line react-hooks/exhaustive-deps -- drawing a map takes a moment: never while the page slides in
   return (
     <div className={`relative overflow-hidden bg-raised ${className}`} data-testid="map">
       {bad ? <div className="absolute inset-0 map-off" data-testid="map-off"><div role="status" className="absolute inset-x-6 top-[calc(env(safe-area-inset-top)+84px)] flex items-center gap-3"><Food id="tomato" px={64} className="shrink-0" /><div><p className="text-ui font-bold">{navigator.onLine === false ? 'No connection, so no map.' : 'The map did not load.'}</p>{canMap() && <Button size="md" variant="text" onClick={() => { LiveMap = load(); setBad(false); setN(x => x + 1) }}>Try again</Button>}</div></div></div>
-        : <Suspense fallback={<Bone className="absolute inset-0 !rounded-none" />}><LiveMap key={n} {...p} onFail={() => setBad(true)} /></Suspense>}
+        : !still ? <Bone className="absolute inset-0 !rounded-none" /> : <Suspense fallback={<Bone className="absolute inset-0 !rounded-none" />}><LiveMap key={n} {...p} onFail={() => setBad(true)} /></Suspense>}
     </div>)
 }
 

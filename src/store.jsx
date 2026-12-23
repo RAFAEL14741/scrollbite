@@ -12,7 +12,7 @@ import { clearDraft } from './invite'
 import { locate, follow } from './live'
 import * as visits from './db/visits'
 import { phaseOf, sane, fromRow, atPlace, sureAt } from './trip'
-import { vt, success, buzz } from './fx'
+import { skipVT, vt, success, buzz } from './fx'
 import * as saves0 from './db/guest'
 import { countIt, hushCounts } from './db/truth'
 import { isTester } from './try/mark'
@@ -176,6 +176,7 @@ export function Provider({ children }) {
   }
   const openKey = async key => { // a link to a place this phone has not seen yet
     if (byKey(key) || isDemo(key)) return byKey(key)
+    if (!osmOf(key) && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(key)) return null // not a key of ours: there is nothing to try again
     const osm = osmOf(key), row = await (osm ? db.getPlaceByOsm(osm) : db.getPlaceById(key)); const p = row ? put(row) : osm ? await loadOsm(key) : null
     if (row && osm && !p.hours) loadOsm(key).then(x => x && touch(), () => {}) // our own table has no hours: ask the map, without waiting
     if (p) touch(); return p
@@ -413,7 +414,7 @@ export function Provider({ children }) {
     if (document.activeElement?.blur) document.activeElement.blur() // the keyboard goes away with the page
     vt(() => { commit(); apply(p); setSheetRaw(null) }, { type, dir, hero, leaving })
   }
-  useEffect(() => router.listen((p, type, dir) => run(p, type, dir, () => {})), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => router.listen((p, type, dir, seen) => { if (seen) skipVT(); run(p, type, dir, () => {}) }), []) // eslint-disable-line react-hooks/exhaustive-deps
   const go = t => {
     const cur = routeRef.current, p = router.tabPath(t)
     if (cur.path === p) { setSheet(null); dispatchEvent(new CustomEvent('sb:top', { detail: t })); return } // the tab you are on: back to the top

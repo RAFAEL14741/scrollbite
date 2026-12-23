@@ -1,5 +1,5 @@
 // App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
-import { lazy, memo, Suspense, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import { waiting } from './waiting'
 import { later, laterFrom, laterPage, loadRest, restIn } from './later'
@@ -19,7 +19,11 @@ installText()
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
 const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Chats, Chat, AskPage, TableCard, AskWatch, InboxWatch] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset NotFound Sheets Pick Settings EditMe Remove Terms About Chats Chat AskPage TableCard AskWatch InboxWatch'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n, undefined, /Nudge|Sheets/.test(n)) : /Watch$/.test(n) ? later(n, undefined, true) : laterPage(n)))
-addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), /\/t\/?$/.test(location.pathname) ? 20000 : 7000)
+// The other screens: asked for the moment the first clip has its first picture (measured on a slow line: 1.2 s sooner than after it plays, and the clip is
+// not a moment later; right after the first paint it would be 1.7 s later). A first touch asks at once (later.jsx).
+const early = () => { removeEventListener('loadeddata', early, true); removeEventListener('error', early, true); loadRest().catch(() => {}) }
+addEventListener('loadeddata', early, true); addEventListener('error', e => e.target?.matches?.('video,source') && early(), true)
+setTimeout(() => loadRest().catch(() => {}), /\/t\/?$/.test(location.pathname) ? 20000 : 7000)
 const Owner = laterFrom('desk', () => import('./Owner'), 'default')
 const Plan = laterFrom('plan', () => import('./Plan'), 'default')
 const Try = laterFrom('try', () => import('./try/Page'), 'default')
@@ -91,9 +95,20 @@ function usePageNews(route) {
   useEffect(() => { const f = e => { const b = e.target.closest?.('button,a'), d = trail().length; if (b) from.current = [...from.current.slice(0, d), b] }; addEventListener('click', f, true); return () => removeEventListener('click', f, true) }, [])
 }
 
+// Is a sheet really on the screen? The app under it only stops listening then: one that was asked for and draws nothing (its file is not here, its
+// name is unknown) must not take the taps away. Seen before the next frame.
+function useDrawn() {
+  const slot = useRef(null), [n, setN] = useState(false)
+  useLayoutEffect(() => { const el = slot.current; if (!el) return undefined; const f = () => setN(el.childElementCount > 0), o = new MutationObserver(f); f(); o.observe(el, { childList: true }); return () => o.disconnect() })
+  return [slot, n]
+}
+// In a quiet moment: the pictures at the top of Discover (a tab nobody sees loads none by itself), and the map's file, so neither comes in late.
+let touched = 0; addEventListener('pointerdown', () => { touched = performance.now() }, { capture: true, passive: true })
+const quietly = f => { const wait = 1200 - (performance.now() - touched); if (touched && wait > 0) setTimeout(() => quietly(f), wait); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 3000 }); else setTimeout(f, 60) } // never in the second after a tap
+const ahead = () => { if (navigator.connection?.saveData) return; quietly(() => { [...document.querySelectorAll('[data-idle=discover] img')].slice(0, 9).forEach(e => { const x = new Image(); x.src = e.currentSrc || e.src; x.decode?.().catch(() => {}) }); quietly(() => import('./LiveMap').catch(() => {})) }) }
 const SHOWN = { discover: 'burger', friends: 'dumplings', you: 'steak', saved: 'croissant' } // the food at the top of each tab
 function Shell() {
-  const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app
+  const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app, [slot, drawn] = useDrawn()
   const layout = useLayout(), rail = layout !== 'phone' && !(route.page === 't' && app.guest), dock = useDock(), [unread, setUnread] = useState(0), chatting = !!app.uid && !!flagsNow().chat, covered = route.depth > 0
   // A tap on a tab shows that tab at once, as you left it; what changed meanwhile is worked out right after, in small steps (late). Discover is
   // made ready in a quiet moment, so the first tap on it is not the slow one.
@@ -102,13 +117,13 @@ function Shell() {
   useEffect(() => { if (app.uid && !shown.current && app.phone.front === 'new') app.setP('front', 'seen') }, [app.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); usePageNews(route)
   const cold = useRef(route.page === 't'); if (route.page !== 't') cold.current = false; if (!cold.current) alive.current.add(tab) // somebody who opens a plan link does not load Watch under it
-  useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
+  useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1); setTimeout(ahead, 600) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-clip'}`, off = v => (v ? true : undefined)
   // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages, a tab's own colour. Else warm orange.
   const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'discover' ? crave : null) || PAGE[tab]
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
-  useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
+  useLayoutEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth]) // with the page, not a frame later
   // The middle button: PICK, or I'M HERE while you are on your way or at the door of a place (hereNow in store.jsx).
   const here = app.hereNow, pick = { here, seen: (tab === 'discover' && crave) || SHOWN[tab], // never the same food twice on one screen
     mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
@@ -118,9 +133,9 @@ function Shell() {
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(!covered && tab === 'watch' ? null : wear), ...room }}>
-      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(sheet || front)} />}
+      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(drawn || front)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-clip" data-content>
-        <div className="absolute inset-0" inert={off(sheet || front)}>
+        <div className="absolute inset-0" inert={off(drawn || front)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (
             <div key={k} {...(on ? { 'data-page': k === 'watch' ? '/' : '/' + k, 'data-tab': k } : { 'data-idle': k })} style={under(k) ? { height: 'calc(100% - var(--navfull) + 48px)', '--under': '48px' } : { height: 'calc(100% - var(--navfull))' }} className="absolute inset-x-0 top-0 bg-bg" inert={off(!on || covered)}><Safe where={k}><Still on={on && late === k && !covered}><C active={on && late === k} /></Still></Safe></div>) })}
           {!rail && <TabBar {...pick} tab={tab} go={go} unread={waiting(app) + unread} inert={off(covered)} trip={bars} />}
@@ -131,8 +146,8 @@ function Shell() {
         </div>
         {chatting && <InboxWatch uid={app.uid} on={chatting} onCount={setUnread} />}
         {app.uid && flagsNow().ask && <AskWatch onAsk={dock.setAsk} />}
-        {front && <div inert={off(sheet)}><Suspense fallback={<Boot />}><Front onDone={() => app.setP('front', 'seen')} /></Suspense></div>}
-        <Safe where="sheet"><Sheets now={!!sheet} /></Safe>
+        {front && <div inert={off(drawn)}><Suspense fallback={<Boot />}><Front onDone={() => app.setP('front', 'seen')} /></Suspense></div>}
+        <div ref={slot} className="contents"><Safe where="sheet" again={sheet} onBad={() => { app.setSheet(null); app.say('That did not open. Try again.') }}><Sheets now={!!sheet} /></Safe></div>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
     </div>)
