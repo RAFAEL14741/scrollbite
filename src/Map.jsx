@@ -9,6 +9,7 @@ import { openState, openKind } from './hours'
 import { cutOf } from './cuts'
 import { Icon, IconButton, Button, Bone, MinDisc, OsmCredit, Food, TopBar, toneOfFood } from './ui'
 import './map.css'
+import { previous } from './router'
 function NoMap({ onFail }) { useEffect(() => { onFail?.() }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
 const load = () => lazy(() => import('./LiveMap').catch(() => ({ default: NoMap })))
 let LiveMap = load()
@@ -34,7 +35,7 @@ const Card = memo(function Card({ p, cover, leg, st, on, onOpen, onGo }) {
       <MinDisc className="mx-3" mins={leg.real ? leg.mins : undefined} off={!leg.ok} onClick={() => onGo(p)} aria-label={`Go there: ${p.name}${leg.real ? `, ${leg.text}` : ''}`} /></div>)
 })
 export default function MapScreen({ active }) {
-  const { feed, blocks, spot, now, go, nav, openPlace, gpsState, findMe, say, oops, touch, setSheet, phone, trip } = useApp()
+  const { feed, blocks, spot, now, go, back, nav, openPlace, gpsState, findMe, say, oops, touch, setSheet, phone, trip } = useApp()
   const [sel, setSel] = useState(null), [moved, setMoved] = useState(null), [from, setFrom] = useState(null), [fit, setFit] = useState(0), [busy, setBusy] = useState(false)
   const near = useNear(2600, active, 3), cards = useRef(null), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
   const center = from || spot, at = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`, nowRef = useRef(now); nowRef.current = now
@@ -59,7 +60,7 @@ export default function MapScreen({ active }) {
     <div className="relative h-full" data-testid="map-screen">
       <h1 className="sr-only">Map</h1>
       <PlaceMap className="!absolute inset-0 [&_.maplibregl-ctrl-attrib]:!hidden" user={spot} pins={pins} selected={sel} onPin={pick} onMoved={setMoved} fitKey={`${fit}-${spot.lat.toFixed(3)},${spot.lng.toFixed(3)}`} pad={innerHeight < 500 ? { top: 60, bottom: 130 } : innerHeight < 640 ? { top: 70, bottom: 190 } : { top: 100, bottom: 230 }} />
-      <TopBar float light onBack={() => go('discover')} className="map-top" right={<IconButton float label="Go to where I am" onClick={here} aria-busy={busy === 'me' || undefined}>{busy === 'me' ? <span className="spin w-5 h-5 rounded-full border-[3px] border-hair border-t-ink" /> : <Icon.Locate size={23} />}</IconButton>} />
+      <TopBar float light onBack={() => (previous() === '/try' ? back() : go('discover'))} className="map-top" right={<IconButton float label="Go to where I am" onClick={here} aria-busy={busy === 'me' || undefined}>{busy === 'me' ? <span className="spin w-5 h-5 rounded-full border-[3px] border-hair border-t-ink" /> : <Icon.Locate size={23} />}</IconButton>} />
       <div className="absolute z-20 inset-x-16 top-[calc(env(safe-area-inset-top)+8px)] flex justify-center pointer-events-none" aria-live="polite">
         {moved || busy === 'search' ? <button type="button" onClick={search} disabled={busy === 'search'} className="map-pill dropin">{busy === 'search' ? 'Looking' : 'Search here'}</button>
           : !spot.real && gpsState !== 'busy' && <button type="button" onClick={() => setSheet({ type: 'area' })} className="map-pill" data-quiet aria-label={`Showing ${spot.label}, change`}>{spot.label}<Icon.ChevronDown size={16} /></button>}</div>

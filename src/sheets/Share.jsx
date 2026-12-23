@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import * as db from '../db'
-import { isDemo, from } from '../demo'
+import { isDemo, isPractice, from } from '../demo'
 import { shareUrl } from '../invite'
 import { coverUrl, visible, covers } from '../feed'
 import { buzz, success, tick } from '../fx'
@@ -25,7 +25,7 @@ const Bubble = p => <svg aria-hidden width="26" height="26" viewBox="0 0 24 24" 
 const Out = ({ icon, label, ...a }) => { const In = <><span className="q-out"><span>{icon}</span></span>{label}</>; return a.href ? <a className="q-way" {...a}>{In}</a> : <button type="button" className="q-way" {...a}>{In}</button> }
 /** Send a place: pick a line, tap a face. Over it the question for a whole group, under it the ways out of the app. */
 function SendSheet({ sheet, onClose }) {
-  const app = useApp(), { uid, guest, now, demo, say, oops, ensure, refresh, feed, blocks, setSheet, flags, need } = app, p = sheet.place, made = isDemo(p), url = shareUrl('/place/' + p.key), { friends: real, practice, state, again } = usePeople(), a = account.use(uid)
+  const app = useApp(), { uid, guest, now, demo, say, oops, ensure, refresh, feed, blocks, setSheet, flags, need } = app, p = sheet.place, made = isDemo(p), url = isPractice(p) ? '' : shareUrl('/place/' + p.key) /* your practice shop is on this phone only: a link would show somebody else a different one */, { friends: real, practice, state, again } = usePeople(), a = account.use(uid)
   // The first ones are also the server's own quick lines: those go through between everybody.
   const LINES = [now.mins < 1260 && now.mins >= 300 ? 'Tonight?' : null, 'This weekend?', 'You\u2019d love this'].filter(Boolean), start = sheet.note && !/^(Tonight\?|Come with me)$/.test(sheet.note) ? sheet.note : '', [line, setLine] = useState(start ? null : LINES[0]), [note, setNote] = useState(start), [st, setSt] = useState({}), wait = useRef(new Map()), words = (line ?? note.trim()).replace('\u2019', "'"), live = useRef(true)
   const friends = made ? practice : real, own = made || !!a?.adult

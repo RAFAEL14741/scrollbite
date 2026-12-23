@@ -93,7 +93,7 @@ export default function Discover({ active }) {
             {got.hits.length > 0 && <ul>{got.hits.map(r => row(r, r.why === 'dish' ? `${r.dish}, on video` : undefined))}</ul>}
             {waiting && <RowBones n={4} />}
             {!waiting && !got.hits.length && <div data-testid="no-hits"><div className="px-5 flex items-center gap-4"><Food id="tomato" px={72} /><h2 className="display name text-t2 min-w-0">{got.food ? `No ${term.toLowerCase()} found close by` : `No place called ${term} close by`}</h2></div>
-              {got.near.length > 0 && <><p className="human text-say2 px-5 mt-6 mb-2">Open near you now</p><ul>{got.near.map(r => row(r))}</ul></>}<PickRow onClick={() => nav('/pick')} className="mt-3" /></div>}
+              {got.near.some(r => may(r.place)) && <><p className="human text-say2 px-5 mt-6 mb-2">Open near you now</p><ul>{got.near.filter(r => may(r.place)).map(r => row(r))}</ul></>}<PickRow onClick={() => nav('/pick')} className="mt-3" /></div>}
             {find === 'error' && <Failed className="mt-2" text="The map did not answer, so some places may be missing." onRetry={() => setAgain(x => x + 1)} />}
             <OsmCredit className="px-5 mt-4" />
           </section>
