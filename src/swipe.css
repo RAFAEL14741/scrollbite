@@ -1,0 +1,37 @@
+/* swipe.css — swiping through dishes and places: the deck on top of a place page, the three looks of a dish, the row of places close by. The full screen (.dishes) is in shop-page.css. */
+.art-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art { position: absolute; inset: 0; display: grid; place-items: center; overflow: clip; background: var(--color-gold); } .art > * { grid-area: 1/1; } .art-ring { border-radius: 50%; background: var(--color-circle); }
+.name-plate { position: relative; display: grid; place-items: center; border-radius: 50%; text-align: center; background: radial-gradient(circle at 50% 46%, #fff 0 64%, #EADFCB 66%, #fff 69%); box-shadow: 0 18px 28px rgb(34 19 12 / .3), inset 0 0 0 1px rgb(34 19 12 / .08); color: #22130C; }
+.name-plate > span { line-height: 1.06; text-wrap: balance; }
+
+/* ---- the deck on top of a place */
+.deck { position: absolute; inset: 0; } .deck-row { height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x pan-y; cursor: grab; } .deck-row:active { cursor: grabbing; }
+.deck-track { display: flex; height: 100%; } .deck-cell { position: relative; display: block; flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: clip; text-align: left; color: var(--color-on-gold); background: var(--color-gold); scale: none !important; }
+.deck-cell[data-photo] { color: #fff; background: #22130C; } .deck-cell[data-photo]::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--lift) + 150px); background: linear-gradient(to top, rgb(34 19 12 / .82), rgb(34 19 12 / .5) 48%, transparent); }
+.deck-cell .art { padding-bottom: calc(var(--lift) + 30px); } .deck-cell .art-ring { background: var(--color-circle); }
+.deck-say { position: absolute; z-index: 1; text-shadow: none; left: 20px; right: 92px; bottom: calc(var(--lift) + 14px); } .deck-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-top: 3px; font-size: var(--text-t4); line-height: var(--text-t4--line-height); font-weight: 700; }
+.deck-n { position: absolute; z-index: 2; right: 16px; height: 28px; padding: 0 11px; border-radius: 14px; background: rgb(34 19 12 / .72); color: #fff; font-size: 13px; line-height: 28px; font-weight: 700; pointer-events: none; }
+/* the poster: the name stands still, the food rolls under it */
+.deck[data-poster] .art { padding: var(--head) 0 64px; background: none; } .deck[data-poster] .deck-cell { background: none; }
+
+/* ---- "Swipe the menu" */
+.swipe-card { display: flex; align-items: center; gap: 16px; width: calc(100% - 40px); min-height: 92px; margin: 18px 20px 0; padding: 10px 16px 10px 14px; border-radius: 24px; background: #fff; box-shadow: 0 1px 2px rgb(60 30 0 / .06), 0 8px 22px rgb(60 30 0 / .1); text-align: left; }
+.fan { position: relative; flex-shrink: 0; width: 100px; height: 72px; } .fan > span { position: absolute; left: 0; top: 0; width: 54px; height: 72px; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: var(--color-gold); box-shadow: 0 0 0 3px #fff; transform-origin: 50% 110%; transform: translateX(calc(var(--k) * 21px)) rotate(calc(var(--k) * 6deg - 5deg)); z-index: calc(3 - var(--k)); transition: transform var(--dur-snap) var(--spring-snap); } .fan i { width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle, #fff 58%, #EADFCB 62%, #fff 68%); box-shadow: 0 3px 6px rgb(34 19 12 / .25); } .fan img { width: 100%; height: 100%; object-fit: cover; max-width: none; }
+.swipe-card:is(:active, [data-down]) .fan > span { transform: translateX(calc(var(--k) * 24px)) rotate(calc(var(--k) * 9deg - 9deg)); }
+.dish-dot { display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; overflow: hidden; background: var(--color-gold); color: var(--color-on-gold); } .dish-dot img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---- what one or two guests filmed: the clip and what they said */
+.voice { display: flex; align-items: center; gap: 18px; } .voice-clip { position: relative; flex: 0 0 auto; width: 118px; height: 158px; border-radius: 20px; overflow: clip; background: var(--color-raised); display: grid; place-items: center; color: #fff; } .voice-clip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .voice-clip svg { position: relative; filter: drop-shadow(0 1px 5px rgb(0 0 0 / .7)); }
+
+/* ---- the places close by */
+.near-row { display: flex; gap: 12px; margin-top: 14px; padding: 0 20px 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 20px; overscroll-behavior-x: contain; cursor: grab; } .near-row > li { flex: 0 0 auto; width: min(212px, 62vw); scroll-snap-align: start; }
+.near-card { position: relative; display: flex; align-items: flex-start; width: 100%; height: 256px; border-radius: 24px; overflow: clip; text-align: left; background: var(--color-gold); color: var(--color-on-gold); isolation: isolate; }
+.near-card .halo { position: absolute; z-index: -1; right: -44px; bottom: -44px; width: 220px; height: 220px; border-radius: 50%; background: var(--color-circle); } .near-card .food { position: absolute; z-index: -1; right: -26px; bottom: -14px; }
+.near-card[data-photo] { color: #fff; } .near-card[data-photo]::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(34 19 12 / .78), rgb(34 19 12 / .2) 60%); } .near-card > img.cover { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+@supports (animation-timeline: view(inline)) { @media (prefers-reduced-motion: no-preference) {
+  .deck-cell { view-timeline: --card inline; }
+  @keyframes deck-drift { from { transform: translateX(-46px) scale(1.12); } to { transform: translateX(46px) scale(1.12); } } .deck-cell .art-photo { animation: deck-drift linear both; animation-timeline: --card; }
+  @keyframes deck-trail { from { transform: translateX(70px); } to { transform: translateX(-70px); } } .deck-say { animation: deck-trail linear both; animation-timeline: --card; }
+  @keyframes deck-roll { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } } .deck-cell .art-food, .dish-pic .art-food { animation: deck-roll linear both; } .deck-cell .art-food { animation-timeline: --card; } .dish-pic .art-food { animation-timeline: --dish; }
+} }
