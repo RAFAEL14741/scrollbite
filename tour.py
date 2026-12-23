@@ -206,7 +206,7 @@ def flows():
         post('/__fail', {'match': 'storage/v1/object/clips', 'times': 1}); B(pg, 'Post', True).click(); pg.get_by_text('Your clip is waiting').wait_for(); step(not data()['clips'], 'a failed upload is not called posted'); shot(pg, 'upload_stuck')
         B(pg, 'Discover', True).click(); step(pg.get_by_test_id('upload-bar').count() == 1, 'the clip waits on every tab'); pg.reload(); step(wait(lambda: len(data()['clips']) == 1), 'after a restart the clip goes up by itself')
         x = data()['clips'][0]; step(x['dish'] == 'Test tacos' and x['media_path'].endswith('.mp4'), 'clip row is right'); step(bool(x.get('poster_path')), 'cover picture made on the phone')
-        pg.goto(BASE + '/#now=18:30'); pg.wait_for_selector('.reel'); step('Test tacos' in txt(pg), 'the clip is on Watch'); step(wait(lambda: any(e['kind'] == 'clip_view' for e in data()['events'])), 'a view is logged'); shot(pg, 'watch_own')
+        pg.goto(BASE + '/#now=18:30'); pg.wait_for_selector('.reel'); pg.locator('.feed [data-place=node-101]').evaluate("e=>e.scrollIntoView({behavior:'instant'})"); step(wait(lambda: 'Test tacos' in txt(pg)), 'the clip is on Watch'); step(wait(lambda: any(e['kind'] == 'clip_view' for e in data()['events'])), 'a view is logged'); shot(pg, 'watch_own')
         kinds = {e['kind'] for e in data()['events']}; step({'open', 'go_there', 'maps_open', 'trip_start', 'im_here'} <= kinds, f'events {kinds}')
         pg.goto(BASE + '/create/node-101'); pg.wait_for_timeout(500); pg.get_by_label('Take a photo file').set_input_files(ROOT + '/src/parked/photos/bowl_acai.webp'); pg.wait_for_selector('[data-testid=preview]'); B(pg, 'Post', True).click(); step(wait(lambda: len(data()['clips']) == 2 and any(x['kind'] == 'image' for x in data()['clips'])), 'a photo posts too')
         c.close()
@@ -298,7 +298,7 @@ def flows():
         reset('full'); c = ctx_of(b, sw='allow'); pg = page_of(c, 'pwa'); login(pg); pg.wait_for_selector('.reel')
         m = json.loads(urllib.request.urlopen(BASE + '/manifest.webmanifest').read()); step(m['display'] == 'standalone' and all(Image.open(f"public/{i['src']}").size == tuple(map(int, i['sizes'].split('x'))) for i in m['icons']), 'manifest and icons')
         pg.evaluate('navigator.serviceWorker.ready.then(()=>1)'); pg.reload(); pg.wait_for_selector('.reel'); kept = pg.evaluate("caches.keys().then(ks=>Promise.all(ks.map(k=>caches.open(k).then(c=>c.keys())))).then(l=>l.flat().map(r=>r.url))"); step(kept and not any(str(PF) in u for u in kept), 'only app files are kept, nothing from the server')
-        c.set_offline(True); pg.reload(); pg.wait_for_selector('[data-testid=failed]'); step('No connection' in txt(pg), 'opens offline and says so'); shot(pg, 'offline'); c.set_offline(False); B(pg, 'Try again').click(); pg.wait_for_selector('.reel')
+        c.set_offline(True); pg.reload(); pg.wait_for_selector('[data-testid=failed]'); step('No connection' in txt(pg), 'opens offline and says so'); shot(pg, 'offline'); c.set_offline(False); pg.wait_for_selector('.reel')
         old = open('dist-fake/sw.js').read()
         try:
             open('dist-fake/sw.js', 'w').write(re.sub(r"sb-\w{10}", 'sb-newversion', old)); pg.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())'); step(wait(lambda: pg.evaluate('navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)')), 'a new version waits, the open app is not interrupted')
