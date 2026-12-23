@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useApp } from './store'
 import { hashKey } from './router'
-import { mapsUrl, legOf } from './places'
+import { legOf } from './places'
 import { saveInvite } from './invite'
 import { countIt } from './db/truth'
 import { ems, useFrame } from './fit'
@@ -154,7 +154,7 @@ function Vote({ p, tones, W, box, picks, setPicks, edit, setEdit, step, vote, bu
 }
 
 function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, err, late, menu, out, askNow, host, pick }) {
-  const { nav, guest, spot, now, leaveFor, openPlace, need } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, made = isPractice(p.id), yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out', alone = going.length < 2; useBar(tone[0])
+  const { nav, guest, spot, now, openPlace, need } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, made = isPractice(p.id), yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out', alone = going.length < 2; useBar(tone[0])
   // The band you were looking at opens to the whole screen; the words come up when the food has landed.
   useLayoutEffect(() => {
     if (reduced()) return; const e = root.current
@@ -162,7 +162,7 @@ function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, e
     e.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: (from ? 220 : 40) + i * 45, easing: EASE.out, fill: 'backwards', id: 'in' }))
   }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
   const human = settled ? (alone ? 'Just you so far' : p.changed ? (p.yours ? 'You changed it' : `${host} changed it`) : p.tie && p.options.length > 1 ? 'So close. It\u2019s settled' : 'It\u2019s settled') : p.yours ? 'You asked them to' : `${host} wants to go to`
-  const go = { href: mapsUrl(o.place, leg.mode), onClick: () => leaveFor(o.place) }, minutes = leg.real ? leg.mins : undefined
+  const minutes = leg.real ? leg.mins : undefined
   const join = () => { saveInvite(p.token || db.planToken('')); need('keep places like this', 'nav', '/t') }
   return (
     <div ref={root} className="pl-page pl-big on-food" style={paint(tone)} data-testid={settled ? 'plan-settled' : 'plan-one'} data-key={o.place.key}>
@@ -177,7 +177,7 @@ function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, e
           {late && <p role="status" className="mt-2 text-ui font-bold">No signal. Your answer goes out as soon as you&#8217;re back.</p>}
           <div data-in className="mt-4">
             {step ? <NameIt busy={busy} err={err} one={step.answer !== 'out'} onDone={n => vote(step.answer, step.ids, n)} />
-              : settled ? (guest && !made ? <Bite {...go} mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : 'Opens your map'} aria-label={`Go there: ${o.place.name}`}>Go there</Bite> : <Bite mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : undefined} aria-label={`Go there: ${o.place.name}`} onClick={() => nav(`/go/${o.place.key}`)}>Go there</Bite>)
+              : settled ? <Bite mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : undefined} aria-label={`Go there: ${o.place.name}`} onClick={() => nav(`/go/${o.place.key}`)}>Go there</Bite>
               : p.yours ? (made && going.length > 1 ? <Bite icon={<Icon.Check />} sub="Ends the vote now" onClick={() => pick(o.place_id)}>Settle it</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>{made ? 'Waiting for them' : 'Send the link'}</Bite>)
               : yes ? <Bite done icon={<Icon.Check />} disabled className="pl-yes" sub={`We know at ${timeOf(p.closes)}`}>You&#8217;re in</Bite>
               : <Bite busy={busy} icon={<Icon.Check />} onClick={() => vote('vote', [o.place_id])}>I&#8217;m in</Bite>}

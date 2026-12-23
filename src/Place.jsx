@@ -149,7 +149,7 @@ function Front({ p, page, onAllergy }) {
         {clipsPart}
         {fake ? p.street && <div className="px-5 pt-9" data-testid="place-info"><p className="display name text-t2">{p.street}</p><p className="mt-1 text-ui font-medium text-soft">A made-up street, so it is not on the map</p></div>
           : Facts ? null
-          : <Find place={p} dist={leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist} map={mapsUrl(p)} onMap={() => leaveFor(p)} week={parseHours(p.hours)} now={now} links={{ phone: p.phone?.split(/[;,]/)[0], site: p.website }} />}
+          : <Find place={p} dist={leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist} map={mapsUrl(p)} onMap={e => { e.preventDefault(); nav(`/go/${p.key}`) }} week={parseHours(p.hours)} now={now} links={{ phone: p.phone?.split(/[;,]/)[0], site: p.website }} />}
 
         {ratings}{end}</>}
       </div>
