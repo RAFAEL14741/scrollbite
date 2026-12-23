@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does every move from one place to another look whole? Films each move frame by frame, on a phone that is four times slower than this machine.
   /home/claude/wk/up.sh 5740 .  then  flock /tmp/browser.lock python3 test/smooth.py [--base=http://localhost:5741] [--fake=http://localhost:5740] [--only=a,b] [--slow=4] [--json=FILE] [--free]
-Per move: ms to the first change on the screen (tap to paint), longest task, all tasks over 50 ms, layout shift, frames with an empty page, a grey stand-in,
+Per move: press = ms until the thing you touch looks pressed, first = ms from letting go to the first change of the screen, longest task, all tasks over 50 ms, layout shift, frames with an empty page, a grey stand-in,
 a picture that is not there yet, a page that jumps back. --free = only measure, no limits. Exit code 1 when a limit is broken.
 Frame rates here are not an iPhone's: compare before and after. WebKit (Safari's family): test/smooth_wk.py."""
 import json, os, re, sys, time, urllib.request
@@ -21,26 +21,28 @@ const look=()=>{const W=innerWidth,H=innerHeight,out=[];const l=[...document.que
   if(on){bones=[...e.querySelectorAll('.sk,[aria-busy=true]')].filter(x=>seen(x,W,H)).length;holes=[...e.querySelectorAll('img')].filter(x=>{if(!seen(x,W,H))return false;return !(x.complete&&x.naturalWidth)||x.style.visibility==='hidden'}).length;words=(e.textContent||'').trim().length+e.querySelectorAll('img,canvas,video,svg').length*5}
   out.push([id,Math.round(r.left),Math.round(r.top),+o.toFixed(2),bones,holes,words])}
  const d=document.querySelector('[role=dialog]'),nb=document.querySelector('[data-navbar]');return{p:out,d:d?Math.round(d.getBoundingClientRect().top):null,n:document.querySelectorAll('[role=dialog]').length,nb:nb?Math.round(nb.getBoundingClientRect().left):null,bar:document.querySelector('meta[name=theme-color]')?.content,path:location.pathname}}
-const F={run:false,l:[],t0:0,down:0};addEventListener('pointerup',()=>{if(F.run&&!F.down)F.down=performance.now()},true)
+const F={run:false,l:[],t0:0,down:0,press:null};
+// The first answer: from the finger coming down to the first frame in which the thing under it looks pressed.
+addEventListener('pointerdown',e=>{const b=e.target.closest?.('button,a,[data-press]');if(!F.run||!b||F.press!==null)return;const all=[b,...b.querySelectorAll('*')].slice(0,30),l=()=>all.map(x=>{const c=getComputedStyle(x);return c.transform+c.scale+c.translate+c.opacity+c.backgroundColor+c.filter}).join(),was=l(),t=performance.now(),k=()=>{if(l()!==was){F.press=Math.round(performance.now()-t);return}if(performance.now()-t<900)requestAnimationFrame(k);else F.press=-1};requestAnimationFrame(k)},true);addEventListener('pointerup',()=>{if(F.run&&!F.down)F.down=performance.now()},true)
 const tick=()=>{if(!F.run)return;F.l.push({t:Math.round(performance.now()-F.t0),...look()});requestAnimationFrame(tick)}
-window.__film={on(){F.l=[];F.run=true;F.t0=performance.now();F.down=0;T.shift=0;T.long=[];T.tap=[];T.shifts=[];requestAnimationFrame(tick)},off(){F.run=false;return{frames:F.l,up:F.down?Math.round(F.down-F.t0):0,...T}}}})()'''
+window.__film={on(){F.l=[];F.run=true;F.t0=performance.now();F.down=0;F.press=null;T.shift=0;T.long=[];T.tap=[];T.shifts=[];requestAnimationFrame(tick)},off(){F.run=false;return{frames:F.l,up:F.down?Math.round(F.down-F.t0):0,press:F.press,...T}}}})()'''
 
 def judge(r):
     """What a person would call a glitch, counted in frames."""
     f, up = r['frames'], r['up']; first = f[0] if f else None; out = {'frames': len(f), 'shift': round(r['shift'], 4), 'long': max([d for _, d in r['long']] or [0]), 'busy': sum(d for _, d in r['long'])}
     key = lambda x: json.dumps([x['p'], x['d']]) if x else ''
-    change = next((x['t'] - up for x in f if x['t'] >= up and key(x) != key(first)), None); out['first'] = change
+    change = next((x['t'] - up for x in f if x['t'] >= up and key(x) != key(first)), None); out['first'] = change; out['press'] = r.get('press')
     paint = [d for n, d, _ in r['tap'] if n == 'click'] or [d for _, d, _ in r['tap']]; out['tap'] = max(paint or [0])
     empty = bones = holes = back = 0; was = {}
     for x in f:
         vis = [p for p in x['p'] if -300 < p[1] < 385 and p[3] > .3]
         top = vis[-1] if vis else None
-        if not vis or (top and top[6] < 6): empty += 1
+        if not vis or (top and top[6] < 6 and not top[4]): empty += 1 # grey bones are not nothing: counted on their own
         if any(p[4] for p in vis): bones += 1
         if any(p[5] for p in vis): holes += 1
-        for p in x['p']: # a page that goes out and is back at its old spot the next frame
+        for i, p in enumerate(x['p']): # a page that goes out and is back at its old spot the next frame
             q = was.get(p[0])
-            if q is not None and abs(p[1]) < 6 and abs(q) > 120: back += 1
+            if q is not None and abs(p[1]) < 6 and abs(q) > 120 and not any(o[1] <= 6 and o[3] > .98 for o in x['p'][i + 1:]): back += 1 # not when another page covers it
             was[p[0]] = p[1]
     gaps = [b['t'] - a['t'] for a, b in zip(f, f[1:])]; out.update(empty=empty, bones=bones, holes=holes, back=back, gap=max(gaps or [0]), over100=sum(g > 100 for g in gaps)); return out
 
@@ -114,8 +116,22 @@ def _(p): p.go('/discover', 2500); p.tap('[data-testid=clip-place]'); p.g.wait_f
 def _(p): p.go('/you', 2500); return p.film(lambda: p.tap("[data-tab=you] [aria-label='Settings']"))
 @move('cold_place') # the file with the pages is not here yet
 def _(p):
-    p.c.route('**/rest-*.js', lambda r: (time.sleep(5), r.continue_())); p.go('/', 700)
-    return p.film(lambda: p.tap("[data-tab=watch] .reel [aria-label^='Open ']"), 6000)
+    held = []; p.c.route('**/rest-*.js', lambda r: held.append(r)); p.go('/', 1500)
+    def act(): p.tap("[data-tab=watch] .reel [aria-label^='Open ']"); p.g.wait_for_timeout(1500); [r.continue_() for r in held]
+    return p.film(act, 2500)
+@move('cold_tab')
+def _(p):
+    held = []; p.c.route('**/rest-*.js', lambda r: held.append(r)); p.go('/', 1500)
+    def act(): p.tap('.tab[aria-label=Friends]'); p.g.wait_for_timeout(1200); [r.continue_() for r in held]
+    return p.film(act, 2000)
+@move('cold_sheet') # share, before the file with the sheets is here: something comes up at once and the real one takes its place
+def _(p):
+    held = []; p.c.route('**/rest-*.js', lambda r: held.append(r)); p.go('/', 1500)
+    def act(): p.tap("[data-tab=watch] .reel [aria-label^='Send'], [data-tab=watch] .reel [aria-label^='Share']"); p.g.wait_for_timeout(1200); [r.continue_() for r in held]
+    return p.film(act, 2000)
+
+# press: the thing under the finger answers. first and tap: the new screen, on a phone four times slower than this busy machine, so these two are wide.
+LIMITS = {'press': 100, 'first': 500, 'empty': 0, 'back': 0, 'shift': 0.01}
 
 if __name__ == '__main__':
     post('/__reset', {'scene': 'full', 'demo': True}); bad = []; res = {}
@@ -128,5 +144,11 @@ if __name__ == '__main__':
             except Exception as e: bad.append(name); print(f'{name:15} ERROR {str(e)[:200]}')
             p.close()
         b.close()
+    if '--free' not in opt:
+        for name, j in res.items():
+            for k, top in LIMITS.items():
+                if j.get(k) is not None and not (0 <= j[k] <= top): bad.append(f'{name} {k} {j[k]} (limit {top})')
+            if j['errs']: bad.append(f"{name} {j['errs'][0][:100]}")
+        print('\n'.join('FAIL ' + x for x in bad) or f'{len(res)} moves, 0 fails')
     if '--json' in opt: json.dump(res, open(opt['--json'], 'w'), indent=1)
     sys.exit(1 if bad else 0)

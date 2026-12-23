@@ -311,7 +311,9 @@ export default function Watch({ active }) {
   const again = async () => { anew.current = true; try { return await refresh() } finally { setTimeout(() => { anew.current = false }, 300) } }, { pull, busy, drag } = usePull(ref, again, shown)
   const pitch = el => el.firstElementChild?.getBoundingClientRect().height || 0, high = useRef(0) // the height of one card, also when it is not a whole number; 0 while Watch is hidden
   const place_ = (el, i) => { const h = pitch(el); if (!h) return; high.current = h; if (Math.round(el.scrollTop / h) !== i) el.scrollTop = i * h }
+  const wasOn = useRef(active)
   useLayoutEffect(() => {
+    const left = wasOn.current && !active; wasOn.current = active; if (left) return // you go to another tab: measuring Watch now lays all of it out once more, in the middle of that tap
     const el = ref.current; if (!el || !shown || !pitch(el)) return
     if (lead && lead !== FRESH) { FRESH = lead; KEEP = null } // you just made one: it plays first
     if (anew.current && idxRef.current === 0) KEEP = null

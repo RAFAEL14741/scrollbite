@@ -38,6 +38,12 @@ export function installMotion() {
   const target = b => (b.dataset.fx === 'plus' || b.dataset.fx === 'minus' ? b : b.querySelector('svg') || b)
   document.addEventListener('click', e => { const b = e.target.closest?.('[data-fx]'); if (b && b.dataset.fx !== 'trash') FX[b.dataset.fx]?.(target(b)) }, { capture: true, passive: true })
   document.addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-fx=trash]'); if (b) shake(target(b)) }, { capture: true, passive: true })
+  // Pressed from the first moment. A browser waits up to 100 ms before it says :active (it may become a scroll), so a quick tap showed nothing until the
+  // new page was ready. data-down is the same look (index.css); it goes when the finger leaves, moves away or starts to scroll.
+  let held = null, x0 = 0, y0 = 0; const o = { capture: true, passive: true }, free = () => { held?.removeAttribute('data-down'); held = null }
+  document.addEventListener('pointerdown', e => { free(); const b = e.isPrimary && e.target.closest?.('button,a[href],[data-press]'); if (!b || b.disabled) return; held = b; x0 = e.clientX; y0 = e.clientY; b.setAttribute('data-down', '') }, o)
+  document.addEventListener('pointermove', e => { if (held && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) free() }, o)
+  for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, free, o)
   // Idle loops pause while the tab is hidden (CSS: html[data-hidden]).
   const vis = () => { if (document.visibilityState === 'hidden') document.documentElement.dataset.hidden = '1'; else delete document.documentElement.dataset.hidden }
   document.addEventListener('visibilitychange', vis); vis()

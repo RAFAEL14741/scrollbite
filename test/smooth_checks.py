@@ -7,9 +7,10 @@ bad, n = [], [0]
 def step(ok, m):
     n[0] += 1; print('  ok  ' if ok else '  FAIL', m)
     if not ok: bad.append(m)
-DEAD = "!!document.querySelector('[data-content]>[inert]')&&!document.querySelector('[role=dialog]')"; STUCK = "(()=>{const d=document.querySelector('[role=dialog]');return !!document.querySelector('[data-content]>[inert]')&&(!d||d.getBoundingClientRect().top>300&&!d.getAnimations().length)})()"
+STUCK = "(()=>{const d=document.querySelector('[role=dialog]');return !!document.querySelector('[data-content]>[inert]')&&(!d||d.getBoundingClientRect().top>300&&!d.getAnimations().length)})()"
 with sync_playwright() as pw:
     S.post('/__reset', {'scene': 'full', 'demo': True}); b = pw.chromium.launch(); Q = "document.querySelector('[data-testid=sheet-grab]')?.getBoundingClientRect().top"
+    BK = '.layer [aria-label=Back]'
     # 1. a finger on a sheet that is on its way out
     stuck = []
     for how, wait in (('flick', 60), ('flick', 120), ('flick', 180), ('x', 60), ('x', 120), ('dim', 60), ('dim', 120)):
@@ -39,12 +40,23 @@ with sync_playwright() as pw:
     p = S.Phone(b); p.go('/', 6500)
     def quick(): p.tap('.tab[aria-label=Discover]'); time.sleep(.09); p.tap('.tab[aria-label=You]'); time.sleep(.09); p.tap('.tab[aria-label=Friends]')
     p.film(quick, 900); step(p.g.evaluate('location.pathname') == '/friends', 'three tabs in a row: the last one shows'); p.close()
-    p = S.Phone(b); p.go('/discover', 2000); r = p.film(lambda: (p.tap('[data-testid=place-row] button'), p.g.wait_for_timeout(150), p.tap('.layer [aria-label=Back]')), 1300)
-    xs = [q[1] for f in r['frames'] for q in f['p'] if q[0].startswith('/place') or q[0] == 'ghost']; jumps = [abs(b_ - a) for a, b_ in zip(xs, xs[1:])]
-    step(p.g.evaluate('location.pathname') == '/discover' and not p.g.evaluate("document.querySelectorAll('.layer').length"), 'Back while the page still comes in: back, once, nothing left over'); p.close()
+    left = []
+    for wait in (0, 60, 120, 200, 300):
+        p = S.Phone(b); p.go('/discover', 2000); p.speed(4); p.tap('[data-testid=place-row] button'); p.g.wait_for_selector(BK, state='attached'); p.g.wait_for_timeout(wait); at = p.at(BK); p.tap(BK); p.g.wait_for_timeout(1300)
+        if p.g.evaluate('location.pathname') != '/discover' or p.g.evaluate("document.querySelectorAll('.layer').length"): left.append((wait, at, p.g.evaluate("[location.pathname,document.querySelectorAll('.layer').length]")))
+        p.close()
+    step(not left, f'Back while the page still comes in: back, once, nothing left over {left}')
     p = S.Phone(b); p.go('/discover', 2000); x, y = p.at('[data-testid=place-row] button'); h = p.g.evaluate('history.length')
     for _ in range(2): p.touch('touchStart', x, y); p.touch('touchEnd'); time.sleep(.05)
     p.g.wait_for_timeout(1000); step(p.g.evaluate("document.querySelectorAll('.layer').length") == 1 and p.g.evaluate('history.length') == h + 1, 'a double tap opens one page, not two'); p.close()
-    # 5. reduced motion: nothing slides
+    # 5. the file with the sheets is not here (a slow line, a lost signal): something comes up, it closes, and everything still listens
+    for how in ('slow', 'gone'):
+        p = S.Phone(b); held = []; p.c.route('**/rest-*.js*', (lambda r: held.append(r)) if how == 'slow' else (lambda r: r.fulfill(status=404, body='')))
+        p.go('/', 2500); p.tap("[data-tab=watch] .reel [aria-label^='Share'], [data-tab=watch] .reel [aria-label^='Send']"); p.g.wait_for_timeout(500)
+        up = p.g.evaluate("!!document.querySelector('[role=dialog]')")
+        if up: p.g.evaluate("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()=='Close').click()"); p.g.wait_for_timeout(500)
+        free = p.g.evaluate("!document.querySelector('[data-content]>[inert]')"); p.tap('.tab[aria-label=Friends]'); p.g.wait_for_timeout(500)
+        step(up and free and p.g.evaluate('location.pathname') == '/friends' and p.g.evaluate("document.querySelector('[data-page=\"/friends\"]').childElementCount>0"), f'sheet file {how}: a waiting sheet, it closes, the tabs work and are not white'); [r.continue_() for r in held]; p.close()
+    # 6. reduced motion: nothing slides
     p = S.Phone(b, motion='reduce'); p.go('/discover', 2000); r = p.film(lambda: p.tap('[data-testid=place-row] button'), 700); step(all(abs(q[1]) < 2 for f in r['frames'] for q in f['p']), 'with less motion no page slides'); p.close(); b.close()
 print(f'{n[0]} checks, {len(bad)} fails'); sys.exit(1 if bad else 0)
