@@ -36,7 +36,7 @@ export default function Edit() {
     const a = run(sheets[1], [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { duration: 400, easing: 'cubic-bezier(.32,.72,0,1)' }), end = () => sheets.forEach(d => d.remove())
     if (a) a.onfinish = a.oncancel = end; else end()
   }, [now])
-  if (!me) return <div className="h-full grid place-items-center"><Dots /></div>
+  if (!me) return <div className="h-full grid place-items-center"><Dots /></div> // a guest is sent to Join by App.jsx
   const colour = (t, e) => { if (t === now) return; const r = e.currentTarget.getBoundingClientRect(); was.current = { old: now, new: t, x: r.left + r.width / 2, y: r.top + r.height / 2 }; tick(); setPick(t) }
   const photo = async e => { const x = e.target.files?.[0]; e.target.value = ''; if (!x) return; try { const blob = await photoBlob(x, 480, true); setPic({ blob, url: URL.createObjectURL(blob) }); setGone(false); setBad({}) } catch (er) { setBad({ all: er.message + '.' }) } }
   const no = b => { setBad(b); impact(); shake(top.current?.querySelector(b.name ? '.q-name' : '.q-user')) }

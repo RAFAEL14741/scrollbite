@@ -8,13 +8,13 @@ import { Sheet, Bite, Button } from '../ui'
 
 // "Try it", from the pill on Watch. link = this phone has no invite (or a used up one): the server lets nobody in without it.
 export default function TrySheet({ sheet, onClose }) {
-  const { go, busy, err } = useTry(), { nav, flags } = useApp(), [need] = useState(() => sheet.link || (!savedInvite() && !flags.open_join))
+  const { go, busy, err } = useTry(), { nav, flags, setP } = useApp(), [need] = useState(() => sheet.link || (!savedInvite() && !flags.open_join))
   if (need) return (
     <Sheet title={sheet.dead ? 'This link is full' : 'You need the link'} cut="pretzel" onClose={onClose}>
       <p className="text-body mb-5">{sheet.dead ? 'It let in as many people as it could. Ask Rafael for a new one.' : 'The test opens with the link Rafael sends his friends. Tap it in your messages, or paste it here.'}</p>
       {busy ? <Bite busy>I have the link</Bite> : <CodeEntry onPlate label="I have the link" onCode={code => go({ code })} />}
       {err && <p role="alert" className="mt-3 text-ui font-semibold text-danger">{err}</p>}
-      <Button variant="text" className="mt-2" onClick={onClose}>Just look around</Button>
+      <Button variant="text" className="mt-2" onClick={() => { setP('front', 'seen'); onClose() }}>Just look around</Button>
     </Sheet>)
   return (
     <Sheet title="Try everything" cut="tacos" onClose={onClose}>

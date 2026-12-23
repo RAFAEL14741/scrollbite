@@ -9,6 +9,8 @@ import { enter, leave } from './in'
 import '../try.css'
 
 export const WHY = { network: 'No connection. Try again.', slow: 'Too many tries from here. Wait a few minutes and try again.', server: 'That did not work. Try again.' }
+/** Can this phone go in with one tap? Only then is it offered: a stranger without the link was promised "Try it" and got "You need the link" in seven places. */
+export const useCan = () => { const { flags } = useApp(); return !!savedInvite() || !!flags.open_join }
 /** go() makes them a tester and signs them in. It opens a sheet by itself when the link is missing.
  *  Inside Instagram too, in one tap: that browser forgets, but a test is thrown away anyway (friends got stuck at "open it in Safari", Dec 23 2026).
  *  done(name) runs once they are in; without it they stay where they are and what they tapped before goes on by itself. */
@@ -30,7 +32,8 @@ export function useTry({ done, young } = {}) {
 
 /** "Just testing? No email needed." One tap and they are in. */
 export function TryLine({ className = '' }) {
-  const { go, busy, err } = useTry()
+  const { go, busy, err } = useTry(), can = useCan()
+  if (!can) return null
   return (
     <div className={className} data-testid="try-line">
       <button type="button" className="try-line" onClick={() => go()} aria-busy={busy || undefined}><span className="flex-1 min-w-0"><b>Just testing? No email needed.</b><span>One tap. I am 13 or older.</span></span><span className="try-go" aria-hidden>{busy ? <Dots /> : 'Try it'}</span></button>
@@ -40,7 +43,7 @@ export function TryLine({ className = '' }) {
 
 /** On Watch, always there for guests and testers. In the row at the top when there is room, else right under it. */
 export function TryPill({ word, light }) {
-  const { guest, tester, setSheet, nav } = useApp(), me = useRef(null), [low, setLow] = useState(false), show = guest || tester
+  const { guest, tester, setSheet, nav } = useApp(), me = useRef(null), [low, setLow] = useState(false), can = useCan(), show = tester || (guest && can)
   const fit = () => { const el = me.current, row = el?.parentElement; if (!row?.clientWidth || row.closest('[data-idle]')) return; const rest = [...row.children].filter(x => x !== el).reduce((n, x) => n + x.scrollWidth, 0); setLow(rest + el.offsetWidth + 14 > row.clientWidth - 16) }
   // Watched, not measured after every render: that made the phone lay the whole page out again with each swipe and each tab.
   useLayoutEffect(() => { const row = me.current?.parentElement; if (!row) return undefined; const o = new ResizeObserver(fit); [row, ...row.children].forEach(x => o.observe(x)); return () => o.disconnect() }, [show, guest, word, light])

@@ -81,7 +81,7 @@ export default function Tonight({ shop, place, page, owner, go }) {
           {k.flag && <Slab title={on ? 'Questions on' : 'Questions off'} sub={on ? 'Table, wait, or a dish' : k.silent ? 'We turned them off: most got no answer. Tap to try again.' : k.off_until ? 'Off for tonight. Tap to turn on.' : 'Guests ask, you answer with one tap'} mood={on ? 'on' : undefined} icon={Icon.Chat} end={<Knob on={on} />} role="switch" aria-checked={!!on} aria-busy={busy || undefined} onClick={questions} data-testid="questions" />}
         </section>
         {k.flag && on && old && <p className="tn-note">Does a phone here still buzz? <button type="button" className="q-inline" onClick={() => setSheet({ type: 'notify', shop: { id: place.id, name: shop.name }, again: true, onDone: load })}>Test it</button></p>}
-        {!t.live && <p className="tn-note">{isPractice(place) ? 'Your page is half finished. A photo, a colour, one more dish.' : 'Your page is not live yet, so guests do not see any of this.'} {owner && <button type="button" className="q-inline" onClick={() => go('page')}>Finish your page</button>}</p>}
+        {!t.live && <p className="tn-note">{isPractice(place) ? 'Your page is half finished. A photo, a color, one more dish.' : 'Your page is not live yet, so guests do not see any of this.'} {owner && <button type="button" className="q-inline" onClick={() => go('page')}>Finish your page</button>}</p>}
         <Guests t={t} place={place} owner={owner} go={go} reload={load} />
       </div>
       {pop === 'special' && <Pop onClose={() => setPop('')}>{close => <Special t={t} place={place} page={page} onClose={close} onDone={changed} />}</Pop>}

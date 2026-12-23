@@ -45,13 +45,13 @@ export default function Handover() {
       <div className="flex-1 flex flex-col justify-center px-5 pt-[calc(env(safe-area-inset-top)+28px)] pb-6 max-w-[480px] w-full mx-auto">
         <Lights name={link.name} width={W - 40} />
         <p className="human text-say mt-9 fade-up" style={{ animationDelay: reduced() ? undefined : '1150ms' }}>{owner ? `is yours, ${(me?.name || '').split(' ')[0] || 'chef'}.` : `Welcome to the team, ${(me?.name || '').split(' ')[0]}.`}</p>
-        {owner && <p className="mt-2 text-body font-semibold max-w-[320px] fade-up" style={{ animationDelay: reduced() ? undefined : '1250ms' }}>Your page is waiting. Give it your photo and your colour, it takes about three minutes.</p>}
+        {owner && <p className="mt-2 text-body font-semibold max-w-[320px] fade-up" style={{ animationDelay: reduced() ? undefined : '1250ms' }}>Your page is waiting. Give it your photo and your color, it takes about three minutes.</p>}
       </div>
       <div className="px-5 pb-[max(20px,env(safe-area-inset-bottom))] max-w-[480px] w-full mx-auto"><Bite tone="plate" onClick={() => nav(owner ? `/shop/${mine.key}/page` : `/shop/${mine.key}`, { replace: true })}>{owner ? 'Make my page' : 'Open the shop'}</Bite>{owner && <Button variant="text" className="mt-2" onClick={() => nav(`/shop/${mine.key}`, { replace: true })}>Later</Button>}</div>
     </div>)
   if (!token) return (
     <Quiet title={'Your food\nis the ad'} tone="orange" food="burger_2" human="For people who cook" back={back} testid="run-info">
-      <p className="mt-9 text-body font-semibold max-w-[340px]">People nearby see your dishes on video and walk in tonight. You choose how your page looks: your photo, your colour, your words, your menu.</p>
+      <p className="mt-9 text-body font-semibold max-w-[340px]">People nearby see your dishes on video and walk in tonight. You choose how your page looks: your photo, your color, your words, your menu.</p>
       <p className="mt-3 text-body max-w-[340px]">Free until ScrollBite has brought you 10 new guests who really came. Then $49 a month, flat. Nobody can pay to be first, not even you.</p>
       <Bite className="mt-7" icon={<Icon.Chat />} onClick={() => setSheet({ type: 'feedback', start: 'I run a place and want its page. It is called ', screen: '/run' })}>Ask for my page</Bite>
       <p className="mt-3 text-cap font-medium text-soft max-w-[340px]">Rafael comes by with it himself and shows you how it works. It takes about five minutes, and you can stop whenever you like.</p>

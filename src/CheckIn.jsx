@@ -54,13 +54,14 @@ function Row({ p, cover, near, away }) {
 
 /** No position: big, plain, and the two steps for this phone. */
 function NoPlace({ denied, onRetry }) {
+  const [still, setStill] = useState(false), again = async () => { setStill(false); await onRetry(); setTimeout(() => setStill(true), 500) } // still here half a second later: say so, a button never answers with nothing
   const tallish = useTall() < 640 ? 165 : 210
   return (
     <div className="px-5 mt-2 flex-1 flex flex-col" data-testid="gps-off">
       <div className="relative z-10"><p className="human text-say2 max-w-[340px]">{denied ? 'Location is off, so we cannot tell.' : 'Your phone could not say.'}</p>
       {denied ? <><p className="mt-5 text-ui font-bold">Turn it on in two steps</p><Steps className="mt-2.5 max-w-[330px]" /></> : <p className="mt-4 text-ui text-soft max-w-[300px]">Step near a window or outside, then try again.</p>}</div>
       <div aria-hidden className="relative flex-1 min-h-[200px] land:min-h-[120px] overflow-x-clip -mx-5"><span className="absolute -right-8 bottom-3 w-[250px] h-[250px] max-[340px]:w-[190px] max-[340px]:h-[190px] land:w-[130px] land:h-[130px] rounded-full bg-tint" /><Food id="tomato" px={tallish} eager shadow className="absolute right-0 bottom-6 land:!w-[120px] land:!h-auto land:bottom-4" /></div>
-      <div className="pt-3"><Bite onClick={onRetry} icon={<Icon.Locate />}>Try again</Bite><div className="mt-1 flex justify-center"><TryDemo /></div></div>
+      <div className="pt-3">{still && <p role="status" className="mb-2.5 text-ui font-bold">{denied ? 'Still off. Turn it on first, then try again.' : 'Still nothing. A step outside helps most.'}</p>}<Bite onClick={again} icon={<Icon.Locate />}>Try again</Bite><div className="mt-1 flex justify-center"><TryDemo /></div></div>
     </div>)
 }
 

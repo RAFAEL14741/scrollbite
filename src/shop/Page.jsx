@@ -21,7 +21,7 @@ import { noEmoji, wordProblem } from './words'
 import { Pen, Undo } from './icons'
 
 const NAME = { photo: 'Your photo', look: 'Colour and sign', known: 'Known for', line: 'Your line', hours: 'Opening hours', facts: 'Good to know', links: 'Phone and links', menu: 'Your menu' }
-const STEPS = ['photo', 'look', 'known', 'menu', 'hours'], ASKS = { photo: 'Show the dish people come for', look: 'Pick your colour', known: 'What are you known for?', menu: 'Three dishes, with prices', hours: 'Are these your hours?' }
+const STEPS = ['photo', 'look', 'known', 'menu', 'hours'], ASKS = { photo: 'Show the dish people come for', look: 'Pick your color', known: 'What are you known for?', menu: 'Three dishes, with prices', hours: 'Are these your hours?' }
 const HOLD = { known: ['the tomato pie', 28], line: ['Two brothers, one oven, since 1998.', 80] }
 const Ed = createContext(null)
 

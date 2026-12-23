@@ -44,6 +44,7 @@ function WithPlace({ k, C }) {
 }
 // These need to know what you did before: opened cold, they wait for the first answer from the server.
 function Ready({ children }) { const { feed, load, refresh, back } = useApp(); return feed ? children : <div className="pt-[env(safe-area-inset-top)]"><div className="h-14 px-1.5 flex items-center"><BackBtn onClick={back} /></div>{load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="px-5"><Bone className="h-8 w-2/3" /><Bone className="h-52 w-full mt-5" /></div>}</div> }
+const EditDoor = () => (useApp().guest ? <Door start="join" /> : <Ready><EditMe /></Ready>) // there is nothing to edit without an account: three dots for ever, once
 function page(path) {
   const r = parse(path)
   if (Parts && path === '/parts') return <Suspense fallback={null}><Parts /></Suspense>
@@ -68,7 +69,7 @@ function page(path) {
     case 'pick': return <Pick />
     case 'try': return <Try />
     case 'settings': return <Settings sub={r.key} />
-    case 'edit': return <Ready><EditMe /></Ready>
+    case 'edit': return <EditDoor />
     case 'remove': return <Remove />
     case 'terms': return <Terms />
     case 'about': return <About />
