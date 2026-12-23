@@ -15,6 +15,7 @@ import { usePeople } from './people'
 import { useInbox } from './inbox'
 import { usePlans } from './chat/plans'
 import { openChat } from './chat/open'
+import { CHAT, FRIEND } from './practice/door'
 import { Letters, tonesFor, paint, Dish } from './plan/parts'
 import { first, list as names, timeOf, whenLine } from './plan/words'
 import { Plates } from './quiet/parts'
@@ -124,7 +125,7 @@ export default function Friends({ active = true }) {
         {went.length > 0 && <section className="mt-9" data-testid="lately"><H2>Where they went</H2>{days.map(([d, l]) => <div key={d}>{d && <h3 className="px-5 mt-4 human text-say3 text-soft">{d.charAt(0).toUpperCase() + d.slice(1)}</h3>}<ul className={d ? '' : 'mt-2'}>{l.map(c => <Went key={c.user_id + c.place_id + c.at} c={c} cover={cov[c.place_id]} />)}</ul></div>)}</section>}
         {out.length > 0 && <section className="mt-9" data-testid="sent"><H2>You sent</H2><ul className="mt-2">{out.slice(0, 6).map(m => <Out key={m.id} m={m} cover={pic(m)} />)}</ul></section>}
         {state === 'busy' && <div className="mt-9"><RowBones n={3} /></div>}{state === 'error' && <Failed className="mt-6" text="Your friends could not load." onRetry={again} />}
-        {friends.length + dFriends.length > 0 && <section className="mt-9" data-testid="friends-list"><H2>Your friends</H2><ul className="mt-2">{[...friends, ...dFriends].map(p => <PersonRow key={p.id} p={p} right={flags.chat && !isDemo(p) ? <IconButton square size={48} label={`Write to ${p.name}`} onClick={() => openChat(app, p)}><Icon.Chat size={22} /></IconButton> : null} />)}</ul></section>}
+        {friends.length + dFriends.length > 0 && <section className="mt-9" data-testid="friends-list"><H2>Your friends</H2><ul className="mt-2">{[...friends, ...dFriends].map(p => <PersonRow key={p.id} p={p} right={flags.chat && !isDemo(p) ? <IconButton square size={48} label={`Write to ${p.name}`} onClick={() => openChat(app, p)}><Icon.Chat size={22} /></IconButton> : p.id === FRIEND.id ? <IconButton square size={48} label={`Practice chat with ${p.name}`} onClick={() => nav(`/chat/${CHAT}`)}><Icon.Chat size={22} /></IconButton> : null} />)}</ul></section>}
         {asked.length > 0 && <section className="mt-9" data-testid="asked"><H2 sub="Friends once they say yes">You asked</H2><ul className="mt-2">{asked.map(p => <PersonRow key={p.id} p={p} />)}</ul></section>}
         {dSome.length > 0 && <section className="mt-9"><H2>More people</H2><ul className="mt-2">{dSome.map(p => <PersonRow key={p.id} p={p} />)}</ul></section>}
         {alone && <><AskBlock ask={ask} big /><div className="px-5 mt-7"><p className="human text-say2">Nobody in here yet. Bring one person.</p><p className="mt-1.5 text-ui text-soft max-w-[320px]">You see where they really ate, and they see where you did. Days, never hours.</p><Button variant="outline" full className="mt-4" icon={<Icon.Plus size={20} />} onClick={add}>Add a friend</Button></div></>}

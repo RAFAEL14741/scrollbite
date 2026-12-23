@@ -12,7 +12,7 @@ def shapes(p):
     i = S.scene(only=['pizza'])['pizza']; tok = S.token()
     S.run(f"update private.settings set value='true' where key in ('ask','push'); update public.shop_pages set ask_on=true where place_id='{i}'")
     S.run(f"insert into public.chats(id,kind,place_id,ends_at) values('00000000-0000-4000-8000-000000000001','ask','{i}',now()+interval '2 hours'); insert into public.asks(chat_id,place_id,user_id,kind,people,at_time,ends_at) select '00000000-0000-4000-8000-000000000001','{i}',id,'table',4,now()+interval '1 hour',now()+interval '2 hours' from public.profiles where username='test.ana'; insert into public.messages(chat_id,from_id,kind,body) select '00000000-0000-4000-8000-000000000001',id,'text','Table for 4 at 7:30pm, name Ana' from public.profiles where username='test.ana'")
-    mine = json.loads(subprocess.run(['node', 'test/practice.test.mjs', '--print'], capture_output=True, text=True).stdout)
+    mine = json.loads(subprocess.run(['node', 'test/practice.shop.test.mjs', '--print'], capture_output=True, text=True).stdout)
     for name in ('shop_page', 'shop_tonight', 'shop_month', 'shop_builder', 'shop_asks', 'shop_team'):
         a, b = json.loads(S.post('/rest/v1/rpc/' + name, {'p_place': i}, {'authorization': 'Bearer ' + tok, 'apikey': 'x'})), mine[name]
         def same(x, y, at):

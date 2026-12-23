@@ -5,6 +5,7 @@ import { byDbId, legOf } from '../places'
 import { covers, coverUrl, visible } from '../feed'
 import { clockAt } from '../hours'
 import { phl } from '../plan/words'
+import { isDemo } from '../demo'
 import { Bite, BigName, Button, Face, FoodTile, Icon, MinDisc, OpenStatus } from '../ui'
 
 export const MARKS = [['yum', 'Yum'], ['yes', 'Yes'], ['laugh', 'Funny'], ['no', 'No'], ['omw', 'On my way']]
@@ -30,9 +31,9 @@ export function useHold(hold) {
 /** A place somebody sent: its food, its name, open or not, how far, and what you can do about it. lead = the newest one: it has the loud button.
  *  state: 'ask' (they asked you) | 'go'. onAnswer(key) with in, another, been. */
 export function PlaceCard({ m, lead, state, answered, onAnswer, still }) {
-  const { openPlace, nav, spot, now, feed, blocks } = useApp(), p = byDbId(m.place_id), pic = useRef(null)
+  const { openPlace, nav, spot, now, feed, blocks, demo } = useApp(), p = byDbId(m.place_id), pic = useRef(null)
   if (!p) return <div className="ch-card" aria-busy="true"><span className="sk block h-[150px]" /><span className="sk block h-5 m-4 w-2/3 rounded-md" /></div>
-  const c = m.clip_id && (feed || []).find(x => x.id === m.clip_id), cover = (c && coverUrl(c)) || covers(visible(feed, blocks))[p.id], leg = legOf(p, spot, now), mins = leg.real ? leg.mins : undefined, note = m.kind === 'place' ? m.body : ''
+  const made = isDemo(p), clips = (made ? demo.clips : feed) || [], c = m.clip_id && clips.find(x => x.id === m.clip_id), cover = (c && coverUrl(c)) || covers(made ? clips : visible(feed, blocks))[p.id], leg = legOf(p, spot, now), mins = leg.real ? leg.mins : undefined, note = m.kind === 'place' ? m.body : ''
   return (
     <div className="ch-card" data-testid="place-card" data-key={p.key}>
       <button type="button" className="block w-full text-left" onClick={() => !still && openPlace(p, pic.current)} aria-label={`Open ${p.name}`}>

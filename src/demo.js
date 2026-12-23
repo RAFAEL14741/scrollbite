@@ -120,6 +120,8 @@ export function setAccount(id) {
   Object.keys(files).forEach(k => { if (!state.clips.some(c => c.id === k)) drop(k) })
   tell(); land(); loadFiles()
 }
+/** Whose phone this is right now: an id, or null for a guest. */
+export const whoNow = () => me
 /** The owner's switch, as the server last said it. Not known = do not call: the last answer counts, and before the first one demo is on. Off also deletes everything demo on this phone. */
 export async function setOn(v) { const was = on; on = !!v; if (was && !on) await wipe(true); write(ON, on ? '1' : '0'); if (was !== on) tell() } // written last: a wipe cut short is done again next time
 export const hide = () => change(s => ({ ...s, hidden: true }))
