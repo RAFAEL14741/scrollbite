@@ -17,7 +17,9 @@ import * as db from './db/plans'
 import { Band, Giant, Letters, openThen, paint, tonesFor, useAgain, useFlip } from './plan/parts'
 import { byVotes, calendar, friendText, list, timeOf, whenIn, whenLine } from './plan/words'
 import { Bite, Bone, Button, Failed, Food, Icon, IconButton, Logo, useBar } from './ui'
-import './plan.css'
+import './quiet.css'
+import './pick.css'
+import './plan.css' // this page loads alone (App.jsx): every style file it borrows from is named here
 
 const NO = { name: 'Letters only, like a first name.', slow: 'That was a lot of changes. Wait a minute and try again.', full: 'Twelve people voted already, that is the most. Tell them in your chat.', server: 'That did not go through. Try again.', off: 'Plans are not working right now. Try again later.' }
 const first = n => String(n || '').trim().split(/\s+/)[0].replace(/[^\p{L}' \u2019-]/gu, '').slice(0, 20).replace(/^./u, c => c.toUpperCase())

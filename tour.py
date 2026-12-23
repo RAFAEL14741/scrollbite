@@ -167,6 +167,7 @@ def flows():
             return False
         # ---- no account: look at everything, asked only when you want to do something, and that thing then happens
         reset('empty'); c = ctx_of(b); pg = page_of(c, 'guest'); pg.goto(BASE + '/?invite=test-code#now=18:30'); pg.wait_for_selector('[data-crave=pizza]'); step('invite' not in pg.url, 'the invite code leaves the address')
+        wait(lambda: pg.locator('[data-crave=burger]').count() == 0) # before the first swipe: what somebody already passed stays put
         pg.evaluate("document.querySelector('[data-crave=pizza]').scrollIntoView({behavior:'instant'})"); pg.locator('[data-crave=pizza]').get_by_text('No Hours Test Pizza').wait_for(); step('Example clip' in pg.locator('[data-crave=pizza]').inner_text(), 'stock clips say so'); shot(pg, 'guest_crave')
         step(wait(lambda: pg.locator('[data-crave=burger]').count() == 0), 'a craving nobody sells close by is not shown'); B(pg, 'Discover', True).click(); B(pg, 'Use my location').click(); pg.get_by_test_id('location-ask').wait_for(state='detached'); pg.get_by_test_id('craves').get_by_role('button', name='Pizza').click(); pg.get_by_role('heading', name='Pizza near you').wait_for(); step(pg.get_by_test_id('place-row').count() == 1, 'a craving lists only places that fit'); shot(pg, 'guest_discover_crave')
         pg.get_by_test_id('place-row').get_by_role('button').first.click(); pg.wait_for_selector('[data-testid=place]'); step(pg.get_by_test_id('example').count() == 1, 'an example photo is labelled'); shot(pg, 'guest_place')

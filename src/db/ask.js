@@ -20,7 +20,8 @@ export function useEvery(f, ms, key) {
 /** Can I ask here now? { on, tables, speed, mins } | { on: false }. mins only when the server has measured it (5 answers or more). */
 export const askState = place => (flagsNow().ask && !isDemo(place) && id_(place?.id) ? call('ask_state', { p_place: place.id }).then(x => x || { on: false }, () => ({ on: false })) : Promise.resolve({ on: false }))
 /** q = { kind: 'table', people, time, name } | { kind: 'wait' } | { kind: 'dish', dish }. -> { ok, ask: id }. reason: slow (enough for today) | one_open | closed | off | silent | team | allergy | contact | empty */
-export const askNew = (place, q) => ask('ask_new', { p_place: place.id, p_kind: q.kind, p_people: q.people || null, p_time: q.time || null, p_name: q.name?.trim() || null, p_dish: q.dish || null })
+const told = r => { if (typeof dispatchEvent === 'function') dispatchEvent(new Event('sb:asked')); return r }
+export const askNew = (place, q) => ask('ask_new', { p_place: place.id, p_kind: q.kind, p_people: q.people || null, p_time: q.time || null, p_name: q.name?.trim() || null, p_dish: q.dish || null }).then(told)
 /** Take it back, or "Can't make it" once a table was answered. */
 export const askEnd = id => ask('ask_end', { p_ask: id })
 export const askBlock = id => ask('ask_block', { p_ask: id })
@@ -31,8 +32,9 @@ export const myAsks = () => (flagsNow().ask ? call('my_asks', { p_ask: null }).t
 /** What I asked at this place and is not over yet, or null. For the place page and for the bar over the tabs. */
 /** place null = anywhere. */
 export function useMyAsk(place) {
-  const [a, set] = useState(null), id = place?.id
-  useEvery(async () => { const l = id_(id) || !place ? await myAsks() : []; if (l) set(l.find(x => !place || x.place.id === id) || null) }, 15000, id); return a
+  const [a, set] = useState(null), [n, again] = useState(0), id = place?.id // nothing open: asked once, and again when you come back or have just asked something
+  useEffect(() => { const f = () => again(x => x + 1); addEventListener('sb:asked', f); return () => removeEventListener('sb:asked', f) }, [])
+  useEvery(async () => { const l = id_(id) || !place ? await myAsks() : []; if (l) set(l.find(x => !place || x.place.id === id) || null) }, !a ? 0 : a.state === 'open' ? 15000 : 60000, `${id}/${n}`); return a
 }
 /** What to say when a question could not be sent. */
 export const askSay = r => ({ network: 'No connection. It was not sent.', signin: 'Sign in and ask again.', slow: 'That is enough questions for today. Calling works.', one_open: 'You already have a question open here.', closed: 'They just closed. Ask again when they open.', off: 'They are not taking questions right now.', none: 'They are not taking questions right now.', silent: 'They are not taking questions right now.', team: 'This is your own shop.', allergy: 'Ask a person about allergies, not an app.', contact: 'Just a first name, no numbers or links.', empty: 'Something is missing.' }[r?.reason] || 'It was not sent. Try again.')

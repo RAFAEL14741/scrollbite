@@ -9,7 +9,7 @@ import { useNear } from './near'
 import { CRAVES, craveOrder, foodOf, tone } from './crave'
 import { watchRows, demoRows, mediaUrl, coverUrl, dayOnly } from './feed'
 import { order, keepSeen, stopSays } from './order'
-import { claim, letGo, start, wake, hasSound, mix, players } from './sound'
+import { claim, letGo, start, unlock, wake, hasSound, mix, players } from './sound'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
@@ -203,7 +203,7 @@ const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, 
 /** Until Pick is on the phone: a way in that needs nothing. */
 const Later = () => { const { nav } = useApp(); return <button type="button" onClick={() => nav('/pick')} className="w-full h-full grid place-items-center text-body font-bold">What sounds good?</button> }
 const Duel = later('Duel', Later)
-function DuelCard({ near, onEmpty }) { return <div className="day h-full bg-bg" data-testid="duel-card">{near && <Duel compact on={near} top={56} foot={48} onEmpty={onEmpty} />}</div> }
+function DuelCard({ near, on, onEmpty }) { return <div className="day h-full bg-bg" data-testid="duel-card">{near && <Duel compact on={near} shown={on} top={56} foot={48} onEmpty={onEmpty} />}</div> }
 /** After twelve cards. No guilt, no trick: two foods to choose from, or go on. */
 function StopCard({ near, onMore }) {
   const { now } = useApp(), late = stopSays(now.mins)
@@ -294,7 +294,8 @@ export default function Watch({ active }) {
   const onHeard = useCallback(h => { if (h === 'refused') setLoud(false); else setHeard(h) }, [])
   const sound = (v, kind) => { mix(v ? kind : 'ambient'); if (v) wake(NOW); setLoud(v); if (NOW) { NOW.muted = !v; if (v && NOW.paused) NOW.play()?.catch(() => {}) } }
   // You had it on last time: the first tap of this visit brings it back, but then the phone's silent switch still counts.
-  const tapped = useRef(false), touch = e => { if (tapped.current) return; tapped.current = true; if (phone.clipSound && !loud) { sound(true, 'ambient'); if (!e.target.closest('button,a')) e.stopPropagation() } } // that tap did its work: it does not pause as well
+  const tapped = useRef(false), touch = e => { if (tapped.current) return; tapped.current = true; unlock(); const asleep = NOW?.isConnected && NOW.paused && !NOW.ended && !e.target.closest('button,a') && !!e.target.closest('.reel')?.contains(NOW); if (asleep) { NOW.play().catch(() => {}); e.stopPropagation() }
+    if (phone.clipSound && !loud) { sound(true, 'ambient'); if (!e.target.closest('button,a')) e.stopPropagation() } } // that tap did its work: it does not pause as well
   useEffect(() => { if (!loud) return undefined; if (!on) mix('ambient'); else if (phone.pressed) mix('playback'); return () => mix('ambient') }, [on, loud]) // eslint-disable-line react-hooks/exhaustive-deps
   const press = () => { tapped.current = true; const v = !loud; sound(v, 'playback'); setP('clipSound', v); buzz(5); popIn(spk.current, { from: 0.7 }) }, spk = useRef(null)
   useEffect(() => { if (!on || !wide) return undefined; const h = e => { if (e.key === 'm' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && heard) press() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }) // eslint-disable-line react-hooks/exhaustive-deps
@@ -322,7 +323,7 @@ export default function Watch({ active }) {
                 if (Math.abs(i - mid) > 1 && i !== idx) return <section key={r.k} className="reel" data-k={r.k} data-place={r.row?.place.key} data-crave={r.crave?.id} />
                 return r.row ? <Reel key={r.k} row={r.row} i={i} on={o} near={n} ready={ready} loud={loud} onHeard={onHeard} hint={h} />
                   : r.crave ? <CraveReel key={r.k} c={r.crave} i={i} on={o} near={n} ready={ready} state={around.state} rows={craves.find(x => x.crave.id === r.crave.id)?.rows || NONE} hint={h} />
-                  : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : <FirstClip active={active} />}</section> })}
+                  : <section key={r.k} className="reel" data-k={r.k}>{r.k === 'duel' ? <DuelCard near={!!n} on={o} onEmpty={() => { if (idxRef.current < i) setNoDuel(true) }} /> : r.k === 'stop' ? <StopCard near={!!n} onMore={() => step(1)} /> : <FirstClip active={active} />}</section> })}
             </main>}
       </div>
       {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}

@@ -86,7 +86,7 @@ function Half({ f, side, box, top, foot, clear, onPick, inRef, foodRef, btnRef }
 
 export function Duel(props) { const k = useKitchen(props.on !== false); return <DuelView k={k} {...props} /> }
 /** memo = a ref that keeps the taps, so the page can go back to them. ctl = a ref that gets { undo }. onDepth(n) = how many taps can be undone. */
-function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top = compact ? 0 : 58, foot = 0, begin, memo, ctl, onDepth }) {
+function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top = compact ? 0 : 58, foot = 0, begin, memo, ctl, onDepth, shown = true }) {
   const { nav } = useApp(), root = useRef(null), [box, setBox] = useState(null)
   const [st, setSt] = useState(() => memo?.current || null) // { s, two: [food, food], past: [] }
   const el = { a: useRef(), b: useRef(), ain: useRef(), bin: useRef(), afood: useRef(), bfood: useRef(), pill: useRef(), abtn: useRef(), bbtn: useRef() }
@@ -96,7 +96,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
   const first = !st && foods.length ? pair(begin || start(), foods, colour) : null, empty = !st && !k.busy && !first
   useEffect(() => { if (!first) return undefined; let on = true; Promise.race([Promise.all(first.map(f => load(f.cut))), new Promise(r => setTimeout(r, 450))]).then(() => on && setSt(o => o || { s: begin || start(), two: first, past: [], fresh: true })); return () => { on = false } }, [first?.map(f => f.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (empty && on) onEmpty?.() }, [empty, on]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (memo && st) memo.current = { ...st, fresh: false }; onDepth?.(st?.past.length || 0); if (st) foods.filter(x => !st.s.out.includes(x.f.id) && !st.two.includes(x.f)).slice(0, 3).forEach(x => load(x.f.cut)) }, [st]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (memo && st) memo.current = { ...st, fresh: false }; onDepth?.(st?.past.length || 0); if (st && shown) foods.filter(x => !st.s.out.includes(x.f.id) && !st.two.includes(x.f)).slice(0, 3).forEach(x => load(x.f.cut)) }, [st, shown]) // eslint-disable-line react-hooks/exhaustive-deps
   const move = (e, from, to, ms, ease, o = {}) => { if (!e.current) return null; const a = e.current.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: 'both', ...o }); live.current.push(a); return a }
   const T = v => (box.across ? `translate3d(${v}px,0,0)` : `translate3d(0,${v}px,0)`), clear = () => { live.current.forEach(a => { try { a.cancel() } catch { /* gone */ } }); live.current = [] }
   useLayoutEffect(() => { // the first pair comes in from its own edges

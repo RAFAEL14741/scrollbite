@@ -18,8 +18,10 @@ installText()
 
 // Every shared part and state on one page, for the people who build this. Only in the test build (npm run build:fake), at /parts.
 const Parts = import.meta.env.MODE === 'fake' ? lazy(() => import('./Parts')) : null
-const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, Owner, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Plan, Chats, Chat, AskPage, TableCard, AskWatch, InboxWatch] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset Owner NotFound Sheets Pick Settings EditMe Remove Terms About Plan Chats Chat AskPage TableCard AskWatch InboxWatch'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n) : laterPage(n)))
-addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), 7000)
+const [Nudge, Discover, MapScreen, Friends, Person, You, Saved, Place, Go, CheckIn, CheckedIn, Create, Door, Privacy, Reset, NotFound, Sheets, Pick, Settings, EditMe, Remove, Terms, About, Chats, Chat, AskPage, TableCard, AskWatch, InboxWatch] = 'Nudge Discover MapScreen Friends Person You Saved Place Go CheckIn CheckedIn Create Door Privacy Reset NotFound Sheets Pick Settings EditMe Remove Terms About Chats Chat AskPage TableCard AskWatch InboxWatch'.split(' ').map(n => (/Nudge|Sheets|Discover|MapScreen|Friends|You|Saved|Pick/.test(n) ? later(n, undefined, /Nudge|Sheets/.test(n)) : /Watch$/.test(n) ? later(n, undefined, true) : laterPage(n)))
+addEventListener('playing', () => setTimeout(() => loadRest().catch(() => {}), 300), { capture: true, once: true }); setTimeout(() => loadRest().catch(() => {}), /\/t\/?$/.test(location.pathname) ? 20000 : 7000)
+const Owner = laterFrom('desk', () => import('./Owner'), 'default')
+const Plan = laterFrom('plan', () => import('./Plan'), 'default')
 const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
@@ -121,7 +123,7 @@ function Shell() {
         </div>
         {chatting && <InboxWatch uid={app.uid} on={chatting} onCount={setUnread} />}
         {app.uid && flagsNow().ask && <AskWatch onAsk={dock.setAsk} />}
-        <Safe where="sheet"><Sheets /></Safe>
+        <Safe where="sheet"><Sheets now={!!sheet} /></Safe>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
     </div>)

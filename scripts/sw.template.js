@@ -1,7 +1,7 @@
 // ScrollBite service worker (made by vite.config.js). Keeps the app shell on the phone so it opens at once and offline.
 // Only files of this app are ever kept. Supabase, maps and routes always go straight to the network.
 const V = 'sb-__VERSION__', PICS = 'pics-1', ONE = /\.(webp|jpg|png)$/, BASE = '__BASE__', FILES = __FILES__
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, { cache: 'reload' }))))))
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(BASE + f, f.startsWith('assets/') ? undefined : { cache: 'reload' }))))))
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sb-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())))
 // A notification. Always something on the screen: an iPhone takes the permission away from an app that gets one and shows nothing.

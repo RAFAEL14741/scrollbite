@@ -15,7 +15,7 @@ import { phaseOf, sane, fromRow, atPlace, sureAt } from './trip'
 import { vt, success, buzz } from './fx'
 import * as saves0 from './db/guest'
 import { countIt } from './db/truth'
-import { flags as askFlags, flagsNow } from './db/account'
+import { flags as askFlags, flagsNow } from './db/flags'
 import * as router from './router'
 import { outside } from './inapp'
 
@@ -106,19 +106,21 @@ export function Provider({ children }) {
   const learnPlace = async id => { if (byDbId(id) || isDemo(id)) return; const p = await db.getPlaceById(id); if (p) { put(p); touch() } }
   const loading = useRef(false), [flags, setFlags] = useState(flagsNow), posting = flags.posting !== false || !!d.me?.is_admin
   const paused = () => { if (posting) return false; say('Posting is paused right now. Looking around works.'); return true }
+  const onlyPlan = !uid && !d.feed && router.parse(router.current()).page === 't'
+  const placesAt = useRef(0), places_ = async quiet => { if (quiet && Date.now() - placesAt.current < 36e5) return []; const l = await db.getPlaces(); placesAt.current = Date.now(); return l }
   const refresh = async (quiet = false) => {
     const me = live.current.uid, who = me || 'guest'; if (loading.current === who) return false
     loading.current = who; if (!quiet) setLoad({ state: 'busy', msg: '' }); askFlags().then(setFlags)
     try {
       if (!me) {
-        const [places, feed, on] = await Promise.all([db.getPlaces(), db.guestFeed(), db.demoOn()]); if (live.current.uid) return false
+        const [places, feed, on] = await Promise.all([places_(quiet), db.guestFeed(), db.demoOn()]); if (live.current.uid) return false
         if (on !== null) demo.setOn(on)
-        places.forEach(put); setD({ ...EMPTY, feed, people: Object.fromEntries(feed.map(f => [f.author.id, f.author])) }); setLoad({ state: 'ok', msg: '' }); return true
+        places.forEach(put); if (!places.length && feed.some(f => !byDbId(f.place_id))) (await db.getPlaces()).forEach(put); setD({ ...EMPTY, feed, people: Object.fromEntries(feed.map(f => [f.author.id, f.author])) }); setLoad({ state: 'ok', msg: '' }); return true
       }
-      const [prof, places, feed, likes, saves, follows, blocks, checkins, sends, on, rated] = await Promise.all([db.getMe(me), db.getPlaces(), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me), db.demoOn(), db.getMyReviews(me).catch(() => null)])
+      const [prof, places, feed, likes, saves, follows, blocks, checkins, sends, on, rated] = await Promise.all([db.getMe(me), places_(quiet), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me), db.demoOn(), db.getMyReviews(me).catch(() => null)])
       if (live.current.uid !== me) return false
       if (!prof) throw new Error('no profile')
-      places.forEach(put); if (on !== null) demo.setOn(on)
+      places.forEach(put); if (!places.length && feed.some(f => !byDbId(f.place_id))) (await db.getPlaces()).forEach(put); if (on !== null) demo.setOn(on)
       const set = (l, k) => Object.fromEntries(l.map(x => [x[k], true]))
       // A friend answered while you were away: the same small message the demo gives.
       const old = live.current.d, was = old.me?.id === me ? new Map(old.sends.map(s => [s.id, s.answer])) : new Map(), got = sends.find(s => s.from_id === me && s.answer && was.has(s.id) && !was.get(s.id)), friend = got && old.people[got.to_id]
@@ -135,12 +137,13 @@ export function Provider({ children }) {
   }
   useEffect(() => {
     if (auth === 'loading') return
+    if (onlyPlan) { askFlags().then(setFlags); return }
     if (!uid) setD(EMPTY) // someone who just joined keeps looking at the same clips while theirs load
     // Another account than last time (a session can end by itself, without Sign out): the last person's trip, and their yes to checking in by itself, are not this one's.
     if (uid) setPhone(o => (o.who === uid ? o : o.who ? { ...o, who: uid, trip: null, tripEnd: null, table: null, stay: {}, you: null, autoHere: null, doors: {} } : { ...o, who: uid }))
     demo.setAccount(uid) // a guest's practice moves along when they join
     refresh(); if (uid) { up.resume(uid); db.log(uid, 'open') }
-  }, [uid, auth === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [uid, auth === 'loading', onlyPlan]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- where you are. Asked only when you tap for it; after that it is refreshed quietly when you open the app.
   const asked = useRef(0) // a slow quiet refresh must not put an older position back over one you just asked for
@@ -158,7 +161,7 @@ export function Provider({ children }) {
   const away = useRef(0)
   useEffect(() => {
     if (live.current.phone.loc) findMe({ quiet: true, fresh: !!live.current.phone.trip })
-    const f = () => { if (document.hidden) { away.current = Date.now(); return } setNow(nowPhl()); const gone = Date.now() - away.current; if (gone > 30 * 6e4) setOpened(Date.now()); if (gone > 60000) refresh(true); if (live.current.phone.loc && (gone > 60000 || live.current.phone.trip)) findMe({ quiet: true, fresh: !!live.current.phone.trip }) }
+    const f = () => { if (document.hidden) { away.current = Date.now(); return } setNow(nowPhl()); const gone = Date.now() - away.current; if (gone > 30 * 6e4) setOpened(Date.now()); if (gone > 3e5) refresh(true); if (live.current.phone.loc && (gone > 60000 || live.current.phone.trip)) findMe({ quiet: true, fresh: !!live.current.phone.trip }) }
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f)
   }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
 

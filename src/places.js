@@ -4,7 +4,7 @@
 //   (names and spots) and Overpass (hours, street, phone, when it answers).
 // key = "node-123" (osm_id with a dash): the same before and after a place gets its row, so links never change.
 import { arrival, openKind, openRank, SHUT } from './hours.js'
-import { tileElements, squareElements, elementOf } from './tiles.js'
+const tiles = () => import('./tiles.js'), tileElements = (...a) => tiles().then(m => m.tileElements(...a)), squareElements = (...a) => tiles().then(m => m.squareElements(...a)), elementOf = (...a) => tiles().then(m => m.elementOf(...a)) // the tile reader is not in the first file
 import { isDemo, placeOf } from './demo.js'
 
 export const PLACES = new Map()
@@ -73,7 +73,7 @@ export function mapsUrl(p, mode = 'walk') {
   if (isDemo(p)) return null
   const q = `${p.lat},${p.lng}`
   return /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)
-    ? `https://maps.apple.com/?daddr=${encodeURIComponent(`${p.name}, ${p.street || ''}`)}&sll=${q}&daddr=${q}&dirflg=${mode === 'walk' ? 'w' : 'd'}`
+    ? `https://maps.apple.com/?daddr=${q}&q=${encodeURIComponent(p.name)}&dirflg=${mode === 'walk' ? 'w' : 'd'}`
     : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${mode === 'walk' ? 'walking' : 'driving'}`
 }
 

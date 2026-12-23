@@ -47,6 +47,9 @@ export async function start(v, loud) {
 /** Call inside a tap: every player may use sound from now on. `now` = the one on screen, it keeps playing. */
 export function wake(now) { for (const { v } of players()) if (v !== now) { try { v.muted = false; v.play()?.catch(noop); v.pause(); v.muted = true } catch { /* not this one */ } } }
 
+/** The same without playing anything: flipping `muted` inside a tap takes Safari's limits off a player (Low Power Mode, sound, loading ahead of time). */
+export function unlock() { for (const { v } of players()) { const m = v.muted; v.muted = !m; v.muted = m } }
+
 /** Does this clip have any sound? true, false, or null while nobody knows yet. */
 export function hasSound(v) {
   if (!v || v.readyState < 2) return null
