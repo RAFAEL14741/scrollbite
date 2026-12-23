@@ -1,0 +1,1 @@
+import{Vt as e,zt as t}from"./index-gPmPsiHg.js";var n=e=>Object.keys(t).find(n=>t[n]===e)||`orange`,r=(r,i)=>t[i?.tone]?i.tone:n(e(r).tone);export{r as t};
