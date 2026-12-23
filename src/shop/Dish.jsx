@@ -35,14 +35,16 @@ const learnt = () => { if (taught) return; taught = true; try { localStorage.set
 /** The top of a place page: its dishes, edge to edge. lift = px the name sign takes from the foot. onOpen(dish) = the whole menu, on that dish.
  *  poster = no photos: the colour of the food with the place's name over it, `head` px high, `room` px left for the food. */
 export function DishDeck({ place, dishes, W, lift = 0, poster, head = 0, room = 300, onOpen }) {
-  const box = useRef(null), track = useRef(null), n = dishes.length, wide = useLayout() !== 'phone', { i, step, onScroll } = useDeck(box, n, { keys: () => inView(box.current), onTurn: learnt })
+  const box = useRef(null), track = useRef(null), born = useRef(0), n = dishes.length, wide = useLayout() !== 'phone', { i, step, onScroll } = useDeck(box, n, { keys: () => inView(box.current), onTurn: learnt })
+  useEffect(() => { born.current = performance.now() }, [])
+  const open = d => { if (performance.now() - born.current > 450) onOpen(d) } // the second half of a double tap on the list you came from is not a tap on the food
   // Once per phone it moves a little by itself, so a thumb knows that there is more at the side.
   useEffect(() => { if (taught || n < 2 || reduced()) return undefined; const t = setTimeout(() => { if (!taught && box.current?.scrollLeft === 0 && inView(box.current)) run(track.current, [{ transform: 'none', easing: EASE.inOut }, { transform: 'translate3d(-54px,0,0)', offset: 0.4, easing: EASE.inOut }, { transform: 'none' }], { duration: 1000, id: 'deck-hint' }) }, 1100); return () => clearTimeout(t) }, [n])
   return (
     <div className="deck" data-poster={poster || undefined} role="group" aria-roledescription="carousel" aria-label={`Dishes at ${place.name}`} data-testid="dish-deck">
       <div ref={box} className="deck-row hide-scroll" onScroll={onScroll}><div ref={track} className="deck-track">
         {dishes.map((d, k) => (
-          <button key={d.id} type="button" className="deck-cell" inert={k !== i || undefined} onClick={() => onOpen(d)} aria-label={[d.name, priceSay(d), 'open it'].filter(Boolean).join(', ')} data-dish={d.id} data-photo={!!shotOf(d) || undefined} style={{ '--head': `${head}px`, '--lift': `${lift}px` }}>
+          <button key={d.id} type="button" className="deck-cell" inert={k !== i || undefined} onClick={() => open(d)} aria-label={[d.name, priceSay(d), 'open it'].filter(Boolean).join(', ')} data-dish={d.id} data-photo={!!shotOf(d) || undefined} style={{ '--head': `${head}px`, '--lift': `${lift}px` }}>
             <DishArt d={d} near={Math.abs(k - i) < 2} eager={k === 0} px={poster ? Math.min(300, W * 0.72, room * 0.92) : Math.min(330, W * 0.78)} />
             <span className="deck-say">{(shotOf(d) || d.cut) && <span className="human text-say line-clamp-2">{d.name}</span>}<span className="deck-price tabular">{(d.off || priceOf(d)) && <span>{d.off ? 'Sold out today' : priceSay(d)}</span>}{d.example && <span className="text-mini font-semibold">Example picture</span>}</span></span>
           </button>))}
