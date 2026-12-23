@@ -126,7 +126,7 @@ export function start() {
 // Closing a sheet steps back in the history, and that step arrives a moment LATER. Whatever is asked for in between (a page, another sheet, Back)
 // waits for it, else the late step lands on the new page: the address says one thing, the screen another, and the app stays asleep (Dec 23 2026).
 let waiting = [], net = 0
-const settle = () => { clearTimeout(net); pending = null; const l = waiting; waiting = []; l.forEach(f => f()) }
+const settle = () => { clearTimeout(net); pending = null; while (waiting.length && pending?.type !== 'layer') waiting.shift()() } // one of them may close a sheet again: the rest waits for that one
 const later = f => { if (pending?.type !== 'layer') return false; waiting.push(f); return true }
 const put = (p, i, over, sheet) => { const f = () => { try { write(p, i, over, sheet) } catch { mode = 'memory' } }; if (!later(f)) f() }
 

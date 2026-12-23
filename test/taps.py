@@ -69,7 +69,7 @@ class Page:
             sys.path.insert(0, '/home/claude/wk'); from wk import WK
             s.k = WK(w, h); s.k.go(A + '/privacy', 1); keep = {**s.store, **auth(role)}; s.k.js('for(const k in arguments[0])localStorage[k]=arguments[0][k]', keep); return
         s.k = None; s.c = BR.new_context(viewport={'width': w, 'height': h}, has_touch=s.touch, is_mobile=s.touch, reduced_motion=motion, service_workers='block', geolocation=geo, permissions=['geolocation'] if geo else [])
-        s.c.set_default_timeout(6000); s.c.add_init_script(f"window.__names={json.dumps(X['names'])};" + JS); keep = {**s.store, **(auth(role) if role else {})}
+        s.c.set_default_timeout(6000); s.c.add_init_script(f"window.__twice=1;window.__names={json.dumps(X['names'])};" + JS); keep = {**s.store, **(auth(role) if role else {})}
         s.c.add_init_script(f"try{{if(!sessionStorage.__in&&location.protocol[0]==='h'){{sessionStorage.__in=1;const k={json.dumps(keep)};for(const i in k)localStorage[i]??=k[i]}}}}catch{{}}")
         s.g = s.c.new_page(); s.cdp = s.c.new_cdp_session(s.g); s.g.on('console', lambda m: m.type == 'error' and not re.search('Failed to load|ERR_|net::|Service Worker', m.text) and s.errs.append(m.text[:240])); s.g.on('pageerror', lambda e: s.errs.append('PAGEERROR ' + str(e)[:240]))
         s.g.on('request', lambda r: setattr(s, 'net', s.net + (r.method != 'OPTIONS' and '/rest/' in r.url))); s.g.on('domcontentloaded', lambda *_: setattr(s, 'loads', s.loads + 1)); s.g.on('dialog', lambda d: d.dismiss())
