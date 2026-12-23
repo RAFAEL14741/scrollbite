@@ -75,7 +75,7 @@ const write = (p, i, replace, isLayer) => {
 export function start() {
   if (started) return stack[idx]
   started = true
-  let path = '/'
+  let path = '/', secret = '' // the one-time key of a vote, shop or table link: it belongs to that page only, never to / or the next tab
   try {
     const { protocol, pathname } = location
     if (!/^https?:$/.test(protocol) || /\.html?$/.test(pathname)) throw new Error('no url mode')
@@ -90,7 +90,8 @@ export function start() {
     path = canon(pn.startsWith(base) ? pn.slice(base.length) || '/' : '/')
     const old = OLD.exec(path); if (old) token = old[1].toLowerCase()
     if (hash || old) path = '/reset'
-    history.replaceState({ sb: '/', i: 0 }, '', url('/'))
+    secret = /^\/(t|run|at)$/.test(path) ? location.hash : ''
+    history.replaceState({ sb: '/', i: 0 }, '', secret ? `${base}/${location.search}` : url('/'))
     mode = 'url'
   } catch {
     try { history.replaceState({ sb: '/', i: 0 }, ''); mode = 'state' } catch { mode = 'memory' }
@@ -98,7 +99,7 @@ export function start() {
   const r = parse(path)
   const chain = r.depth === 0 ? (path === '/' ? ['/'] : ['/', path]) : ['/', path]
   stack = ['/']; idx = 0
-  try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }) } catch { mode = 'memory' }
+  try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }); if (secret && mode === 'url') history.replaceState(history.state, '', `${base}${path}${location.search}${secret}`) } catch { mode = 'memory' }
   if (mode !== 'memory') {
     addEventListener('popstate', e => {
       const st = e.state

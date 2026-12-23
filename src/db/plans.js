@@ -8,6 +8,8 @@ import { appBase } from '../router.js'
 // ---- what this phone remembers: its secret for each plan (128 bits, the server keeps only a hash) and the first name you gave
 const K = 'sb-plans-v1', KEEP = 9 * 864e5; let mem = null
 const read = () => { if (mem) return mem; try { mem = JSON.parse(localStorage.getItem(K)) } catch { /* storage is off */ } mem = mem && typeof mem === 'object' ? mem : {}; mem.keys ||= {}; return mem }
+/** Signing out: the next person on this phone has none of your votes. */
+export const forgetPlans = () => { mem = null }
 const write = () => { try { localStorage.setItem(K, JSON.stringify(mem)) } catch { /* it lives as long as the page */ } }
 const random = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_')
 function voter(token) { const m = read(); if (!m.keys[token]) { m.keys = Object.fromEntries(Object.entries(m.keys).filter(([, x]) => Date.now() - x.at < KEEP)); m.keys[token] = { k: random(), at: Date.now() }; write() } return m.keys[token].k }

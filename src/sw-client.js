@@ -12,7 +12,10 @@ function tapped({ go, heard: yes }) {
 export function register() {
   if (!('serviceWorker' in navigator)) return
   let had = !!navigator.serviceWorker.controller
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true })
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return } if (document.hidden) { location.reload(); return }
+    addEventListener('visibilitychange', () => document.hidden && location.reload(), { once: true }) // another tab took the new version: never reload under somebody who is typing
+  })
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) tapped(e.data) }); navigator.serviceWorker.startMessages?.()
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').then(reg => {
     addEventListener('visibilitychange', () => {

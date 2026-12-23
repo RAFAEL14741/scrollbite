@@ -136,6 +136,8 @@ export function Provider({ children }) {
   useEffect(() => {
     if (auth === 'loading') return
     if (!uid) setD(EMPTY) // someone who just joined keeps looking at the same clips while theirs load
+    // Another account than last time (a session can end by itself, without Sign out): the last person's trip, and their yes to checking in by itself, are not this one's.
+    if (uid) setPhone(o => (o.who === uid ? o : o.who ? { ...o, who: uid, trip: null, tripEnd: null, table: null, stay: {}, you: null, autoHere: null, doors: {} } : { ...o, who: uid }))
     demo.setAccount(uid) // a guest's practice moves along when they join
     refresh(); if (uid) { up.resume(uid); db.log(uid, 'open') }
   }, [uid, auth === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
@@ -317,14 +319,18 @@ export function Provider({ children }) {
   const leaveFor = (p, more) => { if (isDemo(p)) return; log('maps_open', p); countIt('go'); startTrip(p, { ...more, when: undefined }) }
   const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
+  const forgetPhone = () => {
+    try { Object.keys(localStorage).filter(k => /^sb-(draft-|ticket-|plans-v1$|shop$|wants$|pick-v1$)/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sb-run') } catch { /* storage is off */ }
+    import('./db/plans').then(m => m.forgetPlans()).catch(() => {})
+  }
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
   const signOut = async force => {
     const n = up.waiting(live.current.uid); if (n && force !== true) { say(`${n === 1 ? 'One clip is' : `${n} clips are`} still being posted. Signing out deletes ${n === 1 ? 'it' : 'them'}.`, () => signOut(true), 'Sign out'); return false }
     await Promise.all([up.wipe(), demo.wipe()]).catch(() => {}) // first, while demo.js still knows whose practice it is
     await import('./push').then(m => Promise.race([m.turnOff(), new Promise(r => setTimeout(r, 3000))])).catch(() => {}) // the next person on this phone must not hear your news
     try { await db.signOut() } catch { /* offline: the phone forgets you anyway */ }
-    forgetAreas(); clearDraft(); pend.current = null; checkRun.current++; setCheck(IDLE)
-    live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, tripEnd: null, table: null, stay: {}, you: null, posted: 0, mode: 'near' })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true
+    forgetPhone(); forgetAreas(); clearDraft(); pend.current = null; checkRun.current++; setCheck(IDLE)
+    live.current.uid = null; setD(EMPTY); setUid(null); setAuth('out'); setPhone(o => ({ ...o, trip: null, tripEnd: null, table: null, stay: {}, you: null, posted: 0, mode: 'near', autoHere: null, doors: {} })); setSheetRaw(null); router.replace('/'); setRoute({ path: '/', tab: 'watch' }); return true
   }
 
   // ---- the demo. How many demo places are left is worked out once per app open, so nothing goes away under a thumb.

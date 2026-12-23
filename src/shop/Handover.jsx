@@ -26,7 +26,7 @@ export function Lights({ name, width }) {
 
 export default function Handover() {
   const { uid, me, guest, need, nav, go, back, ratings, setSheet, openKey } = useApp(), [token] = useState(start), [link, setLink] = useState(null), [yes, setYes] = useState(false), [miss, setMiss] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState(null), [worker, setWorker] = useState(false), f = useFrame(), W = Math.min(f, 480)
-  const load = () => { setLink(null); if (!token) { setLink({ ok: false }); return } seeLink(token).then(setLink) }
+  const load = () => { setLink(null); if (!token) { setLink({ ok: false }); return } seeLink(token).then(l => { if (l?.ok === false && !l.reason) keep(''); setLink(l) }) } // a dead key must not ride along when they join with an invite
   useEffect(load, [token]) // eslint-disable-line react-hooks/exhaustive-deps
   const tone = link?.ok ? shopTone(link) : 'orange', owner = link?.role === 'owner'; useBar(TONES[tone][0])
   const take = async () => {
