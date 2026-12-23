@@ -5,7 +5,7 @@ import { legOf, searchOsm, sortOpen, findPlaces, craveNear } from './places'
 import { openKind, openState } from './hours'
 import { useAge } from './quiet/state'
 import { visible, covers, watchRows, demoRows, coverUrl } from './feed'
-import { useNear } from './near'
+import { mapFrom, useNear } from './near'
 import { craveOf, tone, craveAll, foodOf } from './crave'
 import { cutOf } from './cuts'
 import { tick } from './fx'
@@ -54,6 +54,7 @@ function MapCard({ rows, state, spot, now, may, onClick }) {
 const KINDS = [['food', 'Food'], ['cafes', 'Coffee and sweets'], ['bars', 'Bars']]
 export default function Discover({ active }) {
   const { feed, blocks, spot, now, gps, gpsState, canAskLoc, setSheet, go, nav, touch, crave, setCrave, demo, demoPlaces } = useApp(), want = craveOf(crave)
+  const toMap = () => { mapFrom.tab = 'discover'; go('map') }
   const [q, setQ] = useState(''), [kind, setKind] = useState(null), [n, setN] = useState(12), [find, setFind] = useState('idle'), [again, setAgain] = useState(0), [at, setAt] = useState(false) // at = the search is open, with or without a word in it
   const { minor } = useAge(), may = p => !(minor && p.kind === 'bars'), near = useNear(1000, active || !!feed), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
   const wider = useNear(2600, active, 3)
@@ -81,7 +82,7 @@ export default function Discover({ active }) {
       <Screen title={day} tab="discover" testid="discover" className="pb-16"
         left={<button type="button" onClick={() => setSheet({ type: 'area' })} className="h-11 px-3 flex items-center gap-1.5 text-ui font-bold" aria-label="Change where you start from">{spot.real ? (small ? 'Near you' : 'Where you are') : spot.label}<Icon.ChevronDown size={14} /></button>}
         human={day === 'Tonight' ? 'Hungry' : 'Hungry this'} food={{ id: want ? want.cut : { Morning: 'toast', Afternoon: 'tacos' }[day] || 'burger_hero' }} collapsed={finding}
-        field={<div ref={field}><SearchField float value={q} onChange={setQ} onFocus={() => setAt(true)} label="Find a place by name" placeholder={small ? 'Tacos or a place' : 'Tacos, pizza, or a place'} /></div>} fieldEnd={finding ? <button type="button" onClick={leave} className="min-h-14 px-1 text-ui font-bold">Cancel</button> : <IconButton label="Show the map" size={56} float className="!rounded-md" onClick={() => go('map')} data-testid="map-bubble"><Icon.Map size={25} /></IconButton>}>
+        field={<div ref={field}><SearchField float value={q} onChange={setQ} onFocus={() => setAt(true)} label="Find a place by name" placeholder={small ? 'Tacos or a place' : 'Tacos, pizza, or a place'} /></div>} fieldEnd={finding ? <button type="button" onClick={leave} className="min-h-14 px-1 text-ui font-bold">Cancel</button> : <IconButton label="Show the map" size={56} float className="!rounded-md" onClick={() => toMap()} data-testid="map-bubble"><Icon.Map size={25} /></IconButton>}>
         {finding && !term ? (
           <section className="mt-12" data-testid="search-open">
             <PickRow onClick={() => nav('/pick')} />
@@ -100,7 +101,7 @@ export default function Discover({ active }) {
         ) : (<>
           <section className="mt-[42px]" data-testid="craves"><h2 className="sr-only">What are you craving?</h2>
             <div className="pt-10 pb-1 flex gap-2.5 overflow-x-auto hide-scroll scroll-px-5 px-5" role="group" aria-label="Pick a food">{foods.map(({ crave: c }, i) => <Fragment key={c.id}>{i === 2 && undecided}<button type="button" aria-label={c.title} aria-pressed={crave === c.id} onClick={() => pickCrave(c.id)} className={`relative shrink-0 w-[108px] h-[118px] rounded-lg text-left ${crave === c.id ? 'outline outline-[3px] outline-offset-0 outline-ink' : ''}`} style={{ background: c.tone[0], color: c.tone[1] }}><span className="crave-food"><Food id={c.cut} px={106} size="m" /></span><span className="absolute left-3 bottom-2 display whitespace-nowrap" style={{ fontSize: Math.min(24, Math.floor(86 / ems(c.short))), lineHeight: '26px' }}>{c.short}</span></button></Fragment>)}{foods.length < 3 && undecided}</div></section>
-          {!want && <MapCard rows={wider.rows} state={wider.state} spot={spot} now={now} may={may} onClick={() => go('map')} />}
+          {!want && <MapCard rows={wider.rows} state={wider.state} spot={spot} now={now} may={may} onClick={() => toMap()} />}
           {asking && <LocationAsk className="mt-4" />}
           {!want && videos.length > 0 && <section className="mt-9" data-testid="with-clips"><H2>{anyReal ? 'Filmed near you' : 'On video'}</H2>
             <div className="mt-3.5 flex gap-3 overflow-x-auto hide-scroll snap-x snap-mandatory scroll-px-5 px-5 overscroll-x-contain">{videos.map(r => <ClipCard key={r.k} row={r} cover={r.clips.map(coverUrl).find(Boolean)} />)}</div>

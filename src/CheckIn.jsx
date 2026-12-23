@@ -95,7 +95,7 @@ export function CheckIn() {
         {q && near.state === 'ok' && !list.length && <p className="px-5 py-4 text-ui text-soft">No match close to you.</p>}
         {(all.length > 6 || q) && <SearchField className="mx-5 mt-4" value={q} onChange={setQ} label="Search close to you" />}
         {none && !q && <div className="flex-1 grid place-items-center text-center px-8 py-8" data-testid="none-near"><div><span className="relative grid place-items-center w-[190px] h-[190px] mx-auto"><span aria-hidden className="absolute inset-0 rounded-full bg-tint" /><Food id="tomato" px={176} shadow className="relative" /></span><p className="human text-say2 mt-5">No food places right around you.</p></div></div>}
-        <div className="px-5 mt-4 flex flex-wrap items-center gap-x-6">{!tester && <Button variant="text" onClick={() => need('add a place') || setSheet({ type: 'addplace', onAdd: doCheckIn })}>Not listed? Add it</Button>/* a test puts nothing on everybody's map */}{!here.length && <TryDemo />}</div>
+        <div className="px-5 mt-4 flex flex-wrap items-center gap-x-6">{!tester && <Button variant="text" onClick={() => { const x = { type: 'addplace', onAdd: doCheckIn }; if (!need('add a place', 'setSheet', x)) setSheet(x) }}>Not listed? Add it</Button>/* a test puts nothing on everybody's map */}{!here.length && <TryDemo />}</div>
         <OsmCredit className="px-5 mt-auto pt-2" />
       </>}
     </div>)

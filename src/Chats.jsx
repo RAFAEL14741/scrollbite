@@ -1,6 +1,7 @@
 // Chats.jsx — your chats (/chat): friends and plans in one list, newest first. Everybody you can write to is one tap away at the top.
 import { useApp } from './store'
 import { ago, Bite, DemoTag, Empty, Face, Failed, Icon, IconButton, Page, RowBones, FoodTile } from './ui'
+import { SignFirst } from './quiet/parts'
 import { byDbId } from './places'
 import { openChat } from './chat/open'
 import { useInbox, askInbox } from './inbox'
@@ -28,7 +29,8 @@ function Item({ c, plan, uid, made }) {
 function Practice({ uid, ask }) { const { demoOn } = useApp(), { thread } = usePractice(demoOn); return demoOn ? <>{ask && <p className="human text-say2 px-5 mt-4">Want to try one first?</p>}<ul className="pchat-try" data-testid="practice-row"><Item c={thread} uid={uid} made /></ul></> : null }
 export default function Chats() {
   const app = useApp(), { uid, flags, nav, back, setSheet, guest } = app, box = useInbox(uid, flags.chat, 15000), plans = usePlans(!!flags.chat), { friends, state, again } = usePeople()
-  if (guest || !flags.chat) return <Off back={back} nav={nav}><Practice uid={uid} ask /></Off>
+  if (guest && flags.chat) return <SignFirst back={back} text="Here you write with your friends."><div className="-mx-5 mt-4"><Practice uid={uid} ask /></div></SignFirst>
+  if (!flags.chat) return <Off back={back} nav={nav}><Practice uid={uid} ask /></Off>
   const list = box.list?.filter(c => c.kind === 'plan' || c.last), have = new Set((list || []).filter(c => c.kind === 'friend').map(c => c.people[0]?.id)), rest = friends.filter(f => !have.has(f.id))
   return (
     <Page title="Chats" human="Who’s hungry?" food={{ id: 'tacos', px: 128 }} tone="dumplings" onBack={back} testid="chats" right={friends.length > 0 && <IconButton label="Ask friends where to eat" onClick={() => setSheet({ type: 'share', what: 'ask', places: [] })}><Icon.Plus size={24} /></IconButton>}>

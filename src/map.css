@@ -2,6 +2,7 @@
 .sb-pin.sb-cut, .sb-pin.sb-photo { width: 52px; height: 52px; }
 .sb-pin.sb-cut > span, .sb-pin.sb-photo > span { position: relative; width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3.5px solid var(--color-gold); box-shadow: 0 2px 7px rgb(60 30 0 / .3); overflow: visible; transition: width 180ms var(--ease-out), height 180ms var(--ease-out); }
 .sb-pin.sb-photo > span { width: 50px; height: 50px; overflow: hidden; box-shadow: 0 0 0 2.5px #fff, 0 3px 9px rgb(60 30 0 / .35); }
+button.sb-pin:active > span { scale: .88; }
 .sb-pin.sb-cut img { width: 44px; height: 44px; margin: -4px; max-width: none; object-fit: contain; }
 .sb-pin.sb-photo img { width: 100%; height: 100%; object-fit: cover; }
 .sb-pin[data-st=u]:is(.sb-cut, .sb-photo) > span { border-color: #E3CDA8; }

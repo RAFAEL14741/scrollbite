@@ -15,7 +15,7 @@ function GateSheet({ sheet, onClose }) {
     <Sheet title={`Join to ${sheet.why}`} cut="sushi" onClose={onClose}>
       <p className="text-body mb-5">{code ? 'Free, about a minute. You can keep looking around without it.' : 'You need an invite to join. Looking around is free.'}</p>
       {code ? <Bite onClick={() => nav('/join')}>Join</Bite> : <CodeEntry onPlate onCode={() => nav('/join')} />}
-      <TryLine className="mt-3" />
+      {sheet.why !== 'add a place' && <TryLine className="mt-3" />}{/* a test puts nothing on everybody's map, so it is not offered as the way there */}
       <div className="mt-2 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={onClose}>Keep looking</Button><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div>
     </Sheet>)
 }

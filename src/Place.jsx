@@ -1,6 +1,6 @@
 // Place.jsx — /place/:key. The name, the food, and only what is real: clips, ratings from people who checked in, hours, street, phone, website.
 // A place whose shop made its own page (sql/005) wears it: shop/PageView.jsx. Everybody else keeps the page we make from the map.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useApp } from './store'
 import * as db from './db'
 import { from, isDemo, isPractice } from './demo'
@@ -37,8 +37,9 @@ function AskSlot({ place, page }) { const [C, setC] = useState(null); useEffect(
 
 /** At the foot of every real place: tell us what is wrong here, without leaving the page. */
 function Wrong({ p }) {
-  const { ensure, say, need, setSheet } = useApp(), [open, setOpen] = useState(false), [sent, setSent] = useState(false)
-  const tell = async what => { if (need('tell us what is wrong here', null)) return; try { const id = await ensure(p), r = await placeTell({ ...p, id }, what); if (r.ok) setSent(true); else say(r.reason === 'slow' ? 'That is a lot for one day. Try again tomorrow.' : r.reason === 'network' ? 'No connection. Nothing was sent.' : 'That did not go through.') } catch { say('That did not go through.') } }
+  const { uid, ensure, say, need, setSheet } = useApp(), [open, setOpen] = useState(false), [sent, setSent] = useState(false), later = useRef('')
+  const tell = async what => { if (need('tell us what is wrong here', null)) { later.current = what; return } try { const id = await ensure(p), r = await placeTell({ ...p, id }, what); if (r.ok) setSent(true); else say(r.reason === 'slow' ? 'That is a lot for one day. Try again tomorrow.' : r.reason === 'network' ? 'No connection. Nothing was sent.' : 'That did not go through.') } catch { say('That did not go through.') } }
+  useEffect(() => { if (uid && later.current) { const w = later.current; later.current = ''; tell(w) } }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps -- a guest tapped it, joined, and it is told now
   if (sent) return <p className="px-5 mt-5 text-ui font-semibold" role="status">Thank you. A second person makes it certain.</p>
   return <div className="px-5 mt-3"><button type="button" aria-expanded={open} className="btn-text !text-cap" onClick={() => setOpen(o => !o)}>Something wrong here?</button>{open && <div className="mt-2 flex flex-wrap gap-2 fade-up"><button type="button" className="chip" onClick={() => tell('gone')}>Closed for good</button><button type="button" className="chip" onClick={() => tell('shut')}>Closed right now</button><button type="button" className="chip" onClick={() => tell('wrong')}>Wrong hours or spot</button><button type="button" className="chip" onClick={() => setSheet({ type: 'feedback', start: `${p.name}: `, screen: `/place/${p.key}` })}>Something else</button></div>}</div>
 }

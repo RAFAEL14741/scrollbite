@@ -49,6 +49,7 @@
 .ed[data-lift] .pt:not([data-on], :has([data-on])) { opacity: .22; } .pt[data-part=hours] > .pt-hit { inset: -15px -8px; } .ed[data-lift] .shop-page :is(p, section, h2, .find-street):not(.pt *, :has(.pt)) { opacity: .22; }
 .ed[data-lift=look] .pt { opacity: 1 !important; } .ed[data-lift=look] .shop-page * { opacity: 1 !important; } /* a colour is judged on the whole page */
 .hd ~ div .pt[data-part=hours]:not([data-empty]) .pt-pen, .hp ~ div:not(section) > .pt[data-part=hours]:not([data-empty]) .pt-pen { display: none; } /* the week further down has one */
+.pt[data-part=known] > .pt-hit::before { content: ''; position: absolute; inset: -8px 0 0; } /* 44 for a finger, the page is drawn smaller here */
 /* the tray */
 .tray { position: absolute; z-index: 8; left: 50%; bottom: var(--kb, 0px); translate: -50% 0; width: min(100%, 480px); max-height: 56dvh; display: flex; flex-direction: column; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 34px rgb(60 30 0 / .2); animation: tray-up 340ms var(--ease-drawer) both; }
 @keyframes tray-up { from { transform: translateY(100%); } to { transform: none; } }

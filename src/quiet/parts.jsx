@@ -62,3 +62,9 @@ export function Plates({ list, covers = {}, onOpen, full, className = '' }) {
     ? <button type="button" onClick={e => onOpen(p, e.currentTarget.firstElementChild)}><FoodTile place={p} cover={covers[p.id]} big className="q-plate" /><span className="block mt-1.5 text-mini font-bold line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span></button>
     : <span className="q-plate q-empty" aria-hidden />}</li> })}</ul>
 }
+
+/** A link to something that belongs to somebody, opened signed out. "Try again" would never help: signing in does, and then they come back here. */
+export function SignFirst({ text, back, children }) {
+  const { nav } = useApp()
+  return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="sign-first"><p className="mt-8 text-body font-semibold max-w-[320px]">{text}</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite><Button variant="text" className="mt-2" onClick={() => nav('/join')}>I am new here</Button>{children}</Quiet>
+}

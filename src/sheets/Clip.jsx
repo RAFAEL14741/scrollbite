@@ -30,7 +30,7 @@ function ClipSheet({ sheet, onClose }) {
         {!c.anon && !(made && own) && <button type="button" onClick={() => nav(`/u/${c.author.username}`)} className="mt-3 min-h-11 flex items-center gap-3 text-ui font-bold"><Face p={c.author} size={32} />Filmed by {own ? 'you' : who}</button>}
       </>}
       <div className={`-mx-[18px] ${sheet.play ? 'mt-3 border-t border-hair pt-2' : ''}`}>
-        {sheet.play && p && <Row icon={Icon.Pin} title={`Open ${p.name}`} onClick={() => { onClose(); openPlace(p) }} />}
+        {sheet.play && p && <Row icon={Icon.Pin} title={`Open ${p.name}`} onClick={() => openPlace(p)} />}
         {made && <Row icon={Ask} title="About this demo" onClick={() => setSheet({ type: 'demo' })} />}
         {own ? <Row icon={Bin} title="Delete clip" danger plain onClick={() => setAsk('del')} /> : !made && <>
           <Row icon={Nope} title="Not my thing" sub="Hide it on this phone" plain onClick={nope} />

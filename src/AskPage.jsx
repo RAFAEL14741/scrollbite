@@ -10,6 +10,7 @@ import { success } from './fx'
 import { useOnChange } from './motion'
 import { wear } from './quiet/state'
 import { Bite, Bone, Button, Failed, Food, Icon, Sheet, TopBar, useBar, BigName } from './ui'
+import { SignFirst } from './quiet/parts'
 import { shopTone } from './shop/tone'
 import Pop from './shop/Pop'
 import { speedSay } from './sheets/Ask'
@@ -33,15 +34,16 @@ function Rude({ a, onClose, onGone }) {
   return <Sheet title="This answer" onClose={onClose}><Button full variant="outline" onClick={() => go(() => askReport(a.id, 'Rude or unsafe'), 'Rafael looks at it')}>It is rude or unsafe</Button><Button full variant="outline" className="mt-3" onClick={() => go(() => askReport(a.id, 'Asked for my contact'), 'Rafael looks at it')}>They asked for my contact</Button><Button full variant="outline" className="mt-3" onClick={() => go(() => askBlock(a.id), 'They cannot write to you again')}>Never ask this shop again</Button></Sheet>
 }
 export default function AskPage({ id }) {
-  const { back, nav, spot, now, say, setSheet } = useApp(), [a, setA] = useState(undefined), [lost, setLost] = useState(false), [, tock] = useState(0), [busy, setBusy] = useState(''), [rude, setRude] = useState(false)
+  const { guest, back, nav, spot, now, say, setSheet } = useApp(), [a, setA] = useState(undefined), [lost, setLost] = useState(false), [, tock] = useState(0), [busy, setBusy] = useState(''), [rude, setRude] = useState(false)
   const open = a?.state === 'open', live = open || a?.state === 'answered', load = async () => { const x = await myAsk(id); if (x === undefined) { setLost(true); return } setLost(false); if (x?.place) put(x.place); setA(x) }
-  useEvery(load, open || a === undefined ? 4000 : live ? 15000 : 0, id); useEffect(() => { const t = setInterval(() => tock(n => n + 1), 10000); return () => clearInterval(t) }, [])
+  useEvery(load, guest ? 0 : open || a === undefined ? 4000 : live ? 15000 : 0, id); useEffect(() => { const t = setInterval(() => tock(n => n + 1), 10000); return () => clearInterval(t) }, [])
   useOnChange(a?.state, (was, is) => { if (was === 'open' && is === 'answered') success() })
   const tone = a?.place ? (TONES[a.tone] ? a.tone : shopTone(a.place)) : 'orange'; useBar(TONES[tone][0])
   // On this page nobody is asked by itself: there is only a small button, for who wants a buzz.
   const [buzz, setBuzz] = useState(false); useEffect(() => { if (open) import('./push').then(async m => setBuzz(await m.pushReady() && /^(ask|install)$/.test(m.phoneState()))) }, [open])
+  if (guest) return <SignFirst back={back} text="Only the person who asked can read the answer." />
   if (a === undefined) return <div className="min-h-full bg-bg"><TopBar onBack={back} /><div className="px-5">{lost ? <Failed className="!px-0" text="Your question could not load." onRetry={load} /> : <><Bone className="h-52 w-full" /><Bone className="h-10 w-2/3 mt-6" /></>}</div></div>
-  if (!a) return <div className="min-h-full bg-bg"><TopBar onBack={back} /><div className="px-5 pt-6"><p className="human text-say2">This question is gone.</p><p className="mt-2 text-body">We keep them for 30 days. Only the person who asked can open it.</p></div></div>
+  if (!a) return <div className="min-h-full bg-bg"><TopBar onBack={back} /><div className="px-5 pt-6"><p className="human text-say2">This question is gone.</p><p className="mt-2 text-body">We keep them for 30 days. Only the person who asked can open it.</p><Bite className="mt-7" onClick={() => nav('/discover')}>Find a place</Bite></div></div>
   const p = { ...put(a.place), ...(a.place.phone && { phone: a.place.phone }) }, asked = a.lines.filter(l => !l.shop).at(-1), said = a.lines.filter(l => l.shop), last = said.at(-1), wait = Date.now() - Date.parse(asked?.at || a.at), late = open && wait > LATE, leg = legOf(p, spot, now), mins = leg.real ? leg.mins : undefined, call = tel(p), word = last && (SHORT[last.ready] || last.body), bad = last && NO.test(last.ready), over = !live, held = last?.ready === 't_hold' && a.state === 'answered'
   const end = async () => { setBusy('end'); const r = await askEnd(a.id); setBusy(''); if (!r.ok) { say(askSay(r)); return } if (open) { say('Taken back'); back() } else { say('We told them'); load() } }
   const again = () => setSheet({ type: 'ask', place: p }), go = () => nav(`/go/${p.key}`), [what, name] = (() => { const m = /^(.*), name (.+)$/.exec(asked?.body || ''); return m ? [m[1], m[2]] : [asked?.body || '', ''] })()

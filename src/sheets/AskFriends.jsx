@@ -64,8 +64,8 @@ function AskFriends({ sheet, onClose }) {
         {friends.length > 0 && <div className="mt-4"><p className="text-cap font-semibold text-soft">{prac ? 'These three vote. They are made up:' : 'Friends in here see it at once:'}</p><ul className="pp-row">{friends.slice(0, 12).map(f => { const on = to.includes(f.id); return <li key={f.id}><button type="button" aria-pressed={on} aria-label={`Ask ${f.name} too`} onClick={() => { tick(); setTo(l => (on ? l.filter(x => x !== f.id) : [...l, f.id])) }}><span className="pp-face"><Face p={f} size={52} />{on && <span className="q-pick !right-[-4px] !top-[-4px]"><Icon.Check size={14} /></span>}</span><span className="block mt-1 text-mini font-bold truncate">{f.name.split(' ')[0]}</span></button></li> })}</ul></div>}
         <p className="pp-say" aria-label="Your message">{text}{!prac && <> <span>scrollbite/t</span></>}</p></>}
       <div className="pp-foot">{err && <p role="alert" className="mb-2 text-ui font-semibold text-danger">{err}</p>}
-      <Bite busy={busy} icon={again || prac ? <Icon.Check /> : <Icon.Share />} onClick={send} sub={again ? undefined : prac ? 'Practice. Nothing leaves this phone' : 'They vote without an account'} aria-label={again ? 'Ask again' : prac ? 'Ask them' : 'Send the link'}>{again ? 'Ask again' : prac ? 'Ask them' : 'Send the link'}</Bite></div>
-      {guest && !prac && <Button variant="text" className="mt-1" onClick={onClose}>Not now</Button>}
+      <Bite busy={busy} icon={again || prac ? <Icon.Check /> : <Icon.Share />} onClick={send} sub={again ? undefined : prac ? 'Practice. Nothing leaves this phone' : made ? 'It is ready. Tap once more' : 'They vote without an account'} aria-label={again ? 'Ask again' : prac ? 'Ask them' : 'Send the link'}>{again ? 'Ask again' : prac ? 'Ask them' : 'Send the link'}</Bite>
+      {guest && !prac && <Button variant="text" className="mt-1" onClick={onClose}>Not now</Button>}</div>
     </Sheet>)
 }
 export default AskFriends
