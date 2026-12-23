@@ -4,6 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { csp } from './scripts/csp.js'
 
 // `npm run build`        one file (dist/index.html). No Home Screen version, no service worker.
 // `npm run build:pages`  the real app for GitHub Pages at /scrollbite/ (dist-pages/): manifest, icons, service worker.
@@ -25,7 +26,7 @@ const lean = { name: 'sb-lean', enforce: 'pre', load(id) {
   if (/GoTrueAdminApi\.js$/.test(id)) return 'export default class GoTrueAdminApi {}'
   return null } }
 export default defineConfig(({ mode }) => {
-  if (mode === 'pages' || mode === 'fake') { const base = mode === 'pages' ? '/scrollbite/' : '/'; return { base, plugins: [lean, react(), tailwindcss(), sw(base)], build: { outDir: mode === 'pages' ? 'dist-pages' : 'dist-fake', assetsInlineLimit: 4096 } } }
+  if (mode === 'pages' || mode === 'fake') { const base = mode === 'pages' ? '/scrollbite/' : '/'; return { base, plugins: [lean, react(), tailwindcss(), sw(base), csp()], build: { outDir: mode === 'pages' ? 'dist-pages' : 'dist-fake', assetsInlineLimit: 4096 } } }
   // One file: the fonts are inside the styles, so a preload would only carry them twice.
   const noPreload = { name: 'sb-one-file', transformIndexHtml: { order: 'pre', handler: h => h.replace(/\s*<link rel="preload"[^>]*>/g, '') } }
   return { plugins: [react(), tailwindcss(), noPreload, viteSingleFile()] }

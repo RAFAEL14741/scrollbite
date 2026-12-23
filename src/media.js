@@ -67,7 +67,8 @@ function clean(b, from, end, ends, top) {
   }
 }
 const find = (b, i, n, path) => { let l = [i, n]; for (const t of path) { const x = boxes(b, l[0] + 8, l[0] + l[1]).find(y => y[0] === t); if (!x) return null; l = [x[1], x[2]] } return l }
-const isData = (b, i, n) => { const h = find(b, i, n, ['mdia', 'hdlr']); return !!h && h[1] >= 20 && ['meta', 'camm', 'mett'].includes(name(b, h[0] + 16)) }
+// Only picture and sound stay. Drones and action cameras write the spot of every second into a TEXT track, so a list of bad kinds always misses one (test/lock.py gps).
+const isData = (b, i, n) => { const h = find(b, i, n, ['mdia', 'hdlr']); return !h || h[1] < 20 || !['vide', 'soun'].includes(name(b, h[0] + 16)) }
 // Where a data track's bytes are: its pieces (stco or co64), how many samples each has (stsc), how big those are (stsz).
 function samples(b, i, n, ends) {
   const v = new DataView(b.buffer), at = t => find(b, i, n, ['mdia', 'minf', 'stbl', t])?.[0], sz = at('stsz'), sc = at('stsc'), co = at('stco'), big = at('co64'); if (!sz || !sc || !(co || big)) return
