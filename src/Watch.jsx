@@ -311,7 +311,8 @@ export default function Watch({ active }) {
       <div className="relative h-full wide:w-[430px] wide:rounded-card wide:overflow-hidden">
         <div className={`absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-[var(--barh)] pt-1 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto ${light ? '' : 'on-clip'}`}>
           <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={bare && cur.k === 'duel' ? { opacity: 0 } : undefined} inert={(bare && cur.k === 'duel') || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
-          {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}
+          <span className="flex items-center"><button type="button" onClick={() => app.go('map')} aria-label="Show the map" data-testid="watch-map" className={`w-11 h-11 grid place-items-center ${light ? '!text-ink' : 'text-white'}`}><Icon.Map size={25} /></button>
+          {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}</span>
         </div>
         <h1 className="sr-only">Food near {spot.real ? 'you' : whereLabel}</h1>
         <PullIndicator pull={pull} busy={busy} drag={drag} top={70} />

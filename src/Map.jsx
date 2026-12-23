@@ -36,7 +36,7 @@ const Card = memo(function Card({ p, cover, leg, st, on, onOpen, onGo }) {
 export default function MapScreen({ active }) {
   const { feed, blocks, spot, now, go, nav, openPlace, gpsState, findMe, say, oops, touch, setSheet, phone, trip } = useApp()
   const [sel, setSel] = useState(null), [moved, setMoved] = useState(null), [from, setFrom] = useState(null), [fit, setFit] = useState(0), [busy, setBusy] = useState(false)
-  const near = useNear(1000, active), cards = useRef(null), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
+  const near = useNear(2600, active, 3), cards = useRef(null), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
   const center = from || spot, at = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`, nowRef = useRef(now); nowRef.current = now
   // Nearest first, but a place that is shut never stands before one that is open.
   const rows = useMemo(() => {
