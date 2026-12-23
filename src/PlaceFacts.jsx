@@ -24,9 +24,11 @@ function daysOf(place, week, now) {
   const f = place.facts, own = f?.of && f.of === place.hours ? f.days : []
   return DAY.map((_, i) => { const d = (now.day + i) % 7, ymd = now.ymd && dayAfter(now.ymd, i), s = ymd && own.find(x => x.day === ymd); return { name: i ? DAY[d] : 'Today', today: !i, special: s || (ymd && bigDay(ymd)) ? date(ymd) : null, text: !s && ymd && bigDay(ymd) ? 'Holiday, call first' : said(s ? s.ranges : week?.[d]) } })
 }
+// The way to a shop's own order page. Off until Rafael has decided how ordering works (asked Dec 23 2026).
+const ORDERS = false
 export default function PlaceFacts({ place: p }) {
   const { now, setSheet } = useApp(), copy = useCopy(), [all, setAll] = useState(false); if (isDemo(p)) return null
-  const f = p.facts, phone = tel(p.phone), week = weekOf(p.hours), st = openState(p, now), site = web(p.website) ? p.website : null, menu = web(f?.menu) ? f.menu : null, order = web(f?.order) ? f.order : null, dishes = f?.dishes || []
+  const f = p.facts, phone = tel(p.phone), week = weekOf(p.hours), st = openState(p, now), site = web(p.website) ? p.website : null, menu = web(f?.menu) ? f.menu : null, order = ORDERS && web(f?.order) ? f.order : null, dishes = f?.dishes || []
   const where = p.street && [p.street, 'Philadelphia, PA', f?.zip].filter(Boolean).join(', ').replace(/PA, (\d)/, 'PA $1'), priced = dishes.some(d => d[1] != null)
   const head = st.known ? st.label : week ? (st.holiday ? 'Holiday, call first' : 'Not sure about today') : null, missing = [!week && 'hours', !p.street && 'address', !phone && 'phone', !menu && !site && 'menu'].filter(Boolean)
   const out = { target: '_blank', rel: 'noreferrer' }, nothing = missing.length === 4
