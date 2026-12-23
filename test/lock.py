@@ -163,7 +163,7 @@ def gps(_):
 
 # ---- the policy: nothing of the app may bump into it, and what it is for must be stopped. Both engines, a real build.
 ROUTES = ['/', '/discover', '/map', '/pick', '/friends', '/you', '/saved', '/checkin', '/place/node-101', '/go/node-101', '/create/node-101', '/try', '/shop/practice', '/shop/practice/menu', '/shop/practice/month', '/chat/practice', '/join', '/signin', '/privacy', '/terms', '/about', '/settings', '/owner', '/nowhere', '/t/#0123456789abcdefghijklmn', '/run#AAAAAAAAAAAAAAAAAAAAAAAA']
-LINKS_ONLY = {'aomediacodec.github.io', 'www.webmproject.org', 'maps.apple.com', 'www.google.com', 'www.instagram.com', 'www.openstreetmap.org', 'stopncii.org', 'takeitdown.ncmec.org', 'www.w3.org', 'scrollbite.app', 'rafael14741.github.io'}
+LINKS_ONLY = {'aomediacodec.github.io', 'www.webmproject.org', 'maps.apple.com', 'www.google.com', 'waze.com', 'www.instagram.com', 'www.openstreetmap.org', 'stopncii.org', 'takeitdown.ncmec.org', 'www.w3.org', 'scrollbite.app', 'rafael14741.github.io'}
 @part
 def csp(_):
     import functools, glob, http.server, threading, time; sys.path.insert(0, '/home/claude/wk'); d = tempfile.mkdtemp(prefix='sb-csp-'); q, q2 = free(), free()

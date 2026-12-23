@@ -21,6 +21,7 @@ import Born from './sheets/Born'
 import Plate from './sheets/Plate'
 import Skip from './sheets/Skip'
 import { Later, Closed, AutoHere } from './sheets/Going'
+import Maps from './sheets/Maps'
 import Try from './sheets/Try'
 import Ask from './sheets/Ask'
 import Notify from './sheets/Notify'
@@ -29,7 +30,7 @@ import Notify from './sheets/Notify'
 const To = path => function Page_() { const { nav } = useApp(); useEffect(() => { nav(path) }, []); return null } // eslint-disable-line react-hooks/exhaustive-deps
 
 const ALL = { settings: To('/settings'), editprofile: To('/edit'), area: Area, comments: Comments, clip: Clip, person: Person, report: Report, share: Share, review: Review, feedback: Feedback, addplace: AddPlace, postplace: PostPlace, gate: Gate, install: InstallSheet, demo: DemoSheet, safari: SafariSheet, sure: Sure, born: Born, plate: Plate, skip: Skip }
-Object.assign(ALL, { later: Later, closed: Closed, autohere: AutoHere }) // Going
+Object.assign(ALL, { later: Later, closed: Closed, autohere: AutoHere, maps: Maps }) // Going
 Object.assign(ALL, Object.fromEntries(Object.entries(import.meta.glob('./sheets/Allergy.jsx', { eager: true, import: 'default' })).map(([, C]) => ['allergy', C]))) // Shop's, for any screen
 Object.assign(ALL, { ask: Ask, notify: Notify, try: Try })
 
