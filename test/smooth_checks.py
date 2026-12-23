@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""The mistakes that made the app feel broken, each as a yes or no. Same servers as smooth.py:  flock /tmp/browser.lock python3 test/smooth_checks.py [--base=..] [--fake=..]
+Real touch events in Chromium. Exit code 1 when anything fails."""
+import sys, time; sys.path.insert(0, __file__.rsplit('/', 1)[0]); import smooth as S
+from playwright.sync_api import sync_playwright
+bad, n = [], [0]
+def step(ok, m):
+    n[0] += 1; print('  ok  ' if ok else '  FAIL', m)
+    if not ok: bad.append(m)
+DEAD = "!!document.querySelector('[data-content]>[inert]')&&!document.querySelector('[role=dialog]')"; STUCK = "(()=>{const d=document.querySelector('[role=dialog]');return !!document.querySelector('[data-content]>[inert]')&&(!d||d.getBoundingClientRect().top>300&&!d.getAnimations().length)})()"
+with sync_playwright() as pw:
+    S.post('/__reset', {'scene': 'full', 'demo': True}); b = pw.chromium.launch(); Q = "document.querySelector('[data-testid=sheet-grab]')?.getBoundingClientRect().top"
+    # 1. a finger on a sheet that is on its way out
+    stuck = []
+    for how, wait in (('flick', 60), ('flick', 120), ('flick', 180), ('x', 60), ('x', 120), ('dim', 60), ('dim', 120)):
+        p = S.Phone(b); p.go(S.PLACE, 2000); p.tap(".layer [aria-label^='Send ']"); p.g.wait_for_timeout(800); y = p.g.evaluate(Q) + 8
+        if how == 'flick':
+            p.touch('touchStart', 120, y)
+            for i in range(1, 8): p.touch('touchMove', 120, y + i * 22); time.sleep(.012)
+            p.touch('touchEnd')
+        elif how == 'x': p.tap('[role=dialog] [aria-label=Close]')
+        else: p.touch('touchStart', 100, 50); p.touch('touchEnd')
+        p.g.wait_for_timeout(wait); t = p.g.evaluate(Q)
+        if t is not None and t < 830: p.touch('touchStart', 60, t + 12); time.sleep(.03); p.touch('touchEnd')
+        p.g.wait_for_timeout(1300)
+        if p.g.evaluate(STUCK): stuck.append(f'{how} {wait}')
+        p.close()
+    step(not stuck, f'a second touch on a leaving sheet never freezes the app {stuck}')
+    # 2. the strip at the left edge
+    p = S.Phone(b); p.go(S.PLACE, 2000); x, y = p.at('.layer [aria-label=Back]'); r = p.g.evaluate("document.querySelector('.layer [aria-label=Back]').getBoundingClientRect().left")
+    hits = p.g.evaluate("[...document.querySelectorAll('.layer button,.layer a')].filter(e=>e.getBoundingClientRect().left<18).length"); p.touch('touchStart', max(r + 1, 17), y); time.sleep(.05); p.touch('touchEnd'); p.g.wait_for_timeout(900); step(p.g.evaluate('location.pathname') == '/', f'the outer left part of the Back button works (it starts at {round(r)})'); p.close()
+    p = S.Phone(b); p.go(S.PLACE, 2000); p.touch('touchStart', 9, 600)
+    for i in range(1, 11): p.touch('touchMove', 9, 600 - 30 * i); time.sleep(.012)
+    p.touch('touchEnd'); p.g.wait_for_timeout(700); top = p.g.evaluate("document.querySelector('.layer').scrollTop"); step(top > 120, f'a swipe up that starts at the left edge scrolls the page ({round(top)})'); p.close()
+    # 3. back with the finger: the page that left never shows again
+    p = S.Phone(b); p.go(S.PLACE, 2000); r = p.film(lambda: p.swipe(5, 300), 1200); xs = [q[1] for f in r['frames'] for q in f['p'] if q[0] == S.PLACE]; i = next((k for k, v in enumerate(xs) if v > 300), len(xs)); step(xs and max(xs) > 250 and all(v > 200 for v in xs[i:]) and p.g.evaluate('location.pathname') == '/', f'the page goes out once and stays out {xs[-4:]}')
+    step(p.g.evaluate("[...document.querySelectorAll('[data-page],[data-navbar]')].every(e=>!e.style.transform)"), 'and everything under it stands straight again'); p.close()
+    # 4. a tap while something still moves
+    p = S.Phone(b); p.go('/', 6500)
+    def quick(): p.tap('.tab[aria-label=Discover]'); time.sleep(.09); p.tap('.tab[aria-label=You]'); time.sleep(.09); p.tap('.tab[aria-label=Friends]')
+    p.film(quick, 900); step(p.g.evaluate('location.pathname') == '/friends', 'three tabs in a row: the last one shows'); p.close()
+    p = S.Phone(b); p.go('/discover', 2000); r = p.film(lambda: (p.tap('[data-testid=place-row] button'), p.g.wait_for_timeout(150), p.tap('.layer [aria-label=Back]')), 1300)
+    xs = [q[1] for f in r['frames'] for q in f['p'] if q[0].startswith('/place') or q[0] == 'ghost']; jumps = [abs(b_ - a) for a, b_ in zip(xs, xs[1:])]
+    step(p.g.evaluate('location.pathname') == '/discover' and not p.g.evaluate("document.querySelectorAll('.layer').length"), 'Back while the page still comes in: back, once, nothing left over'); p.close()
+    p = S.Phone(b); p.go('/discover', 2000); x, y = p.at('[data-testid=place-row] button'); h = p.g.evaluate('history.length')
+    for _ in range(2): p.touch('touchStart', x, y); p.touch('touchEnd'); time.sleep(.05)
+    p.g.wait_for_timeout(1000); step(p.g.evaluate("document.querySelectorAll('.layer').length") == 1 and p.g.evaluate('history.length') == h + 1, 'a double tap opens one page, not two'); p.close()
+    # 5. reduced motion: nothing slides
+    p = S.Phone(b, motion='reduce'); p.go('/discover', 2000); r = p.film(lambda: p.tap('[data-testid=place-row] button'), 700); step(all(abs(q[1]) < 2 for f in r['frames'] for q in f['p']), 'with less motion no page slides'); p.close(); b.close()
+print(f'{n[0]} checks, {len(bad)} fails'); sys.exit(1 if bad else 0)
