@@ -47,5 +47,5 @@ export function record() {
     const t0 = Date.now(), keep = gone => { try { sessionStorage.setItem(K, JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), path: location.pathname.slice(-24), gone })) } catch { /* full */ } }
     keep(0); setInterval(() => document.hidden || keep(0), 4000); addEventListener('pagehide', () => keep(1)); addEventListener('pageshow', () => keep(0))
   } catch { /* storage is off */ }
-  let last = now(), hid = false; const beat = () => { const t = now(); if (!document.hidden && !hid && t - last > 900 && t > 4000) note('froze', `${t - last}ms`); hid = document.hidden; last = t; requestAnimationFrame(beat) }; requestAnimationFrame(beat)
+  let last = now(), hid = false; slow = 0, told = 0; const beat = () => { const t = now(), gap = t - last; if (gap > 900) { if (!document.hidden && !hid && !slow && told < 3 && t > 4000) { told++; note('froze', `${gap}ms`) } slow = 1 } else slow = 0; hid = document.hidden; last = t; requestAnimationFrame(beat) } // a browser that draws a covered window once a second is not frozen; requestAnimationFrame(beat)
 }
