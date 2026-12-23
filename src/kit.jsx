@@ -102,7 +102,7 @@ function Cut({ id, size, style, ...p }) {
   const sizes = [...new Set([size, 'm', 's', 'l'].map(s => cutUrl(id, s)))].filter(Boolean), n = useRef(0), src = sizes[0]
   const el = useCallback(e => { if (e && !WHOLE.has(src) && !(e.complete && e.naturalWidth)) e.style.visibility = 'hidden' }, [src])
   useLayoutEffect(() => { n.current = 0 }, [src])
-  return <img key={src} ref={el} src={src} alt="" aria-hidden draggable={false} decoding="async" onLoad={e => { WHOLE.add(src); e.currentTarget.style.visibility = '' }}
+  return <img key={src} ref={el} src={src} alt="" aria-hidden draggable={false} decoding="async" onLoad={e => { const x = e.currentTarget; WHOLE.add(src); if (x.style.visibility) { x.style.visibility = ''; run(x, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }) } }}
     onError={e => { const next = sizes[++n.current]; e.currentTarget.style.visibility = 'hidden'; if (next) e.currentTarget.src = next }} style={style} {...p} />
 }
 /** One cut-out. id from cuts.js, px = its longest side. Decoration only: the words beside it say what it is. */
@@ -282,7 +282,7 @@ export const Bone = ({ className = '' }) => <span aria-hidden className={`sk blo
 const bars = []; let base = '#FFFBF2'
 const paint = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', bars.at(-1)?.c || base)
 export const setBar = c => { base = c; paint() }
-export const useBar = c => useEffect(() => { if (!c) return undefined; const x = { c }; bars.push(x); paint(); return () => { bars.splice(bars.indexOf(x), 1); paint() } }, [c])
+export const useBar = c => useLayoutEffect(() => { if (!c) return undefined; const x = { c }; bars.push(x); paint(); return () => { bars.splice(bars.indexOf(x), 1); paint() } }, [c])
 
 // App mark: a plate with a bite out of it and a play cut through. Same drawing as the Home Screen icon (scripts/icons.py).
 export const Logo = ({ size = 64, className = 'text-[#FFB81C]' }) => <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className={className} dangerouslySetInnerHTML={{ __html: MARK }} />

@@ -1,5 +1,5 @@
 // App.jsx — the shell: tabs that stay alive, a stack of pages over them, sheets, toast.
-import { lazy, memo, Suspense, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Watch from './Watch'
 import { waiting } from './waiting'
 import { later, laterFrom, laterPage, loadRest, restIn } from './later'
@@ -91,6 +91,10 @@ function usePageNews(route) {
   useEffect(() => { const f = e => { const b = e.target.closest?.('button,a'), d = trail().length; if (b) from.current = [...from.current.slice(0, d), b] }; addEventListener('click', f, true); return () => removeEventListener('click', f, true) }, [])
 }
 
+// In a quiet moment: the pictures at the top of Discover (a tab nobody sees loads none by itself), and the map's file, so neither comes in late.
+let touched = 0; addEventListener('pointerdown', () => { touched = performance.now() }, { capture: true, passive: true })
+const quietly = f => { const wait = 1200 - (performance.now() - touched); if (touched && wait > 0) setTimeout(() => quietly(f), wait); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 3000 }); else setTimeout(f, 60) } // never in the second after a tap
+const ahead = () => { if (navigator.connection?.saveData) return; quietly(() => { [...document.querySelectorAll('[data-idle=discover] img')].slice(0, 9).forEach(e => { const x = new Image(); x.src = e.currentSrc || e.src; x.decode?.().catch(() => {}) }); quietly(() => import('./LiveMap').catch(() => {})) }) }
 const SHOWN = { discover: 'burger', friends: 'dumplings', you: 'steak', saved: 'croissant' } // the food at the top of each tab
 function Shell() {
   const app = useApp(), { auth, tab, go, nav, back, route, sheet, crave } = app
@@ -102,13 +106,13 @@ function Shell() {
   useEffect(() => { if (app.uid && !shown.current && app.phone.front === 'new') app.setP('front', 'seen') }, [app.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const late = useDeferredValue(tab), alive = useRef(new Set()), [, warm] = useState(0); usePageNews(route)
   const cold = useRef(route.page === 't'); if (route.page !== 't') cold.current = false; if (!cold.current) alive.current.add(tab) // somebody who opens a plan link does not load Watch under it
-  useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
+  useEffect(() => { let t, on = true; restIn.then(() => { t = setTimeout(() => { const go = () => { if (on && !alive.current.has('discover')) { alive.current.add('discover'); warm(1); setTimeout(ahead, 600) } }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go() }, 2500) }); return () => { on = false; clearTimeout(t) } }, [])
   useEffect(() => { if (!covered || sheet) return undefined; const h = e => { if (e.key === 'Escape' && !e.defaultPrevented && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) back() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [covered, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
   const frame = `relative h-full bg-bg ${rail ? 'flex' : 'mx-auto max-w-[480px] overflow-clip'}`, off = v => (v ? true : undefined)
   // The whole frame wears one colour: the food on Watch, the craving on Discover, the place on its pages, a tab's own colour. Else warm orange.
   const at = route.key && byKey(route.key), wear = covered ? (at ? foodOf(at) : null) : foodById(tab === 'discover' ? crave : null) || PAGE[tab]
   const bar = covered ? (at && route.page !== 'go' && route.page !== 'create' ? wear.tone[0] : '#FFFBF2') : tab === 'watch' ? '#15100C' : tab === 'map' ? '#FFFBF2' : (wear?.tone[0] || '#FFB81C')
-  useEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth])
+  useLayoutEffect(() => { if (auth !== 'loading') setBar(bar) }, [bar, auth]) // with the page, not a frame later
   // The middle button: PICK, or I'M HERE while you are on your way or at the door of a place (hereNow in store.jsx).
   const here = app.hereNow, pick = { here, seen: (tab === 'discover' && crave) || SHOWN[tab], // never the same food twice on one screen
     mins: app.now.mins, onPick: () => (here ? app.imHere() : nav('/pick')) }
@@ -132,7 +136,7 @@ function Shell() {
         {chatting && <InboxWatch uid={app.uid} on={chatting} onCount={setUnread} />}
         {app.uid && flagsNow().ask && <AskWatch onAsk={dock.setAsk} />}
         {front && <div inert={off(sheet)}><Suspense fallback={<Boot />}><Front onDone={() => app.setP('front', 'seen')} /></Suspense></div>}
-        <Safe where="sheet"><Sheets now={!!sheet} /></Safe>
+        <Safe where="sheet" again={sheet} onBad={() => { app.setSheet(null); app.say('That did not open. Try again.') }}><Sheets now={!!sheet} /></Safe>
         <Toast top={!!sheet && !rail} over={covered ? 'page' : tab} />
       </div>
     </div>)

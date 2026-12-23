@@ -18,45 +18,57 @@ export const impact = () => buzz(10)       // a threshold crossed, a sheet snapp
 export const success = () => buzz([10, 40, 16]) // something finished
 
 // Next navigation runs instantly (the gesture already moved the page where it was going).
-let skip = false
-export const skipVT = () => { skip = true }
+// after: runs in the same moment as the change, so nothing is seen in between (Edge.jsx puts the pages back there).
+let skip = false, after = null
+export const skipVT = then => { skip = true; after = then || null }
 
 // ---- Page transitions without the View Transitions API ----
 // VT snapshots the whole screen (several full-screen textures at 3x on iPhone), re-styles the document every frame,
 // and eats taps until it ends. Here the real layers move instead: WAAPI transform/opacity only (compositor), the
-// page that leaves is a throwaway DOM clone, and the shared photo is a small ghost. Taps keep working mid-transition.
+// page that leaves is the page itself, taken out by React and put back for its last 460 ms (a copy would load its pictures again and
+// flash), and the shared photo is a small ghost. Taps keep working mid-transition: the next move starts from where things are.
 // type: tab | push | pop | replace (crossfade of the new top page). dir: +1/-1 for tabs. hero: { name, from: el, to: el | () => el }. leaving: page that goes away on pop.
 let live = [], seq = 0
 const DUR = 460
 const smooth = () => document.documentElement.style.getPropertyValue('--spring-smooth') || 'cubic-bezier(.2,1,.3,1)'
 const log = e => { try { const l = (window.__nav = window.__nav || []); l.push(e); if (l.length > 30) l.shift() } catch { /* */ } }
-const settle = () => { const l = live; live = []; l.forEach(a => { try { a.finish() } catch { /* */ } }) }
+// A new move while the last one runs. Each page's place is read first (from), so it goes on from there instead of jumping. A page on its way out finishes by itself.
+const settle = () => { const l = live, from = new Map(); live = []
+  for (const a of l) { const el = a.effect?.target; if (a.playState !== 'running' || !el?.isConnected || el.hasAttribute('data-ghost') || !/^page-|^tab-/.test(a.id)) continue; const s = getComputedStyle(el); from.set(el, { transform: s.transform, opacity: s.opacity }) }
+  l.forEach(a => { if (!a.effect?.target?.hasAttribute('data-ghost')) try { a.finish() } catch { /* */ } }); return from }
+/** When the page that is coming in stands still (at once if nothing moves). For heavy things: a map, a long list. */
+export const settled = () => new Promise(r => { const go = () => Promise.all(live.map(a => a.finished.catch(() => {}))).then(r); setTimeout(r, 900); requestAnimationFrame(go) })
 const pagesNow = () => [...document.querySelectorAll('[data-page]:not([data-tab])')]
 const baseLayers = () => [document.querySelector('[data-tab]'), document.querySelector('[data-navbar]')].filter(Boolean)
 
-// Parts of the copy that are off screen keep their size but skip layout/paint (content-visibility), so copying a
-// long page costs about one screen of layout instead of the whole menu.
-function pruneOffscreen(orig, copy, depth) {
-  const H = innerHeight, kids = orig.children, ck = copy.children
-  for (let i = 0; i < kids.length && i < ck.length; i++) {
-    const r = kids[i].getBoundingClientRect()
-    if (r.bottom < 0 || r.top > H) Object.assign(ck[i].style, { contentVisibility: 'hidden', height: r.height + 'px', overflow: 'hidden' })
-    else if (depth > 0 && kids[i].children.length) pruneOffscreen(kids[i], ck[i], depth - 1)
+// Parts of the page that are off screen keep their size but skip layout/paint (content-visibility), so putting a
+// long page back costs about one screen of layout instead of the whole menu.
+function pruneOffscreen(el, depth, cut = []) {
+  const H = innerHeight
+  for (const k of [...el.children]) {
+    const r = k.getBoundingClientRect()
+    if (r.bottom < 0 || r.top > H) cut.push([k, r.height]); else if (depth > 0 && k.children.length) pruneOffscreen(k, depth - 1, cut)
   }
+  return cut
 }
-function cloneOut(el) {
-  const c = el.cloneNode(true)
-  try { pruneOffscreen(el, c, 3) } catch { /* only an optimisation */ }
-  c.removeAttribute('data-page'); c.querySelectorAll('[data-testid],[id]').forEach(n => { n.removeAttribute('data-testid'); n.removeAttribute('id') })
-  c.querySelectorAll('[data-hero]').forEach(n => { n.dataset.heroGhost = n.dataset.hero; n.removeAttribute('data-hero') })
-  c.removeAttribute('data-testid'); c.setAttribute('aria-hidden', 'true'); c.inert = true
-  c.style.pointerEvents = 'none'; c.style.zIndex = '45'
-  return c
+// The page that leaves. hold() before the change: what is scrolled where. Then React takes it out and out() puts the same page back on top.
+function hold(el) {
+  const at = []; for (const n of [el, ...el.querySelectorAll('*')]) if (n.scrollTop || n.scrollLeft) at.push([n, n.scrollTop, n.scrollLeft])
+  const parent = el.parentNode, cut = pruneOffscreen(el, 3)
+  return { el, out() {
+    if (el.isConnected) return null // still in use
+    cut.forEach(([k, h]) => Object.assign(k.style, { contentVisibility: 'hidden', height: h + 'px', overflow: 'hidden' }))
+    el.removeAttribute('data-page'); el.removeAttribute('data-testid'); el.querySelectorAll('[data-testid]').forEach(n => n.removeAttribute('data-testid'))
+    el.querySelectorAll('[data-hero]').forEach(n => { n.dataset.heroGhost = n.dataset.hero; n.removeAttribute('data-hero') })
+    el.setAttribute('data-ghost', ''); el.setAttribute('aria-hidden', 'true'); el.inert = true; el.style.pointerEvents = 'none'; el.style.zIndex = '45'
+    parent.appendChild(el); at.forEach(([n, y, x]) => { n.scrollTop = y; n.scrollLeft = x }); return el
+  } }
 }
 // A copy of an element's look sitting at (0,0) in the ghost, natural size w x h.
 function ghostLayer(el, w, h) {
   const c = el.cloneNode(true)
   c.querySelectorAll('[data-testid],[id]').forEach(n => { n.removeAttribute('data-testid'); n.removeAttribute('id') })
+  c.querySelectorAll('img').forEach(n => { n.loading = 'eager'; n.decoding = 'sync' }) // in the first frame, not a moment later
   Object.assign(c.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: w + 'px', height: h + 'px', margin: '0', transformOrigin: '0 0', visibility: 'visible' })
   return c
 }
@@ -95,19 +107,16 @@ function morph(fromEl, A, toEl, B, pop) {
 export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null } = {}) {
   const html = document.documentElement
   html.dataset.dir = dir > 0 ? '1' : dir < 0 ? '-1' : '0'
-  settle()
-  if (skip || document.visibilityState === 'hidden' || typeof Element === 'undefined' || !Element.prototype.animate) { skip = false; flushSync(update); return }
+  const from = settle()
+  if (skip || document.visibilityState === 'hidden' || typeof Element === 'undefined' || !Element.prototype.animate) { skip = false; const then = after; after = null; flushSync(update); then?.(); return }
   const id = ++seq, red = reduced(), W = document.querySelector('[data-tab]')?.offsetWidth || innerWidth
-  // Before the change: copy the page that leaves (pop) and measure the shared photo's start.
-  let ghost = null
-  if ((type === 'pop' || type === 'replace') && leaving?.isConnected) {
-    ghost = cloneOut(leaving); const st = leaving.scrollTop
-    leaving.parentNode.insertBefore(ghost, leaving.nextSibling); ghost.scrollTop = st
-  }
+  // Before the change: remember the page that leaves (pop) and measure the shared photo's start.
   const seen = el => { const r = el.getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 20 }
   const heroFrom = !red && hero?.from?.isConnected && seen(hero.from) ? hero.from : null, A = heroFrom?.getBoundingClientRect()
-  if (heroFrom && ghost) { const h = ghost.querySelector('[data-hero-ghost]'); if (h) h.style.visibility = 'hidden' }
+  const held = (type === 'pop' || type === 'replace') && leaving?.isConnected ? hold(leaving) : null
   flushSync(update)
+  const ghost = held?.out() || null
+  if (heroFrom && ghost) { const h = ghost.querySelector('[data-hero-ghost]'); if (h) h.style.visibility = 'hidden' }
   html.dataset.nav = type; html.dataset.vt = '1'
   // Measure the shared photo's end BEFORE any page animation starts (getBoundingClientRect includes transforms).
   const heroTo = heroFrom && A ? (typeof hero.to === 'function' ? hero.to() : hero.to) : null, B = heroTo?.isConnected ? heroTo.getBoundingClientRect() : null
@@ -118,7 +127,7 @@ export function vt(update, { type = 'tab', dir = 0, hero = null, leaving = null 
     if (tp) { cover = document.createElement('div'); cover.setAttribute('aria-hidden', 'true'); Object.assign(cover.style, { position: 'absolute', inset: '0', zIndex: '29', background: '#15100C', pointerEvents: 'none' }); tp.parentNode.insertBefore(cover, tp) }
   }
   const anims = [], ease = smooth()
-  const run = (el, kf, opt, name) => { if (!el) return; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
+  const run = (el, kf, opt, name) => { if (!el) return; const p = from.get(el); if (p) kf = [{ ...kf[0], ...p }, ...kf.slice(1)]; const a = el.animate(kf, { duration: DUR, easing: ease, ...opt, id: name }); anims.push(a) }
   const pages = pagesNow(), top = pages[pages.length - 1], under = pages.length > 1 ? [pages[pages.length - 2]] : baseLayers()
   const back = [{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-0.3 * W}px,0,0)`, opacity: 0.85 }]
   if (type === 'tab' && !red) {

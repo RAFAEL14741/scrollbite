@@ -374,6 +374,8 @@ input.real-switch { position: absolute; inset: 0 0 0 auto; width: 84px; height: 
 label:has(> input.real-switch:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 10px; }
 button { touch-action: manipulation; }
 /* Tabs stay mounted: the hidden ones keep their scroll and stop painting. */
+/* A page on its way out (fx.js): it was drawn already, nothing in it starts again. */
+[data-ghost], [data-ghost] * { animation: none !important; }
 [data-idle] { visibility: hidden; content-visibility: hidden; pointer-events: none; }
 @keyframes sk { from { opacity: .5 } to { opacity: 1 } }
 .sk { background: var(--color-raised); animation: sk .9s ease-in-out infinite alternate; }
