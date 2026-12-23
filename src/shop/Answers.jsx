@@ -1,5 +1,6 @@
 // Answers.jsx — /shop/:key/answers: what guests ask tonight, the oldest first, and what the team said. Asks the server every 5 seconds while it is on screen.
 import { useState } from 'react'
+import { isPractice } from '../demo'
 import { askSeen, shopAsks, useEvery } from '../db/ask'
 import { shopTonight } from '../db/month'
 import { Bone, Button, Food, Icon } from '../ui'
@@ -25,7 +26,7 @@ export default function Answers({ place, go }) {
       {!l ? <div className="p-5"><Bone className="h-64 w-full" /></div> : <>
         {open.length > 0 && <ul className="an-open">{open.map(a => <li key={a.id}><AskCard a={a} closes={t?.closes} now={now} onDone={load} /></li>)}</ul>}
         {!open.length && <div className="an-none"><div className="relative z-10"><p className="human text-say2">{off ? 'Guests cannot ask you right now.' : done.length ? 'All answered.' : 'It is quiet.'}</p><p className="display text-t1 mt-1">{off ? 'Questions are off' : <>No questions<br />waiting</>}</p>
-          {off ? <Button className="mt-4" variant="outline" onClick={() => go('')}>Turn them on in Tonight</Button> : <p className="mt-2 text-ui font-semibold text-soft">Your phone buzzes when one comes in.</p>}</div><Food id={cutOf(place).id} px={190} shadow rotate={-8} className="an-food" /></div>}
+          {off ? <Button className="mt-4" variant="outline" onClick={() => go('')}>Turn them on in Tonight</Button> : <p className="mt-2 text-ui font-semibold text-soft">{isPractice(place) ? 'In a real shop your phone buzzes when one comes in.' : 'Your phone buzzes when one comes in.'}</p>}</div><Food id={cutOf(place).id} px={190} shadow rotate={-8} className="an-food" /></div>}
         {done.length > 0 && <section className="px-5 mt-8"><h2 className="display text-t3">Answered</h2><ul className="mt-2">{done.map(a => { const said = a.lines.filter(x => x.shop).at(-1), [w, n] = split(a.lines.find(x => !x.shop)?.body), late = said && a.state === 'answered' && Date.parse(a.ends_at) > now && a.lines.filter(x => x.shop).length === 1
           return late ? <li key={a.id} className="mt-3"><AskCard a={a} closes={t?.closes} now={now} onDone={load} compact /></li> : <li key={a.id} className="an-row"><span className="flex-1 min-w-0"><span className="block text-ui font-bold">{w}{n && `, ${n}`}</span><span className="block mt-0.5 text-cap font-medium text-soft">{a.back ? 'They took it back' : said ? `You said: ${said.body}` : 'Nobody answered'}{a.state === 'noshow' ? '. They cannot make it.' : ''}</span></span><span className="text-cap font-semibold text-muted shrink-0">{at(a.at)}</span></li> })}</ul></section>}
         <p className="an-foot"><Icon.Chat size={18} className="shrink-0 mt-px" />You never see who asked. A question about allergies does not come here: we send those people to talk to you.</p></>}

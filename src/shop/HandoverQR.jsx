@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import QR from 'qrcode'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { appBase } from '../router'
 import { placeLink } from '../db/shops'
 import { Bite, Button, Icon, useCopy } from '../ui'
@@ -13,7 +14,7 @@ export function PlaceLinkQR({ place, role = 'owner', label = role === 'owner' ? 
   const make = async () => {
     if (busy) return; setBusy(true); setErr('')
     try {
-      const id = await ensure(place), r = await placeLink(id, role); if (!r.ok) { setErr(/full/.test(r.say) ? 'This shop\u2019s team is full. Take someone off first.' : r.say); return }
+      const id = isPractice(place) ? place.id : await ensure(place), r = await placeLink(id, role); if (!r.ok) { setErr(/full/.test(r.say) ? 'This shop\u2019s team is full. Take someone off first.' : r.say); return }
       const url = runUrl(r.value), svg = await QR.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#22130C', light: '#0000' } }); setMade({ url, svg })
     } catch { setErr('No link was made. Check your signal and try again.') } finally { setBusy(false) }
   }

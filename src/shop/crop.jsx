@@ -22,7 +22,7 @@ export async function openPhoto(file) {
   const src = URL.createObjectURL(file), im = new Image(); im.src = src
   try { await im.decode() } catch { if (!im.naturalWidth) { URL.revokeObjectURL(src); throw new Error('That photo could not be opened. Try another one.') } }
   const s = look(im), w = im.naturalWidth, h = im.naturalHeight
-  return { im, src, w, h, see: s.see, tone: s.tone, warn: s.see ? '' : s.light < 60 ? 'A bit dark. Next to a window it looks twice as good.' : Math.min(w, h) < 700 ? 'A small photo, it may look soft.' : s.sharp < 18 ? 'It looks a little blurry. Hold still and try once more?' : '' }
+  return { im, src, w, h, see: s.see, tone: s.tone, warn: s.see || file.stock ? '' : s.light < 60 ? 'A bit dark. Next to a window it looks twice as good.' : Math.min(w, h) < 700 ? 'A small photo, it may look soft.' : s.sharp < 18 ? 'It looks a little blurry. Hold still and try once more?' : '' }
 }
 const toBlob = (c, type, q) => new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('That photo could not be prepared.'))), type, q))
 /** A dish without a background: its empty edges cut off, small enough to load fast, still see-through. */

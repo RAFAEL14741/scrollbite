@@ -1,0 +1,5 @@
+/* pshop.css — the practice shop's own few things (shop/Practice.jsx). Everything else on those screens is the real shop's. */
+.pshop-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 2px 8px 2px 20px; background: #22130C; color: #fff; font-size: 14px; line-height: 18px; font-weight: 500; } .pshop-strip b { font-weight: 800; }
+.pshop-strip button { flex-shrink: 0; height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.pshop-tag { align-self: center; height: 32px; padding: 0 14px; border-radius: 16px; background: rgb(34 19 12 / .78); color: #fff; font-size: 14px; line-height: 32px; font-weight: 700; }
+.pshop-stock { display: flex; gap: 10px; margin: 8px -20px 0; padding: 0 20px; overflow-x: auto; } .pshop-stock li { flex-shrink: 0; } .pshop-stock button { display: block; width: 64px; height: 64px; border-radius: 14px; overflow: clip; } .pshop-stock img { width: 100%; height: 100%; object-fit: cover; }

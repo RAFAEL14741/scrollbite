@@ -5,6 +5,7 @@
 //   go(part)  opens another part: go('menu'), go('page'), go('')             reload()  asks the server again for page and team
 import { useEffect, useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { byKey } from '../places'
 import { TONES } from '../cuts'
 import { flagsNow } from '../db/account'
@@ -16,6 +17,7 @@ import { wear } from '../quiet/state'
 import Pop from './Pop'
 import { Moon, Phone, Plate } from './icons'
 import { shopTone } from './Hero'
+import { Strip, useOut } from './Practice'
 import Tonight from './Tonight'
 import Answers from './Answers'
 import Month from './Month'
@@ -38,34 +40,35 @@ function Doors({ shop, shops, owner, onClose, go, leave }) {
       <div className="sh-doors">
         {owner && <Door label="This month" sub="Who came because of ScrollBite" onClick={() => go('month')} />}
         <Door label="Your team" sub={owner ? 'Add someone, or take someone off' : 'Who works on this page'} onClick={() => go('team')} />
-        <Door label="See your page as a guest" sub={shop.live ? 'What hungry people see' : 'Only your team can open it until it is live'} onClick={() => nav(`/place/${shop.key}`)} />
+        <Door label="See your page as a guest" sub={shop.live || shop.practice ? 'What hungry people see' : 'Only your team can open it until it is live'} onClick={() => nav(`/place/${shop.key}`)} />
       </div>
-      <Button variant="text" className="mt-3" onClick={leave}>Back to ScrollBite</Button>
+      <Button variant="text" className="mt-3" onClick={leave}>{shop.practice ? 'Back to what to try' : 'Back to ScrollBite'}</Button>
     </Sheet>)
 }
 
 export default function Shop({ k, part = '' }) {
-  const { uid, me, guest, nav, go: tab, back, openKey, touch } = useApp(), shops = useMyShops(uid), place = byKey(k), [bad, setBad] = useState(''), [doors, setDoors] = useState(false)
-  const mine = shops?.find(s => s.key === k || s.place_id === k), admin = !!me?.is_admin, page = useShopPage(place), shop = mine || (admin && place?.id ? { place_id: place.id, key: k, name: place.name, cuisine: place.cuisine, kind: place.kind, role: 'owner', live: !!page?.live, tone: page?.tone, rafael: true } : null)
+  const { uid, me, guest, nav, go: tab, back, openKey, touch } = useApp(), own = useMyShops(uid), place = byKey(k), play = isPractice(place), shops = play ? undefined : own, out = useOut(), [fresh, setFresh] = useState(0), [bad, setBad] = useState(''), [doors, setDoors] = useState(false)
+  const mine = shops?.find(s => s.key === k || s.place_id === k), admin = !!me?.is_admin, page = useShopPage(place), shop = play ? { place_id: place.id, key: k, name: place.name, cuisine: place.cuisine, kind: place.kind, role: 'owner', live: !!page?.live, tone: page?.tone, practice: true } : mine || (admin && place?.id ? { place_id: place.id, key: k, name: place.name, cuisine: place.cuisine, kind: place.kind, role: 'owner', live: !!page?.live, tone: page?.tone, rafael: true } : null)
   const load = () => { setBad(''); openKey(k).then(p => { if (!p) setBad('none'); touch() }, () => setBad('net')) }
   useEffect(() => { if (!place) load() }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
   const onTeam = !!mine; useEffect(() => { if (onTeam) stay(k) }, [onTeam, k])
   const tone = shopTone(place || shop, page || shop); useBar(TONES[tone]?.[0])
-  const go = p => p === part ? setDoors(false) : nav(`/shop/${k}${p ? '/' + p : ''}`, { replace: true }), leave = () => { stay(''); setDoors(false); tab('you') }, reload = () => Promise.all([place?.id && getPage(place.id), myShops(uid, true)])
-  if (guest) return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="shop-guest"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Quiet>
+  const go = p => p === part ? setDoors(false) : nav(`/shop/${k}${p ? '/' + p : ''}`, { replace: true }), leave = () => { if (play) { setDoors(false); out(); return } stay(''); setDoors(false); tab('you') }, reload = () => Promise.all([place?.id && getPage(place.id), myShops(uid, true)])
+  if (guest && !play) return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="shop-guest"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Quiet>
   if (bad === 'none' || (shops && place && !shop)) return <Quiet title={'Kitchen\nonly'} tone="orange" food="pancakes" back={back} testid="shop-closed"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team. If you were on it, somebody took you off or the page was given back.</p><Bite className="mt-6" onClick={() => (place ? nav(`/place/${k}`, { replace: true }) : tab('watch'))}>{place ? 'See what guests see' : 'Back to ScrollBite'}</Bite></Quiet>
   if (!shop || !place) return <div className="min-h-full px-5 pt-[calc(env(safe-area-inset-top)+72px)]" aria-busy="true">{bad === 'net' ? <Failed className="!px-0" text="Your shop could not load." onRetry={load} /> : <><Bone className="h-16 w-3/4" /><Bone className="h-52 w-full mt-6" /></>}</div>
   const owner = shop.role === 'owner', at = part.split('/')[0], C = (owner || !/^(page|month)$/.test(at)) && PARTS[at] || Tonight, props = { shop, place, page, owner, go, reload, part }, tall = Math.min(26, Math.floor(224 / Math.max(1, ems(shop.name))))
   if (C === Page) return <div style={wear(tone)} className="h-full"><Page {...props} /></div>
-  const TABS = [['', 'Tonight', Moon], ...(flagsNow().ask ? [['answers', 'Answers', Icon.Chat]] : []), ['menu', 'Menu', Plate], ...(owner ? [['page', 'Page', Phone]] : [])], on = at === 'tonight' ? '' : at
+  const TABS = [['', 'Tonight', Moon], ...(play || flagsNow().ask ? [['answers', 'Answers', Icon.Chat]] : []), ['menu', 'Menu', Plate], ...(owner ? [['page', 'Page', Phone]] : [])], on = at === 'tonight' ? '' : at
   return (
     <div style={wear(tone)} className="sh" data-testid="shop">
       <header className="on-food sh-head">
-        <button type="button" onClick={leave} aria-label="Back to ScrollBite" className="sh-out"><Icon.Back size={20} /><Logo size={28} className="text-current" /></button>
+        <button type="button" onClick={leave} aria-label={play ? 'Back to what to try' : 'Back to ScrollBite'} className="sh-out"><Icon.Back size={20} /><Logo size={28} className="text-current" /></button>
         <button type="button" onClick={() => setDoors(true)} aria-haspopup="dialog" aria-label={`${shop.name}: ${shops?.length > 1 ? 'switch shop, ' : ''}month and team`} className="sh-name"><span className="display truncate" style={{ fontSize: Math.max(18, tall) }}>{shop.name}</span><Icon.ChevronDown size={18} /></button>
         <IconButton label="See your page as a guest" onClick={() => nav(`/place/${k}`)}><Phone size={22} /></IconButton>
       </header>
-      <main className="sh-body"><C {...props} /></main>
+      {play && <Strip onFresh={() => setFresh(n => n + 1)} />}
+      <main className="sh-body"><C key={fresh} {...props} /></main>
       <nav className="sh-tabs" aria-label={shop.name}>{TABS.map(([id, label, Ic]) => <button key={id} type="button" aria-current={on === id ? 'page' : undefined} onClick={() => on !== id && go(id)}><Ic size={26} />{label}</button>)}</nav>
       {doors && <Pop onClose={() => setDoors(false)}>{close => <Doors {...{ shop, shops: shops || [], owner, go, leave }} onClose={close} />}</Pop>}
     </div>)

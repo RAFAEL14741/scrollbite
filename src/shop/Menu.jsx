@@ -1,6 +1,7 @@
 // Menu.jsx — a shop's dishes. MenuShelf is the part of the page; MenuSwipe is the whole menu, one dish a screen, sideways like more clips on Watch.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { legOf } from '../places'
 import { coverUrl, visible } from '../feed'
 import { fitName, useFrame } from '../fit'
@@ -69,7 +70,7 @@ export function MenuSwipe({ place, page, start, onAllergy }) {
       <div ref={box} className="dishes-row hide-scroll" onScroll={onScroll} onTouchStart={down} onTouchMove={move} onTouchEnd={up} onTouchCancel={up}>
         {list.map((x, n) => <div key={x.id} className="dish-cell" inert={n !== i || undefined}>{Math.abs(n - i) < 3 && <Slide {...{ d: x, page, place, checked, W, onAllergy }} near={Math.abs(n - i) < 2} clips={of(x)} wanted={want === x.id} onWant={() => wish(x)} onGo={() => nav(`/go/${place.key}`)} mins={leg.real ? leg.mins : undefined} />}</div>)}
       </div>
-      <div className="dishes-top"><IconButton label="Close the menu" onClick={back}><Icon.Close size={22} /></IconButton><span className="dishes-n tabular" aria-live="polite">{i + 1} of {list.length}</span><IconButton label={`Send the ${d?.name} to a friend`} onClick={() => setSheet({ type: 'share', place, note: `The ${d.name}?` })}><Icon.Share size={22} /></IconButton></div>
+      <div className="dishes-top"><IconButton label="Close the menu" onClick={back}><Icon.Close size={22} /></IconButton><span className="dishes-n tabular" aria-live="polite">{isPractice(place) && 'Practice, '}{i + 1} of {list.length}</span><IconButton label={`Send the ${d?.name} to a friend`} onClick={() => setSheet({ type: 'share', place, note: `The ${d.name}?` })}><Icon.Share size={22} /></IconButton></div>
       {sections.length > 1 && <div className="dishes-sec hide-scroll" role="group" aria-label="Parts of the menu">{sections.map(s => <button key={s} type="button" aria-pressed={d?.section === s} onClick={() => to(list.findIndex(x => x.section === s))} className="chip">{s}</button>)}</div>}
       {wide && <>{i > 0 && <IconButton float label="The dish before" className="dishes-prev" onClick={() => to(i - 1)}><Icon.Back size={24} /></IconButton>}{i < list.length - 1 && <IconButton float label="The next dish" className="dishes-next" onClick={() => to(i + 1)}><Icon.ChevronRight size={24} /></IconButton>}</>}
     </div>)

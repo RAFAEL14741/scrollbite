@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
 import { fileUrl } from '../db'
+import { isPractice } from '../demo'
 import { people, setReply } from '../db/month'
 import { Bite, Button, FoodTile, Icon, Sheet, Stars } from '../ui'
 import Pop from './Pop'
@@ -27,7 +28,7 @@ export default function Guests({ t, owner, place, go, reload }) {
       <div className="gs-week"><p className="text-body font-semibold">{t.week ? week : last ? `Nobody yet this week, ${last} the week before.` : 'Nobody checked in this week yet.'}</p>{t.go_week && <p className="mt-0.5 text-ui text-soft">{t.go_week} tapped Go there in the last 7 days.</p>}{t.table_card > 0 && <p className="mt-0.5 text-ui text-soft">{t.table_card === 1 ? 'Once' : `${t.table_card} times`} somebody opened your table card this week.</p>}
         {t.wants?.length > 0 && <p className="mt-0.5 text-ui text-soft">{t.wants.map(w => `${w.n} people want the ${w.name}`).join(', ')}.</p>}
         {owner && <Button variant="text" className="mt-1" onClick={() => go('month')}>See the whole month</Button>}</div>
-      {(t.clips?.length > 0 || t.ratings?.length > 0) && <h2 className="display text-t3 mt-7">New from guests</h2>}
+      {(t.clips?.length > 0 || t.ratings?.length > 0) && <h2 className="display text-t3 mt-7">New from guests</h2>}{isPractice(place) && <p className="text-cap font-medium text-soft">Made-up guests and sample numbers.</p>}
       {t.clips?.length > 0 && <ul className="gs-clips">{t.clips.map(c => <li key={c.id}><FoodTile place={place} cover={fileUrl('clips', c.poster_path || (c.kind === 'image' ? c.media_path : null))} big className="!rounded-md w-full aspect-[3/4]" /><p className="mt-1.5 text-cap font-semibold line-clamp-2">{c.name} filmed {c.dish ? `the ${c.dish}` : 'here'}</p></li>)}</ul>}
       {t.ratings?.length > 0 && <ul className="mt-3">{t.ratings.map(r => <li key={r.id} className="gs-rate"><div className="flex items-center gap-3"><Stars n={r.stars} /><span className="text-cap font-semibold text-soft truncate">{r.name}</span></div>{r.body && <p className="mt-1.5 text-body [overflow-wrap:anywhere]">{r.body}</p>}{r.reply && <p className="gs-said"><b>You said</b> {r.reply}</p>}{owner && <Button variant="text" onClick={() => setOn(r)}>{r.reply ? 'Change your answer' : 'Answer'}</Button>}</li>)}</ul>}
       {on && <Pop onClose={() => setOn(null)}>{close => <Reply r={on} onClose={close} onDone={reload} />}</Pop>}

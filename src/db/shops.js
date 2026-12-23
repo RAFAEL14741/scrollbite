@@ -3,11 +3,11 @@
 //   reason 'network' | 'signin' | 'off' (the server does not know this yet) | 'team' (not your shop any more) | 'words' (say = the server's own sentence, show it as it is) | 'server'.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { sb, call, ask, fileUrl, must, noNet, uploadFile } from '../db.js'
-import { isDemo } from '../demo.js'
+import { isDemo, isPractice } from '../demo.js'
 import { byDbId } from '../places.js'
 import { clock, openState, parseHours, weekRows } from '../hours.js'
 
-const uuid = id => /^[0-9a-f-]{36}$/i.test(id || '')
+const uuid = id => isPractice(id) || /^[0-9a-f-]{36}$/i.test(id || '')
 export const shopFile = path => fileUrl('shops', path)
 /** The small version of a photo saved by savePhoto: x.jpg has x-s.jpg beside it. */
 export const small = path => shopFile(path && path.replace(/\.(jpg|png)$/, '-s.$1'))
@@ -25,7 +25,7 @@ export function keepPage(id, page) { pages.set(id, page || null); tell(); return
 export async function getPage(id) { if (!uuid(id)) return null; try { return keepPage(id, await call('shop_page', { p_place: id })) } catch { return pages.get(id) || null } }
 /** The page of a place: undefined while it loads, null = this place has no page of its own. */
 export function useShopPage(place) {
-  const id = place && !isDemo(place) && uuid(place.id) ? place.id : null, page = useSyncExternalStore(f => { ears.add(f); return () => ears.delete(f) }, () => (id ? pages.get(id) : null)), [, bump] = useState(0)
+  const id = place && (isPractice(place) || !isDemo(place)) && uuid(place.id) ? place.id : null, page = useSyncExternalStore(f => { ears.add(f); return () => ears.delete(f) }, () => (id ? pages.get(id) : null)), [, bump] = useState(0)
   useEffect(() => { if (!id) return undefined; let on = true; const go = () => getPage(id).then(() => on && bump(n => n + 1)); go(); const f = () => document.hidden || go(); document.addEventListener('visibilitychange', f); return () => { on = false; document.removeEventListener('visibilitychange', f) } }, [id])
   return page
 }
@@ -98,7 +98,7 @@ export async function savePhoto(place, big, tiny) {
     return { ok: false, reason: noNet(e) ? 'network' : e.code, say: noNet(e) ? 'No connection. The photo did not go up.' : e.code === 'big' ? 'That photo is too big. Try another one.' : 'The photo did not go up. Try again.' }
   }
 }
-export const dropPhotos = paths => { const l = paths.filter(Boolean).flatMap(p => [p, p.replace(/\.(jpg|png)$/, '-s.$1')]); if (l.length) sb.storage.from('shops').remove(l).catch(() => {}) }
+export const dropPhotos = paths => { const l = paths.filter(p => p && !isPractice(p)).flatMap(p => [p, p.replace(/\.(jpg|png)$/, '-s.$1')]); if (l.length) sb.storage.from('shops').remove(l).catch(() => {}) }
 
 // ---- "I want this". A member's list is on the server, a guest's on this phone. The shop sees a number from 3 people up, never who.
 const WK = 'sb-wants', readWants = () => { try { return JSON.parse(localStorage.getItem(WK) || '{}') } catch { return {} } }
@@ -109,5 +109,5 @@ export const useWants = () => useSyncExternalStore(f => { ears.add(f); return ()
 export async function setWant(uid, place, dish) {
   const old = wantAt(place), w = { ...wantsNow() }; if (dish) w[place.key] = { id: dish.id, name: dish.name, at: Date.now() }; else delete w[place.key]
   wants = Object.fromEntries(Object.entries(w).slice(-60)); try { localStorage.setItem(WK, JSON.stringify(wants)) } catch { /* it still counts for this visit */ } tell()
-  if (!uid) return; try { if (dish) await must(sb.from('dish_wants').upsert({ user_id: uid, dish_id: dish.id }, { onConflict: 'user_id,dish_id', ignoreDuplicates: true })); else if (old) await must(sb.from('dish_wants').delete().eq('user_id', uid).eq('dish_id', old.id)) } catch { /* kept on the phone, that is what the person sees */ }
+  if (!uid || isDemo(place)) return; try { if (dish) await must(sb.from('dish_wants').upsert({ user_id: uid, dish_id: dish.id }, { onConflict: 'user_id,dish_id', ignoreDuplicates: true })); else if (old) await must(sb.from('dish_wants').delete().eq('user_id', uid).eq('dish_id', old.id)) } catch { /* kept on the phone, that is what the person sees */ }
 }

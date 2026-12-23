@@ -10,6 +10,7 @@ import { wear } from '../quiet/state'
 import { shopTone } from './Hero'
 import Pop from './Pop'
 import { Crop, openPhoto, Snap } from './crop'
+import { Stock } from './Practice'
 import { pic, sent } from './PageParts'
 import { Left } from './PageTrays'
 import { Pics } from './icons'
@@ -41,6 +42,7 @@ function Form({ place, page, dish, close, onSaved, quiet }) {
           </div>
         </div>
         <div className="dcard-tools">{(photo || path) && <button type="button" className="chip" onClick={cam}><Icon.Camera size={18} />Again</button>}<button type="button" className="chip" onClick={pick}><Pics size={18} />{photo || path ? 'Another one' : 'Pick a photo'}</button>{f.words.length > 60 && <span className="ml-auto self-center"><Left n={f.words.length} max={80} /></span>}</div></>}</Snap>
+      <Stock place={place} onFile={take} />
       {photo?.warn && <p className="mt-3 text-ui font-semibold">{photo.warn}</p>}{photo && !photo.warn && <p className="mt-3 text-ui font-medium text-soft">Drag the photo to move it, pinch to come closer.</p>}
       {err && <p role="alert" className="mt-3 text-ui font-semibold text-danger">{err}</p>}
       <div className="mt-4 -mx-5 px-5 flex gap-2 overflow-x-auto hide-scroll"><Chip on={f.varies} onClick={() => { tick(); up({ varies: !f.varies }) }}>Price changes</Chip>{sections.map(s => <Chip key={s} on={f.section === s} onClick={() => { tick(); up({ section: f.section === s ? '' : s }) }}>{s}</Chip>)}{sections.length < 6 && !sec && <button type="button" className="chip" onClick={() => setSec(true)}><Icon.Plus size={14} />Group</button>}</div>

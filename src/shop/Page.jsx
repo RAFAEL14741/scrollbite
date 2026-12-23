@@ -2,6 +2,7 @@
 // comes up from below. The page itself answers at once. Never a form. The first time it goes through five parts, after that it is free.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { call } from '../db'
 import { savePhoto } from '../db/shops'
 import { reduced, success, tick } from '../fx'
@@ -36,10 +37,10 @@ function Wrap({ id: raw, filled, round, text, children, style }) {
 }
 
 /** The first time a page goes out. */
-function Live({ place, onSee, onBack, view }) {
+function Live({ place, play, onSee, onBack, view }) {
   const W = Math.min(useFrame(), 480)
   return (
-    <div className="on-food live-now" data-testid="live-now" role="dialog" aria-modal="true" aria-label="Your page is live"><div className="flex-1 flex flex-col justify-center"><Lights name={place.name} width={W - 40} /><p className="human text-say mt-9 fade-up" style={{ animationDelay: reduced() ? undefined : '1100ms' }}>is open to everybody.</p><p className="mt-2 text-body font-semibold max-w-[330px] fade-up" style={{ animationDelay: reduced() ? undefined : '1200ms' }}>Hungry people nearby can find it now. You can change it whenever you want.</p></div>
+    <div className="on-food live-now" data-testid="live-now" role="dialog" aria-modal="true" aria-label="Your page is live"><div className="flex-1 flex flex-col justify-center"><Lights name={place.name} width={W - 40} /><p className="human text-say mt-9 fade-up" style={{ animationDelay: reduced() ? undefined : '1100ms' }}>{play ? 'is open, on this phone.' : 'is open to everybody.'}</p><p className="mt-2 text-body font-semibold max-w-[330px] fade-up" style={{ animationDelay: reduced() ? undefined : '1200ms' }}>{play ? 'This is practice. In a real shop, hungry people nearby find it from this moment on.' : 'Hungry people nearby can find it now. You can change it whenever you want.'}</p></div>
       <Bite tone="plate" onClick={onSee}>See my page</Bite><Button variant="text" className="mt-2" onClick={onBack}>{view.dishes?.length ? 'Back to the shop' : 'Add my menu'}</Button></div>)
 }
 
@@ -61,7 +62,7 @@ export default function Page({ shop, place, go }) {
   }, [part, !!photo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = id => { tick(); setErr(''); setBad(''); setPart(id) }
-  const done = () => { if (problem) { setErr(problem); return } setPhoto(null); setErr(''); if (step >= 0) { const n = step + 1; if (n < STEPS.length) { setStep(n); setPart(STEPS[n]) } else leaveSteps(); return } setPart(null) }
+  const done = () => { if (problem) { setErr(problem); return } setPhoto(null); setErr(''); if (step >= 0) { const n = step + 1, week = part === 'hours' && !view.week && weekOf(place, view); if (week) set({ week }) /* "That's it" is a yes to the hours on the screen */; if (n < STEPS.length) { setStep(n); setPart(STEPS[n]) } else leaveSteps(); return } setPart(null) }
   const top = () => setTimeout(() => stage.current?.scrollTo({ top: 0, behavior: reduced() ? 'instant' : 'smooth' }), 30), leaveSteps = () => { setStep(-1); setPart(null); setPhoto(null); top() }
   const set = (p, s) => { setErr(''); D.set(p, s) }
   const pickFile = async f => { setErr(''); try { const p = await openPhoto(f); if (p.see) set({ hero: 'dish' }, false); setPhoto(p); setNear(p.tone) } catch (e) { setErr(e.message) } }
@@ -86,12 +87,12 @@ export default function Page({ shop, place, go }) {
   const has = { photo: view.cover_path || view.dish_path, look: true, known: view.known, menu: view.dishes?.length > 2, hours: weekOf(place, view) }[part]
 
   if (D.state !== 'ok') return <div className="ed" aria-busy={D.state === 'busy'}><div className="ed-top"><IconButton label="Back to the shop" onClick={() => go('')}><Icon.Close size={22} /></IconButton></div><div className="px-8 pt-28">{D.state === 'busy' ? <><Bone className="h-60 w-full" /><Bone className="h-8 w-1/2 mt-8" /></> : D.state === 'team' ? <p className="human text-say2">This page is for the shop&#8217;s team.</p> : <Failed text="Your page could not load." onRetry={D.reload} />}</div></div>
-  if (live) return <Live place={place} view={view} onSee={() => nav(`/place/${shop.key}`)} onBack={() => go(view.dishes?.length ? '' : 'menu')} />
+  if (live) return <Live place={place} play={isPractice(place)} view={view} onSee={() => nav(`/place/${shop.key}`)} onBack={() => go(view.dishes?.length ? '' : 'menu')} />
   const status = { busy: 'Saving', offline: 'No signal. Kept on this phone.', no: 'Not saved yet. We keep trying.', ok: D.n ? 'Saved, not live yet' : view.live ? 'Live' : 'Nobody sees it yet' }[D.save]
   return (
     <div className="ed" style={wear(shopTone(place, view))} data-lift={part || undefined} data-peek={peek || undefined} data-testid="editor">
       <h1 className="sr-only">Your page</h1>
-      <div className="ed-top" inert={!!part || peek || undefined}><IconButton label="Back to the shop" onClick={() => go('')}><Icon.Close size={22} /></IconButton><span className="text-cap font-bold" role="status">{status}</span><IconButton label="Undo" disabled={!D.canUndo} className="disabled:opacity-35" onClick={D.undo}><Undo size={22} /></IconButton></div>
+      <div className="ed-top" inert={!!part || peek || undefined}><IconButton label="Back to the shop" onClick={() => go('')}><Icon.Close size={22} /></IconButton><span className="text-cap font-bold" role="status">{isPractice(place) && 'Practice. '}{status}</span><IconButton label="Undo" disabled={!D.canUndo} className="disabled:opacity-35" onClick={D.undo}><Undo size={22} /></IconButton></div>
       <div className="ed-card"><div ref={stage} className="ed-page hide-scroll" style={{ '--appw': W + 'px' }}><Ed.Provider value={E}><Editing.Provider value={{ Wrap }}>
         <PageView place={place} page={shown} crop={photo && part === 'photo' ? (photo.see ? <img src={photo.src} alt="" className="food-shadow object-contain" style={{ width: 300, height: 300 }} /> : kind === 'dish' ? <span className="plate-photo block" style={{ width: W < 360 ? 232 : 316, height: W < 360 ? 232 : 316 }}><Crop ref={crop} photo={photo} /></span> : <Crop ref={crop} photo={photo} />) : undefined} onAllergy={() => {}}
           foot={<p className="px-5 pt-10 pb-24 text-cap font-medium text-muted">Clips and ratings from your guests come here by themselves. You can answer ratings, not remove them.</p>} />

@@ -1,6 +1,7 @@
 // PageView.jsx — a shop's page as guests see it, and as its owner changes it (PageEdit.jsx draws the same thing with Editing around it).
 // The order never changes and an empty part is not there: nothing on it can look unfinished.
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { legOf, mapsUrl } from '../places'
 import { clockAt, parseHours } from '../hours'
 import { useFrame } from '../fit'
@@ -27,7 +28,7 @@ export function Special({ page }) {
 
 /** slots: top (round buttons), notes (friends, been), clips, ask, reviews, foot. All of them are drawn by Place.jsx. */
 export default function PageView({ place, page, cover, rating, top, notes, clips, ask, reviews, foot, crop, onAllergy }) {
-  const { spot, now, leaveFor } = useApp(), W = Math.min(useFrame(), 480), land = useLayout() === 'land', leg = legOf(place, spot, now), st = shopState(place, page, now), kind = heroOf(page), photo = kind === 'photo' || (kind === 'example' && !!cover), food = (place.cuisine || '').split(',')[0], E = !!page.editing
+  const { spot, now, leaveFor, say } = useApp(), W = Math.min(useFrame(), 480), land = useLayout() === 'land', leg = legOf(place, spot, now), st = shopState(place, page, now), kind = heroOf(page), photo = kind === 'photo' || (kind === 'example' && !!cover), food = (place.cuisine || '').split(',')[0], E = !!page.editing
   const facts = FACTS.filter(([k]) => page.facts?.[k]), phone = page.phone || place.phone?.split(/[;,]/)[0], site = page.website || place.website, away = leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : ''
   return (
     <div className="shop-page" data-sign={page.sign || 'slab'}>
@@ -43,7 +44,7 @@ export default function PageView({ place, page, cover, rating, top, notes, clips
       <Special page={page} />
       <Part id="menu" on={!!page.dishes?.length} empty={<div className="px-5 pt-9"><h2 className="display name text-t1 text-muted">Menu</h2><p className="mt-1 text-ui text-muted">Your dishes stand here, with your prices</p></div>}><MenuShelf place={place} page={page} onAllergy={onAllergy} /></Part>
       {clips}
-      <Find place={place} dist={away || leg.dist} map={mapsUrl(place)} onMap={() => leaveFor(place)} week={page.week || parseHours(place.hours)} days={specialDays(page)} now={now} note={page.week ? '' : 'From the map'} links={{ phone, site, instagram: page.instagram, book: page.book_url }} />
+      <Find place={place} dist={isPractice(place) ? 'A made-up street' : away || leg.dist} map={mapsUrl(place)} onMap={() => (isPractice(place) ? say('This street is made up') : leaveFor(place))} week={page.week || parseHours(place.hours)} days={specialDays(page)} now={now} note={page.week ? '' : 'From the map'} links={{ phone, site, instagram: page.instagram, book: page.book_url }} />
       <Part id="facts" on={facts.length > 0} empty={<p className="px-5 pt-8 text-ui font-semibold text-muted">Good to know: parking, high chairs, halal</p>}><section className="pt-8 px-5" data-testid="facts"><h2 className="display text-t3">Good to know</h2><ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2.5">{facts.map(([k, w]) => <li key={k} className="flex items-center gap-2 text-ui font-semibold"><span aria-hidden className="w-6 h-6 rounded-full bg-gold text-on-gold grid place-items-center"><Icon.Check size={13} /></span>{w}</li>)}</ul></section></Part>
       {ask}{reviews}{foot}
     </div>)

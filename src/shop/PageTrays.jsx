@@ -1,6 +1,7 @@
 // PageTrays.jsx — what comes up from below when a part of the page is lifted: only what that part needs, and the page above it answers at once.
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { FOODS, wear } from '../quiet/state'
 import { ems } from '../fit'
 import { buzz, tick } from '../fx'
@@ -11,6 +12,7 @@ import { cutOf } from '../cuts'
 import { shopTone, ShopSign, SIGNS } from './Hero'
 import { FACTS, pic, picSmall } from './PageParts'
 import { Snap } from './crop'
+import { Stock } from './Practice'
 import { Pics } from './icons'
 
 /** Letters left. Quiet until it matters. */
@@ -28,11 +30,12 @@ export function PhotoTray({ place, view, kind, setKind, photo, crop, onFile, onU
     <div>
       <div className="grid grid-cols-2 gap-3" role="group" aria-label="How your page starts">{[['photo', 'Photo on top', <span key="a" className="mini-hero">{view.cover_path || view.dish_path ? <img alt="" src={pic(view.cover_path || view.dish_path)} /> : <Food id={eg} px={132} className="mini-eg" />}<i /></span>], ['dish', 'Dish on your colour', <span key="b" className="mini-hero is-dish"><b />{view.cut_path || view.dish_path || view.cover_path ? <img alt="" src={pic(view.cut_path || view.dish_path || view.cover_path)} /> : <Food id={eg} px={78} className="mini-eg" />}</span>]].map(([k, label, art]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { tick(); setKind(k) }} className="pickcard">{art}<span className="text-cap font-bold">{label}</span></button>)}</div>
       <p className="mt-4 text-ui font-medium text-soft">{dish ? 'The whole plate, straight from above, on a plain table. We lay it on your colour.' : 'Come close to the food. Next to a window, no flash.'}</p>
-      {dish && cut?.state === 'waiting' && view.dish_path && !view.cut_path && <p className="mt-2 text-ui font-semibold" data-testid="cut-waits">Rafael cuts it out by hand. Until then it lies on a white plate.</p>}
+      {dish && cut?.state === 'waiting' && view.dish_path && !view.cut_path && <p className="mt-2 text-ui font-semibold" data-testid="cut-waits">{isPractice(place) ? 'In a real shop Rafael cuts it out by hand.' : 'Rafael cuts it out by hand.'} Until then it lies on a white plate.</p>}
       {dish && cut?.state === 'no' && <p role="status" className="mt-2 text-ui font-semibold text-danger">That photo cannot be cut out: {(cut.why || 'part of the plate is missing').toLowerCase()}. Try another one.</p>}
       {dish && admin && <p className="mt-2 text-cap font-medium text-soft">Rafael: a photo without a background becomes the cut-out at once. On an iPhone, hold the dish in Photos, then Share.</p>}
       {err && <p role="alert" className="mt-2 text-ui font-semibold text-danger">{err}</p>}
       <Snap onFile={onFile} busy={busy}>{({ take, pick }) => <div className="mt-4 flex items-stretch gap-2"><Button variant="outline" size="xl" className="!px-4" onClick={pick}><Pics size={22} />Pick one</Button><Bite full={false} className="flex-1" icon={<Icon.Camera />} busy={busy} onClick={take}>Take a photo</Bite></div>}</Snap>
+      <Stock place={place} onFile={onFile} />
     </div>)
 }
 

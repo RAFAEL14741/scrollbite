@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import { hashKey } from './router'
 import { put } from './places'
+import { isDemo } from './demo'
 import { cardOpen } from './db/visits'
 import { cutOf } from './cuts'
 import { useDishes } from './dishes'
@@ -20,7 +21,7 @@ export default function TableCard() {
   const open = async () => {
     setSt({ state: 'busy' }); if (!code.current) { setSt({ state: 'gone' }); return }
     const r = await cardOpen(code.current); if (!r.ok) { setSt({ state: r.reason }); return }
-    const p = await openKey(r.osm_id ? r.osm_id.replace('/', '-') : r.place_id).catch(() => null) || put({ id: r.place_id, osm_id: r.osm_id, name: r.name }); kept = { code: code.current, p }; setP('table', { key: p.key, id: p.id, at: Date.now() }); setSt({ state: 'ok', p })
+    const p = await openKey(r.osm_id ? r.osm_id.replace('/', '-') : r.place_id).catch(() => null) || put({ id: r.place_id, osm_id: r.osm_id, name: r.name }); kept = { code: code.current, p }; if (!isDemo(p)) setP('table', { key: p.key, id: p.id, at: Date.now() }); setSt({ state: 'ok', p })
   }
   useEffect(() => { if (st.state === 'busy') open() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => { const k = hashKey(); if (k && k !== code.current) { code.current = k; open() } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- another card, same tab
@@ -34,12 +35,12 @@ export default function TableCard() {
     </div>)
 }
 function Table({ p }) {
-  const { uid, guest, need, doCheckIn, go, nav, lastVisit, stay, setStay, phone } = useApp(), list = useDishes(p), c = cutOf(p), f = useFrame(), { busy, say, stop } = useCheck(p), at = lastVisit(p), today = !!at && new Date(at).toDateString() === new Date().toDateString(), got = stay[p.key]?.dish || ''
+  const { uid, guest: out, need, doCheckIn, go, nav, lastVisit, stay, setStay, phone } = useApp(), guest = out && !isDemo(p), list = useDishes(p), c = cutOf(p), f = useFrame(), { busy, say, stop } = useCheck(p), at = lastVisit(p), today = !!at && new Date(at).toDateString() === new Date().toDateString(), got = stay[p.key]?.dish || ''
   useBar(c.tone[0])
   // "Check me in when I open the app there": the card is the clearest sign there is. The server still looks at the position.
   const auto = useRef(false); useEffect(() => { if (uid && phone.autoHere && phone.loc && !today && !auto.current) { auto.current = true; doCheckIn(p, { open: false }) } }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="min-h-full flex flex-col bg-white" style={toneOfFood(c.id)} data-testid="table-card" data-state="ok">
+    <div className="min-h-full flex flex-col bg-white overflow-x-clip" style={toneOfFood(c.id)} data-testid="table-card" data-state="ok">
       <header className="on-food relative shrink-0 pb-7"><TopBar light onClose={() => go('watch')} /><div className="relative wide:max-w-[640px] wide:mx-auto">
         <div className="relative z-10 px-5"><p className="human text-say2">{list.length ? 'Not sure what to get at' : 'You are at'}</p><BigName name={p.name + (list.length ? '?' : '')} max={64} lines={3} width={Math.min(f, 480) - 150} className="mt-0.5" /></div>
         <Food id={c.id} px={f < 360 ? 140 : 168} eager shadow rotate={7} className="absolute -right-7 wide:right-2 bottom-[-50px] z-10" /></div></header>

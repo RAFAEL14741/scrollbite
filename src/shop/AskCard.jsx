@@ -1,6 +1,7 @@
 // AskCard.jsx — one question from a guest and its answers. One tap answers; the tap can be put right once. We never show who asked.
 import { useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { askAnswer, askBlock, askReport, askSay } from '../db/ask'
 import { buzz } from '../fx'
 import { Button, Dots, Icon, Sheet } from '../ui'
@@ -28,7 +29,7 @@ function More({ a, onClose, onGone }) {
     <Sheet title="This guest" onClose={onClose}>
       <p className="text-body">You never see who they are, and they do not find out what you press here.</p>
       <Button full variant="outline" className="mt-5" busy={busy === 'b'} onClick={() => go('b', () => askBlock(a.id), 'They cannot ask you again')}>Stop questions from this guest</Button>
-      <Button full variant="outline" className="mt-3" busy={busy === 'r'} onClick={() => go('r', () => askReport(a.id, 'Rude or unsafe'), 'Rafael looks at it')}>This is rude or unsafe</Button>
+      <Button full variant="outline" className="mt-3" busy={busy === 'r'} onClick={() => go('r', () => askReport(a.id, 'Rude or unsafe'), isPractice(a) ? 'In a real shop Rafael looks at it now' : 'Rafael looks at it')}>This is rude or unsafe</Button>
     </Sheet>)
 }
 

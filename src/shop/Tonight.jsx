@@ -2,6 +2,7 @@
 // Numbers, never names. On a tablet behind the counter it is two columns and the screen stays awake.
 import { useEffect, useState } from 'react'
 import { useApp } from '../store'
+import { isPractice } from '../demo'
 import { cutOf } from '../cuts'
 import { shopAsk, useEvery } from '../db/ask'
 import { shopTonight } from '../db/month'
@@ -37,10 +38,10 @@ function Way({ t, food }) {
         : <div className="relative" aria-hidden><p className="human tn-say">Right now</p><p className="tn-nobody display">Nobody on<br />the way yet</p></div>}
     </section>)
 }
-const Came = ({ t }) => (
+const Came = ({ t, play }) => (
   <section className="tn-came" data-testid="came">
     <div className="tn-two"><p><b className="display"><Roll v={t.today} /></b><span>came today</span></p><p><b className="display"><Roll v={t.today_new || 0} /></b><span>for the first time</span></p></div>
-    <p className="mt-1 text-cap font-medium text-soft">These checked in with us. Others came too.</p>
+    <p className="mt-1 text-cap font-medium text-soft">{play ? 'Sample numbers. In a real shop these are people who checked in at your door.' : 'These checked in with us. The month leaves out a phone that was not sure where it was.'}</p>
   </section>)
 
 export default function Tonight({ shop, place, page, owner, go }) {
@@ -51,7 +52,7 @@ export default function Tonight({ shop, place, page, owner, go }) {
   if (!t) return lost === 0 ? <Failed text="Tonight could not load." onRetry={load} /> : <div className="p-5"><Bone className="h-64 w-full" /><Bone className="h-24 w-full mt-5" /><Bone className="h-24 w-full mt-3" /></div>
   // ---- the hours in words
   const e = t.early, gone = e && Date.parse(e.at) <= Date.now(), hours = e?.why === 'kitchen' ? ['Kitchen closed', 'Guests see it now. Tomorrow is a normal day.', 'off'] : e?.why === 'sold' ? ['Sold out', 'Guests see it now. Tomorrow is a normal day.', 'off'] : e ? [gone ? 'Closed for today' : `Closing at ${at(e.at)}`, 'Only today. Tomorrow is a normal day.', 'off']
-    : t.open === null ? ['Your hours', owner ? 'Set them, so we can say when you are open.' : 'Ask the owner to set them.'] : t.open ? [t.closes ? `Open until ${at(t.closes)}` : 'Open now', 'Close early, kitchen closed, sold out'] : t.opens ? [`Opens at ${at(t.opens)}`, 'Not today? Say so here.'] : ['Closed today', 'Your normal hours']
+    : t.open === null ? ['Your hours', owner ? 'Not set yet. Closing early works anyway.' : 'The owner has not set them. Closing early works anyway.'] : t.open ? [t.closes ? `Open until ${at(t.closes)}` : 'Open now', 'Close early, kitchen closed, sold out'] : t.opens ? [`Opens at ${at(t.opens)}`, 'Not today? Say so here.'] : ['Closed today', 'Your normal hours']
   const s = t.special, k = t.ask, on = k.on && k.hears && !k.off_until && !k.silent
   const flip = async what => { setBusy(true); const r = await shopAsk(place, what); if (r.ok) { await load(); say({ on: 'Guests can ask you now', tonight: 'No questions until tomorrow' }[what]) } else say(r.reason === 'network' ? 'No connection. Nothing changed.' : 'That did not go through. Tap again.'); setBusy(false) }
   const questions = () => {
@@ -67,7 +68,7 @@ export default function Tonight({ shop, place, page, owner, go }) {
       <h1 className="sr-only">Tonight at {shop.name}</h1>
       <div className="tn-left">
         {lost !== null && <p role="status" className="tn-lost">No connection. These numbers are from {at(lost)}.</p>}
-        <Way t={t} food={food} /><Came t={t} />
+        <Way t={t} food={food} /><Came t={t} play={isPractice(place)} />
       </div>
       <div className="tn-right">
         {open.length > 0 && <section className="tn-asks" aria-label="Questions">
@@ -76,14 +77,14 @@ export default function Tonight({ shop, place, page, owner, go }) {
         </section>}
         <section className="tn-slabs" aria-label="Switches for tonight">
           <Slab title={s ? s.title : 'Today\u2019s special'} sub={s ? `Special until ${at(s.ends_at)}` : 'One line or a photo. It ends by itself.'} mood={s ? 'on' : undefined} icon={Plate} art={s?.photo_path ? <FoodTile place={place} cover={shopFile(s.photo_path)} size={60} className="shrink-0" /> : null} onClick={() => setPop('special')} data-testid="special" />
-          <Slab title={hours[0]} sub={hours[1]} mood={hours[2]} icon={hours[2] ? Moon : Clock} onClick={() => (t.open === null && !e ? owner && go('page') : setPop('close'))} data-testid="hours" />
+          <Slab title={hours[0]} sub={hours[1]} mood={hours[2]} icon={hours[2] ? Moon : Clock} onClick={() => setPop('close')} data-testid="hours" />
           {k.flag && <Slab title={on ? 'Questions on' : 'Questions off'} sub={on ? 'Table, wait, or a dish' : k.silent ? 'We turned them off: most got no answer. Tap to try again.' : k.off_until ? 'Off for tonight. Tap to turn on.' : 'Guests ask, you answer with one tap'} mood={on ? 'on' : undefined} icon={Icon.Chat} end={<Knob on={on} />} role="switch" aria-checked={!!on} aria-busy={busy || undefined} onClick={questions} data-testid="questions" />}
         </section>
         {k.flag && on && old && <p className="tn-note">Does a phone here still buzz? <button type="button" className="q-inline" onClick={() => setSheet({ type: 'notify', shop: { id: place.id, name: shop.name }, again: true, onDone: load })}>Test it</button></p>}
-        {!t.live && <p className="tn-note">Your page is not live yet, so guests do not see any of this. {owner && <button type="button" className="q-inline" onClick={() => go('page')}>Finish your page</button>}</p>}
+        {!t.live && <p className="tn-note">{isPractice(place) ? 'Your page is half finished. A photo, a colour, one more dish.' : 'Your page is not live yet, so guests do not see any of this.'} {owner && <button type="button" className="q-inline" onClick={() => go('page')}>Finish your page</button>}</p>}
         <Guests t={t} place={place} owner={owner} go={go} reload={load} />
       </div>
       {pop === 'special' && <Pop onClose={() => setPop('')}>{close => <Special t={t} place={place} page={page} onClose={close} onDone={changed} />}</Pop>}
-      {pop === 'close' && <Pop onClose={() => setPop('')}>{close => <Close t={t} place={place} onClose={close} onDone={changed} go={go} />}</Pop>}
+      {pop === 'close' && <Pop onClose={() => setPop('')}>{close => <Close t={t} place={place} owner={owner} onClose={close} onDone={changed} go={go} />}</Pop>}
     </div>)
 }

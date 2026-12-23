@@ -2,7 +2,7 @@
 // only asks. Every function throws on failure, so a screen can never show a success that did not happen.
 import { AuthClient } from '@supabase/auth-js'
 import { PostgrestClient } from '@supabase/postgrest-js'
-import { isDemo, isDemoName } from './demo.js'
+import { isDemo, isDemoName, isPractice, shopFiles } from './demo.js'
 
 const URL_ = import.meta.env?.VITE_SB_URL || 'https://oawndumyoobvmcrxldpj.supabase.co'
 const KEY = 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp' // public by design
@@ -25,12 +25,13 @@ export const why = (e, what) => noNet(e) ? `No connection. ${what}` : what
 /** A server function by name. Throws like must(). e.code === 'off' = this server does not have it (yet): hide the feature. */
 const missing = new Set() // asked once per visit, not again every ten minutes
 export async function call(name, args) {
+  if (args && Object.values(args).some(isPractice)) return (await import('./practice/shop.js')).call(name, args) // the practice shop answers on this phone, with the same shapes
   if (missing.has(name)) throw Object.assign(new Error('not on this server'), { code: 'off' })
   try { return await must(sb.rpc(name, args)) } catch (e) { if (e.status === 404 || e.code === 'PGRST202') { missing.add(name); e.code = 'off' } throw e }
 }
 /** The same for functions that answer { ok, reason }. Never throws: reason 'off' | 'network' | 'signin' | 'server' are ours, the rest are the server's. */
 export const ask = async (name, args) => { try { return (await call(name, args)) ?? { ok: true } } catch (e) { return { ok: false, reason: e.code === 'off' || e.code === 'demo' ? e.code : noNet(e) ? 'network' : e.status === 401 || e.code === '42501' ? 'signin' : 'server' } } }
-export const fileUrl = (bucket, path) => (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)
+export const fileUrl = (bucket, path) => isPractice(path) ? shopFiles.get(path) || null : (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)
 
 // ---- account
 /** The account function (join, finish, prove, delete, resetlink, reset). -> { ok, reason }, throws only without a connection. */
@@ -212,6 +213,7 @@ export const log = (me, kind, place_id = null, clip_id = null) => { if (me && !i
 
 // ---- files. XMLHttpRequest because fetch cannot report upload progress.
 export async function uploadFile(bucket, path, blob, type, onProgress) {
+  if (isPractice(path)) return (await import('./practice/shop.js')).keepFile(path, blob)
   const { data } = await sb.auth.getSession(), token = data.session?.access_token; if (!token) throw Object.assign(new Error('signed out'), { code: 'auth' })
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest()

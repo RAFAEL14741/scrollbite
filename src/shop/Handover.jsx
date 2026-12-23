@@ -53,7 +53,7 @@ export default function Handover() {
       <p className="mt-9 text-body font-semibold max-w-[340px]">People nearby see your dishes on video and walk in tonight. You choose how your page looks: your photo, your colour, your words, your menu.</p>
       <p className="mt-3 text-body max-w-[340px]">Free until ScrollBite has brought you 10 new guests who really came. Then $49 a month, flat. Nobody can pay to be first, not even you.</p>
       <Bite className="mt-7" icon={<Icon.Chat />} onClick={() => setSheet({ type: 'feedback', start: 'I run a place and want its page. It is called ', screen: '/run' })}>Ask for my page</Bite>
-      <p className="mt-3 text-cap font-medium text-soft max-w-[340px]">Rafael comes by with it himself and shows you how it works. It takes about three minutes.</p>
+      <p className="mt-3 text-cap font-medium text-soft max-w-[340px]">Rafael comes by with it himself and shows you how it works. It takes about five minutes, and you can stop whenever you like.</p>
     </Quiet>)
   if (link && !link.ok) return link.reason === 'network' || link.reason === 'server'
     ? <Quiet title={'No\nsignal'} tone="orange" food="burger_2" back={back} testid="run-net"><p className="mt-8 text-body font-semibold">Your code is fine. We could not check it.</p><Bite className="mt-6" onClick={load}>Try again</Bite></Quiet>

@@ -55,7 +55,7 @@ function page(path) {
     case 'chats': return <Ready><Chats /></Ready>
     case 'chat': return <Ready><Chat id={r.id} /></Ready>
     case 'ask': return <Ready><AskPage id={r.id} /></Ready>
-    case 'shop': return <Ready><Shop k={r.key} part={r.part} /></Ready>
+    case 'shop': return r.key === 'practice' ? <Shop k={r.key} part={r.part} /> : <Ready><Shop k={r.key} part={r.part} /></Ready> // the practice shop needs nothing from the server
     case 'menu': return <WithPlace k={r.key} C={Menu} />
     case 'pick': return <Pick />
     case 'settings': return <Settings sub={r.key} />

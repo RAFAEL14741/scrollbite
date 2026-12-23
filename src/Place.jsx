@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from './store'
 import * as db from './db'
-import { from, isDemo } from './demo'
+import { from, isDemo, isPractice } from './demo'
 import { legOf, mapsUrl, nextOpen } from './places'
 import { parseHours, openState } from './hours'
 import { fitName, useFrame } from './fit'
@@ -16,6 +16,7 @@ import { placeTell } from './db/truth'
 import { wear } from './quiet/state'
 import { shopTone } from './shop/Hero'
 import PageView from './shop/PageView'
+import './pshop.css'
 import Find from './shop/PageFind'
 import { MenuSwipe } from './shop/Menu'
 import Pop from './shop/Pop'
@@ -45,7 +46,7 @@ function Wrong({ p }) {
 export default function Place({ p, menu }) {
   const page = useShopPage(p), [allergy, setAllergy] = useState(false)
   // A shop's page is looked at once before anything is drawn, so the page never changes its clothes in front of you.
-  const [late, setLate] = useState(false), wait = !late && p.id && !isDemo(p) && page === undefined, ask = () => setAllergy(true)
+  const [late, setLate] = useState(false), wait = !late && p.id && (!isDemo(p) || isPractice(p)) && page === undefined, ask = () => setAllergy(true)
   useEffect(() => { if (!wait) return undefined; const t = setTimeout(() => setLate(true), 900); return () => clearTimeout(t) }, [wait])
   if (wait) return <div className="min-h-full" aria-busy="true"><div data-hero={p.key} className="sk h-[46dvh] w-full" /><div className="px-5"><Bone className="h-6 w-1/2 mt-8" /><Bone className="h-5 w-1/3 mt-3" /></div></div>
   const look = page ? wear(shopTone(p, page)) : undefined
@@ -72,7 +73,7 @@ function Front({ p, page, onAllergy }) {
   // The food may touch the foot of the last line, never more: long names push it down.
   const foot = 72 + cutName.lines.length * size * 1.04, top = land ? 48 : Math.max(160, Math.round(foot - size * (20 + cutName.lines.at(-1) * size > W - pad ? 0.14 : 0.9))), hang = Math.max(90, top + px - 340)
   // The parts both kinds of page have.
-  const buttons = <><IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={24} /></IconButton><span className="flex gap-2">
+  const buttons = <><IconButton label="Back" onClick={back} data-fx="back"><Icon.Back size={24} /></IconButton>{isPractice(p) && <span className="pshop-tag">Practice</span>}<span className="flex gap-2">
             {!shut && <IconButton className="min-[360px]:hidden" label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={saved} onClick={() => toggleSave(p)}><Icon.Save on={saved} size={23} /></IconButton>}
             <IconButton label={`Send ${p.name} to a friend`} onClick={() => setSheet({ type: 'share', place: p })}><Icon.Share size={23} /></IconButton></span></>
   const notes = <>
@@ -91,11 +92,12 @@ function Front({ p, page, onAllergy }) {
           <div className="px-5 mt-3">
             {rev.state === 'busy' && <Bone className="h-12 w-full mt-2" />}{rev.state === 'error' && <Failed className="!px-0" text="Ratings could not load." onRetry={loadRev} />}
             {rev.state === 'ok' && reviews.length === 0 && <p className="text-ui text-soft">No ratings yet.</p>}
-            {reviews.map(r => { const me = own(r), who = r.anon ? null : people[r.user_id]; return (
+            {reviews.map(r => { const me = own(r), who = r.anon ? null : people[r.user_id] || (fake && demo.people[r.user_id]) || undefined; return (
               <article key={r.id || r.user_id} className="py-4 flex gap-3.5 border-b border-hair last:border-0"><Face p={who} size={40} /><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="text-ui font-bold truncate">{me ? 'You' : r.anon ? 'A member' : who?.name || 'Someone'}</span>{fake ? <DemoTag onClick={() => setSheet({ type: 'demo' })} /> : <span className="ml-auto text-mini font-semibold text-muted shrink-0">{r.anon ? dayOnly(Date.parse(r.created_at)) : ago(Date.parse(r.created_at))}</span>}</div><Stars n={r.stars} size={15} />{r.body && <p className="mt-1 text-ui [overflow-wrap:anywhere]">{r.body}</p>}
                 <Reply r={page?.replies?.[r.id]} place={p} />{me && <button type="button" className="h-11 min-w-11 text-left text-cap font-semibold text-muted" onClick={() => removeRating(p)}>Delete</button>}{!me && !fake && r.id && <button type="button" className="h-11 min-w-11 text-left text-cap font-semibold text-muted" onClick={() => setSheet({ type: 'report', target: { review_id: r.id }, what: 'rating' })}>Report</button>}</div></article>) })}
           </div>
           {!fake && <Wrong p={p} />}
+          {isPractice(p) && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">This shop is made up. You run it.</span><button type="button" className="btn-text" onClick={() => nav('/shop/practice/page')}>Change it</button></div>}
           {!fake && !page && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">Do you run this place?</span><button type="button" className="btn-text" onClick={() => nav('/run')}>Make it yours</button></div>}
           {!fake && <OsmCredit className="px-5 mt-2" />}
         </section>)

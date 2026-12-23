@@ -9,12 +9,19 @@ import { MEDIA } from './demo/media.js'
 
 const by = l => Object.fromEntries(l.map(x => [x.id, x])), PERSON = by(PEOPLE), PLACE = by(PLACES), CLIP = by(CLIPS)
 export { PERSON as people, PLACE as places }
+/** The practice shop anybody may run, at /shop/practice (practice/shop.js, a file of its own). Only its name and street are known here, so every link to it opens at once.
+ *  Its ids and files all start with "demo-practice": db.js never asks the server about those. It is not one of the demo places in the lists, and the demo switch does not touch it. */
+export const SHOP = PLACE['demo-practice'] = { key: 'practice', id: 'demo-practice', osm_id: null, name: 'Practice Jawn', cuisine: 'Pizza', kind: 'food', street: '0 Practice Street', area: null, lat: null, lng: null, hours: 'Mo-Su 11:00-02:00', website: null, phone: null, demo: true }
+export const isPractice = x => String((x && typeof x === 'object' ? x.id : x) || '').startsWith(SHOP.id)
+/** Its photos: path -> an address on this phone. */
+export const shopFiles = new Map()
+ANSWERS.sends[SHOP.id] = ANSWERS.sends['demo-pizza']
 
 // ---- the rules
 /** Is this id (or the row that has it) part of the demo? Server ids are uuids, OpenStreetMap keys start with node-, way- or relation-. */
 export const isDemo = x => String((x && typeof x === 'object' ? x.id || x.key : x) || '').startsWith('demo-')
 /** A demo place by id or key, null when it is not one or demo is off. */
-export const placeOf = id => (on && isDemo(id) && PLACE[id]) || null
+export const placeOf = id => (id === SHOP.key || id === SHOP.id ? SHOP : on && isDemo(id) && PLACE[id]) || null
 /** The same for a username. Real accounts cannot take one that starts with "demo." */
 export const isDemoName = u => /^demo[._]/i.test(u || '')
 /** How many demo places are left once n real places nearby have clips: 0 -> 12, 4 -> 6, 8 -> 0. */

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
 import { fileUrl } from '../db'
+import { isPractice } from '../demo'
 import { useEvery } from '../db/ask'
 import { addMonth, monthName, people, shopMonth, span, standing } from '../db/month'
 import { cutOf } from '../cuts'
@@ -30,17 +31,17 @@ function Ticket({ m, id }) {
 }
 
 export default function Month({ place, page, owner }) {
-  const { say } = useApp(), first = nowMonth(), [at, setAt] = useState(first), key = place.id + at, [m, set] = useState(kept.get(key)), [bad, setBad] = useState(false), [paper, setPaper] = useState(false), [busy, setBusy] = useState('')
+  const { say } = useApp(), play = isPractice(place), first = nowMonth(), [at, setAt] = useState(first), key = place.id + at, [m, set] = useState(kept.get(key)), [bad, setBad] = useState(false), [paper, setPaper] = useState(false), [busy, setBusy] = useState('')
   useEvery(async () => { if (!owner) return; const k = kept.get(key); set(k); try { const x = await shopMonth(place, at); kept.set(key, x); set(x); setBad(false) } catch { if (!k) setBad(true) } }, 60000, key)
   if (!owner) return <p className="px-5 py-10 human text-say2">The month is for the owner.</p>
   const name = monthName(at), year = at.slice(0, 4), move = n => { const x = addMonth(at, n); set(kept.get(place.id + x)); setAt(x) }, floor = m?.first_month || at, [head, words] = m ? standing(m) : ['', ''], n = m?.guests
-  const picture = async how => { setBusy(how); try { const c = document.createElement('canvas'); await drawMonth(c, { place, page, m: { month: name, year, guests: n, new: m.new, how: HOW } }); if (how === 'print') await printPicture(c, [148, 185]); else if (await savePicture(c, `${name.toLowerCase()}-${year}.png`) === 'saved') say('It is in your downloads') } catch { say('The picture could not be made. Try again.') } finally { setBusy('') } }
+  const picture = async how => { setBusy(how); try { const c = document.createElement('canvas'); await drawMonth(c, { place, page, m: { month: name, year, guests: n, new: m.new, how: play ? 'Practice, with sample numbers. This shop is made up and nobody really came.' : HOW } }); if (how === 'print') await printPicture(c, [148, 185]); else if (await savePicture(c, `${name.toLowerCase()}-${year}.png`) === 'saved') say('It is in your downloads') } catch { say('The picture could not be made. Try again.') } finally { setBusy('') } }
   return (
     <div className="mo" data-testid="month">
       <section className="on-food mo-top">
         <div className="mo-nav"><IconButton label="The month before" disabled={!m || at <= floor} onClick={() => move(-1)}><Icon.Back size={22} /></IconButton><h1 className="human text-say">{name}{year !== first.slice(0, 4) ? ` ${year}` : ''}</h1><IconButton label="The month after" disabled={at >= first} onClick={() => move(1)}><Icon.ChevronRight size={22} /></IconButton></div>
         {bad ? <Failed text="The month could not load." onRetry={() => { setBad(false); setAt(at) }} /> : !m ? <Bone className="h-44 mx-5" /> : <div className="relative px-5"><Food id={cutOf(place).id} px={210} eager shadow rotate={10} className="mo-food" />
-          {n ? <div key={at} className="relative word-in"><p className="mo-n display">{n}</p><p className="mo-w display">{n === 1 ? 'person came' : 'people came'}</p><p className="mo-new display">{m.new} for the first time</p></div>
+          {n ? <div key={at} className="relative word-in"><p className="mo-n display">{n}</p><p className="mo-w display">{n === 1 ? 'person came' : 'people came'}</p><p className="mo-new display">{m.new} for the first time</p>{play && <p className="mt-3 text-ui font-bold" data-testid="sample">Sample numbers. Nobody really came.</p>}</div>
             : <div key={at} className="relative word-in pr-24"><p className="display text-[44px] leading-[1.06] mt-3">Nobody<br />checked in{at === first ? ' yet' : ''}</p><p className="mt-3 text-body font-semibold">A clip of one dish helps most.</p></div>}</div>}
       </section>
       {m && !bad && <div className="mo-body">

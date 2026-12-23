@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fileUrl } from './db'
 import { useApp } from './store'
 import { visible, coverUrl } from './feed'
-import { isDemo } from './demo'
+import { isDemo, isPractice } from './demo'
 import { shopDishes } from './db/visits'
 
 const plain = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -18,7 +18,7 @@ const SHOPS = new Map()
 /** The dishes known at a place, for the screens. */
 export function useDishes(p) {
   const { feed, blocks, demo } = useApp(), fake = isDemo(p), [shop, setShop] = useState(() => SHOPS.get(p?.id) || [])
-  useEffect(() => { if (!p?.id || fake || SHOPS.has(p.id)) return undefined; let on = true; shopDishes(p.id).then(l => { SHOPS.set(p.id, l); if (on && l.length) setShop(l) }); return () => { on = false } }, [p?.id, fake])
+  useEffect(() => { const own = isPractice(p); if (!p?.id || (fake && !own) || SHOPS.has(p.id)) return undefined; let on = true; shopDishes(p.id).then(l => { if (!own) SHOPS.set(p.id, l); if (on && l.length) setShop(l) }); return () => { on = false } }, [p?.id, fake])
   return useMemo(() => (p ? dishList((fake ? [...demo.mine, ...demo.clips] : visible(feed, blocks)).filter(c => c.place_id === p.id), shop) : []), [feed, blocks, demo, p, shop, fake]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** What you said you want here before you came (the "I want this" of the place page), or null. */
