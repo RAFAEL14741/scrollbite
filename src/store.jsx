@@ -14,7 +14,8 @@ import * as visits from './db/visits'
 import { phaseOf, sane, fromRow, atPlace, sureAt } from './trip'
 import { vt, success, buzz } from './fx'
 import * as saves0 from './db/guest'
-import { countIt } from './db/truth'
+import { countIt, hushCounts } from './db/truth'
+import { isTester } from './try/mark'
 import { flags as askFlags, flagsNow } from './db/flags'
 import * as router from './router'
 import { outside } from './inapp'
@@ -28,7 +29,8 @@ let seen = null; const seers = new Set()
 export const setSeen = id => { if (id === seen) return; seen = id; seers.forEach(f => f()) }
 export const useSeen = () => useSyncExternalStore(f => { seers.add(f); return () => seers.delete(f) }, () => seen)
 const LS = 'sb-phone-v1'
-const PHONE = { area: 'Mayfair', loc: false, locAsked: false, you: null, posted: 0, mode: 'near', trip: null, install: 0, opens: 0,
+const PHONE = { front: 'old', // the first page (try/Front.jsx): 'new' = this phone never had the app, 'seen' = they chose. Phones that had it before are not asked
+  area: 'Mayfair', loc: false, locAsked: false, you: null, posted: 0, mode: 'near', trip: null, install: 0, opens: 0,
   autoHere: null, // check me in when I open the app there: null = never asked, false = no, 'trip' = the place I am heading to, 'any' = every place I am surely in
   tripEnd: null, // an answer about a trip the server has not heard yet: { id, went }
   stay: {}, // the last visits, by place: { at, first, auto, dish, fh: answered "first time here?", asked: we asked for stars }
@@ -37,7 +39,7 @@ const PHONE = { area: 'Mayfair', loc: false, locAsked: false, you: null, posted:
   swiped: false, duelled: false, filmed: false, doors: {} } // swiped once, saw the first this or that, saw real clips here, places you live next to (hereNow)
 function loadPhone() {
   try {
-    const x = { ...PHONE, ...JSON.parse(localStorage.getItem(LS) || '{}') }
+    const kept = localStorage.getItem(LS), x = { ...PHONE, ...JSON.parse(kept || '{"front":"new"}') }
     if (!AREAS[x.area]) x.area = 'Mayfair'
     x.trip = sane(x.trip); if (!x.stay || typeof x.stay !== 'object') x.stay = {}
     if (x.trip) put(x.trip.place)
@@ -68,7 +70,7 @@ const MEMBERS = { comments: 'read and write comments', review: 'rate places', re
 export function Provider({ children }) {
   const [phone, setPhone] = useState(loadPhone)
   const [auth, setAuth] = useState('loading') // loading | out | in
-  const [uid, setUid] = useState(null)
+  const [uid, setUid] = useState(null), [mail, setMail] = useState(''), tester = !!uid && isTester(mail) // only testing ("Try it")
   const [d, setD] = useState(EMPTY)
   const [load, setLoad] = useState({ state: 'idle', msg: '' }) // idle | busy | ok | error
   const [gps, setGps] = useState(null), [gpsState, setGpsState] = useState('idle') // idle | busy | ok | denied | lost | none
@@ -94,7 +96,7 @@ export function Provider({ children }) {
 
   // ---- session
   useEffect(() => {
-    const { data } = db.sb.auth.onAuthStateChange((_e, s) => { const id = s?.user?.id || null; setUid(o => (o === id ? o : id)); setAuth(id ? 'in' : 'out') })
+    const { data } = db.sb.auth.onAuthStateChange((_e, s) => { const id = s?.user?.id || null; setMail(s?.user?.email || ''); hushCounts(isTester(s?.user?.email)); setUid(o => (o === id ? o : id)); setAuth(id ? 'in' : 'out') })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -339,7 +341,7 @@ export function Provider({ children }) {
   // ---- the demo. How many demo places are left is worked out once per app open, so nothing goes away under a thumb.
   const demoN = useRef(null)
   if (demoN.current === null && d.feed && load.state === 'ok') demoN.current = realNear(d.feed, d.blocks, spot)
-  const demoOn = demoState.active && auth !== 'loading', left = demoN.current
+  const demoOn = demoState.active && auth !== 'loading', left = tester && demoN.current !== null ? Math.min(demoN.current, 5) : demoN.current // a tester always keeps a few to practise at
   const demoPlaces = useMemo(() => (demoOn && left !== null ? demoState.take(left) : []), [demoOn, left]) // eslint-disable-line react-hooks/exhaustive-deps
   const realFriends = d.follows.some(f => f.follower === uid && d.follows.some(g => g.follower === f.followee && g.followee === uid))
   const demoFriends = demoPlaces.length > 0 && !realFriends, demoSends = demoFriends ? demoState.sends : NONE
@@ -448,7 +450,7 @@ export function Provider({ children }) {
   useEffect(() => { setP('opens', n => n + 1); countIt('open') }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = {
-    need, crave, setCrave, guest: auth === 'out',
+    need, crave, setCrave, guest: auth === 'out', tester,
     ...d, likes, saves, people, uid, auth, load, refresh, phone, setP, now, spot, gps, gpsState, findMe, places: PLACES, touch, ensure, openKey, learnPeople, learnPlace,
     say, oops, toast, setToast, sheet, setSheet, toggleLike, toggleSave, isSaved, iFollow, followsMe, isFriend, toggleFollow, setBlock, answer, removeClip, patch,
     mine, visited, lastVisit, visitsOf, friendsAt, doCheckIn, check, clearCheck, trip, startTrip, leaveFor, endTrip, closeTrip, tripNear, sure: sure && !todayIn(sure) && !lives(sure) ? sure : null, stay: phone.stay, setStay, undoCheckIn, rateDue, log, signOut,

@@ -15,8 +15,8 @@ function box(load) {
 }
 /** { birthday, adult, email, devices, ... } | null when the server does not say | undefined while asking. */
 export const account = box(() => myAccount())
-/** Bars: adult = we know you are 18 or older (only then Pick or "keep one of these" may offer one), minor = we know you are not (then Watch and Discover leave them out). */
-export const useAge = () => { const { uid } = useApp(), a = account.use(uid); return { adult: a?.adult === true, minor: !!a?.birthday && a.adult === false } }
+/** Bars: adult = we know you are 18 or older (only then Pick or "keep one of these" may offer one), minor = we know you are not, or you only test and nobody asked (then Watch and Discover leave them out). */
+export const useAge = () => { const { uid, tester } = useApp(), a = account.use(uid); return { adult: a?.adult === true, minor: tester || (!!a?.birthday && a.adult === false) } }
 /** { posting, chat, email, ... }, everything off and posting on when the server does not say. */
 export const switches = box(() => flags())
 /** The place ids you put on your four plates. [] = never chosen, null = the server has no plates yet. */

@@ -262,7 +262,7 @@ export default function Watch({ active }) {
     const it = r => ({ k: r.k, row: r, food: foodOf(r.place).id }), lead = practice.filter(r => r.lead).map(it), demos = practice.filter(r => !r.lead).map(it)
     const l = order({ lead, rows: rows.map(it), demos, craves: craves.map(x => ({ k: 'crave-' + x.crave.id, crave: x.crave, food: x.crave.id })), duel: want && first && !noDuel, fresh: first, stop: want && !CHOSE, tail: want && feed && !rows.length ? [{ k: 'first' }] : [] })
     // What you passed stays put. The very first food too, unless the map says that nobody near here makes it.
-    const w = was.current, stay = idxRef.current > 0 || (w[0]?.crave && !lead.length && l.some(x => x.k === w[0].k))
+    const w = was.current, stay = (idxRef.current > 0 && !(lead.length && lead[0].row.clips[0].id !== FRESH)) /* you just made one: it goes first, wherever you were */ || (w[0]?.crave && !lead.length && l.some(x => x.k === w[0].k))
     const kept = w.length && stay ? keepSeen(w, idxRef.current, l) : l
     return (was.current = kept)
   }, [rows, practice, want, craves, first, noDuel, active]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -312,6 +312,7 @@ export default function Watch({ active }) {
       <div className="relative h-full wide:w-[430px] wide:rounded-card wide:overflow-hidden">
         <div className={`absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-[var(--barh)] pt-1 px-2 flex items-center justify-between pointer-events-none [&>*]:pointer-events-auto ${light ? '' : 'on-clip'}`}>
           <div className={`flex gap-1 ${light ? '[&>button]:!text-ink day' : ''}`} style={bare && cur.k === 'duel' ? { opacity: 0 } : undefined} inert={(bare && cur.k === 'duel') || undefined} role="group" aria-label="Which places">{tab('near', whereLabel, friends ? undefined : gps ? () => step(-idx) : area, !friends && !gps)}{hasFriends && tab('friends', 'Friends')}</div>
+          <Pill word={!!cur?.crave} light={light} />
           <span className="flex items-center"><button type="button" onClick={() => app.go('map')} aria-label="Show the map" data-testid="watch-map" className={`w-11 h-11 grid place-items-center ${light ? '!text-ink' : 'text-white'}`}><Icon.Map size={25} /></button>
           {heard && cur?.row && <button ref={spk} type="button" onClick={press} aria-label={loud ? 'Turn sound off' : 'Turn sound on'} aria-pressed={loud} className="w-11 h-11 mr-1 grid place-items-center text-white dropin">{loud ? <Icon.Sound size={26} /> : <Icon.Mute size={26} />}</button>}</span>
         </div>
@@ -329,4 +330,4 @@ export default function Watch({ active }) {
       {wide && items.length > 1 && <div className="self-center ml-4 flex flex-col gap-3"><button type="button" aria-label="Previous place" disabled={idx <= 0} onClick={() => step(-1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} className="rotate-180" /></button><button type="button" aria-label="Next place" disabled={idx >= items.length - 1} onClick={() => step(1)} className="icon-btn !w-12 !h-12 disabled:opacity-40"><Icon.ChevronDown size={22} /></button></div>}
     </div>)
 }
-const NONE = []
+const NONE = [], Pill = later('TryPill', undefined, true) // "Try it", for guests and testers

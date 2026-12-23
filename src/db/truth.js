@@ -53,6 +53,7 @@ export const ownerRemovalDone = (id, done) => call('owner_removal_done', { p_id:
 // ---- counting. One number per day and word, no person.
 export const COUNTS = ['open', 'open_inapp', 'pick_open', 'pick_show', 'pick_pass', 'pick_go', 'pick_none', 'pick_went', 'group_pick', 'go', 'went', 'join_open', 'plan_open']
 /** countIt('pick_open'). Never waits, never fails out loud. */
-export const countIt = what => { if (COUNTS.includes(what)) call('count_it', { p_what: what }).catch(() => {}) }
+let hush = false; export const hushCounts = v => { hush = v } // somebody who only tests is not in the numbers
+export const countIt = what => { if (!hush && COUNTS.includes(what)) call('count_it', { p_what: what }).catch(() => {}) }
 /** Rafael only: { days: [{ day, n: { open: 12, ... } }], told: [{ id, name, what, people, last }] } newest day first. Throws. */
 export const ownerCounts = () => call('owner_counts')

@@ -2,7 +2,7 @@
 import { useApp } from '../store'
 import { shareUrl } from '../invite'
 import { inApp, isApple, realBrowser } from '../inapp'
-import { Bite, CopyBtn, Sheet, useCopy } from '../ui'
+import { Bite, Button, CopyBtn, Sheet, useCopy } from '../ui'
 import { Quiet } from './parts'
 
 const Step = ({ n, children }) => <li className="flex items-start gap-4 py-2.5"><span className="display text-t2 w-6 shrink-0 text-center">{n}</span><span className="text-body font-medium pt-0.5">{children}</span></li>
@@ -17,5 +17,5 @@ export default function Outside({ why, onBack }) {
   return <Quiet back={onBack} tone="orange" human={`${inApp()} forgets you`} title={`Open it in\n${realBrowser}`} food="burger_2" max={84} testid="outside"><p className="mt-10 text-body font-medium">You are in {inApp()}&#8217;s own browser. It keeps nothing, so you would lose your account right after you {why}.</p><How /></Quiet>
 }
 export function SafariSheet({ sheet, onClose }) {
-  return <Sheet title={`Open it in ${realBrowser}`} onClose={onClose}><p className="text-body">To {sheet.why || 'do that'}, leave {inApp() || 'this app'} first. Its own browser forgets you.</p><How path={sheet.path} onDone={onClose} /></Sheet>
+  return <Sheet title={`Open it in ${realBrowser}`} onClose={onClose}><p className="text-body">To {sheet.why || 'do that'}, leave {inApp() || 'this app'} first. Its own browser forgets you.</p><How path={sheet.path} onDone={onClose} />{sheet.stay && <Button variant="text" className="mt-2" onClick={() => { onClose(); sheet.stay() }}>Try it here anyway</Button>}</Sheet>
 }

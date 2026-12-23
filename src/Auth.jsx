@@ -16,6 +16,7 @@ import { Quiet } from './quiet/parts'
 import { Bitten, Lockup } from './quiet/Lockup'
 import { monthYear, switches } from './quiet/state'
 import Outside from './quiet/Outside'
+import { TryLine } from './try/parts'
 import { Icon, IconButton, Bite, Button, BackBtn, Dots, Field, useBar } from './ui'
 export { Privacy } from './Legal'
 
@@ -35,11 +36,11 @@ const Page = ({ onBack, title, human, food, tone, children, foot, under, onSubmi
   </Quiet>)
 
 /** Where a code goes in: "Paste my code" first looks at what you copied, then shows a field. onCode(code) with something that can be one. */
-export function CodeEntry({ onCode, onPlate }) {
+export function CodeEntry({ onCode, onPlate, label = 'Paste my code' }) {
   const [open, setOpen] = useState(false), [t, setT] = useState(''), [err, setErr] = useState('')
   const take = (v, quiet) => { const c = readInvite(v) || (/^owner-?[a-z0-9-]+$/i.test(v.trim()) ? v.trim().toUpperCase() : ''); if (!c || (quiet && !/\d|-/.test(c))) { if (!quiet) setErr('That is not an invite. Paste the whole link or just the code.'); return false } saveInvite(c); onCode(c); return true }
   const paste = async () => { let v = ''; try { v = await Promise.race([navigator.clipboard.readText(), new Promise((_, no) => setTimeout(no, 6000))]) } catch { /* not allowed: they type or paste it */ } if (v && take(v, true)) return; setOpen(true) }
-  if (!open) return <Bite icon={<Icon.Arrow />} onClick={paste}>Paste my code</Bite>
+  if (!open) return <Bite icon={<Icon.Arrow />} onClick={paste}>{label}</Bite>
   return (
     <form className="fade-up" onSubmit={e => { e.preventDefault(); take(t) }} noValidate>
       <label className="block"><span className="sr-only">Invite code</span><input value={t} onChange={e => { setT(e.target.value); setErr('') }} autoFocus placeholder="Invite link or code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="go" aria-invalid={!!err || undefined} className={`field ${onPlate ? '' : 'field-float'} w-full px-4 outline-none`} /></label>
@@ -62,7 +63,7 @@ function Join({ onBack, onSignIn }) {
   const w = useFrame(), tall = useTall(), side = useLayout() === 'land', form = !!code || !!shop, art = useRef(null), panel = useRef(null), low = useRef(null), say = useRef(null), was = useRef(null), root = useRef(null), [play] = useState(() => (seen ? null : 200)); useBar('#FFB81C')
   useEffect(() => { seen = true; countIt('join_open') }, [])
   // The poster: letters as wide as the page, the burger takes the room that is left under them.
-  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 60) / 3.3 : (tall - 330) / 3.1)), big = Math.round(Math.min(w * 0.94, side ? 999 : (tall - 324 - s * 1.3) / 0.772 + 20, side ? s * 1.75 : 999)), small = Math.round(Math.min(w * 0.46, 196))
+  const s = Math.round(Math.min((w - 40) / 2.67, side ? (tall - 60) / 3.3 : Math.max(72, (tall - 412) / 3.1))), big = Math.round(Math.min(w * 0.94, side ? 999 : Math.max(96, (tall - 406 - s * 1.3) / 0.772 + 20), side ? s * 1.75 : 999)), small = Math.round(Math.min(w * 0.46, 196))
   useLayoutEffect(() => { // everything you can press is there at once; the name takes its bite meanwhile
     if (play === null) return
     if (form) rise(panel.current, { delay: 0, y: 60, ms: 420 }); else { rise(say.current, { delay: 0, y: 12 }); rise(low.current, { delay: 80, y: 20, ms: 300 }) }
@@ -103,6 +104,7 @@ function Join({ onBack, onSignIn }) {
       <div ref={low} className="relative z-10 w-full max-w-[480px] mx-auto px-5 pt-4 pb-[max(14px,env(safe-area-inset-bottom))] land:flex-1 land:pb-0">
         <p className="mb-3.5 text-body font-semibold max-w-[320px]">You need an invite to join. Looking around is free.</p>
         <CodeEntry onCode={setCode} />
+        <TryLine className="mt-2.5" />
         <div className="mt-1 flex flex-wrap justify-between gap-x-7"><Button variant="text" onClick={back}>Keep looking</Button><Button variant="text" onClick={onSignIn.bind(null, '', '')}>I have an account</Button></div>
       </div>
     </div>)
@@ -111,6 +113,7 @@ function Join({ onBack, onSignIn }) {
       <div className="q-top"><BackBtn light onClick={onBack} /></div>
       <header className="on-food q-head overflow-x-clip"><div className="q-col relative"><p className="human text-say">{badCode ? 'One more look at the code' : 'Free, about a minute'}</p><h1 className="display whitespace-pre" style={{ fontSize: Math.min(76, w * 0.195), lineHeight: 1.03 }}>{badCode ? 'Almost\nin' : 'You\u2019re\ninvited'}</h1><span ref={art} className="q-food"><Bitten px={small} /></span></div></header>
       <div ref={panel} className="q-col bg-bg">
+        {!shop && <TryLine className="pt-9 -mb-3" />}{/* never while a shop is being handed over: that needs a real person */}
         <div className="mt-9 space-y-4">
           {badCode && <div data-f="code"><Field label="Invite code" value={code} onChange={e => { setCode(e.target.value || ' '); setErr({}) }} error={err.code} autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" /></div>}
           <div data-f="name"><Field label="Your name" name="name" value={f.name} onChange={up('name')} error={err.name} maxLength={30} autoComplete="name" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" /></div>
