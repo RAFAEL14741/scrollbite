@@ -57,7 +57,7 @@ we eating?</h1><div id="t-when"></div></div><div class="t-b" aria-hidden="true">
         var size = function (n) { var one = n > 3 && H < 740, w = $('t-word'); w.textContent = one ? 'Where are we eating?' : 'Where are\nwe eating?'; w.style.fontSize = Math.floor(Math.min(H < 640 ? 46 : H < 740 ? 58 : n > 3 ? 66 : 82, (W - 40) / (one ? 8.7 : 4.35))) + 'px' }
         size(3)
         // Ask for the plan now, while the app is on its way (db/plans.js picks the answer up). Local test servers have their own address: there the app asks.
-        if (t && !/^(localhost|127\.|\[?::1)/.test(location.hostname)) {
+        if (t && !/^practice/.test(t) && !/^(localhost|127\.|\[?::1)/.test(location.hostname)) {
           var key = 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp', v = null; try { v = JSON.parse(localStorage.getItem('sb-plans-v1')).keys[t].k } catch (e) { /* first time here */ }
           var got = localStorageIn() ? null : fetch('https://oawndumyoobvmcrxldpj.supabase.co/rest/v1/rpc/plan_see', { method: 'POST', headers: { apikey: key, 'content-type': 'application/json' }, body: JSON.stringify({ p_token: t, p_voter: v }) }).then(function (r) { if (!r.ok) throw 0; return r.json() })
           if (got) { window.sbEarly = { plan: got }; got.then(function (p) { if (!p.ok || !$('t-first')) return; size(p.options.length); if (p.state === 'open' && !p.mine && p.options.length > 1) $('t-who').textContent = p.host + ' is asking'; else $('t-first').querySelector('.t-say').style.visibility = 'hidden' }).catch(function () {}) }
