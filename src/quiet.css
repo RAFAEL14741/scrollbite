@@ -112,7 +112,7 @@
 .q-made { padding: 1px 8px; border-radius: 9px; background: var(--color-gold); color: var(--color-on-gold); font-size: 12px; line-height: 16px; font-weight: 700; }
 .q-write { position: sticky; bottom: 0; margin-inline: -20px; padding: 12px 0 4px; background: var(--color-surface); border-top: 1px solid var(--color-hair); }
 .q-chips { display: flex; gap: 8px; padding: 0 20px 12px; overflow-x: auto; scrollbar-width: none; } .q-chips::-webkit-scrollbar { display: none; }
-.q-send { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; color: #75604F; transition: background-color .16s, color .16s, scale .16s var(--ease-out); scale: .82; }
+.q-send { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; color: #75604F; transition: background-color .16s, color .16s, scale .16s var(--ease-out); scale: .82; position: relative; } .q-send::after { content: ""; position: absolute; inset: -6px; }
 .q-send[data-on] { background: #22130C; color: #fff; scale: .95; }
 
 /* ---- send a place: a ticket, faces with a ring, three ways out */

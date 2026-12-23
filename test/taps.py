@@ -161,7 +161,7 @@ def walk(role):
     def tap(e, press=None):
         p = press; 'sb-pin' in e['key'] and pg.nap(450) # the map still moves to the pin before this one
         xy = pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth'])
-        if not xy: return None
+        if not xy or ('sb-pin' in e['key'] and not (0 < xy[0] < pg.w and 0 < xy[1] < pg.h)): return None # the map took that pin away with it
         net = pg.net; pg.tap(*xy); end = time.time() + .7
         while time.time() < end:
             try: r = pg.js('()=>__T.done()')
@@ -270,7 +270,7 @@ def quick(b=None):
                 elif one[0] != a[0]:
                     pg.js('()=>history.back()'); pg.nap(650); b = where(pg)
                     if b[0] != home[0]: find(pg, 'DOUBLE', n, f'after two quick taps one Back goes to {b}, not to {home}')
-                if not out: continue
+                if not out or role == 'shop': continue # its Back leaves the whole shop
                 # Back or Close while it still moves
                 pg.go(path); pg.nap(400); e = near(pg, w) or e; pg.js('(k,n)=>__T.arm(k,n)', e['key'], e['nth']); pg.js('()=>__T.done(true)'); pg.nap(60); xy = point(pg, e) or xy; pg.tap(*xy, 25); now = None
                 for _ in range(60): # as soon as it is as good as in its place: nobody hits a button that still flies
@@ -279,7 +279,11 @@ def quick(b=None):
                 if not now: continue
                 pg.tap(*now, 25); pg.nap(120)
                 bar = pg.touch and path in ('/', '/discover', '/you', '/friends') and one[1] and path != '/discover' # and right after that a tab, while the sheet still leaves
-                if bar: pg.tap(pg.w * .3, pg.h - 45, 25)
+                if bar:
+                    for _ in range(40): # as soon as the tab can be seen again under the sheet that leaves
+                        if pg.js('(x,y)=>!!document.elementFromPoint(x,y)?.closest("[data-navbar]")', pg.w * .3, pg.h - 45): break
+                        pg.nap(12)
+                    pg.tap(pg.w * .3, pg.h - 45, 25)
                 pg.nap(900); c = where(pg); want = ('/discover', '') if bar else a
                 if c != want: find(pg, 'EARLY', n, f"{'Close at once, then Discover' if bar else 'Back while it still slides in'}: {c}, not {want}")
         pg.close()
@@ -289,7 +293,7 @@ def quick(b=None):
 def edge():
     where = lambda pg: (lambda st: (st['path'], st['dialog']))(pg.js('()=>__T.state()'))
     pg = Page('guest', motion='no-preference')
-    for x in (12, 18): pg.go('/settings/help'); pg.nap(300); y = point(pg, near(pg, 'Back'))[1]; pg.tap(x, y); pg.nap(700); where(pg)[0] == '/settings/help' and find(pg, 'EDGE', 'guest /settings/help', f'a tap at x {x}, on the Back button, does nothing')
+    for x in (17, 19): pg.go('/settings/help'); pg.nap(300); y = point(pg, near(pg, 'Back'))[1]; pg.tap(x, y) # the button starts at 16, the strip for swiping ends at 20; pg.nap(700); where(pg)[0] == '/settings/help' and find(pg, 'EDGE', 'guest /settings/help', f'a tap at x {x}, on the Back button, does nothing')
     for path in ('/discover', '/friends', '/settings/eating', '/about'):
         pg.go(path); pg.nap(300); pg.down(200, 600)
         for i in range(12): pg.cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 200, 'y': 600 - 18 * i}]}); pg.nap(16)

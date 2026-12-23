@@ -27,3 +27,5 @@ export function useNear(meters = 1000, on = true, within = 1.6) {
   const rows = useMemo(() => [...PLACES.values()].filter(p => !p.gone).map(place => ({ place, mi: miles(spot, place) })).filter(x => x.mi <= within).sort((a, b) => a.mi - b.mi), [stamp, spot.lat, spot.lng, within]) // eslint-disable-line react-hooks/exhaustive-deps
   return { rows, state: st, retry: () => setN(x => x + 1) }
 }
+/** Where the map was opened from: its Back goes there, not always to Discover. */
+export const mapFrom = { tab: 'watch' }
