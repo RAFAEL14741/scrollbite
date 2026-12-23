@@ -24,7 +24,7 @@ function Name() {
 const Tile = ({ food, word, line, onClick, turn = 8 }) => <li><button type="button" className="try-tile on-food" style={toneOfFood(food)} onClick={onClick}><span className="display try-word">{word}</span><span className="try-say">{line}</span><Food id={food} px={148} shadow rotate={turn} className="try-food" /></button></li>
 
 export default function TryPage() {
-  const { nav, go, setSheet, setToast, demoOn, tester, guest, visited, demo: d } = useApp(), { real, out } = useReal(), eat = d.places['demo-pizza'], film = d.places['demo-tacos'] // two that a tester always keeps (store.jsx)
+  const { nav, setSheet, setToast, demoOn, tester, guest, visited, demo: d } = useApp(), { real, out } = useReal(), eat = d.places['demo-pizza'], film = d.places['demo-tacos'] // two that a tester always keeps (store.jsx)
   useEffect(() => { setToast(null) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- the welcome that led here
   // The practice clip needs a check-in first, and that is its own tile: here you are simply there already.
   const post = async () => { if (!visited(film)) await demo.checkIn(film.id).catch(() => {}); nav(`/create/${film.key}`) }
@@ -36,7 +36,7 @@ export default function TryPage() {
         {demoOn && <Tile food="pizza_marg" word="Go and check in" line="A demo place, from your couch" turn={-6} onClick={() => nav(`/go/${eat.key}`)} />}
         {demoOn && <Tile food="tacos" word="Post a clip" line="Practice, only you see it" onClick={post} />}
         <Tile food="sushi" word="Ask friends where to eat" line="They vote from a link" onClick={() => setSheet({ type: 'share', what: 'ask', places: [] })} />
-        <Tile food="c2" word="See the map" line="Food around you, for real" onClick={() => go('map')} />
+        <Tile food="c2" word="See the map" line="Food around you, for real" onClick={() => nav('/map')} />
         {PAGES.chat && <Tile food="dumplings" word="Chat with a demo friend" line="Practice, they answer" onClick={() => nav('/chat/practice')} />}
         {PAGES.shop && <Tile food="st" word="Run a shop" line="Practice, you are the owner" onClick={() => nav('/shop/practice')} />}
       </ul>

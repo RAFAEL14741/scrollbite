@@ -25,7 +25,7 @@ export function Lights({ name, width }) {
 }
 
 export default function Handover() {
-  const { uid, me, guest, need, nav, go, back, ratings, setSheet, openKey } = useApp(), [token] = useState(start), [link, setLink] = useState(null), [yes, setYes] = useState(false), [miss, setMiss] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState(null), [worker, setWorker] = useState(false), f = useFrame(), W = Math.min(f, 480)
+  const { uid, me, guest, tester, need, nav, go, back, ratings, setSheet, openKey } = useApp(), [token] = useState(start), [link, setLink] = useState(null), [yes, setYes] = useState(false), [miss, setMiss] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [mine, setMine] = useState(null), [worker, setWorker] = useState(false), f = useFrame(), W = Math.min(f, 480)
   const load = () => { setLink(null); if (!token) { setLink({ ok: false }); return } seeLink(token).then(l => { if (l?.ok === false && !l.reason) keep(''); setLink(l) }) } // a dead key must not ride along when they join with an invite
   useEffect(load, [token]) // eslint-disable-line react-hooks/exhaustive-deps
   const tone = link?.ok ? shopTone(link) : 'orange', owner = link?.role === 'owner'; useBar(TONES[tone][0])
@@ -35,6 +35,7 @@ export default function Handover() {
     setBusy(true); setErr(''); const r = await takeLink(token)
     if (r.ok) { keep(''); success(); const l = await myShops(uid, true), s = l.find(x => x.place_id === link.place_id); setMine(s || { key: link.place_id }); openKey(s?.key || link.place_id).catch(() => {}); setBusy(false); return }
     setBusy(false)
+    if (tester && /^(adult|birthday)$/.test(r.reason)) { setErr('This phone has a test account. End the test in Settings, then scan the code once more and make your own.'); return }
     if (r.reason === 'birthday') { account.get(uid, true); setSheet({ type: 'born' }); setErr('Running a page is for people 18 or older. Tell us your birthday once, then tap again.'); return }
     if (r.reason === 'link') { keep(''); setLink({ ok: false }); return }
     setErr({ adult: 'You need to be 18 to run a shop\u2019s page. A parent or the owner can do it with their own account.', full: 'This shop\u2019s team is full. Ask the owner to take someone off first.', network: 'No connection. Nothing happened yet, tap again.', signin: 'You are signed out. Sign in and scan the code once more.' }[r.reason] || 'That did not go through. Tap again.')
