@@ -94,6 +94,7 @@ function Front({ p, page, onAllergy }) {
           {fr.length > 0 && <p className="mt-3 flex items-center gap-2 text-cap font-semibold text-soft"><FaceStack people={fr.map(f => f.person)} size={26} />{fr[0].person.name} was here{fr[0].demo ? '' : ' ' + dayWord(fr[0].at)}</p>}
           {been && <p className="mt-2 text-cap font-semibold text-soft flex items-center gap-1.5"><Icon.Check size={14} />You were here {dayWord(lastVisit(p))}</p>}
   </>
+  const some = !!(p.street || p.phone || p.website || p.hours || p.facts) // else there is nothing to list, and one line under the name says so
   const bare = useMemo(() => (p.facts ? { ...p, facts: { ...p.facts, dishes: [] } } : p), [p])
   const clipsPart = (
         <section className={page || clips.length ? 'mt-9' : 'mt-6'} data-testid="place-clips">
@@ -136,17 +137,18 @@ function Front({ p, page, onAllergy }) {
         </div>
         <div className={`px-5 ${photo ? 'mt-[60px]' : 'mt-5'}`} style={photo || roll || land ? undefined : { minHeight: hang - 12, paddingRight: pad }}>
           {photo || roll ? <p className="text-ui font-bold flex flex-wrap items-center gap-x-2">{fake ? <>{kind}, made up place<DemoTag onClick={() => setSheet({ type: 'demo' })} /></> : <span>{[reviews.length ? many(avg.toFixed(1).replace('.0', ''), 'star') : null, kind + away, open && low(open)].filter(Boolean).join(', ')}</span>}</p>
-            : <><p className="text-ui font-bold">{open || 'No clips yet'}</p><p className="mt-1 text-ui text-soft">{open ? 'No clips yet. ' : ''}Yours could be the first.</p>{food.known && <p data-testid="example" className="mt-2 text-mini font-semibold text-muted">Example dish</p>}</>}
+            : <><p className="text-ui font-bold">{open || 'No clips yet'}</p><p className="mt-1 text-ui text-soft">{open ? 'No clips yet. ' : ''}Yours could be the first.{!some && ' We know the name and the spot, not more yet.'}</p>{food.known && <p data-testid="example" className="mt-2 text-mini font-semibold text-muted">Example dish</p>}</>}
           {gone}{nextButton}
           {notes}
         </div>
         {dishes.length > 2 && <SwipeCard menu={menu} onOpen={toDish} />}
-        {Facts && !fake && <Facts place={bare} />}
+        {Facts && !fake && some && <Facts place={bare} />}
+        {Facts && !fake && <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>}
         {(menu?.kind === 'demo' || dishes.length > 2) && <MenuWords menu={menu} onOpen={toDish} />}
 
         {clipsPart}
         {fake ? p.street && <div className="px-5 pt-9" data-testid="place-info"><p className="display name text-t2">{p.street}</p><p className="mt-1 text-ui font-medium text-soft">A made-up street, so it is not on the map</p></div>
-          : Facts ? <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>
+          : Facts ? null
           : <Find place={p} dist={leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist} map={mapsUrl(p)} onMap={() => leaveFor(p)} week={parseHours(p.hours)} now={now} links={{ phone: p.phone?.split(/[;,]/)[0], site: p.website }} />}
 
         {ratings}{end}</>}

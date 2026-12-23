@@ -53,10 +53,10 @@ export function DishDeck({ place, dishes, W, lift = 0, poster, head = 0, room = 
 }
 /** "Swipe the menu": three of its dishes fanned out, one tap to the whole menu. */
 export function SwipeCard({ menu, onOpen }) {
-  const l = menu.dishes, three = [...l.filter(d => smallOf(d)), ...l.filter(d => !smallOf(d) && d.cut)].slice(0, 3), all = menu.kind === 'here' ? 'Swipe the food' : 'Swipe the menu'
+  const l = menu.dishes, see = d => (smallOf(d) ? 0 : d.cut ? 1 : 2), three = [...l].sort((a, b) => see(a) - see(b)).slice(0, 3), all = menu.kind === 'here' ? 'Swipe the food' : 'Swipe the menu'
   return (
     <button type="button" className="swipe-card row-press" onClick={() => onOpen(l[0])} data-testid="swipe-card" aria-label={`${all}, ${l.length} dishes`}>
-      {three.length > 1 && <span aria-hidden className="fan" style={{ width: 58 + 21 * (three.length - 1) }}>{three.map((d, k) => <span key={d.id} style={{ '--k': k }}>{smallOf(d) ? <img src={smallOf(d)} alt="" decoding="async" draggable={false} /> : <Food id={d.cut} px={58} />}</span>)}</span>}
+      <span aria-hidden className="fan" style={{ width: 58 + 21 * (three.length - 1) }}>{three.map((d, k) => <span key={d.id} style={{ '--k': k }}>{smallOf(d) ? <img src={smallOf(d)} alt="" decoding="async" draggable={false} /> : d.cut ? <Food id={d.cut} px={58} /> : <i />}</span>)}</span>
       <span className="flex-1 min-w-0"><span className="block display text-t3">{all}</span><span className="block mt-1 text-cap font-semibold text-soft">{l.length} dishes, one at a time</span></span><Icon.ChevronRight size={20} className="shrink-0" /></button>)
 }
 /** The menu as words, the way a paper menu says it. */

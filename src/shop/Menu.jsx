@@ -47,7 +47,7 @@ export function MenuShelf({ place, page, onAllergy }) {
 // ---- the whole screen
 const low = t => t.charAt(0).toLowerCase() + t.slice(1), dayOf = at => new Date(at + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 /** What stands under the button: where the price comes from. Nothing when there is no price. */
-const priceNote = (menu, d, checked) => (menu.kind === 'demo' ? 'Made up, like the place. Nothing is sold here.' : menu.kind === 'shop' ? checked && `Prices from the shop, checked ${checked}. You pay there.` : d.cents != null ? `Price from their own menu${d.at ? `, seen ${dayOf(d.at)}` : ''}. It can change.` : '')
+const priceNote = (menu, d, checked) => (menu.kind === 'demo' ? 'Made up, like the place. Nothing is sold here.' : menu.kind === 'shop' ? checked && `Prices from the shop, checked ${checked}. You pay there.` : d.cents != null ? `From their own menu${d.at ? `, seen ${dayOf(d.at)}` : ''}.` : '')
 function Slide({ d, menu, place, near, eager, checked, clips, wanted, onWant, onGo, mins, W, artPx, onAllergy }) {
   const { setSheet } = useApp(), shot = shotOf(d), isPick = d.id === menu.pick_dish, plate = !shot && !d.cut, size = fitName(d.name, W - 40, useLayout() === 'land' ? 36 : 56, 2)
   return (
