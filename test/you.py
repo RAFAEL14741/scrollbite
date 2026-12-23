@@ -111,7 +111,7 @@ def desk(p):
     g.wait_for_timeout(500); g.get_by_role('tab', name='Now').click(); g.get_by_role('switch', name='Posting').click(); s.b('Stop posting').click(); ok(wait(lambda: any('owner_flag' in x['url'] and 'posting' in x['body'] for x in log())), 'the red switch'); s.close()
 
 def inside(p):
-    post('/__reset', {'scene': 'full'}); s = Phone(p, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23F77 Instagram 410.0.0'); g = s.g; s.go('/', 900); ok(g.get_by_role('dialog').count() == 0 and g.locator('.reel').count() > 0, 'Instagram: looking around works, no banner'); s.go('/join?invite=TEST-CODE'); g.get_by_test_id('outside').wait_for(); s.shot('outside'); ok(g.locator('input').count() == 0, 'no account can be made in there')
+    post('/__reset', {'scene': 'full'}); s = Phone(p, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23F77 Instagram 410.0.0'); g = s.g; s.go('/', 900); s.b('Just look around').click(); g.wait_for_timeout(500); ok(g.get_by_role('dialog').count() == 0 and g.locator('.reel').count() > 0, 'Instagram: looking around works, no banner'); s.go('/join?invite=TEST-CODE'); g.get_by_test_id('outside').wait_for(); s.shot('outside'); ok(g.locator('input').count() == 0, 'no account can be made in there')
     s.b('Copy the link').click(); ok('invite=TEST-CODE' in g.evaluate('navigator.clipboard.readText()'), 'the link carries the invite'); s.close()
 
 start()
