@@ -13,7 +13,7 @@ function make() {
   v.className = 'player'; const p = { v, me: null, src: '', at: 0 }
   const tell = (name, e) => p.me?.[name]?.(e, v)
   v.addEventListener('playing', () => { v.style.visibility = ''; tell('playing') }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0) v.style.visibility = ''; tell('time') })
-  v.addEventListener('waiting', () => tell('waiting')); v.addEventListener('ended', () => tell('ended')); v.addEventListener('error', () => v.getAttribute('src') && tell('bad'))
+  v.addEventListener('waiting', () => tell('waiting')); v.addEventListener('ended', () => tell('ended')); v.addEventListener('error', () => { if (v.getAttribute('src')) { p.src = ''; tell('bad') } }) // src forgotten: the next claim loads it again
   v.addEventListener('loadedmetadata', () => { if (!v.videoWidth) tell('bad') })
   return p
 }
@@ -34,6 +34,9 @@ export function claim(me, host, src) {
   return p.v
 }
 export const letGo = me => { const p = all.find(x => x.me === me); if (p) { p.me = null; try { p.v.pause() } catch { /* gone */ } } }
+
+/** Did you pause this one yourself? Then only your own tap on it starts it again, never the sound button. */
+export const isHeld = v => !!v && !!all.find(p => p.v === v)?.me?.held
 
 /** You left the app: give back the clips nobody is looking at. A page that holds less is less often thrown away by the phone. */
 function lighten() { if (!document.hidden) return; for (const p of all) if (p.src && p.me?.mode !== 'play') { p.me = null; p.src = ''; p.v.style.visibility = 'hidden'; p.v.removeAttribute('src'); p.v.load() } }

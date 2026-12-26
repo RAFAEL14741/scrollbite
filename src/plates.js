@@ -16,10 +16,10 @@ export function plateFor(name, used = new Set()) {
   const t = plain(name), hit = PLATES.find(([re]) => re.test(t))?.[1]; if (!hit || (NOT.test(t) && hit[0] !== 'salad')) return null
   const id = hit.find(x => !used.has(x)) || null; if (id) used.add(id); return id
 }
-/** What people get at a place without a page of its own: the dishes they filmed there (newest first), then the ones it is known for. The same dish once. */
+/** What people get at a place without a page of its own: the dishes filmed there (newest first; films counts guests only), then the ones it is known for. The same dish once. */
 export function dishesHere(clips, known = [], coverOf = c => c.cover) {
   const key = t => plain(t).replace(/[^a-z0-9]+/g, ' ').trim(), id = t => key(t).replace(/ /g, '-'), m = new Map(), used = new Set()
-  clips.forEach(c => { const k = key(c.dish); if (k.length < 2) return; const d = m.get(k) || { id: id(c.dish), name: c.dish.trim(), photo: null, films: 0, cents: null }; d.films++; d.photo ||= coverOf(c); m.set(k, d) })
+  clips.forEach(c => { const k = key(c.dish); if (k.length < 2) return; const d = m.get(k) || { id: id(c.dish), name: c.dish.trim(), photo: null, films: 0, cents: null }; if (!c.as_shop) d.films++; d.photo ||= coverOf(c); m.set(k, d) })
   known.forEach(x => { const o = typeof x === 'string' ? { name: x } : x || {}, k = key(o.name), had = m.get(k); if (k.length < 2) return; const cents = centsOf(o); if (had) { if (had.cents == null) { had.cents = cents; had.from = !!o.from; had.source = o.source || null; had.at = o.at || null } had.words ||= o.words; had.known = true } else m.set(k, { id: id(o.name), name: String(o.name).trim(), photo: null, films: 0, cents, from: !!o.from, words: o.words || null, known: true, source: o.source || null, at: o.at || o.checked || null }) })
   const l = [...m.values()].filter(d => d.id).slice(0, 12); l.forEach(d => { d.cut = d.photo ? null : plateFor(d.name, used); d.example = !!d.cut }); const see = d => (d.photo ? 0 : d.cut ? 1 : 2); return l.sort((a, b) => see(a) - see(b)) // food first, plates with a name after it
 }

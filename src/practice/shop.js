@@ -49,7 +49,8 @@ const ready = (async () => {
 })().catch(() => {}).then(() => { if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('sb:reviews', { detail: SHOP.key })) })
 /** The shop as it was on the first day, in one tap. -> a function that takes that back. */
 export function startOver() {
-  const K = ['sb-draft-' + ID, 'sb-ticket-' + ID], was = raw(); K.forEach(k => { try { localStorage.removeItem(k) } catch { /* nothing kept */ } }); keep(null); return () => keep(was)
+  const K = ['sb-draft-' + ID, 'sb-ticket-' + ID], was = raw(), had = K.map(k => { try { const v = localStorage.getItem(k); localStorage.removeItem(k); return v } catch { return null } }); keep(null)
+  return () => { keep(was); K.forEach((k, i) => { try { if (had[i] !== null) localStorage.setItem(k, had[i]) } catch { /* no room */ } }) }
 }
 
 // ---- open or closed, the way the server works it out (day_ranges, shop_open, shop_day_now)

@@ -36,9 +36,9 @@ export const WON = ['{p} it is. I\'m leaving now.', '{p}! I knew it. I didn\'t, 
 
 // First match wins, so the order is the point: what matters most stands first.
 const TEXT = [
-  ['heavy', /kill(ing)? (my|him|her|your)self|suicid|(want|going) to die\b|hurt(ing)? myself|self.?harm|cut(ting)? myself|end my life|\b(hits?|touched|hurts?|scares?) me\b|not safe|being abused/i],
+  ['heavy', /kill(ing)? (my|him|her|your) ?self|suicid|\b(wants? (to|2)|wann?a|going to|gonna) (die|be dead)\b|\bend it all\b|\bkms\b|\b(don'?t|do not) (want (to|2)|wann?a) (live|be alive|be here)\b|hurt(ing)? my ?self|self.?harm|cut(ting)? my ?self|end my life|\bbeat me\b(?! (to it|to the (?!ground|floor)|there|here)\b)|\bbeat(s|ing) me\b(?! to (it|the (?!ground|floor))\b)|\b(hit|beaten|hurt|touched) by my\b|\b(hit(s|ting)?|touch(es|ed|ing)|hurt(s|ing)?|abus(es|ed|ing)|scare[sd]?|molest(s|ed|ing)|raped?) me\b|\b(don'?t|do not|doesn'?t|never) (really |even )?feel safe\b|not safe|\bunsafe\b|\babused\b/i], // rather once too often than not at all: "I want to die of hunger" gets it too
   ['private', /where (do|are) you (live|from)|your (address|number|phone|snap|insta|last name|age|picture|photo)|how old|(boy|girl)friend|\b(date|kiss|marry) me\b|love you|you.?re? (cute|hot|pretty|beautiful)|\b(sexy|nudes?|sex)\b/i],
-  ['made', /\b(are|r) (you|u) (a |an )?(real|human|bot|robot|ai|person|fake)\b|who are you|chat ?gpt|\bbot\b/i],
+  ['made', /\b(are|r) (you|u) ((actually|really|even|just) )?(a |an )?((actual|real) )?(real|human|bot|robot|ai|person|fake|computer|for real)\b|\b(talking|chatting|texting) (to|with) (a |an )?(ai|bot|robot|computer)\b|\bam i ((actually|really|even|just) )?(talking|chatting|texting) (to|with) (a |an )?((actual|real) )?(human|person)\b|^\W*(you|u) (a |an )?(real|bot|robot|ai|human)\W*$|\b(is|r) (this|it|maya) ((actually|really|even|just) )?(a |an )?((human|bot|robot|ai|person)\b|(real|fake)\W*$)|\breal (person|human)\b|who are you|chat ?gpt|\bbot\b/i],
   ['rude', /\b(f+u+c+k\w*|sh[i1]t\w*|b[i1]tch\w*|stupid|idiot|dumb|shut up|hate you|loser|ugly)\b/i],
   ['thanks', /\b(thanks?|thx|ty|thank you)\b/i],
   ['time', /\b\d{1,2}(:\d{2})?\s?(am|pm)\b|\b\d{1,2}:\d{2}\b|\b(at|around|by) \d{1,2}\b|\b(tonight|tomorrow|noon|midnight|weekend|(mon|tues|wednes|thurs|fri|satur|sun)day)\b/i],

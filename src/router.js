@@ -2,6 +2,7 @@
 // Routes:
 //   /  /discover  /friends  /you   tabs        /map /saved   under Discover and You, also depth 0
 //   /place/:key  /go/:key  /u/:username  /checkin  /checkin/done/:key  /create(/:key)  /privacy  /join  /signin  /owner  /reset
+//   /order/:key(/:id)  /order/:key/pay/:id   order, pay, follow it   /orders/:key  the shop's side (src/orders, the demo shop only)
 //   /pick  /settings(/:part)  /edit  /help/remove  /terms  /about   pages (depth 1)
 //   A password link is /#reset=TOKEN (older ones: /reset/TOKEN). The token leaves the address and the history at once and is only kept here.
 //   key = "node-123" (OpenStreetMap id) or the place's row id. Pages can open each other, Back always goes one step.
@@ -36,6 +37,8 @@ export function parse(p = '/') {
   if ((m = /^\/shop\/([a-z0-9-]+)((?:\/[a-z0-9-]+)*)$/.exec(p))) return { page: 'shop', key: m[1], part: m[2].slice(1), depth: 1 }
   if ((m = /^\/place\/([a-z0-9-]+)\/menu(?:\/([a-z0-9-]+))?$/.exec(p))) return { page: 'menu', key: m[1], id: m[2], depth: 1 }
   if (p === '/try') return { page: 'try', depth: 1 }
+  if ((m = /^\/order\/([a-z0-9-]+)(\/pay)?\/([a-z0-9-]+)$/.exec(p))) return { page: m[2] ? 'orderpay' : 'order', key: m[1], id: m[3], depth: 1 }
+  if ((m = /^\/(order|orders)\/([a-z0-9-]+)$/.exec(p))) return { page: m[1], key: m[2], depth: 1 }
   if (p === '/pick') return { page: 'pick', depth: 1 }
   if ((m = /^\/settings(?:\/([a-z]+))?$/.exec(p))) return { page: 'settings', key: m[1] || '', depth: 1 }
   if (p === '/edit' || p === '/terms' || p === '/about') return { page: p.slice(1), depth: 1 }
@@ -46,7 +49,7 @@ export function parse(p = '/') {
 }
 const canon = p => (p || '/').replace(/\/+$/, '') || '/'
 
-const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset', 'pick', 'settings', 'edit', 'help', 'terms', 'about', 't', 'at', 'run', 'shop', 'ask', 'chat', 'try'])
+const ROOTS = new Set([...TABS, 'place', 'go', 'u', 'checkin', 'create', 'privacy', 'join', 'signin', 'owner', 'reset', 'pick', 'settings', 'edit', 'help', 'terms', 'about', 't', 'at', 'run', 'shop', 'ask', 'chat', 'try', 'order', 'orders'])
 /** The folder the app is hosted in: '' or '/scrollbite'. */
 export const appBase = () => { try { return findBase(location) } catch { return '' } }
 const HASH = /(?:^#|&)reset=([a-f0-9]{64})(?=&|$)/i, OLD = /^\/reset\/([a-f0-9]{64})$/i
@@ -61,6 +64,12 @@ function findBase({ hostname, pathname }) {
   if (!b.startsWith('.')) return b.replace(/\/$/, '') // an absolute vite `base` such as /scrollbite/
   const first = pathname.split('/')[1] || ''
   return /\.github\.io$/.test(hostname) && first && !ROOTS.has(first) && !/\.html?$/.test(first) ? '/' + first : ''
+}
+// Safari can throw the page away and load it again: the browser still has the entries, so what they were is kept for this tab.
+const KEPT = 'sb-stack', keep = () => { if (mode === 'url') try { sessionStorage.setItem(KEPT, JSON.stringify({ stack, idx })) } catch { /* storage is off */ } }
+/** The entries up to the one that is open now, or null when they do not fit this address. */
+function kept(st, path) {
+  try { const l = JSON.parse(sessionStorage.getItem(KEPT))?.stack; return st?.sb === path && Number.isInteger(st.i) && l?.[st.i] === path && l.slice(0, st.i + 1).every(p => typeof p === 'string') ? l.slice(0, st.i + 1) : null } catch { return null }
 }
 let mode = 'memory', base = '', stack = ['/'], idx = 0, listener = null, pending = null, started = false, layer = false
 const APPLE = typeof navigator !== 'undefined' && /^Apple/.test(navigator.vendor || '') // Safari: hasUAVisualTransition only since 18, and older ones swipe too
@@ -77,7 +86,7 @@ const write = (p, i, replace, isLayer) => {
 export function start() {
   if (started) return stack[idx]
   started = true
-  let path = '/', secret = '' // the one-time key of a vote, shop or table link: it belongs to that page only, never to / or the next tab
+  let path = '/', old_ = null, dead = false, secret = '' // the one-time key of a vote, shop or table link: it belongs to that page only, never to / or the next tab
   try {
     const { protocol, pathname } = location
     if (!/^https?:$/.test(protocol) || /\.html?$/.test(pathname)) throw new Error('no url mode')
@@ -93,15 +102,17 @@ export function start() {
     const old = OLD.exec(path); if (old) token = old[1].toLowerCase()
     if (hash || old) path = '/reset'
     secret = /^\/(t|run|at)$/.test(path) ? location.hash : ''
-    history.replaceState({ sb: '/', i: 0 }, '', secret ? `${base}/${location.search}` : url('/'))
+    const st = history.state; old_ = redirected || hash || old || secret ? null : kept(st, path)
+    if (old_) dead = !!st.layer && st.i > 0 // a sheet was open: its entry goes away below
+    else history.replaceState({ sb: '/', i: 0 }, '', secret ? `${base}/${location.search}` : url('/'))
     mode = 'url'
   } catch {
     try { history.replaceState({ sb: '/', i: 0 }, ''); mode = 'state' } catch { mode = 'memory' }
   }
   const r = parse(path)
   const chain = r.depth === 0 ? (path === '/' ? ['/'] : ['/', path]) : ['/', path]
-  stack = ['/']; idx = 0
-  try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }); if (secret && mode === 'url') history.replaceState(history.state, '', `${base}${path}${location.search}${secret}`) } catch { mode = 'memory' }
+  stack = old_ || ['/']; idx = stack.length - 1
+  if (!old_) try { chain.slice(1).forEach(p => { stack.push(p); idx++; write(p, idx, false) }); if (secret && mode === 'url') history.replaceState(history.state, '', `${base}${path}${location.search}${secret}`) } catch { mode = 'memory' }
   if (mode !== 'memory') {
     addEventListener('popstate', e => {
       const st = e.state
@@ -115,11 +126,13 @@ export function start() {
       pending = null; idx = st.i; stack[idx] = st.sb
       listener?.(st.sb, type, dir, seen)
     })
+    addEventListener('popstate', keep)
     // A hash change (e.g. #now=14:00) adds a history entry with no state: stamp it with the current route.
     addEventListener('hashchange', () => { try {
       if (HASH.test(location.hash)) { takeReset(); layer = false; stack = stack.slice(0, idx + 1); stack.push('/reset'); idx++; write('/reset', idx, true); listener?.('/reset', 'push', 0); return } // a password link opened while the app is open
       if (!history.state?.sb) history.replaceState({ sb: stack[idx], i: idx }, '') } catch { /* blocked */ } })
   }
+  keep(); if (dead) { layer = true; popLayer() }
   return stack[idx]
 }
 
@@ -136,18 +149,20 @@ export const onLayerBack = fn => { layerBacks.push(fn); return () => { const i =
 /** The pages on top of the tab you are on, oldest first (an open sheet's extra entry is skipped). */
 export const trail = () => { const l = stack.slice(0, idx + 1).filter((p, i, a) => p !== a[i - 1]); let i = l.length; while (i > 0 && parse(l[i - 1]).depth > 0) i--; return l.slice(i) }
 export const current = () => stack[idx]
+/** The tab under the open page. */
+export const baseTab = () => { for (let i = idx; i >= 0; i--) { const r = parse(stack[i]); if (r.depth === 0) return r.tab } return 'watch' }
 export const previous = () => (idx > 0 ? stack[idx - 1] : null)
 export const routeMode = () => mode
 export const hasLayer = () => layer
 export function push(p) {
-  if (layer) { layer = false; stack[idx] = p; put(p, idx, true); return } // a sheet's entry becomes the page
+  if (layer) { layer = false; stack[idx] = p; put(p, idx, true); keep(); return } // a sheet's entry becomes the page
   stack = stack.slice(0, idx + 1); stack.push(p); idx++
-  put(p, idx, false)
+  put(p, idx, false); keep()
 }
 export function replace(p) {
   layer = false
   stack[idx] = p
-  put(p, idx, true)
+  put(p, idx, true); keep()
 }
 // Go back one entry. Returns false when there is nothing to go back to (caller then replaces).
 export function back(type = 'pop', dir = 0) {
@@ -164,14 +179,14 @@ export function back(type = 'pop', dir = 0) {
 export function pushLayer() {
   if (layer || mode === 'memory') return
   layer = true; stack = stack.slice(0, idx + 1); stack.push(stack[idx]); idx++
-  put(stack[idx], idx, false, true)
+  put(stack[idx], idx, false, true); keep()
 }
 export function popLayer() {
   if (!layer) return
   layer = false
   if (mode === 'memory') return
   if (later(popLayer.bind(null, true))) { layer = true; return }
-  pending = { type: 'layer' }; idx--; clearTimeout(net); net = setTimeout(settle, 500) // the net: a step back that never answers
+  pending = { type: 'layer' }; idx--; keep(); clearTimeout(net); net = setTimeout(settle, 500) // the net: a step back that never answers
   try { history.back() } catch { settle() }
 }
 /** The secret of a link: /t#abc123 -> 'abc123'. '' when there is none. Read it once, keep it in state. */

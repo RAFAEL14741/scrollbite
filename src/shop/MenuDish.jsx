@@ -1,7 +1,7 @@
 // MenuDish.jsx — one dish, written on its own card: the photo, the name in the letters of the menu, the price. Shows on the page as soon as it is saved.
 import { useRef, useState } from 'react'
 import { useApp } from '../store'
-import { saveDish, savePhoto, setDish } from '../db/shops'
+import { orderDishes, saveDish, savePhoto, setDish } from '../db/shops'
 import { fitName, useFrame } from '../fit'
 import { success, tick } from '../fx'
 import { Bite, Button, Chip, Icon, Sheet } from '../ui'
@@ -18,18 +18,20 @@ import { fromCents, noEmoji, toCents, wordProblem } from './words'
 
 function Form({ place, page, dish, close, onSaved, quiet }) {
   const { say } = useApp(), [f, setF] = useState(() => ({ name: dish?.name || '', price: fromCents(dish?.cents), varies: !!dish?.price_varies, words: dish?.words || '', section: dish?.section || '' })), [photo, setPhoto] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [sec, setSec] = useState(false), crop = useRef(null), price = useRef(null), W = Math.min(useFrame(), 480)
-  const up = p => { setF(o => ({ ...o, ...p })); setErr('') }, cents = toCents(f.price), sections = [...new Set((page.dishes || []).map(d => d.section).filter(Boolean))], path = dish?.photo_path
+  const up = p => { setF(o => ({ ...o, ...p })); setErr('') }, cents = toCents(f.price), sections = [...new Set((page.dishes || []).map(d => d.section).filter(Boolean))], path = dish?.photo_path, all = page.dishes || [], spot = dish ? Math.max(0, all.findIndex(d => d.id === dish.id)) : all.length
+  // The page does not say where a dish stands: after saving one, the list is put back in the order it had, and a new one goes to the end.
+  const stay = d => (dish.sort == null ? orderDishes(place.id, all.map(x => (x.id === dish.id ? d : x))) : null)
   const take = async file => { try { setPhoto(await openPhoto(file)); setErr('') } catch (e) { setErr(e.message) } }
   const save = async () => {
     if (busy) return; const wrong = !f.name.trim() ? 'What is it called?' : Number.isNaN(cents) ? 'Write the price like 14 or 14.50.' : wordProblem(f.name) || wordProblem(f.words) || wordProblem(f.section); if (wrong) { setErr(wrong); return }
     setBusy(true); setErr(''); let photo_path = path
     try {
       if (photo) { const b = await crop.current.blob(1080, 1350), r = await savePhoto(place.id, b.big, b.small); if (!r.ok) { setErr(r.say); return } sent.set(r.value, URL.createObjectURL(b.big)); photo_path = r.value }
-      const r = await saveDish(place.id, { id: dish?.id, name: f.name.trim(), cents, price_varies: f.varies, words: f.words.trim(), section: f.section.trim(), photo_path, sort: dish?.sort ?? (page.dishes || []).length }); if (!r.ok) { setErr(/30 dishes/.test(r.say) ? 'Thirty dishes is the most. Take one off first.' : r.say); return }
-      success(); await onSaved?.(); if (!quiet) say(dish ? 'Saved' : `${f.name.trim()} is on your menu`); close()
+      const d = { id: dish?.id, name: f.name.trim(), cents, price_varies: f.varies, words: f.words.trim(), section: f.section.trim(), photo_path, sort: dish?.sort ?? spot }, r = await saveDish(place.id, d); if (!r.ok) { setErr(/30 dishes/.test(r.say) ? 'Thirty dishes is the most. Take one off first.' : r.say); return }
+      if (dish) await stay(d); else if (all.length && all[0].sort == null) await orderDishes(place.id, [...all, { ...d, id: r.value }], false); success(); await onSaved?.(); if (!quiet) say(dish ? 'Saved' : `${f.name.trim()} is on your menu`); close()
     } catch (e) { setErr(e.message || 'Not saved. Tap again.') } finally { setBusy(false) }
   }
-  const off = async () => { const r = await setDish(dish.id, 'remove'); if (!r.ok) { setErr(r.say); return } await onSaved?.(); close(); say(`${dish.name} is off the menu`, async () => { const x = await saveDish(place.id, { ...dish, id: null }); await onSaved?.(); say(x.ok ? `${dish.name} is back` : x.say) }) }
+  const off = async () => { const r = await setDish(dish.id, 'remove'); if (!r.ok) { setErr(r.say); return } await onSaved?.(); close(); say(`${dish.name} is off the menu`, async () => { const x = await saveDish(place.id, { ...dish, id: null, sort: dish.sort ?? spot }); if (x.ok) await stay({ ...dish, id: x.value }); await onSaved?.(); say(x.ok ? `${dish.name} is back` : x.say) }) }
   return (
     <Sheet title={dish ? 'Change it' : 'A new dish'} onClose={close}><div style={wear(shopTone(place, page))}>
       <Snap onFile={take} busy={busy}>{({ take: cam, pick }) => <>

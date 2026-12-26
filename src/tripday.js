@@ -1,5 +1,5 @@
 // tripday.js — the rest of the sums around a trip, for the screens that load later: half hours tonight, the calendar file, the walked part of the route, the next place.
-import { openState } from './hours.js'
+import { bigDay, dayAfter, openState } from './hours.js'
 import { leaveAt } from './trip.js'
 
 const MIN = 6e4, H = 60 * MIN
@@ -18,11 +18,13 @@ export function cutRoute(coords, at) {
 // ---- later tonight
 /** The half hours you can still make today (until 1am), only while it is open: [{ mins, ms }]. now = nowPhl(), way = minutes to get there. */
 export function slots(place, now, way = 0, at = Date.now()) {
-  const out = [], end = now.mins < 300 ? 300 : 1500
+  const out = [], end = now.mins < 300 ? 300 : 1500, no = st => st.known && (!st.open || st.left < 30), ymd = now.ymd && dayAfter(now.ymd, 1), next = { ...now, day: (now.day + 1) % 7, ...(ymd && { ymd, holiday: bigDay(ymd) }) }
+  // Open round the clock and nobody knows about tomorrow (a holiday): today's hours end at midnight on paper only.
+  const eve = openState(place, { ...now, mins: 1439 }), through = eve.known && eve.open && eve.left > 1440
   for (let m = Math.ceil((now.mins + way + 20) / 30) * 30; m <= end && out.length < 12; m += 30) {
-    const st = openState(place, { ...now, mins: m % 1440, day: m >= 1440 ? (now.day + 1) % 7 : now.day })
-    if (st.known && (!st.open || st.left < 30)) continue
-    out.push({ mins: m, ms: Math.round((at + (m - now.mins) * MIN) / MIN) * MIN })
+    // Past midnight today's hours still count (a short Dec 24 has no late night), and so does what is known about tomorrow.
+    if ((!(m >= 1440 && through) && no(openState(place, { ...now, mins: m }))) || (m >= 1440 && no(openState(place, { ...next, mins: m - 1440 })))) continue
+    out.push({ mins: m, ms: now.ymd ? Math.round((at + (m - now.mins) * MIN) / (30 * MIN)) * 30 * MIN : (Math.floor(at / MIN) + m - now.mins) * MIN }) // the real clock: on the half hour itself, now can be a minute old
   }
   return out
 }
@@ -30,12 +32,12 @@ export const laterWord = now => (now.mins >= 240 && now.mins < 960 ? 'Later toda
 const pad = n => String(n).padStart(2, '0'), utc = ms => { const d = new Date(ms); return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z` }
 const say = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
 const fold = l => { const o = []; let s = l; while (new TextEncoder().encode(s).length > 74) { let n = 74; while (new TextEncoder().encode(s.slice(0, n)).length > 74) n--; o.push(s.slice(0, n)); s = ' ' + s.slice(n) } return [...o, s].join('\r\n') }
-/** One calendar event with one alarm, at the moment to leave. t = trip with when. */
+/** One calendar event with one alarm, at the moment to leave. No minutes known: at the time to eat. t = trip with when. */
 export function calendar(t, url = '', at = Date.now()) {
-  const from = leaveAt(t), p = t.place
+  const p = t.place, from = t.mins ? leaveAt(t) : t.when
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ScrollBite//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${p.key}-${t.when}@scrollbite`, `DTSTAMP:${utc(at)}`, `DTSTART:${utc(from)}`, `DTEND:${utc(t.when + H)}`,
-    `SUMMARY:${say(`Leave for ${p.name}`)}`, `LOCATION:${say([p.name, p.street, 'Philadelphia'].filter(Boolean).join(', '))}`, `GEO:${p.lat};${p.lng}`, `DESCRIPTION:${say(`${t.clip?.dish ? t.clip.dish + '. ' : ''}Open ScrollBite when you are there.${url ? ` ${url}` : ''}`)}`, ...(url ? [`URL:${url}`] : []),
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${say(`Time to leave for ${p.name}`)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
+    `SUMMARY:${say(`${t.mins ? 'Leave for' : 'Eat at'} ${p.name}`)}`, `LOCATION:${say([p.name, p.street, 'Philadelphia'].filter(Boolean).join(', '))}`, `GEO:${p.lat};${p.lng}`, `DESCRIPTION:${say(`${t.clip?.dish ? t.clip.dish + '. ' : ''}Open ScrollBite when you are there.${url ? ` ${url}` : ''}`)}`, ...(url ? [`URL:${url}`] : []),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${say(`${t.mins ? 'Time to leave for' : 'Eat at'} ${p.name}`)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
 }
 
 // ---- instead of a locked door

@@ -1,5 +1,5 @@
 // try/Page.jsx: /try, everything there is to try. Each tile opens the thing itself. Nothing is ticked off: it is a menu, not a list of chores.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import * as db from '../db'
 import * as demo from '../demo'
@@ -11,8 +11,8 @@ import { PAGES } from './mark'
 
 /** What friends read: their name here. It starts as something like Sunny Taco. */
 function Name() {
-  const { me, uid, patch, say, setSheet } = useApp(), [v, setV] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), t = v ?? me?.name ?? '', changed = !!me && v !== null && !!v.trim() && v.trim() !== me.name
-  const save = async () => { if (!changed || busy) return; const name = v.trim(); setBusy(true); setErr(''); try { await db.updateMe(uid, { name }); patch('me', o => o && { ...o, name }); setV(null); success(); say(`Friends see you as ${name}`) } catch (e) { setErr(db.why(e, 'That did not save. Try again.')) } finally { setBusy(false) } }
+  const { me, uid, patch, say, setSheet } = useApp(), [v, setV] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), on = useRef(false), t = v ?? me?.name ?? '', changed = !!me && v !== null && !!v.trim() && v.trim() !== me.name
+  const save = async () => { if (!changed || on.current) return; const name = v.trim(); on.current = true; setBusy(true); setErr(''); try { await db.updateMe(uid, { name }); patch('me', o => o && { ...o, name }); setV(x => (x !== null && x.trim() === name ? null : x)); success(); say(`Friends see you as ${name}`) } catch (e) { setErr(db.why(e, 'That did not save. Try again.')) } finally { on.current = false; setBusy(false) } }
   if (!me) return null
   return (
     <section className="try-name" data-testid="try-name">
@@ -39,10 +39,12 @@ export default function TryPage() {
         {demoOn && <Tile food="tacos" word="Post a clip" line="Practice, only you see it" onClick={post} />}
         <Tile food="sushi" word="Ask friends where to eat" line="They vote from a link" onClick={() => setSheet({ type: 'share', what: 'ask', places: [] })} />
         <Tile food="c2" word="See the map" line="Food around you, for real" onClick={() => nav('/map')} />
-        {PAGES.chat && <Tile food="dumplings" word="Chat with a demo friend" line="Practice, they answer" onClick={() => nav('/chat/practice')} />}
+        {PAGES.chat && d.on && <Tile food="dumplings" word="Chat with a demo friend" line="Practice, they answer" onClick={() => nav('/chat/practice')} />}
+        {demoOn && <Tile food="burger_2" word="Order a burger" line="A demo shop, no money moves" turn={-6} onClick={() => nav('/order/demo')} />}
+        {demoOn && <Tile food="fries" word="Answer orders" line="You are the demo shop" onClick={() => nav('/orders/demo')} />}
         {PAGES.shop && <Tile food="st" word="Run a shop" line="Practice, you are the owner" onClick={() => nav('/shop/practice')} />}
       </ul>
       {!guest && <><p className="human text-say mt-10">Something felt bad?</p><Bite className="mt-3" icon={<Icon.Chat />} onClick={() => setSheet({ type: 'feedback', screen: 'try' })}>Tell Rafael</Bite></>}
-      {tester && <div className="mt-8"><p className="text-cap font-medium text-soft">Test account. It lives on this phone only.</p><div className="flex flex-wrap gap-x-7"><Button variant="text" onClick={real}>Make a real account</Button><Button variant="text" onClick={out}>End the test</Button></div></div>}
+      {tester && <div className="mt-8"><p className="text-cap font-medium text-soft">Test account. Only this phone can open it. What you post at real places, others see.</p><div className="flex flex-wrap gap-x-7"><Button variant="text" onClick={real}>Make a real account</Button><Button variant="text" onClick={out}>End the test</Button></div></div>}
     </Quiet>)
 }

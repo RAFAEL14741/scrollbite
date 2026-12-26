@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp, useUploads } from './store'
 import { cutOf } from './cuts'
 import { at12, doneOf, leaveAt, wayOf } from './trip'
-import { retry, drop } from './uploads'
+import { retry, drop, snapshot } from './uploads'
 import { Icon, Button, Dots, PlaceArt, toneOfFood } from './kit'
 import { run, EASE } from './motion'
 
@@ -13,7 +13,7 @@ const cls = 'relative overflow-hidden h-14 mb-1.5 rounded-md bg-white shadow-flo
 
 /** Where a trip stands, in one short line. */
 export function tripSays(trip, leg, now) {
-  if (trip.phase === 'later') return `${at12(trip.when, now)}. Leave at ${at12(leaveAt(trip), now)}`
+  if (trip.phase === 'later') return trip.mins ? `${at12(trip.when, now)}. Leave at ${at12(leaveAt(trip), now)}` : at12(trip.when, now) // no minutes known: no time to leave either
   const left = leg.real ? `${leg.mins} min ${leg.mode}` : 'On your way', by = leg.arrive ? leg.arrive.charAt(0).toLowerCase() + leg.arrive.slice(1) : ''
   return trip.phase === 'leave' ? `Time to go, ${left}` : [left, by].filter(Boolean).join(', ')
 }
@@ -32,14 +32,16 @@ function TripBar() {
     </div>)
 }
 function UploadBar({ jobs }) {
-  const j = jobs.find(x => x.state === 'stuck') || jobs[0], box = useIn(), stuck = j.state === 'stuck', small = j.state === 'small', name = j.kind === 'image' ? 'photo' : 'clip'
+  const { setSheet, say } = useApp(), j = jobs.find(x => x.state === 'stuck') || jobs[0], box = useIn(), stuck = j.state === 'stuck', small = j.state === 'small', name = j.kind === 'image' ? 'photo' : 'clip'
+  // It goes on by itself when the signal is back, also while the question is open. So look again at the moment of the yes.
+  const del = async () => { const x = snapshot().find(o => o.id === j.id); if (!x) say(`Your ${name} is already posted. You can delete it on You.`); else if (x.state === 'up' && x.pct >= 1) say(`Your ${name} is already going out. You can delete it on You.`); else if (!await drop(x.id)) say('It may be posted already. Try again when you have signal.') }
   return (
     <div ref={box} data-testid="upload-bar" data-float role="status" className={cls}>
       {!stuck && <span aria-hidden className="absolute left-0 bottom-0 h-[4px] w-full bg-gold origin-left" style={{ transform: `scaleX(${Math.max(0.03, j.pct)})`, transition: 'transform .3s linear' }} />}
       {j.thumb && <img src={j.thumb} alt="" className="w-[34px] h-11 rounded-[9px] object-cover ml-1 mr-1.5 shrink-0" />}
       <span className="flex-1 min-w-0 pl-1.5"><span className="block text-cap font-bold truncate">{stuck ? `Your ${name} is waiting` : jobs.length > 1 ? `Posting ${jobs.length} clips` : `Posting your ${name}`}</span><span className={`block text-mini ${stuck ? 'text-soft line-clamp-2' : 'text-muted tabular'}`}>{stuck ? j.msg : j.pct >= 1 ? 'Almost there' : `${small ? 'Making it small, ' : ''}${Math.round(j.pct * 100)}%`}</span></span>
       {stuck && <><Button size="md" variant="outline" className="ml-2 shrink-0" onClick={() => retry(j.id)}>Retry</Button>
-        <button type="button" onClick={() => drop(j.id)} aria-label="Delete this clip instead of posting it" className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button></>}
+        <button type="button" onClick={() => setSheet({ type: 'sure', danger: true, title: `Delete this ${name}?`, text: 'It will not be posted, and it will be gone from this phone.', yes: 'Delete it', no: 'Keep it', onYes: del })} aria-label={`Delete this ${name} instead of posting it`} className="w-11 h-11 grid place-items-center text-muted shrink-0"><Icon.Close size={18} /></button></>}
     </div>)
 }
 /** Rafael turned posting off for everybody (the red switch on his desk). Said once per visit, then it is out of the way. */

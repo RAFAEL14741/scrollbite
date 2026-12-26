@@ -5,7 +5,7 @@ import { useApp } from './store'
 import * as db from './db'
 import { downloadMyData, signOutEverywhere } from './db/account'
 import { show, hide, wipe as wipeDemo } from './demo'
-import { wipe } from './uploads'
+import { waiting, wipe } from './uploads'
 import { usePrompt, canInstall } from './Install'
 import { Icon, Bite, Button, Face, Field, Dots } from './ui'
 import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
@@ -32,13 +32,13 @@ function Home() {
         {guest ? <div className="p-[18px]"><p className="text-t4 font-bold">You are just looking around</p><p className="mt-1 text-cap font-medium text-soft">With an account you can check in, rate, post and add friends.</p><Bite className="mt-4" onClick={() => nav('/join')}>Join</Bite><div className="mt-1"><Button variant="text" onClick={() => nav('/signin')}>I have an account</Button></div><TryLine className="mt-2" /></div>
           : <button type="button" onClick={() => nav('/edit')} aria-label="Edit your profile" className="q-row !min-h-[92px]">{me ? <Face p={me} size={innerWidth < 360 ? 48 : 60} /> : <Dots />}<span className="flex-1 min-w-0"><span className={`block display name line-clamp-2 ${(me?.name || '').length > 14 ? 'text-[20px] leading-[23px] max-[359px]:text-[17px] max-[359px]:leading-[20px]' : 'text-t3'}`}>{me?.name}</span><span className="block mt-0.5 text-cap font-medium text-soft truncate">{me && `@${me.username}`}</span></span><span aria-hidden className="btn btn-ink" data-size="md">Edit</span></button>}
       </Card>
-      {tester && <Card><Row food={T.demo} title="What to try" sub="Test account. It lives on this phone only" onClick={() => nav('/try')} /><Row food={T.go} title="Make a real account" sub="You start fresh" onClick={real} /></Card>}
+      {tester && <Card><Row food={T.demo} title="What to try" sub="Test account. Only this phone can open it. Others see what you post" onClick={() => nav('/try')} /><Row food={T.go} title="Make a real account" sub="You start fresh" onClick={real} /></Card>}
       {me?.is_admin && <Card><Row food={T.desk} title="Your desk" sub="Reports, people, places, invites" onClick={() => nav('/owner')} /></Card>}
       <Card>
         <Row food={T.eat} title="Eating" sub={[`Near ${where === 'Where you are' ? 'you' : where}`, skip, phone.localFirst && 'local places first'].filter(Boolean).join(', ')} onClick={() => nav('/settings/eating')} />
         {!guest && <Row food={T.go || T.eat} title="Check me in" sub={{ trip: 'By itself, where you are heading', any: 'By itself, every place you are in' }[phone.autoHere] || 'You tap I’m here yourself'} onClick={() => setSheet({ type: 'autohere' })} />}
         <Toggle food={T.sound} title="Clips with sound" on={phone.sound} onChange={v => setP('sound', v)} />
-        {!guest && buzz && <Row food={T.buzz} title="Notifications" sub="What may buzz this phone" onClick={() => setSheet({ type: 'notify', prefs: true, why: 'place' })} />}
+        {!guest && buzz && <Row food={T.buzz} title="Notifications" sub="What may buzz this phone" onClick={() => setSheet({ type: 'notify', prefs: true, why: 'all' })} />}
         {!guest && <Row food={T.privacy} title="Privacy" sub={known ? (share ? 'Friends can see where you went' : 'Only you see where you went') : 'Your data, and who you blocked'} onClick={() => nav('/settings/privacy')} />}
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />
@@ -69,6 +69,7 @@ function Privacy() {
       file.current = null
     } catch (e) { if (e.name === 'NotAllowedError') say('Your data is ready. Tap once more.'); else if (e.name !== 'AbortError') oops(e, e.code === 'off' ? 'Not possible yet. Ask Rafael and he sends it to you.' : 'Your data did not come through. Try again.') } finally { setBusy('') }
   }
+  const still = () => { const w = waiting(uid); return w ? ` ${w === 1 ? 'One clip is' : `${w} clips are`} still being posted. Signing out deletes ${w === 1 ? 'it' : 'them'}.` : '' } // the yes covers it, signOut(true) does not ask again
   const everywhere = async () => { const r = await signOutEverywhere(); if (!r.ok) { say(r.reason === 'network' ? 'No connection. Nobody was signed out.' : 'That did not go through. Try again.'); return } if (await signOut(true)) say('Signed out everywhere') }
   return (
     <Quiet testid="settings-privacy" tone="salmon" human="Who sees what" title="Privacy" food="dumplings" lap>
@@ -85,7 +86,7 @@ function Privacy() {
       </Card>
       {!tester && <Card title="Your account">
         {a?.email && <div className="q-row q-line"><span className="flex-1 min-w-0"><span className="block text-cap font-medium text-soft">You sign in with</span><span className="block text-t4 font-bold [overflow-wrap:anywhere] select-text">{a.email}</span></span></div>}
-        <Row title="Sign out everywhere" value={a?.devices > 1 ? `${a.devices} phones` : ''} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out everywhere?', text: 'This phone and every other one. A phone that is open right now can keep going for up to an hour.', yes: 'Sign out', no: 'Stay', onYes: everywhere })} />
+        <Row title="Sign out everywhere" value={a?.devices > 1 ? `${a.devices} phones` : ''} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out everywhere?', text: 'This phone and every other one. A phone that is open right now can keep going for up to an hour.' + still(), yes: 'Sign out', no: 'Stay', onYes: everywhere })} />
       </Card>}
     </Quiet>)
 }

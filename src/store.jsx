@@ -16,7 +16,7 @@ import { skipVT, vt, success, buzz } from './fx'
 import * as saves0 from './db/guest'
 import { countIt, hushCounts } from './db/truth'
 import { isTester } from './try/mark'
-import { flags as askFlags, flagsNow } from './db/flags'
+import { flags as askFlags, flagsNow, resetting } from './db/flags'
 import * as router from './router'
 import { outside } from './inapp'
 
@@ -91,13 +91,20 @@ export function Provider({ children }) {
   // Guests: ask to join, remember what they tapped, and do it for them once they are in. true = stop here.
   const need = (why, name, ...args) => { if (live.current.uid) return false; pend.current = name ? { name, args } : null; buzz(5); setSheet({ type: 'gate', why }); return true }
   const demoSheet = x => isDemo(x.clip) || isDemo(x.place)
-  const setSheet = x => { if (x && MEMBERS[x.type] && !demoSheet(x) && need(MEMBERS[x.type], 'setSheet', x)) return; setSheetRaw(x); if (x) router.pushLayer(); else router.popLayer() }
-  useEffect(() => router.onLayerBack(() => setSheetRaw(null)), [])
+  const letGo = () => { if (sheetNow.current?.type === 'gate' && !db.keptUser()) pend.current = null } // "Keep looking": the tap that waited is forgotten. After "Try it" the login is already kept on the phone, so the tap still goes on by itself. On the way to Join or Sign in it is kept (nav)
+  const setSheet = x => { if (!x) letGo(); if (x && MEMBERS[x.type] && !demoSheet(x) && need(MEMBERS[x.type], 'setSheet', x)) return; setSheetRaw(x); if (x) router.pushLayer(); else router.popLayer() }
+  useEffect(() => router.onLayerBack(() => { letGo(); setSheetRaw(null) }), [])
 
   // ---- session
   useEffect(() => {
-    const { data } = db.sb.auth.onAuthStateChange((_e, s) => { const id = s?.user?.id || null; setMail(s?.user?.email || ''); hushCounts(isTester(s?.user?.email)); setUid(o => (o === id ? o : id)); setAuth(id ? 'in' : 'out') })
-    return () => data.subscription.unsubscribe()
+    const enter = u => { const id = u?.id || null; setMail(u?.email || ''); hushCounts(isTester(u?.email)); setUid(o => (o === id ? o : id)); setAuth(id ? 'in' : 'out') }
+    // Without signal auth-js needs up to 30 seconds to say that it could not renew the login. The login is still kept on the phone, so you are in.
+    const t = setTimeout(() => { const u = db.keptUser(); if (u) enter(u) }, 2500)
+    const { data } = db.sb.auth.onAuthStateChange((e, s) => {
+      clearTimeout(t); enter(s?.user || (e === 'SIGNED_OUT' ? null : db.keptUser()))
+      if (e === 'TOKEN_REFRESHED' || e === 'SIGNED_IN') setTimeout(() => { if (api.current.load?.state === 'error') api.current.refresh(true) }, 0) // the line is back
+    })
+    return () => { clearTimeout(t); data.subscription.unsubscribe() }
   }, [])
 
   // ---- everything the server knows for you. Run at start, on pull to refresh and when you come back to the app.
@@ -110,24 +117,29 @@ export function Provider({ children }) {
   const paused = () => { if (posting) return false; say('Posting is paused right now. Looking around works.'); return true }
   const onlyPlan = !uid && !d.feed && router.parse(router.current()).page === 't'
   const placesAt = useRef(0), places_ = async quiet => { if (quiet && Date.now() - placesAt.current < 36e5) return []; const l = await db.getPlaces(); placesAt.current = Date.now(); return l }
-  const refresh = async (quiet = false) => {
-    const me = live.current.uid, who = me || 'guest'; if (loading.current === who) return false
-    loading.current = who; if (!quiet) setLoad({ state: 'busy', msg: '' }); askFlags().then(setFlags)
+  // Likes, saves, friends, blocks, check-ins and ratings you tapped while an answer was on its way: that answer is older than the tap. n goes up when one starts and when it ends.
+  const taps = useRef({ n: 0, open: 0 }), goneClips = useRef(new Set()), once = useRef(false), tapped = async p => { const c = taps.current; c.n++; c.open++; try { return await p } finally { c.n++; c.open-- } }
+  const refresh = async (quiet = false, extra = false) => {
+    const me = live.current.uid, who = me || 'guest'; if (loading.current === who) { once.current = true; return false }
+    const n0 = taps.current.n, newer = () => taps.current.n !== n0 || taps.current.open > 0; let late = false
+    loading.current = who; once.current = false; if (!quiet) setLoad({ state: 'busy', msg: '' }); askFlags().then(setFlags)
     try {
       if (!me) {
         const [places, feed, on] = await Promise.all([places_(quiet), db.guestFeed(), db.demoOn()]); if (live.current.uid) return false
         if (on !== null) demo.setOn(on)
         places.forEach(put); if (!places.length && feed.some(f => !byDbId(f.place_id))) (await db.getPlaces()).forEach(put); setD({ ...EMPTY, feed, people: Object.fromEntries(feed.map(f => [f.author.id, f.author])) }); setLoad({ state: 'ok', msg: '' }); return true
       }
-      const [prof, places, feed, likes, saves, follows, blocks, checkins, sends, on, rated] = await Promise.all([db.getMe(me), places_(quiet), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me), db.demoOn(), db.getMyReviews(me).catch(() => null)])
+      const [prof, places, feed_, likes, saves, follows, blocks, checkins, sends, on, rated] = await Promise.all([db.getMe(me), places_(quiet), db.getFeed(), db.getLikes(me), db.getSaves(me), db.getFollows(me), db.getBlocks(me), db.getCheckins(), db.getSends(me), db.demoOn(), db.getMyReviews(me).catch(() => null)])
       if (live.current.uid !== me) return false
       if (!prof) throw new Error('no profile')
+      const feed = feed_.filter(c => !goneClips.current.has(c.id)) // you deleted it while this answer was on its way
       places.forEach(put); if (!places.length && feed.some(f => !byDbId(f.place_id))) (await db.getPlaces()).forEach(put); if (on !== null) demo.setOn(on)
       const set = (l, k) => Object.fromEntries(l.map(x => [x[k], true]))
       // A friend answered while you were away: the same small message the demo gives.
       const old = live.current.d, was = old.me?.id === me ? new Map(old.sends.map(s => [s.id, s.answer])) : new Map(), got = sends.find(s => s.from_id === me && s.answer && was.has(s.id) && !was.get(s.id)), friend = got && old.people[got.to_id]
       if (friend) say(`${friend.name}: ${got.answer}`, () => go('friends'), 'See')
-      setD(o => ({ ratings: rated ? Object.fromEntries(rated.map(r => [r.place_id, { stars: r.stars, body: r.body || '' }])) : o.me?.id === me ? o.ratings : {}, me: prof, feed, likes: set(likes, 'clip_id'), saves: set(saves, 'place_id'), follows, blocks: set(blocks, 'blocked'), checkins: checkins.map(c => ({ ...c, at: Date.parse(c.created_at) })), sends: sends.map(x => ({ ...x, at: Date.parse(x.created_at) })), people: { ...o.people, [prof.id]: prof, ...Object.fromEntries(feed.map(f => [f.author.id, f.author])) } }))
+      late = newer()
+      setD(o => { const mine_ = late && o.me?.id === me, hearts = mine_ && new Map((o.feed || []).map(c => [c.id, c.likes])); return ({ ratings: mine_ ? o.ratings : rated ? Object.fromEntries(rated.map(r => [r.place_id, { stars: r.stars, body: r.body || '' }])) : o.me?.id === me ? o.ratings : {}, me: prof, feed: mine_ ? feed.map(c => (hearts.has(c.id) ? { ...c, likes: hearts.get(c.id) } : c)) : feed, likes: mine_ ? o.likes : set(likes, 'clip_id'), saves: mine_ ? o.saves : set(saves, 'place_id'), follows: mine_ ? o.follows : follows, blocks: mine_ ? o.blocks : set(blocks, 'blocked'), checkins: mine_ ? o.checkins : checkins.map(c => ({ ...c, at: Date.parse(c.created_at) })), sends: sends.map(x => ({ ...x, at: Date.parse(x.created_at) })), people: { ...o.people, [prof.id]: prof, ...Object.fromEntries(feed.map(f => [f.author.id, f.author])) } }) })
       setLoad({ state: 'ok', msg: '' }); syncTrip(me)
       learnPeople([...follows.flatMap(f => [f.follower, f.followee]), ...sends.flatMap(s => [s.from_id, s.to_id]), ...checkins.map(c => c.user_id), ...blocks.map(b => b.blocked)]).catch(() => {})
       return true
@@ -135,7 +147,7 @@ export function Provider({ children }) {
       if (live.current.uid !== me) return false
       setLoad({ state: live.current.d.feed ? 'ok' : 'error', msg: db.why(e, 'ScrollBite could not load.') }); if (!quiet && live.current.d.feed) oops(e, 'Could not refresh.')
       return false
-    } finally { if (loading.current === who) loading.current = false }
+    } finally { if (loading.current === who) { loading.current = false; const more = once.current || late; once.current = false; if (more && !extra) api.current.refresh(true, true) } } // one more time at most
   }
   useEffect(() => {
     if (auth === 'loading') return
@@ -157,7 +169,7 @@ export function Provider({ children }) {
       if (!quiet || !live.current.gps) setGpsState(e.code); if (e.code === 'denied') setP('loc', false); if (quiet) return null; throw e
     }
   }
-  const spot = useMemo(() => startSpot(gps, phone.area), [gps?.lat, gps?.lng, phone.area]) // eslint-disable-line react-hooks/exhaustive-deps
+  const spot = useMemo(() => startSpot(gps, phone.area), [gps?.lat, gps?.lng, gps?.accuracy > 1000, phone.area]) // eslint-disable-line react-hooks/exhaustive-deps
   // Location is asked in one place, once: while canAskLoc is true. After that only a tap that needs it asks.
   const canAskLoc = !gps && !phone.loc && !phone.locAsked, skipLoc = () => setP('locAsked', true)
   const away = useRef(0)
@@ -194,7 +206,7 @@ export function Provider({ children }) {
     if (need('like clips', 'toggleLike', c)) return
     const on = !live.current.d.likes[c.id], show = (v, n) => { patch('likes', o => ({ ...o, [c.id]: v })); count(c.id, n) }
     if (on) buzz(8); show(on, on ? 1 : -1)
-    try { await inLine('l' + c.id, () => (on ? db.like : db.unlike)(uid, c.id)) } catch (e) { show(!on, on ? -1 : 1); oops(e, 'That like did not go through.') }
+    try { await tapped(inLine('l' + c.id, () => (on ? db.like : db.unlike)(uid, c.id))) } catch (e) { show(!on, on ? -1 : 1); oops(e, 'That like did not go through.') }
   }
   const toggleSave = async place => {
     if (isDemo(place)) { const on = !demo.snapshot().saves[place.id]; buzz(6); if (await local(() => (on ? demo.save : demo.unsave)(uid, place.id))) say(on ? `${place.name} saved` : `${place.name} removed from Saved`); return }
@@ -202,12 +214,12 @@ export function Provider({ children }) {
       const on = saves0.toggleGuestSave(place); if (on === null) { need(`save ${place.name}`, 'toggleSave', place); return }
       buzz(6); touch(); say(on ? `${place.name} saved on this phone` : `${place.name} removed from Saved`); return
     }
-    const was = place.id && live.current.d.saves[place.id], show = (id, v) => patch('saves', o => ({ ...o, [id]: v }))
-    buzz(6); if (place.id) show(place.id, !was); else show('new:' + place.key, true)
+    const cur = live.current.d.saves, id0 = place.id, was = !!((id0 && cur[id0]) || cur['new:' + place.key]), show = (id, v) => patch('saves', o => ({ ...o, [id]: v }))
+    buzz(6); show(id0 || 'new:' + place.key, !was)
     try {
-      await inLine('s' + place.key, async () => { const id = await ensure(place); await (was ? db.unsave : db.save)(uid, id); show(id, !was) }); if (!was) setP('you', { saved: Date.now() })
+      await tapped(inLine('s' + place.key, async () => { const id = await ensure(place); await (was ? db.unsave : db.save)(uid, id); show(id, !was) })); if (!was) setP('you', { saved: Date.now() })
       say(was ? `${place.name} removed from Saved` : `${place.name} saved`)
-    } catch (e) { if (place.id) show(place.id, !!was); oops(e, `Could not save ${place.name}.`) } finally { if (!place.id) show('new:' + place.key, undefined) }
+    } catch (e) { if (id0) show(id0, was); oops(e, `Could not save ${place.name}.`) } finally { if (!id0) show('new:' + place.key, undefined) }
   }
   const isSaved = p => (uid || isDemo(p) ? !!((p.id && saves[p.id]) || d.saves['new:' + p.key]) : saves0.guestSaved(p))
   const iFollow = id => isDemo(id) ? demoState.iFollow(id) : d.follows.some(f => f.follower === uid && f.followee === id), followsMe = id => isDemo(id) ? demoState.followsMe(id) : d.follows.some(f => f.followee === uid && f.follower === id)
@@ -217,19 +229,19 @@ export function Provider({ children }) {
     if (need(`add ${p.name}`, 'toggleFollow', p)) return
     const on = !iFollow(p.id), row = { follower: uid, followee: p.id }, show = v => patch('follows', l => (v ? [...l, row] : l.filter(f => !(f.follower === uid && f.followee === p.id))))
     patch('people', o => ({ ...o, [p.id]: p })); buzz(6); show(on)
-    try { await inLine('f' + p.id, () => (on ? db.follow : db.unfollow)(uid, p.id)); if (on && followsMe(p.id)) say(`You and ${p.name} are friends now`); refresh(true) } catch (e) { show(!on); oops(e, on ? `Could not add ${p.name}.` : `Could not remove ${p.name}.`) }
+    try { await tapped(inLine('f' + p.id, () => (on ? db.follow : db.unfollow)(uid, p.id))); if (on && followsMe(p.id)) say(`You and ${p.name} are friends now`); refresh(true) } catch (e) { show(!on); oops(e, on ? `Could not add ${p.name}.` : `Could not remove ${p.name}.`) }
   }
   const setBlock = async (p, on) => {
     if (isDemo(p)) return false
     if (need('block someone', 'setBlock', p, on)) return false
-    try { await (on ? db.block : db.unblock)(uid, p.id); patch('blocks', o => ({ ...o, [p.id]: on })); say(on ? `${p.name} is blocked` : `${p.name} is unblocked`); refresh(true); return true } catch (e) { oops(e, `Could not ${on ? 'block' : 'unblock'} ${p.name}.`); return false }
+    try { await tapped((on ? db.block : db.unblock)(uid, p.id)); patch('blocks', o => ({ ...o, [p.id]: on })); say(on ? `${p.name} is blocked` : `${p.name} is unblocked`); refresh(true); return true } catch (e) { oops(e, `Could not ${on ? 'block' : 'unblock'} ${p.name}.`); return false }
   }
   const answer = async (s, a) => {
     if (isDemo(s)) { buzz(6); await local(() => demo.answer(s.id, a)); return }
     const old = s.answer, show = v => patch('sends', l => l.map(x => (x.id === s.id ? { ...x, answer: v } : x))); buzz(6); show(a)
     try { await db.answer(s.id, a) } catch (e) { show(old); oops(e, 'Your answer did not go through.') }
   }
-  const removeClip = async c => { if (isDemo(c)) { const ok = await local(() => demo.deleteClip(c)); if (ok) say('Clip deleted'); return ok } try { await db.deleteClip(c); patch('feed', l => l && l.filter(x => x.id !== c.id)); say('Clip deleted'); return true } catch (e) { oops(e, 'Could not delete that clip.'); return false } }
+  const removeClip = async c => { if (isDemo(c)) { const ok = await local(() => demo.deleteClip(c)); if (ok) say('Clip deleted'); return ok } try { await tapped(db.deleteClip(c)); goneClips.current.add(c.id); patch('feed', l => l && l.filter(x => x.id !== c.id)); say('Clip deleted'); return true } catch (e) { oops(e, 'Could not delete that clip.'); return false } }
 
   // ---- check-ins and the trip
   const mine = d.checkins.filter(c => c.user_id === uid)
@@ -259,9 +271,9 @@ export function Provider({ children }) {
     try {
       let g = given || opts.gps; if (!g) try { g = await findMe({ fresh: true }) } catch (e) { return stop('nolocation', { code: e.code }) }
       const m = metersTo(g, place); if (!given && m > REACH + g.accuracy && !live.current.d.me?.is_admin) return stop('far', { meters: m })
-      const id = await ensure(place), r = (await db.checkIn(id, g)) || { ok: false, reason: 'server' }
+      const id = await ensure(place), r = (await tapped(db.checkIn(id, g))) || { ok: false, reason: 'server' }
       if (r.ok || r.reason === 'today') {
-        if (r.ok) { const t = Date.now(); patch('checkins', l => [{ user_id: live.current.uid, place_id: id, at: t }, ...l]); setStay(place, { at: t, first: r.first === true, auto, fh: false, asked: false, dish: live.current.phone.stay[place.key]?.dish || null }); countIt('went'); success(); demo.finish() }
+        if (r.ok) { const t = Date.now(), s = live.current.phone.stay[place.key], ok = s?.dish && t - (s.dishAt || 0) < 6 * 36e5; patch('checkins', l => [{ user_id: live.current.uid, place_id: id, at: t }, ...l]); setStay(place, { at: t, first: r.first === true, auto, fh: false, asked: false, dish: ok ? s.dish : null, dishAt: ok ? s.dishAt : null }); countIt('went'); success(); demo.finish() }
         setP('trip', o => (o && o.place.key !== place.key && !(r.ok && phaseOf(o) !== 'later') ? o : null)); if (mineStill()) { setCheck(checkSay(r.ok ? 'done' : 'today', place)); if (r.ok || visited(place)) show() }
         return { ...r, state: r.ok ? 'done' : 'today' }
       }
@@ -276,11 +288,11 @@ export function Provider({ children }) {
     const words = (body ?? myRating(place)?.body ?? '').trim(), told = () => dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key }))
     if (isDemo(place)) { if (!await local(() => demo.addReview(uid, place.id, stars, words))) return null; told(); return { stars, body: words } }
     if (paused() || need(`rate ${place.name}`, 'setSheet', { type: 'review', place })) return null
-    try { const id = await ensure(place); await inLine('r' + id, () => db.addReview(uid, id, stars, words)); patch('ratings', o => ({ ...o, [id]: { stars, body: words } })); told(); return { stars, body: words } } catch (e) { oops(e, 'Your rating did not go through.'); return null }
+    try { const id = await ensure(place); await tapped(inLine('r' + id, () => db.addReview(uid, id, stars, words))); patch('ratings', o => ({ ...o, [id]: { stars, body: words } })); told(); return { stars, body: words } } catch (e) { oops(e, 'Your rating did not go through.'); return null }
   }
   const removeRating = async place => {
     if (isDemo(place)) { const ok = await local(() => demo.deleteReview(uid, place.id)); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return ok }
-    try { await db.deleteReview(uid, place.id); patch('ratings', o => ({ ...o, [place.id]: undefined })); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return true } catch (e) { oops(e, 'Could not delete your rating.'); return false }
+    try { await tapped(db.deleteReview(uid, place.id)); patch('ratings', o => ({ ...o, [place.id]: undefined })); dispatchEvent(new CustomEvent('sb:reviews', { detail: place.key })); return true } catch (e) { oops(e, 'Could not delete your rating.'); return false }
   }
   /** Post m (from media.js prepare, or { raw, work, kind } while the phone is still making it small) from a place, or { sample: demo clip id } at a demo place. true = on its way (real) or kept (demo). */
   const postClip = async (place, m, { dish = '', caption = '' } = {}) => {
@@ -290,7 +302,8 @@ export function Provider({ children }) {
   }
   // ---- the trip (trip.js). It lives on the phone at once and on the server a moment later, so it survives a closed app, a cleared Safari and a new phone.
   const phase = phaseOf(phone.trip, Date.now(), opened), trip = useMemo(() => (phase === 'over' ? null : { ...phone.trip, phase }), [phone.trip, phase])
-  const setStay = (p, x) => setP('stay', o => { const l = Object.entries({ ...o, [p.key]: { ...o[p.key], ...x } }).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)); return Object.fromEntries(l.slice(0, 12)) }) // an entry without `at` is a dish picked before the check-in
+  const newest = s => Math.max(s.at || 0, s.t || 0) // t = last touched
+  const setStay = (p, x) => setP('stay', o => { const l = Object.entries({ ...o, [p.key]: { ...o[p.key], ...(x.dish && { dishAt: Date.now() }), ...x, t: Date.now() } }).sort((a, b) => newest(b[1]) - newest(a[1])); return Object.fromEntries(l.slice(0, 12)) }) // an entry without `at` is a dish picked before the check-in
   const seenClip = useRef({}) // the clip of each place you really looked at last: what made you go
   /** One answer to the server, now or the next time there is a connection. went = true | false | null (just closed). */
   const tellTrip = async (id, went) => { if (!id) return; setP('tripEnd', { id, went }); if (live.current.uid && await visits.tripAnswer(id, went)) setP('tripEnd', o => (o?.id === id ? null : o)) }
@@ -326,7 +339,8 @@ export function Provider({ children }) {
   const log = (kind, place, clip) => { if (isDemo(place) || isDemo(clip)) return; if (/^clip_(view|go)$/.test(kind) && place && clip) seenClip.current[place.key] = clip.id; db.log(uid, kind, place?.id || null, clip?.id || null) }
 
   const forgetPhone = () => {
-    try { Object.keys(localStorage).filter(k => /^sb-(draft-|ticket-|plans-v1$|shop$|practice-shop$|wants$|pick-v1$|demo-v1:practice)/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('sb-run'); indexedDB.deleteDatabase('scrollbite-practice') } catch { /* storage is off */ }
+    try { Object.keys(localStorage).filter(k => /^sb-(draft-|ticket-|orders$|answers-v1$|plans-v1$|shop$|practice-shop$|wants$|pick-v1$|demo-v1:practice)/.test(k)).forEach(k => localStorage.removeItem(k)); Object.keys(sessionStorage).filter(k => k === 'sb-run' || k.startsWith('sb-order-')).forEach(k => sessionStorage.removeItem(k)); indexedDB.deleteDatabase('scrollbite-practice') } catch { /* storage is off */ }
+    import('./orders/standin').then(m => m.forget()).catch(() => {}); import('./db/friends').then(m => m.forgetFound()).catch(() => {})
     import('./db/plans').then(m => m.forgetPlans()).catch(() => {}); import('./chat/out').then(m => m.setWho(null)).catch(() => {}) // a message that never left must not wait for the next person
   }
   // Nothing of yours stays on the phone: waiting clips, practice, areas looked at, the join form. force = true: also with clips still waiting.
@@ -376,7 +390,7 @@ export function Provider({ children }) {
   }, [gps, tripNear, sure, phone.autoHere, uid, load.state, !!d.me]) // eslint-disable-line react-hooks/exhaustive-deps
   /** "Not here": it checked you in by itself and it was wrong. */
   const undoCheckIn = async p => {
-    const r = await visits.visitUndo(p.id); if (!r.ok) { say(r.reason === 'network' ? 'No connection. Nothing changed.' : r.reason === 'used' ? 'You already posted or rated here, so it stays.' : 'That can no longer be taken back.'); return false }
+    const r = await tapped(visits.visitUndo(p.id)); if (!r.ok) { say(r.reason === 'network' ? 'No connection. Nothing changed.' : r.reason === 'used' ? 'You already posted or rated here, so it stays.' : 'That can no longer be taken back.'); return false }
     patch('checkins', l => { const i = l.findIndex(c => c.user_id === uid && c.place_id === p.id); return l.filter((_, k) => k !== i) }); setStay(p, { at: 0, auto: false, not: new Date().toDateString() }); say('Taken back'); return true
   }
   // While you are on your way and looking at the app, the minutes follow you. Nothing runs when the screen is off or there is no trip.
@@ -402,7 +416,7 @@ export function Provider({ children }) {
   const youTab = newestTab({ saved: phone.you?.saved, anySaved: Object.keys(d.saves).some(k => d.saves[k]), been: mine[0]?.at, clips: d.feed?.find(c => c.user_id === uid && !c.anon)?.at })
 
   // ---- navigation (every route change runs a page transition, fx.js vt)
-  const [route, setRoute] = useState(() => { const p = router.current(); return { path: p, tab: router.parse(p).tab || 'watch' } })
+  const [route, setRoute] = useState(() => { const p = router.current(); return { path: p, tab: router.baseTab() } })
   const routeRef = useRef(route); routeRef.current = route
   const heroSrc = useRef(null)
   const apply = p => setRoute(r => { const x = router.parse(p); return { path: p, tab: x.depth === 0 ? x.tab : r.tab } })
@@ -423,7 +437,7 @@ export function Provider({ children }) {
     if (t === 'watch' && router.previous() === '/' && router.back('tab', dir)) return
     run(p, 'tab', dir, () => (cur.path === '/' ? router.push(p) : router.replace(p)))
   }
-  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people', 'nav', p)) return; if (routeRef.current.path === p) { setSheetRaw(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
+  const nav = (p, { replace = false } = {}) => { if (p.startsWith('/u/') && !demo.isDemoName(p.slice(3)) && need('see people', 'nav', p)) return; if (routeRef.current.path === p) { setSheet(null); return } run(p, replace ? 'replace' : 'push', 0, () => (replace ? router.replace(p) : router.push(p))) }
   // A tapped notification turns the open app to its page. Links with a secret behind the # load instead (sw.js does that).
   const navRef = useRef(nav); navRef.current = nav
   useEffect(() => { const f = e => { if (String(e.detail).includes('#')) return; e.preventDefault(); navRef.current(e.detail) }; addEventListener('sb:go', f); return () => removeEventListener('sb:go', f) }, [])
@@ -440,12 +454,12 @@ export function Provider({ children }) {
   useEffect(() => {
     if (uid && was.current === '') {
       const x = router.parse(routeRef.current.path), name = db.justJoined(); clearDraft()
-      if (x.page === 'join' || x.page === 'signin') { if (name && !pend.current) run('/', 'pop', 0, () => router.replace('/')); else back() }
+      if ((x.page === 'join' || x.page === 'signin') && !resetting()) { if (name && !pend.current) run('/', 'pop', 0, () => router.replace('/')); else back() }
       if (name) say(`You\u2019re in, ${name.trim()}.`)
     }
     was.current = uid || (auth === 'out' ? '' : was.current)
   }, [uid, auth]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!uid || load.state !== 'ok' || !d.me || !pend.current) return undefined; const { name, args } = pend.current; pend.current = null; const t = setTimeout(() => api.current[name]?.(...args), 450); return () => clearTimeout(t) }, [uid, load.state, !!d.me]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!uid || load.state !== 'ok' || !d.me || !pend.current) return undefined; const { name, args } = pend.current; pend.current = null; const on = { toggleLike: c => live.current.d.likes[c.id], toggleFollow: p => api.current.iFollow(p.id), toggleSave: p => api.current.isSaved(p) }[name]; const t = setTimeout(() => { if (!on?.(args[0])) api.current[name]?.(...args) }, 450); return () => clearTimeout(t) }, [uid, load.state, !!d.me]) // eslint-disable-line react-hooks/exhaustive-deps
   // What a guest saved goes along into the account.
   useEffect(() => { if (uid && load.state === 'ok' && d.me) saves0.moveGuestSaves(async p => { const id = await ensure(p); await db.save(uid, id); patch('saves', o => ({ ...o, [id]: true })) }).then(n => { if (n) say(n === 1 ? 'Your saved place moved to your account' : `Your ${n} saved places moved to your account`) }) }, [uid, load.state, !!d.me]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setP('opens', n => n + 1); countIt('open') }, []) // eslint-disable-line react-hooks/exhaustive-deps

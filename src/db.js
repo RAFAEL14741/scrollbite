@@ -8,7 +8,16 @@ const URL_ = import.meta.env?.VITE_SB_URL || 'https://oawndumyoobvmcrxldpj.supab
 const KEY = 'sb_publishable_kTNPv7ilR9waFvaWrbpHnw_CgDV00Fp' // public by design
 // The same client supabase-js makes, without realtime, storage and the rest we do not use (they were a third of its weight).
 const auth = new AuthClient({ url: URL_ + '/auth/v1', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'scrollbite-auth' })
-const withKey = async (input, init = {}) => { const h = new Headers(init.headers); h.set('apikey', KEY); const { data } = await auth.getSession(); h.set('Authorization', `Bearer ${data.session?.access_token || KEY}`); return fetch(input, { ...init, headers: h }) }
+/** Who is signed in on this phone, as auth-js keeps it. It stays there while there is no signal and goes when the server refuses it or on Sign out. null = nobody. */
+export const keptUser = () => { try { const s = JSON.parse(localStorage.getItem('scrollbite-auth')); return s?.refresh_token && s.user?.id ? s.user : null } catch { return null } }
+// Without signal auth-js tries for up to 30 seconds to renew an old login, and then has none. A member never goes out as a guest: that is "no connection". (AbortError: postgrest-js does not try it three times more.)
+const session = async () => {
+  if (!keptUser()) return (await auth.getSession()).data.session
+  let t; const { data } = await Promise.race([auth.getSession(), new Promise(ok => { t = setTimeout(() => ok({ data: {} }), 6000) })]); clearTimeout(t)
+  if (!data.session && keptUser()) throw Object.assign(new Error('network: the login could not be renewed'), { name: 'AbortError' })
+  return data.session
+}
+const withKey = async (input, init = {}) => { const h = new Headers(init.headers); h.set('apikey', KEY); const s = await session(); h.set('Authorization', `Bearer ${s?.access_token || KEY}`); return fetch(input, { ...init, headers: h }) }
 const rest = new PostgrestClient(URL_ + '/rest/v1', { fetch: withKey })
 const file = async (method, path, body) => { const r = await withKey(`${URL_}/storage/v1/object/${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); return r.ok ? { data: j, error: null } : { data: null, error: Object.assign(new Error(j?.message || 'storage ' + r.status), { status: r.status }) } }
 export const sb = { auth, from: t => rest.from(t), rpc: (f, a) => rest.rpc(f, a),
@@ -32,6 +41,9 @@ export async function call(name, args) {
 /** The same for functions that answer { ok, reason }. Never throws: reason 'off' | 'network' | 'signin' | 'server' are ours, the rest are the server's. */
 export const ask = async (name, args) => { try { return (await call(name, args)) ?? { ok: true } } catch (e) { return { ok: false, reason: e.code === 'off' || e.code === 'demo' ? e.code : noNet(e) ? 'network' : e.status === 401 || e.code === '42501' ? 'signin' : 'server' } } }
 export const fileUrl = (bucket, path) => isPractice(path) ? shopFiles.get(path) || null : (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)
+
+/** An edge function by name -> the raw Response. Used by orders/server.js, which only runs once the demo shop is on test Stripe. */
+export const fn = (name, body) => withKey(`${URL_}/functions/v1/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
 // ---- account
 /** The account function (join, finish, prove, delete, resetlink, reset). -> { ok, reason }, throws only without a connection. */
@@ -103,7 +115,7 @@ export async function ownerPlaceOff(id) {
 let asked = true
 export async function demoOn() {
   if (!asked) return null
-  if (globalThis.sbEarly?.demo) { const v = await early('demo', () => null); if (typeof v === 'boolean') return v }
+  if (globalThis.sbEarly?.demo) { const v = await Promise.race([early('demo', () => null), new Promise(ok => setTimeout(() => ok(null), 2500))]); return typeof v === 'boolean' ? v : null }
   try {
     const { data, error, status } = await Promise.race([sb.rpc('demo_on'), new Promise(ok => setTimeout(() => ok({ error: true }), 2500))])
     if (error) { if (status === 404) asked = false; return null } // no such function: do not ask again this visit
@@ -119,7 +131,7 @@ export const getPeople = async all => { const ids = all.filter(i => !isDemo(i));
 export const getByUsername = async u => (isDemoName(u) ? null : await must(sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle()) || findPerson(String(u).toLowerCase()))
 // Members cannot be browsed: the server shows people you already have something to do with. Anybody else is found by their exact username (40 tries an hour).
 const met = new Map()
-async function findPerson(t) { if (t.length < 3) return null; if (met.has(t)) return met.get(t); try { const p = (await call('find_person', { p_username: t }))?.[0] || null; met.set(t, p); return p } catch (e) { if (e.code === 'off') return null; throw e } }
+async function findPerson(t) { if (t.length < 3) return null; if (met.has(t)) return met.get(t); try { const p = (await call('find_person', { p_username: t }))?.[0] || null; if (p) met.set(t, p); return p } catch (e) { if (e.code === 'off') return null; throw e } }
 export async function searchPeople(q) {
   const t = q.toLowerCase().replace(/[^a-z0-9._]/g, ''); if (!t || isDemoName(t)) return []
   const l = await must(sb.from('profiles').select(PCOLS).ilike('username', t.replace(/_/g, '\\_') + '%').order('username').limit(12)); if (l.some(p => p.username === t)) return l
@@ -173,7 +185,7 @@ export const deleteComment = async id => { real(id); await must(sb.from('comment
 export const getSaves = me => must(sb.from('saves').select('place_id').eq('user_id', me))
 export const save = async (me, id) => { real(id); await add(sb.from('saves').insert({ user_id: me, place_id: id })) }
 export const unsave = async (me, id) => { real(id); await must(sb.from('saves').delete().eq('user_id', me).eq('place_id', id)) }
-const myId = async () => (await sb.auth.getSession()).data.session?.user?.id || null
+const myId = async () => keptUser()?.id || (await sb.auth.getSession()).data.session?.user?.id || null
 /** Your visits, and your friends': theirs 3 hours later and by day only (day: '2026-12-22', created_at = noon that day), never the hour. */
 export async function getCheckins() {
   const me = await myId(), [mine, friends] = await Promise.all([must(sb.from('checkins').select('user_id,place_id,created_at').eq('user_id', me).order('created_at', { ascending: false }).limit(300)),
@@ -181,16 +193,16 @@ export async function getCheckins() {
   if (friends) return [...mine, ...friends.map(v => ({ ...v, created_at: v.day + 'T17:00:00+00:00' }))]
   return must(sb.from('checkins').select('user_id,place_id,created_at').order('created_at', { ascending: false }).limit(300)) // the server before 003
 }
-// "Friends can see where I went" is kept on each visit. The last answer is remembered here so that the next visit starts the same way.
-const SHARE = 'sb-share-visits', wish = () => { try { return localStorage.getItem(SHARE) } catch { return null } }
+// "Friends can see where I went" is kept on each visit. The last answer is remembered here, with whose it is ('yes:' + id), so that the next visit starts the same way.
+const SHARE = 'sb-share-visits', wish = me => { try { const [w, who] = (localStorage.getItem(SHARE) || '').split(':'); return me && who === me ? w : null } catch { return null } }
 /** Can friends see where you went? true | false | null (no visits yet, nothing chosen). Throws when it cannot be read. */
-export async function getSharing() { const me = await myId(), l = await must(sb.from('checkins').select('shared').eq('user_id', me).order('created_at', { ascending: false }).limit(1)), w = wish(); return w ? w === 'yes' : l[0]?.shared ?? null }
+export async function getSharing() { const me = await myId(), l = await must(sb.from('checkins').select('shared').eq('user_id', me).order('created_at', { ascending: false }).limit(1)), w = wish(me); return l[0]?.shared ?? (w ? w === 'yes' : null) }
 /** Changes it for every visit so far and the ones to come. */
-export async function setSharing(on) { const me = await myId(); await must(sb.from('checkins').update({ shared: !!on }).eq('user_id', me)); try { localStorage.setItem(SHARE, on ? 'yes' : 'no') } catch { /* the visits themselves are changed */ } }
+export async function setSharing(on) { const me = await myId(); await must(sb.from('checkins').update({ shared: !!on }).eq('user_id', me)); try { localStorage.setItem(SHARE, `${on ? 'yes' : 'no'}:${me}`) } catch { /* the visits themselves are changed */ } }
 export async function checkIn(id, g) {
   real(id); const r = await must(sb.rpc('check_in', { p_place: id, p_lat: g.lat, p_lng: g.lng, p_accuracy: g.accuracy }))
-  // Friends see a visit after 3 hours, so there is time. Never turned on by itself: only "off" is carried over from another phone.
-  if (r?.ok) myId().then(async me => { const l = await must(sb.from('checkins').select('id,shared').eq('user_id', me).order('created_at', { ascending: false }).limit(2)), w = wish(), want = w ? w === 'yes' : l[1]?.shared === false ? false : null; if (want !== null && l[0] && l[0].shared !== want) await must(sb.from('checkins').update({ shared: want }).eq('id', l[0].id)) }).catch(() => {})
+  // Friends see a visit after 3 hours, so there is time. Never turned on by itself: "off" on the visit before, from any phone, beats a "yes" kept here.
+  if (r?.ok) myId().then(async me => { const l = await must(sb.from('checkins').select('id,shared').eq('user_id', me).order('created_at', { ascending: false }).limit(2)), w = wish(me), want = w === 'no' || l[1]?.shared === false ? false : w === 'yes' ? true : null; if (want !== null && l[0] && l[0].shared !== want) await must(sb.from('checkins').update({ shared: want }).eq('id', l[0].id)) }).catch(() => {})
   return r
 }
 /** Your own ratings: [{ place_id, stars, body }]. */
@@ -212,11 +224,13 @@ export const feedback = (me, body, screen) => must(sb.from('feedback').insert({ 
 export const log = (me, kind, place_id = null, clip_id = null) => { if (me && !isDemo(place_id) && !isDemo(clip_id)) sb.from('events').insert({ user_id: me, kind, ...(place_id && { place_id }), ...(clip_id && { clip_id }) }).then(() => {}, () => {}) }
 
 // ---- files. XMLHttpRequest because fetch cannot report upload progress.
-export async function uploadFile(bucket, path, blob, type, onProgress) {
+// signal: an AbortSignal that stops it halfway (the clip was deleted, or you signed out). The error then has code 'stopped'.
+export async function uploadFile(bucket, path, blob, type, onProgress, signal) {
   if (isPractice(path)) return (await import('./practice/shop.js')).keepFile(path, blob)
-  const { data } = await sb.auth.getSession(), token = data.session?.access_token; if (!token) throw Object.assign(new Error('signed out'), { code: 'auth' })
+  const token = (await session())?.access_token; if (!token) throw Object.assign(new Error('signed out'), { code: 'auth' })
+  const stopped = () => Object.assign(new Error('stopped'), { code: 'stopped' }); if (signal?.aborted) throw stopped()
   return new Promise((ok, no) => {
-    const x = new XMLHttpRequest()
+    const x = new XMLHttpRequest(); x.onabort = () => no(stopped()); signal?.addEventListener('abort', () => x.abort(), { once: true })
     x.open('POST', `${URL_}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`)
     x.setRequestHeader('authorization', `Bearer ${token}`); x.setRequestHeader('apikey', KEY); x.setRequestHeader('content-type', type); x.setRequestHeader('cache-control', 'max-age=86400')
     x.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total)

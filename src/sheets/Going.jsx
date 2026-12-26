@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../store'
 import { openNear } from '../places'
 import { placeTell } from '../db/visits'
+import { useShopPage, withHours } from '../db/shops'
 import { at12, leaveAt, wayOf } from '../trip'
 import { instead, laterWord, slots } from '../tripday'
 import { clock } from '../hours'
@@ -14,13 +15,14 @@ import '../going.css'
 
 /** When do you want to eat? Only half hours you can make and while it is open. */
 export function Later({ sheet, onClose }) {
-  const { now, startTrip, spot, trip, nav, route } = useApp(), p = sheet.place, more = sheet.more || {}, mins = more.mins || (spot.real ? wayOf(p, spot, now).mins : 0), l = useMemo(() => slots(p, now, mins), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const [t, setT] = useState(() => l.find(x => x.ms === trip?.when) || l[Math.min(l.length - 1, now.mins < 1080 ? Math.max(0, l.findIndex(x => x.mins >= 1140)) : 1)] || l[0])
+  const { now, startTrip, spot, trip, nav, route } = useApp(), p = sheet.place, more = sheet.more || {}, mins = more.mins || (spot.real && !spot.rough ? wayOf(p, spot, now).mins : 0), page = useShopPage(p)
+  const [l, first] = useMemo(() => { const a = slots(withHours(p, page, now), now, mins); return [a, a[Math.min(a.length - 1, now.mins < 1080 ? Math.max(0, a.findIndex(x => x.mins >= 1140)) : 1)] || a[0]] }, [page]) // eslint-disable-line react-hooks/exhaustive-deps -- the shop's own hours may come a moment later
+  const [ms, setMs] = useState(trip?.when), t = l.find(x => x.ms === ms) || first
   if (!t) return <Sheet title="When?" onClose={onClose}><p className="text-body">Too late for today. Save it for tomorrow.</p><Bite className="mt-6" icon={<Icon.Check />} onClick={onClose}>OK</Bite></Sheet>
   const plan = { when: t.ms, mins, mode: more.mode || 'walk' }, go = () => { success(); startTrip(p, { ...more, ...plan }); if (route.page === 'go') onClose(); else nav(`/go/${p.key}`) }
   return (
     <Sheet title={laterWord(now)} cut={cutOf(p).id} onClose={onClose}>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="When you want to eat">{l.map(x => <Chip key={x.ms} on={x === t} onClick={() => { tick(); setT(x) }}>{clock(x.mins)}</Chip>)}</div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="When you want to eat">{l.map(x => <Chip key={x.ms} on={x === t} onClick={() => { tick(); setMs(x.ms) }}>{clock(x.mins)}</Chip>)}</div>
       <p className="human text-say2 mt-6" aria-live="polite">{p.name} at {clock(t.mins)}.{mins ? ` Leave at ${at12(leaveAt(plan), now)}.` : ''}</p>
       <Bite className="mt-6" icon={<Icon.Check />} onClick={go}>I&#8217;m going</Bite>
       <p className="mt-2.5 text-cap font-medium text-soft">Next you can put it in your calendar, so your phone tells you.</p>

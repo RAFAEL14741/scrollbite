@@ -24,6 +24,7 @@ import Near from './shop/Near'
 import { useMenu } from './menu'
 import Pop from './shop/Pop'
 import Allergy from './sheets/Allergy'
+import { orderKey } from './orders/where'
 import { useLayout } from './layout'
 import { ClipGrid } from './rows'
 import { CheckNote, checking } from './Go'
@@ -48,25 +49,27 @@ function Voices({ clips, place, fake, onDemo }) {
     <div className="min-w-0 flex-1">{(c.caption || c.dish) && <p className="human text-say2 text-pretty [overflow-wrap:anywhere]">{c.caption ? <>&ldquo;{c.caption}&rdquo;</> : c.dish}</p>}<p className="mt-2 text-ui font-bold flex flex-wrap items-center gap-x-2">{c.mine ? 'You' : c.anon ? 'A member' : c.author.name}{fake && <DemoTag onClick={onDemo} />}</p>{c.caption && c.dish && <p className="text-cap font-medium text-soft">{c.dish}</p>}</div></li>)}</ul>
 }
 
+const WHY = 'tell us what is wrong here'
 /** At the foot of every real place: tell us what is wrong here, without leaving the page. */
 function Wrong({ p }) {
-  const { uid, ensure, say, need, setSheet } = useApp(), [open, setOpen] = useState(false), [sent, setSent] = useState(false), later = useRef('')
-  const tell = async what => { if (need('tell us what is wrong here', null)) { later.current = what; return } try { const id = await ensure(p), r = await placeTell({ ...p, id }, what); if (r.ok) setSent(true); else say(r.reason === 'slow' ? 'That is a lot for one day. Try again tomorrow.' : r.reason === 'network' ? 'No connection. Nothing was sent.' : 'That did not go through.') } catch { say('That did not go through.') } }
+  const { uid, ensure, say, need, sheet, setSheet } = useApp(), [open, setOpen] = useState(false), [sent, setSent] = useState(false), later = useRef('')
+  const tell = async what => { if (need(WHY, null)) { later.current = what; return } try { const id = await ensure(p), r = await placeTell({ ...p, id }, what); if (r.ok) setSent(true); else say(r.reason === 'slow' ? 'That is a lot for one day. Try again tomorrow.' : r.reason === 'network' ? 'No connection. Nothing was sent.' : 'That did not go through.') } catch { say('That did not go through.') } }
   useEffect(() => { if (uid && later.current) { const w = later.current; later.current = ''; tell(w) } }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps -- a guest tapped it, joined, and it is told now
+  useEffect(() => { if (sheet?.type === 'gate' && sheet.why !== WHY) later.current = '' }, [sheet]) // they left it and tapped something else: only the last tap is done after joining
   if (sent) return <p className="px-5 mt-5 text-ui font-semibold" role="status">Thank you. A second person makes it certain.</p>
   return <div className="px-5 mt-3"><button type="button" aria-expanded={open} className="btn-text !text-cap" onClick={() => setOpen(o => !o)}>Something wrong here?</button>{open && <div className="mt-2 flex flex-wrap gap-2 fade-up"><button type="button" className="chip" onClick={() => tell('gone')}>Closed for good</button><button type="button" className="chip" onClick={() => tell('shut')}>Closed right now</button><button type="button" className="chip" onClick={() => tell('wrong')}>Wrong hours or spot</button><button type="button" className="chip" onClick={() => setSheet({ type: 'feedback', start: `${p.name}: `, screen: `/place/${p.key}` })}>Something else</button></div>}</div>
 }
 
 export default function Place({ p, menu }) {
-  const page = useShopPage(p), [allergy, setAllergy] = useState(false)
+  const page = useShopPage(p), [allergy, setAllergy] = useState(null)
   // A shop's page is looked at once before anything is drawn, so the page never changes its clothes in front of you.
-  const drawn = useRef(null), [late, setLate] = useState(false), wait = drawn.current !== p.key && !late && p.id && (!isDemo(p) || isPractice(p)) && page === undefined, ask = () => setAllergy(true)
+  const drawn = useRef(null), [late, setLate] = useState(false), wait = drawn.current !== p.key && !late && p.id && (!isDemo(p) || isPractice(p)) && page === undefined, ask = (pl, pg) => setAllergy({ place: pl, phone: pg?.phone || (pl.key === p.key ? page?.phone : undefined) }) // the menu swipes on to other places: the call goes to the kitchen of that dish
   // Once drawn it stays: the first check-in at a place gives it its id, and going back to grey boxes then threw the check-in and its answer away.
   useEffect(() => { if (!wait) drawn.current = p.key }, [wait, p.key])
   useEffect(() => { if (!wait) return undefined; const t = setTimeout(() => setLate(true), 900); return () => clearTimeout(t) }, [wait])
   if (wait) return <div className="min-h-full" aria-busy="true"><div data-hero={p.key} className="sk h-[46dvh] w-full" /><div className="px-5"><Bone className="h-6 w-1/2 mt-8" /><Bone className="h-5 w-1/3 mt-3" /></div></div>
   const look = page ? wear(shopTone(p, page)) : undefined
-  return <div className="min-h-full h-full" style={look}>{menu ? <MenuSwipe place={p} page={page?.dishes?.length ? page : null} start={parse(current()).id} onAllergy={ask} /> : <Front p={p} page={page || null} onAllergy={ask} />}{allergy && <Pop onClose={() => setAllergy(false)}>{close => <Allergy sheet={{ place: p, phone: page?.phone }} onClose={close} />}</Pop>}</div>
+  return <div className="min-h-full h-full" style={look}>{menu ? <MenuSwipe place={p} page={page?.dishes?.length ? page : null} start={parse(current()).id} onAllergy={ask} /> : <Front p={p} page={page || null} onAllergy={() => ask(p, page)} />}{allergy && <Pop onClose={() => setAllergy(null)}>{close => <Allergy sheet={allergy} onClose={close} />}</Pop>}</div>
 }
 function Front({ p, page, onAllergy }) {
   useBar(page ? TONES[shopTone(p, page)][0] : null)
@@ -80,10 +83,10 @@ function Front({ p, page, onAllergy }) {
     } catch { setRev({ state: 'error', list: [] }) }
   }
   useEffect(() => { loadRev(); const f = e => e.detail === p.key && loadRev(); addEventListener('sb:reviews', f); return () => removeEventListener('sb:reviews', f) }, [p.id, uid]) // eslint-disable-line react-hooks/exhaustive-deps
-  const at = useMemo(() => withHours(p, page, now), [p, page, now]), leg = legOf(at, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), dishes = page ? [] : menu?.dishes || [], shot = dishes.some(shotOf), hero = clips.map(coverUrl).find(Boolean), photo = !!hero || shot, toDish = d => nav(`/place/${p.key}/menu/${d.id}`), food = cutOf(p), st = page ? shopState(p, page, now) : openState(p, now), shut = !fake && (!leg.ok || !!p.gone), other = shut ? nextOpen(p, spot, now) : null
+  const at = useMemo(() => withHours(p, page, now), [p, page, now]), leg = legOf(at, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), dishes = page ? [] : menu?.dishes || [], shot = dishes.some(shotOf), hero = clips.map(coverUrl).find(Boolean), photo = !!hero || shot, toDish = d => nav(`/place/${p.key}/menu/${d.id}`), food = cutOf(p), st = page ? shopState(p, page, now) : openState(p, now), shut = !fake && (!leg.ok || !!p.gone || (!!page && st.known && !st.open)), other = shut ? nextOpen(p, spot, now) : null
   const reviews = rev.list.filter(r => !blocks[r.user_id]), avg = reviews.length ? reviews.reduce((a, r) => a + r.stars, 0) / reviews.length : 0, own = r => r.mine || (!!uid && r.user_id === uid), mine = myRating(p) || reviews.find(own)
   const kind = (p.cuisine || '').split(',')[0], busy = checking(check, p)
-  const open = st.known ? st.label : null, W = Math.min(useFrame(), 480), land = layout === 'land', small = W < 360, px = land ? 180 : small ? 200 : 270, pad = small ? 150 : 190 // pad = what the food takes of the width
+  const open = st.known && !p.gone ? st.label : null, W = Math.min(useFrame(), 480), land = layout === 'land', small = W < 360, px = land ? 180 : small ? 200 : 270, pad = small ? 150 : 190 // pad = what the food takes of the width
   const size = photo ? fitName(p.name, W - 104, 48, 2) : fitName(p.name, W - 40, land ? 48 : small ? 58 : 76, 3), cutName = breakName(p.name, size, W - (photo ? 104 : 40))
   // The food may touch the foot of the last line, never more: long names push it down.
   const foot = 72 + cutName.lines.length * size * 1.04, top = land ? 48 : Math.max(160, Math.round(foot - size * (20 + cutName.lines.at(-1) * size > W - pad ? 0.14 : 0.9))), hang = Math.max(90, top + px - 340), roll = !photo && dishes.length > 0, room = land ? 150 : small ? 236 : 308, lift = Math.max(0, Math.ceil(cutName.lines.length * size * 1.04 + 26 - 40)) // roll = no photo, but dishes we know by name: they roll by under the name. lift = what the name sign takes from the foot of the photos
@@ -122,7 +125,7 @@ function Front({ p, page, onAllergy }) {
           {!fake && !page && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">Do you run this place?</span><button type="button" className="btn-text" onClick={() => nav('/run')}>Make it yours</button></div>}
           {!fake && <OsmCredit className="px-5 mt-2" />}
         </section></>
-  const gone = p.gone && <p data-testid="gone" className="mt-3 text-body font-bold">{p.off ? 'This shop is not on ScrollBite.' : 'Closed for good, people told us.'}</p>
+  const gone = p.gone && <p data-testid="gone" className="mt-3 text-body font-bold">{p.off ? 'This shop is not on ScrollBite.' : p.goneMine ? 'You told us it closed for good.' : 'Closed for good, people told us.'}</p>
   const nextButton = other && <button type="button" className="btn-text max-w-full text-left" onClick={() => openPlace(other.place)}>Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</button>
   return (
     <div className="min-h-full flex flex-col" data-testid="place">
@@ -143,6 +146,7 @@ function Front({ p, page, onAllergy }) {
           {gone}{nextButton}
           {notes}
         </div>
+        {orderKey(p) && <div className="px-5 mt-5"><Button full variant="outline" onClick={() => nav(`/order/${orderKey(p)}`)}>Order for pickup</Button></div>}
         {dishes.length > 2 && <SwipeCard menu={menu} onOpen={toDish} />}
         {Facts && !fake && some && <Facts place={bare} />}
         {Facts && !fake && <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>}
@@ -160,7 +164,7 @@ function Front({ p, page, onAllergy }) {
         <ButtonRow>
           {!shut && <span className="max-[359px]:hidden"><IconButton square label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`} pressed={saved} size={60} onClick={() => toggleSave(p)}><Icon.Save on={saved} size={25} /></IconButton></span>}
           {!shut && <Button variant="outline" size="xl" className="!px-4 min-w-[100px]" onClick={() => !busy && doCheckIn(p)} aria-label={`Check in at ${p.name}`} aria-busy={busy || undefined}>{busy ? <Dots /> : 'Check in'}</Button>}
-          {shut ? <Bite full={false} icon={<Icon.Save solid />} done={saved} onClick={() => toggleSave(p)} aria-label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`}>{saved ? 'Saved' : saveFor(st)}</Bite>
+          {shut ? <Bite full={false} icon={<Icon.Save solid />} done={saved} onClick={() => toggleSave(p)} aria-label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`}>{saved ? 'Saved' : p.gone ? 'Save' : saveFor(st)}</Bite>
             : <Bite full={false} mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} onClick={() => nav(`/go/${p.key}`)} aria-label={`Go there: ${p.name}`}>Go there</Bite>}
         </ButtonRow>
         {shut && !p.gone && <div className="mt-1 -mb-1 flex justify-center gap-7"><Button variant="text" onClick={() => nav(`/go/${p.key}`)} aria-label={`Go there: ${p.name}`}>Go there</Button><Button variant="text" onClick={() => !busy && doCheckIn(p)} aria-label={`Check in at ${p.name}`}>{busy ? <Dots /> : 'Check in'}</Button></div>}

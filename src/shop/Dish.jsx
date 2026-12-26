@@ -12,6 +12,11 @@ import { Food, Icon, IconButton } from '../ui'
 import { pic, picSmall } from './PageParts'
 import '../swipe.css'
 
+/** Before and next. On a phone the finger does it: there they are only heard, and seen once a key or a switch stands on them. */
+export function Turns({ i, n, step, wide, before, next }) {
+  const one = (label, cls, by, icon) => { const b = <IconButton float label={label} className={cls} onClick={() => step(by)}>{icon}</IconButton>; return wide ? b : <span className="sr-only focus-within:not-sr-only">{b}</span> }
+  return <>{i > 0 && one(before, 'dishes-prev', -1, <Icon.Back size={24} />)}{i < n - 1 && one(next, 'dishes-next', 1, <Icon.ChevronRight size={24} />)}</>
+}
 /** "$12", or "from $12" when there are more sizes. */
 export const priceSay = d => (d.from && d.cents != null ? 'from ' : '') + priceOf(d)
 export const shotOf = d => d.photo || pic(d.photo_path)
@@ -50,7 +55,7 @@ export function DishDeck({ place, dishes, W, lift = 0, poster, head = 0, room = 
           </button>))}
       </div></div>
       {n > 1 && <span className="deck-n tabular" aria-live="polite" style={{ bottom: lift + 16 }}>{i + 1} of {n}</span>}
-      {wide && n > 1 && <>{i > 0 && <IconButton float label="The dish before" className="dishes-prev" onClick={() => step(-1)}><Icon.Back size={24} /></IconButton>}{i < n - 1 && <IconButton float label="The next dish" className="dishes-next" onClick={() => step(1)}><Icon.ChevronRight size={24} /></IconButton>}</>}
+      <Turns {...{ i, n, step, wide }} before="The dish before" next="The next dish" />
     </div>)
 }
 /** "Swipe the menu": three of its dishes fanned out, one tap to the whole menu. */

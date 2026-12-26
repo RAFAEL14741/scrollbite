@@ -1,7 +1,7 @@
 // trip.js — "I am going there": what a trip is, where it stands right now, and the plain sums around it. No React, no server (db/visits.js, store.jsx).
 // trip = { place, at, mode, mins, clip: { id, seen, cover, dish } | null, id: the server's row or null, when: ms | null, asked: ms | null }
 //   at = when you pressed the button. when = the time you want to eat, for "Later tonight". asked = when "Did you make it?" was shown.
-import { arrival, clock } from './hours.js'
+import { arrival, clock, clockAt } from './hours.js'
 import { driveMins, legOf, metersTo, REACH, walkMins } from './places.js'
 
 const MIN = 6e4, H = 60 * MIN
@@ -14,7 +14,7 @@ export const modeFor = walk => (walk > LONG_WALK ? 'drive' : 'walk')
 export function wayOf(place, spot, now, trip = null) {
   const l = legOf(place, spot, now); if (l.demo) return l
   const w = walkMins(l.mi), mode = trip?.mode || modeFor(w), mins = mode === 'walk' ? w : driveMins(l.mi), a = arrival(place, now, mins)
-  return { ...l, mode, mins, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !spot.real ? '' : a.text }
+  return { ...l, mode, mins, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !l.real ? '' : a.text }
 }
 /** When to leave to be there on time, 5 minutes to spare. */
 export const leaveAt = t => t.when - ((t.mins || 0) + 5) * MIN
@@ -24,7 +24,7 @@ export function phaseOf(t, at = Date.now(), opened = 0) {
   if (!t?.place) return 'over'
   const start = t.when || t.at
   if (at - Math.max(t.at, start) > KEEP || (t.asked && t.asked < opened)) return 'over'
-  if (t.when && at < leaveAt(t)) return 'later'
+  if (t.when && !t.left && at < leaveAt(t)) return 'later' // left = "Go now instead": on the way before the planned time
   if (at > start + LATE) return 'ask'
   return t.when && !t.left ? 'leave' : 'going'
 }
@@ -50,5 +50,5 @@ export function sureAt(gps, places, at = Date.now()) {
 }
 /** How much of the way is done, 0 to 1. first = the distance when you left, in miles. */
 export const doneOf = (mi, first) => (first > 0.01 ? Math.max(0, Math.min(1, 1 - mi / first)) : 0)
-/** "7:30pm" of a moment, on the clock now uses (the tests can turn it). */
-export const at12 = (ms, now, at = Date.now()) => clock(now.mins + Math.round((ms - at) / MIN))
+/** "7:30pm" of a moment, on the clock now uses (the tests can turn it, then there is no ymd). */
+export const at12 = (ms, now, at = Date.now()) => (now.ymd ? clockAt(ms) : clock(now.mins + Math.floor(ms / MIN) - Math.floor(at / MIN)))

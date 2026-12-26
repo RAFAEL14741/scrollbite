@@ -6,5 +6,9 @@ let last = FLAGS
 export const flags = async () => { try { last = { ...FLAGS, ...await call('app_flags') } } catch { /* the last answer */ } return last }
 /** The last answer, without asking. */
 export const flagsNow = () => last
+/** A forgotten password being changed (db/account.js moves it): 1 = the code is being checked, 2 = it was right and signed this phone in, but the new password is not saved yet. */
+export const reset = { half: 0 }
+/** The new password is not done: the form stays, although somebody is signed in. */
+export const resetting = () => reset.half > 0
 /** Rafael only. key = one of the names above. Throws. */
 export const ownerFlag = async (key, on) => { await call('owner_flag', { p_key: key, p_on: !!on }); last = { ...last, [key]: !!on } }

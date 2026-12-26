@@ -65,13 +65,19 @@ we eating?</h1><div id="t-when"></div></div><div class="t-b" aria-hidden="true">
         // Signed in: the server should answer for that person, so the app asks itself.
         function localStorageIn() { try { return !!localStorage.getItem('scrollbite-auth') } catch (e) { return false } }
         // The app: its files have a new name with every release, so they are read from its own page.
-        var tries = 0, load = function () {
+        var tries = 0, wait = function () { $('t-when').textContent = 'No signal. Trying again.'; $('t-first').querySelector('.t-say').style.visibility = '' }
+        // A script of the app did not arrive. The browser remembers that, so only a new page helps, and only once there is signal (offline it would be the browser's error page).
+        var lost = false, broke = function () {
+          if (lost || !$('t-first') || $('root').childElementCount) return; lost = true; var n = 1; try { n = +sessionStorage.getItem('sb-t') + 1; sessionStorage.setItem('sb-t', n) } catch (e) { /* storage is off */ }
+          wait(); var again = function () { setTimeout(function () { fetch('../index.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; location.reload() }).catch(function () { n++; again() }) }, Math.min(8000, 1000 * n)) }; again()
+        }
+        var load = function () {
           fetch('../index.html', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.text() }).then(function (h) {
             var d = new DOMParser().parseFromString(h, 'text/html'), base = location.pathname.replace(/t\/(index\.html)?$/, '').replace(/t$/, '')
-            var put = function (e, n, k) { var x = document.createElement(n), u = e.getAttribute(k); for (var i = 0; i < e.attributes.length; i++) x.setAttribute(e.attributes[i].name, e.attributes[i].value); x.setAttribute(k, new URL(u, location.origin + base).href); document.head.appendChild(x) }
+            var put = function (e, n, k) { var x = document.createElement(n), u = e.getAttribute(k); for (var i = 0; i < e.attributes.length; i++) x.setAttribute(e.attributes[i].name, e.attributes[i].value); x.setAttribute(k, new URL(u, location.origin + base).href); if (n === 'script') x.onerror = broke; document.head.appendChild(x) }
             d.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload],link[rel=preconnect],link[rel=manifest]').forEach(function (e) { put(e, 'link', 'href') })
             d.querySelectorAll('script[type=module]').forEach(function (e) { if (e.src || e.getAttribute('src')) put(e, 'script', 'src'); else { var x = document.createElement('script'); x.type = 'module'; x.textContent = e.textContent; document.head.appendChild(x) } })
-          }).catch(function () { $('t-when').textContent = 'No signal. Trying again.'; setTimeout(load, Math.min(8000, 1000 * ++tries)) })
+          }).catch(function () { wait(); setTimeout(load, Math.min(8000, 1000 * ++tries)) })
         }; load()
         setTimeout(function () { var f = $('t-first'); if (f && $('root').childElementCount) f.remove() }, 20000) // never in the way of an error the app wants to show
       })()

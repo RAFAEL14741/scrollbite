@@ -89,7 +89,7 @@ def _(p): p.go('/discover', 2500); p.g.evaluate("document.querySelector('[data-t
 @move('tab_discover')
 def _(p): p.go('/', 6500); return p.film(lambda: p.tap('.tab[aria-label=Discover]'))
 @move('tab_friends')
-def _(p): p.go('/discover', 2500); return p.film(lambda: p.tap('.tab[aria-label=Friends]'))
+def _(p): p.go('/discover', 2500); return p.film(lambda: p.tap('.tab[aria-label^=Friends]'))
 @move('tab_you')
 def _(p): p.go('/discover', 2500); return p.film(lambda: p.tap('.tab[aria-label=You]'))
 @move('tab_watch')
@@ -123,7 +123,7 @@ def _(p):
 @move('cold_tab')
 def _(p):
     held = []; p.c.route('**/rest-*.js', lambda r: held.append(r)); p.go('/', 1500)
-    def act(): p.tap('.tab[aria-label=Friends]'); p.g.wait_for_timeout(1200); [r.continue_() for r in held]
+    def act(): p.tap('.tab[aria-label^=Friends]'); p.g.wait_for_timeout(1200); [r.continue_() for r in held]
     return p.film(act, 2000)
 @move('cold_sheet') # share, before the file with the sheets is here: something comes up at once and the real one takes its place
 def _(p):

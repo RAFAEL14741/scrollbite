@@ -1,5 +1,6 @@
 // pick.js — "This or that": at most 3 taps between two foods you can really get now, then ONE place with one true reason.
 // Only rules here: no network, no server, no screen. What it learns stays on this phone (sb-taste-v1). Test: node test/pick.test.mjs
+import { bigDay, dayAfter, openState } from './hours.js'
 // rows = sortOpen(places, spot, now) from places.js: { place, mi, leg: { mins, mode }, kind: 'open'|'unknown'|'closed' }
 
 // id, words in a sentence, the word on screen, cut-out (cuts.js), how you eat it, when it is wanted [from, to] in minutes, what names and cuisines say, "Go get ... at".
@@ -99,6 +100,10 @@ export function rank(food, rows, ctx, how = null) {
   return l.map(r => ({ r, s: score(r, ctx) })).sort((a, b) => b.s - a.s).map(x => x.r)
 }
 export const choose = (food, rows, ctx, how) => rank(food, rows, ctx, how).slice(0, 3)
+/** Is this the only place for the food that is open? all = every place around, not only the ones we would offer: one that closes soon is still open, and one that did not tell us its hours may be. */
+export const onlyOpen = (food, key, all, ctx, now) => { const l = all.filter(r => { if (r.place.gone || !fits(food, r.place, dishAt(ctx, r.place))) return false; const st = openState(r.place, now); return st.open || !st.known }); return l.length === 1 && l[0].place.key === key }
+/** The places you were shown, in that order, without the ones that closed or are gone. From every place around: a new reach must not empty the list. */
+export const stillThere = (seen, all) => seen.map(key => all.find(r => r.place.key === key && r.kind !== 'closed' && !r.place.gone)).filter(Boolean)
 const PAID = ['', 'under $10', '$10 to 15', '$15 to 25', 'over $25']
 const NOUN = { pizza: 'pizza', burger: 'burger', cheesesteak: 'cheesesteak', pasta: 'pasta', sushi: 'sushi', coffee: 'coffee', curry: 'curry', breakfast: 'breakfast', tacos: 'taco place', chicken: 'chicken place', noodles: 'noodle place', chinese: 'Chinese place', steak: 'grill' }
 /** "The closest ... that is open", "The only ... open near you": a word for one of these. Never a bare "one" for a food: that says nothing else is open at all. */
@@ -109,17 +114,26 @@ export function reason(r, ctx, food) {
   if (x.friend) return `${x.friend.name} went ${x.friend.when}.`
   if (x.saved) return 'You saved this one.'
   if (x.votes >= 3 && x.stars >= 4) return `${x.stars.toFixed(1)} from ${x.votes} people who went.`
-  if (x.paid) return x.payers === 1 ? `One person paid ${PAID[x.paid]}.` : `Most paid ${PAID[x.paid]}.`
+  if (x.paid && (x.payers === 1 || x.most)) return x.payers === 1 ? `One person paid ${PAID[x.paid]}.` : `Most paid ${PAID[x.paid]}.`
   if (x.clips) return x.clips === 1 ? 'Somebody filmed it.' : `${x.clips} clips from people who went.`
   if (ctx.first === r.place.key && r.kind === 'open') return `The closest ${noun(food)} that is open.`
   return ctx.member && !x.visits ? 'You have not been here yet.' : ''
 }
-/** The next kitchen to open, when all are closed: { place, day, at } or null. hoursOf = parseHours. day 0 = today. */
+/** The next kitchen to open, when all are closed: { place, day, at } or null. hoursOf = parseHours. day 0 = today. Days a source named beat the week; past a holiday nobody spoke about we promise nothing (the rules of posted() in hours.js). */
 export function firstOpen(rows, ctx, now, hoursOf) {
   let best = null
-  rows.forEach(r => { const p = r.place, w = hoursOf(p.hours); if (!w || p.gone || ctx.gone?.has(p.key) || (p.kind === 'bars' && !ctx.adult) || !passes(p, ctx.skip) || way(r) > 45) return
-    for (let d = 0; d < 7; d++) { const t = w[(now.day + d) % 7].map(x => x[0]).filter(a => a + d * 1440 > now.mins).sort((a, b) => a - b)[0]; if (t === undefined) continue; const abs = t + d * 1440, s = abs + way(r) * 2; if (!best || s < best.s) best = { place: p, day: d, at: t, s, leg: r.leg }; break } })
+  rows.forEach(r => { const p = r.place, w = hoursOf(p.hours), named = now.ymd && p.facts?.days?.length && p.facts.of === p.hours ? p.facts.days : []; if (!w || p.gone || ctx.gone?.has(p.key) || (p.kind === 'bars' && !ctx.adult) || !passes(p, ctx.skip) || way(r) > 45) return
+    for (let d = 0; d < 7; d++) { const date = now.ymd && dayAfter(now.ymd, d), said = named.find(z => z.day === date); if (!said && (d ? date && bigDay(date) : now.holiday)) return
+      const t = (said ? said.ranges || [] : w[(now.day + d) % 7]).map(x => x[0]).filter(a => a + d * 1440 > now.mins).sort((a, b) => a - b)[0]; if (t === undefined) continue; const abs = t + d * 1440, s = abs + way(r) * 2; if (!best || s < best.s) best = { place: p, day: d, at: t, s, leg: r.leg }; break } })
   return best
+}
+
+// ---- when a friend went
+const NY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }), noon = t => { const [m, d, y] = NY.format(t).split('/').map(Number); return Date.UTC(y, m - 1, d, 12) }
+/** "today", "yesterday", "Friday", "last week"... in days of the calendar in Philadelphia, because a friend's visit comes as a day without a time. null = too long ago to say. */
+export function whenWent(at, now = Date.now()) {
+  const day = noon(at), n = Math.max(0, Math.round((noon(now) - day) / 864e5))
+  return n >= 60 ? null : n < 1 ? 'today' : n < 2 ? 'yesterday' : n < 7 ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(day).getUTCDay()] : n < 14 ? 'last week' : n < 31 ? `${Math.round(n / 7)} weeks ago` : 'last month'
 }
 
 // ---- what the phone remembers. who = the account it belongs to: signing out or changing account starts again, joining as a guest keeps it.

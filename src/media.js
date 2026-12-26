@@ -37,8 +37,8 @@ function look(file) {
 }
 // ---- hidden data in videos. Phones write where you filmed into the file. An mp4 or mov is a list of boxes; the picture and sound
 // need only a few boxes. Everything else (udta, meta, uuid, phone makers' own) and the data tracks (position, motion) is blanked in
-// place, so no box moves and the video still plays. A file we cannot read this way is refused, never sent as it is.
-const KEEP = new Set(['ftyp', 'moov', 'mdat', 'free', 'skip', 'wide', 'styp', 'sidx', 'moof', 'mfra']), KEEP_IN = new Set(['mvhd', 'trak', 'mvex', 'iods', 'cmov']), INFO = new Set(['udta', 'meta', 'uuid', 'XMP_']), DEEP = new Set(['trak', 'mdia', 'minf', 'stbl']), FREE = [102, 114, 101, 101], REFUSED = 'That video could not be prepared. Try another one, or a photo.'
+// place, so no box moves and the video still plays. Empty space (free, skip, wide) too: a tool can rename an old box to that and leave the words in it. A file we cannot read this way is refused, never sent as it is.
+const KEEP = new Set(['ftyp', 'moov', 'mdat', 'styp', 'sidx', 'moof', 'mfra']), KEEP_IN = new Set(['mvhd', 'trak', 'mvex', 'iods', 'cmov']), INFO = new Set(['udta', 'meta', 'uuid', 'XMP_', 'free', 'skip', 'wide']), DEEP = new Set(['trak', 'mdia', 'minf', 'stbl']), FREE = [102, 114, 101, 101], REFUSED = 'That video could not be prepared. Try another one, or a photo.'
 export async function scrubVideo(file, type = file.type) {
   const no = () => new Error(REFUSED), cuts = [], ends = []; let moov = false, media = false, stop = file.size
   for (let at = 0; at < file.size;) {

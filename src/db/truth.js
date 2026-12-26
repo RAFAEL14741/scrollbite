@@ -28,6 +28,8 @@ export function watchNews(onChange) {
 
 // ---- price and good for, only from people who checked in
 export const PAID = [null, 'Under $10', '$10 to 15', '$15 to 25', 'More'], GOOD = { date: 'A date', kids: 'Kids', group: 'A group', quick: 'Quick' }
+/** Is your last visit fresh enough to add to? The server looks 14 days back; half a day less here, so a question is never asked in vain. */
+export const canAdd = (at, now = Date.now()) => !!at && now - at < 13.5 * 864e5
 /** more = { paid: 1..4 } or { good: 'date'|'kids'|'group'|'quick' }, about your last visit there (14 days back). reason: visit (no check-in to put it on). */
 export async function visitMore(place, { paid = null, good = null }) { const r = await ask('visit_more', { p_place: place.id, p_paid: paid, p_good: good }); return r === true ? { ok: true } : r === false ? { ok: false, reason: 'visit' } : r }
 /** What people paid and what it is good for: { [place id]: { paid: [n1, n2, n3, n4], payers, price: 1..4 | null, good: { date: 3 } } }. {} when nobody said anything or it cannot be read.

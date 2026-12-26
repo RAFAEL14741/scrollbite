@@ -6,7 +6,7 @@ import { FOODS, wear } from '../quiet/state'
 import { ems } from '../fit'
 import { buzz, tick } from '../fx'
 import { clock, parseHours } from '../hours'
-import { dayKey, setDay, specialDays } from '../db/shops'
+import { dayKey, setDay, specialDays, withBreak } from '../db/shops'
 import { Bite, Button, Chip, Field, Food, Icon } from '../ui'
 import { cutOf } from '../cuts'
 import { shopTone, ShopSign, SIGNS } from './Hero'
@@ -68,7 +68,7 @@ const Time = ({ value, onChange, label }) => <label data-press className="time">
 const Ranges = ({ day, list, onChange }) => <span className="flex flex-col items-end gap-1.5">{list.map(([a, b], i) => <span key={i} className="flex items-center gap-1.5"><Time label={`${day} opens`} value={a} onChange={v => onChange(list.map((r, k) => (k === i ? [v, b <= v ? b + 1440 : b - 1440 > v ? b - 1440 : b] : r)))} /><span className="text-cap text-muted">to</span><Time label={`${day} closes`} value={b} onChange={v => onChange(list.map((r, k) => (k === i ? [a, v <= a ? v + 1440 : v] : r)))} /></span>)}</span>
 export const weekOf = (place, view) => view.week || parseHours(place.hours) || null
 export function HoursTray({ place, view, set, fresh }) {
-  const { say } = useApp(), week = weekOf(place, view) || DAY.map(() => []), [more, setMore] = useState(false), [d, setD] = useState(''), days = specialDays(view)
+  const { say } = useApp(), week = weekOf(place, view) || DAY.map(() => []), [more, setMore] = useState(false), [d, setD] = useState(''), days = specialDays(view, 120)
   const put = (i, l) => set({ week: week.map((x, k) => (k === i ? l : x)) }), last = week.findLast?.(x => x.length) || [[660, 1260]], all = i => { tick(); set({ week: week.map(x => (x.length ? week[i] : x)) }) }
   const special = async (day, closed, ranges) => { const r = await setDay(place.id, day, closed, ranges); if (r.ok) { setD(''); fresh() } else say(r.say) }
   return (
@@ -78,7 +78,7 @@ export function HoursTray({ place, view, set, fresh }) {
       <ul className="-mx-5">{DAY.map((n, i) => { const on = week[i].length > 0, one = on && week.filter((x, k) => k !== i && x.length && JSON.stringify(x) !== JSON.stringify(week[i])).length > 1; return (
         <li key={n} className="wk-day"><label data-press className="flex items-center gap-3 min-h-11 flex-1 min-w-0"><span className="sw" data-on={on || undefined} aria-hidden><i /></span><input type="checkbox" role="switch" className="sr-only" aria-label={`${n} open`} checked={on} onChange={e => { tick(); put(i, e.target.checked ? last.map(r => [...r]) : []) }} /><span className={`text-body font-bold ${on ? '' : 'text-muted'}`}>{n}</span></label>
           {on ? <Ranges day={n} list={week[i]} onChange={l => put(i, l)} /> : <span className="text-ui font-semibold text-muted">Closed</span>}
-          {on && <span className="basis-full flex justify-end gap-4 -mt-1">{i === week.findIndex(x => x.length) && one && <button type="button" className="btn-text !text-cap" onClick={() => all(i)}>Same on every open day</button>}{week[i].length < 2 ? more && <button type="button" className="btn-text !text-cap" onClick={() => put(i, [[week[i][0][0], Math.min(week[i][0][1], 900)], [1020, Math.max(1260, week[i][0][1])]])}>Break in the day</button> : <button type="button" className="btn-text !text-cap" onClick={() => put(i, [[week[i][0][0], week[i][1][1]]])}>No break</button>}</span>}</li>) })}</ul>
+          {on && <span className="basis-full flex justify-end gap-4 -mt-1">{i === week.findIndex(x => x.length) && one && <button type="button" className="btn-text !text-cap" onClick={() => all(i)}>Same on every open day</button>}{week[i].length < 2 ? more && withBreak(week[i][0]) && <button type="button" className="btn-text !text-cap" onClick={() => put(i, withBreak(week[i][0]))}>Break in the day</button> : <button type="button" className="btn-text !text-cap" onClick={() => put(i, [[week[i][0][0], week[i][1][1]]])}>No break</button>}</span>}</li>) })}</ul>
       {!more && <Button variant="text" onClick={() => setMore(true)}>We close in between</Button>}
       <h3 className="mt-5 display text-t3">One day is different</h3><p className="mt-1 text-ui text-soft">A holiday, a wedding, a broken oven. This shows right away.</p>
       {days.map(x => <div key={x.day} className="mt-2 min-h-11 flex items-center justify-between gap-3"><span className="text-body font-bold">{x.when}</span><span className="ml-auto text-ui font-semibold">{x.text}</span><button type="button" className="btn-text !text-cap" onClick={() => special(x.day, null)}>Undo</button></div>)}
@@ -96,14 +96,14 @@ export function LinksTray({ place, view, set, waiting }) {
     <div><p className="text-ui font-medium text-soft">Rafael checks these first, so nobody can send your guests somewhere else. The old one stays until then.</p>
       {LINK.map(([k, label, ph, type]) => { const w = waiting.find(x => x.field === k), v = view[k] ?? ''; return <Field key={k} className="mt-4" label={label} type={type} inputMode={type} placeholder={(k === 'phone' && place.phone) || (k === 'website' && place.website) || ph} value={v} autoCapitalize="none" autoComplete="off" onChange={e => set({ [k]: k === 'instagram' ? e.target.value.replace(/^@|^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '') : e.target.value.trim() && e.target.value }, false)} error={linkProblem(k, v)} hint={w ? `Rafael is checking ${typeof w.new === 'string' ? w.new : 'this'}` : undefined} /> })}</div>)
 }
-export function MenuTray({ view, set, onDish, go }) {
+export function MenuTray({ view, set, onDish, go, problem }) {
   const l = view.dishes || [], pick = l.find(d => d.id === view.pick_dish)
   return (
     <div>
       <p className="text-ui font-semibold">{l.length === 0 ? 'Start with the three you sell most.' : l.length < 3 ? `${3 - l.length} more and it looks like a menu.` : 'Tap a dish to change it.'}</p>
       <ul className="mt-3 -mx-5 px-5 flex gap-2.5 overflow-x-auto hide-scroll"><li><button type="button" className="tile-add" onClick={() => onDish(null)}><Icon.Plus size={26} /><span>Add a dish</span></button></li>{l.map(d => <li key={d.id}><button type="button" className="tile" onClick={() => onDish(d)} aria-label={`Change ${d.name}`}>{d.photo_path ? <img src={picSmall(d.photo_path)} alt="" /> : <span className="display">{d.name.slice(0, 1)}</span>}<span className="tile-name">{d.name}</span></button></li>)}</ul>
-      {l.length > 1 && <><h3 className="mt-5 text-ui font-bold">Your pick, the one you would order</h3><div className="mt-2 -mx-5 px-5 flex gap-2 overflow-x-auto hide-scroll">{l.map(d => <Chip key={d.id} on={view.pick_dish === d.id} onClick={() => { tick(); set({ pick_dish: view.pick_dish === d.id ? null : d.id }) }}>{d.name}</Chip>)}</div>
-        {pick && <Field className="mt-3" label="Why this one?" maxLength={80} placeholder="It is my mom's sauce" value={view.pick_why || ''} onChange={e => set({ pick_why: e.target.value }, false)} autoComplete="off" />}</>}
+      {l.length > 1 && <><h3 className="mt-5 text-ui font-bold">Your pick, the one you would order</h3><div className="mt-2 -mx-5 px-5 flex gap-2 overflow-x-auto hide-scroll">{l.map(d => <Chip key={d.id} on={view.pick_dish === d.id} onClick={() => { tick(); set(view.pick_dish === d.id ? { pick_dish: null, pick_why: null } : { pick_dish: d.id }) }}>{d.name}</Chip>)}</div>
+        {pick && <Field className="mt-3" label="Why this one?" maxLength={80} placeholder="It is my mom's sauce" value={view.pick_why || ''} onChange={e => set({ pick_why: e.target.value }, false)} autoComplete="off" error={problem} />}</>}
       {l.length > 2 && <Button variant="text" className="mt-2" onClick={() => go('menu')}>Order, prices, sold out</Button>}
     </div>)
 }

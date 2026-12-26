@@ -2,7 +2,7 @@
 // Nothing here throws. An action answers { ok, reason } or a plain value, and null when the server cannot say.
 import { sb, must, call, ask, real, noNet } from '../db.js'
 import { isPractice } from '../demo.js'
-export { visitMore, placeSays, placeTell, PAID, GOOD } from './truth.js'
+export { canAdd, visitMore, placeSays, placeTell, PAID, GOOD } from './truth.js'
 
 const soft = (name, args) => call(name, args).catch(e => (noNet(e) ? undefined : null)) // undefined = no connection: try again later. null = the server said no
 /** "I am going." -> the id of the trip | null (it said no) | undefined (no connection). clip = the clip that made you go. mins = until you are there. */

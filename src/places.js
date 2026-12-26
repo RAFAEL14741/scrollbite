@@ -20,7 +20,7 @@ let stamp = 0
 /** Goes up whenever a place is learned or changes. For useMemo. */
 export const placesStamp = () => stamp
 /** Learn a place, or more about one. What is already known stays where the new row is empty. Besides FIELDS a place has
- *  diet: [] ('vegetarian' | 'vegan' | 'halal' | 'kosher' | 'gluten_free', only what the map says), gone: closed for good, shut: when somebody found it closed (ms) or null. */
+ *  diet: [] ('vegetarian' | 'vegan' | 'halal' | 'kosher' | 'gluten_free', only what the map says), gone: closed for good, goneMine: only this phone said so, shut: when somebody found it closed (ms) or null. */
 export function put(p) {
   if (isDemo(p)) return p // demo places never get into PLACES: that is what keeps them off the map, the lists and search
   const key = keyOf(p), old = PLACES.get(key), out = { ...old, key, osm_id: p.osm_id || old?.osm_id || null, id: p.id || old?.id || null }
@@ -41,9 +41,10 @@ let news = null, mine = null // { key or id: ['gone' | 'shut', ms] }: what the s
 const learnNews = () => { if (!news) { news = load(NEWS, {}); mine = load(TOLD, {}) } }
 function toldOf(p) {
   learnNews(); const l = [news[p.key], news[p.id], mine[p.key]].filter(x => x && !(x === mine[p.key] && Date.now() - x[1] > WEEKS2)), shut = Math.max(0, ...l.filter(x => x[0] === 'shut').map(x => x[1]))
-  return { gone: l.some(x => x[0] === 'gone') || (x => !!(x?.closed || x?.off))(FACTS?.factOf(p)), shut: Date.now() - shut < SHUT ? shut : null }
+  const fact = FACTS?.factOf(p), heard = [news[p.key], news[p.id]].some(x => x?.[0] === 'gone') || !!(fact?.closed || fact?.off), gone = heard || l.some(x => x[0] === 'gone')
+  return { gone, goneMine: gone && !heard, shut: Date.now() - shut < SHUT ? shut : null }
 }
-function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
+function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.goneMine !== !!p.goneMine || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
 /** rows of place_news(): [{ place_id, osm_id, what, at }], the whole list each time. true = a place we know changed. */
 export function setNews(rows) {
   learnNews(); news = {}; rows.forEach(r => { const x = [r.what, Date.parse(r.at)]; [r.osm_id?.replace('/', '-'), r.place_id].filter(Boolean).forEach(k => { if (news[k]?.[0] !== 'gone') news[k] = x }) })
@@ -66,12 +67,12 @@ export const metersTo = (a, b) => miles(a, b) * 1609.34
 export const walkMins = m => Math.max(1, Math.round(m * 1.25 * 20))        // streets bend: 1.25x the straight line at 3 mph
 export const driveMins = m => Math.max(2, Math.round(m * 1.3 * 2.6 + 2))
 const FAR = 30 // more than a 30 minute walk: show the drive
-/** Everything a screen says about getting there. spot.real = false means we only know your area: distance, but no promises about time. */
+/** Everything a screen says about getting there. spot.real = false means we only know your area, spot.rough that the phone is not sure: distance, but no promises about time. */
 export function legOf(place, spot, now) {
   if (isDemo(place)) return { demo: true, mi: Infinity, dist: 'Demo Street', mode: 'walk', mins: 0, real: false, text: 'Practice, no walking', ok: true, at: '', arrive: '' }
   const mi = miles(spot, place), w = walkMins(mi), mode = w <= FAR ? 'walk' : 'drive', mins = mode === 'walk' ? w : driveMins(mi)
-  const a = arrival(place, now, mins)
-  return { mi, dist: spot.real ? miText(mi) : `${miText(mi)} from ${spot.label}`, mode, mins, real: spot.real, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !spot.real ? '' : a.text }
+  const a = arrival(place, now, mins), real = spot.real && !spot.rough
+  return { mi, dist: spot.real ? miText(mi) : `${miText(mi)} from ${spot.label}`, mode, mins, real, text: `${mins} min ${mode}`, ok: a.ok, at: a.at, arrive: a.ok && !real ? '' : a.text }
 }
 /** Another map app instead of ours: 'google' | 'apple' | 'waze'. The one picked last on this phone, else the phone's own. Waze only drives. */
 export const onApple = (ua = navigator.userAgent) => /iP(hone|ad|od)|Macintosh/.test(ua)
@@ -122,8 +123,9 @@ export const areaSpot = name => { const a = AREAS[name] || AREAS.Mayfair; return
 const BOX = { s: 39.8, n: 40.2, w: -75.4, e: -74.9 }
 /** Is this position too far from Philadelphia to use? false when we do not know it. */
 export const outOfTown = g => !!g && !(g.lat >= BOX.s && g.lat <= BOX.n && g.lng >= BOX.w && g.lng <= BOX.e)
-/** Where every screen starts from. gps = a real position or null, area = the one picked. far: true = "You are far from Philly. Showing Mayfair." (label = the area shown) */
-export const startSpot = (gps, area) => (!gps ? areaSpot(area) : outOfTown(gps) ? { ...areaSpot(area), far: true } : { lat: gps.lat, lng: gps.lng, label: 'you', real: true })
+/** Where every screen starts from. gps = a real position or null, area = the one picked. far: true = "You are far from Philly. Showing Mayfair." (label = the area shown)
+ *  rough: true = the phone is more than a kilometer unsure (Precise Location off, a desktop): good for what is around, not for a dot or minutes. */
+export const startSpot = (gps, area) => (!gps ? areaSpot(area) : outOfTown(gps) ? { ...areaSpot(area), far: true } : { lat: gps.lat, lng: gps.lng, label: 'you', real: true, ...(gps.accuracy > 1000 && { rough: true }) })
 
 // ---- OpenStreetMap
 const KIND = Object.assign(Object.create(null), { restaurant: ['food', 'Restaurant'], fast_food: ['food', 'Quick bites'], cafe: ['cafes', 'Cafe'], ice_cream: ['cafes', 'Ice cream'], bakery: ['cafes', 'Bakery'], coffee: ['cafes', 'Coffee'], bar: ['bars', 'Bar'], pub: ['bars', 'Pub'], biergarten: ['bars', 'Beer garden'],
@@ -176,7 +178,7 @@ function keep(k, list) {
 }
 const once = (k, fn) => { const c = cached(k); if (c) return Promise.resolve(c); if (wait.has(k)) return wait.get(k); const p = fn().then(l => { keep(k, l); return l }).finally(() => wait.delete(k)); wait.set(k, p); return p }
 const parse = els => els.map(fromOsm).filter(Boolean)
-const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))])
+export const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))])
 // Tiles give the list, Overpass the details. We never wait long for Overpass: late details are filled in when they land.
 const going = new Map() // screens that ask for the same area at once share one answer
 function gather(k, tiles, detail) {

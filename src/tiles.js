@@ -10,11 +10,12 @@ import Pbf from 'pbf'
 const SOURCE = import.meta.env?.VITE_TILES || 'https://tiles.openfreemap.org/planet', Z = 14, N = 2 ** Z
 const tx = lng => ((lng + 180) / 360) * N
 const ty = lat => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * N }
-const get = async url => { const c = new AbortController(), t = setTimeout(() => c.abort(), 10000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok && r.status !== 204) throw new Error('tiles ' + r.status); return r } finally { clearTimeout(t) } }
+// The 10 seconds cover the body as well: read turns the answer into what we need.
+const get = async (url, read) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 10000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok && r.status !== 204) throw new Error('tiles ' + r.status); return await read(r) } finally { clearTimeout(t) } }
 
 // ---- our own squares
 const OURS = import.meta.env?.VITE_PLACES || `${import.meta.env?.BASE_URL || '/'}places/`
-const json = async name => { const r = await get(OURS + name); return r.json() } // a host that answers every address with the app page: not JSON, so "missing"
+const json = name => get(OURS + name, r => r.json()) // a host that answers every address with the app page: not JSON, so "missing"
 let idx = null, triedAt = 0, ids = null
 /** places/index.json: { step, squares: Set, box } or null when we have no files. A failed try is repeated after a minute. */
 function index() {
@@ -44,13 +45,13 @@ export async function elementOf(key, at = null) {
 
 // ---- the map tiles
 let tpl = null
-const template = () => (tpl ||= get(SOURCE).then(r => r.json()).then(j => j.tiles[0]).catch(e => { tpl = null; throw e }))
+const template = () => (tpl ||= get(SOURCE, r => r.json()).then(j => j.tiles[0]).catch(e => { tpl = null; throw e }))
 const TYPE = { 1: 'node', 2: 'way', 3: 'relation' } // the tile maker writes OSM ids as id * 10 + type
 const mem = new Map()
 function tile(x, y) {
   const k = `${x}/${y}`; if (mem.has(k)) return mem.get(k)
   const p = (async () => {
-    const r = await get((await template()).replace('{z}', Z).replace('{x}', x).replace('{y}', y)), buf = await r.arrayBuffer()
+    const buf = await get((await template()).replace('{z}', Z).replace('{x}', x).replace('{y}', y), r => r.arrayBuffer())
     if (!buf.byteLength) return []
     const layer = new VectorTile(new Pbf(buf)).layers.poi, out = []
     for (let i = 0; layer && i < layer.length; i++) {

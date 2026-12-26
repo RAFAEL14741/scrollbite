@@ -90,13 +90,15 @@ export function openState(place, now) {
   const st = posted(place, now), ago = place?.shut ? Date.now() - place.shut : -1
   return ago >= 0 && ago < SHUT && !(st.open && st.since < ago / 6e4) ? { known: true, open: false, left: 0, told: true, label: `Someone found it closed at ${clockAt(place.shut)}` } : st
 }
+// Seven rules, a day each: how a shop's own hours are written (weekText in db/shops.js). Its special days are already in there, but nothing says which ones they were.
+const OWN = /^Mo [^;]+; Tu [^;]+; We [^;]+; Th [^;]+; Fr [^;]+; Sa [^;]+; Su [^;]+$/
 function posted(place, now) {
   // Days a source named (Dec 24 till 3pm) beat the normal week, holiday or not. They belong to the hours text they came with: a shop that set its own hours is not touched by them.
   const f = place?.facts, days = now.ymd && f?.days?.length && f.of === place.hours ? f.days : [], said = o => days.find(d => d.day === dayAfter(now.ymd, o))
   if (now.holiday && !said(0)) return { known: false, holiday: true }
   const week = weekOf(place?.hours); if (!week && !said(0)) return { known: false }
-  // One day, null when we cannot say: nobody told us, or a holiday ahead of us that nobody spoke about.
-  const of = o => { const s = said(o); return s ? s.ranges : o > 0 && now.ymd && bigDay(dayAfter(now.ymd, o)) ? null : week ? week[(now.day + o + 7) % 7] : null }
+  // One day, null when we cannot say: nobody told us, or a holiday that nobody spoke about. Yesterday's only matters when its normal hours run past midnight, and a shop that wrote its own hours is believed about last night.
+  const of = o => { const s = said(o); if (s) return s.ranges; const l = week ? week[(now.day + o + 7) % 7] : null; return now.ymd && (o > 0 || (o < 0 && !OWN.test(place.hours) && l?.some(r => r[1] > 1440))) && bigDay(dayAfter(now.ymd, o)) ? null : l }
   if (!of(0)) return { known: false }
   const spans = []; let blind = 9 // the first day ahead we know nothing about: no promise reaches past it
   for (let o = -1; o < 8; o++) { const l = of(o); if (l) l.forEach(([a, b]) => spans.push([a + o * 1440, b + o * 1440])); else if (o > 0) blind = Math.min(blind, o) }

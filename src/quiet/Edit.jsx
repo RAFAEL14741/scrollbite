@@ -42,18 +42,19 @@ export default function Edit() {
   const no = b => { setBad(b); impact(); shake(top.current?.querySelector(b.name ? '.q-name' : '.q-user')) }
   const save = async () => {
     if (busy) return; const u = U === me.username ? '' : usernameProblem(U); if (!N.trim()) return no({ name: 'Type a name.' }); if (u) return no({ user: u })
-    setBusy(true); setBad({})
+    setBusy(true); setBad({}); let kept = false
     try {
       const next = { name: N.trim(), username: U, photo_path: gone ? null : me.photo_path }
       if (pic) { next.photo_path = `${uid}/${crypto.randomUUID()}.jpg`; await db.uploadFile('avatars', next.photo_path, pic.blob, 'image/jpeg') }
-      await db.updateMe(uid, next); if (me.photo_path && me.photo_path !== next.photo_path) db.removeFile('avatars', me.photo_path)
+      await db.updateMe(uid, next); kept = true; patch('me', o => ({ ...o, ...next })); patch('people', o => ({ ...o, [uid]: { ...me, ...next } })); setPic(null); setGone(false)
+      if (me.photo_path && me.photo_path !== next.photo_path) db.removeFile('avatars', me.photo_path) // only now: nothing points at the old one any more
       if (pick && pick !== tone) await setTone(pick); if (mineP) { await setPlates(uid, mineP); plates.set(mineP) }
-      patch('me', o => ({ ...o, ...next })); patch('people', o => ({ ...o, [uid]: { ...me, ...next } })); success(); say('Your page is saved'); refresh(true); back()
-    } catch (e) { if (e.code === '23505') no({ user: `Someone has @${U}. Try another.` }); else setBad({ all: db.why(e, 'Not saved. Try again.') }); setBusy(false) }
+      success(); say('Your page is saved'); refresh(true); back()
+    } catch (e) { if (!kept && e.code === '23505') no({ user: `Someone has @${U}. Try another.` }); else setBad({ all: kept ? 'Your flavor or plates were not saved. The rest was. Try again.' : db.why(e, 'Not saved. Try again.') }); setBusy(false) }
   }
   const px = Math.max(20, Math.min(72, Math.floor((f - 48) / ems(N || 'Your name')))), shown = gone ? { ...me, photo_path: null } : me
   const swap = (i, id) => { const l = list.map(p => p.id), j = l.indexOf(id); if (!id) l.splice(i, 1); else { if (j >= 0 && i < l.length) l[j] = l[i]; l[i] = id } setMineP(l.slice(0, 4)) }
-  const plate = i => setSheet({ type: 'plate', at: i, now: list[i] || null, has: list.map(p => p.id), visits, onPick: id => swap(i, id) })
+  const plate = i => setSheet({ type: 'plate', at: i, now: list[i] || null, only: list.length === 1, has: list.map(p => p.id), visits, onPick: id => swap(i, id) })
   return (
     <div className="q-page" data-testid="edit" style={wear(now)}>
       <div className="q-top"><BackBtn light label="Back without saving" onClick={back} />{changed && <Button size="md" className="fade-up" busy={busy} onClick={save}>Save</Button>}</div>

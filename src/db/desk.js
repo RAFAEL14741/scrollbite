@@ -11,9 +11,9 @@ export const ownerChange = (id, yes) => call('owner_change', { p_id: id, p_yes: 
 export const ownerCutNo = (place, why) => call('owner_cut', { p_place: place, p_path: null, p_why: why })
 /** Puts back what the newest change of a page replaced. { ok } or { ok: false, reason: 'old' }. */
 export const ownerUndo = id => call('owner_undo', { p_id: id })
-/** What they said about the $49: free | asked | paid | stopped. A note, no money moves. */
+/** What they said about the $49: free | asked | paid | stopped. A note, no money moves: a card is charged only after the shop saved one itself (db/billing.js). */
 export const ownerPlan = (place, state) => call('owner_plan', { p_place: place, p_state: state })
-/** month = '2026-11-01', a month that is over. { ok, new, cents, waived }. Written down once. */
+/** month = '2026-11-01', a month that is over. { ok, new, cents, waived }. Written down once. With the switch "pay" on and a card saved, the server charges it. */
 export const ownerBill = (place, month) => call('owner_bill', { p_place: place, p_month: month })
 export const ownerTakeBack = place => call('shop_give_back', { p_place: place })
 export const FIELD = { phone: 'Phone number', website: 'Website', instagram: 'Instagram', book_url: 'Booking link', tone: 'colour', hero: 'top of the page', sign: 'sign', cover_path: 'cover', cover_kind: 'cover', dish_path: 'dish photo', known: 'known for', line: 'the line', signed: 'signature', pick_dish: 'their pick', pick_why: 'why they pick it', facts: 'good to know', week: 'hours', live: 'live or not', ask_on: 'questions', no_tables: 'tables' }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from './store'
 import { byKey, byDbId } from './places'
-import { outside } from './inapp'
+import { inApp, outside } from './inapp'
 import { begin, warmUp } from './media'
 import { useDishes, wanted } from './dishes'
 import { CLIPS } from './demo/data'
@@ -47,13 +47,14 @@ export default function Create({ start }) {
   const { back, go, nav, mine, setSheet, sheet, postClip, doCheckIn, visitsOf, lastVisit, stay, posting } = useApp()
   const been = [...new Set(mine.map(c => c.place_id))].map(byDbId).filter(Boolean), asked = start ? byKey(start) : null, demo = isDemo(start)
   const [picked, setKey] = useState(null), key = demo ? (asked && visitsOf(asked).length ? start : null) : picked || (start && been.some(p => p.key === start) ? start : been.length === 1 && !start ? been[0].key : null)
-  const [m, setM] = useState(null), [work, setWork] = useState(null), [pct, setPct] = useState(null), [err, setErr] = useState(''), [dish, setDish] = useState(null), [cap, setCap] = useState(''), [typing, setTyping] = useState(false)
+  const [m, setM] = useState(null), [work, setWork] = useState(null), [pct, setPct] = useState(null), [err, setErr] = useState(''), [dish, setDish] = useState(null), [cap, setCap] = useState(''), [typing, setTyping] = useState(false), [hint, setHint] = useState(false), [busy, setBusy] = useState(false)
   const photo = useRef(null), film = useRef(null), lib = useRef(null), url = useRef(null), card = useRef(null), word = useRef(null), f = useFrame(), tall = useTall(); url.current = m?.url
-  const p = key && byKey(key), blocked = !p && (demo || (start ? asked && !been.some(x => x.key === start) : !been.length)), food = cutOf(p || asked || { name: '' }), known = useDishes(p || null)
+  const p = key && byKey(key), blocked = !p && (demo || !been.length || (start && asked && !been.some(x => x.key === start))), food = cutOf(p || asked || { name: '' }), known = useDishes(p || null)
   const said = dish ?? ((p && (stay[p.key]?.dish || wanted(p))) || ''), [gone, sendOff, skip] = useSendOff(card, word), fast = p ? Date.now() - (lastVisit(p) || 0) < 18e5 : false
   useEffect(() => { if (!blocked) warmUp() }, [blocked])
   const held = useRef(null) // the shrinking that still belongs to this screen: leaving stops it, posting hands it over
-  useEffect(() => () => { held.current?.stop(); if (url.current?.startsWith('blob:')) URL.revokeObjectURL(url.current) }, [])
+  useEffect(() => () => { held.current?.stop(); held.current = null; if (url.current?.startsWith('blob:')) URL.revokeObjectURL(url.current) }, [])
+  const here = useRef(true), sending = useRef(false), words = useRef(null); useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   useEffect(() => { const h = e => setKey(e.detail); addEventListener('sb:postplace', h); return () => removeEventListener('sb:postplace', h) }, [])
   useEffect(() => (work ? work.on(setPct) : undefined), [work])
   useEffect(() => { if (m) run(card.current, [{ transform: 'scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1,.3,1)', id: 'photo-in' }) }, [!!m])
@@ -63,7 +64,7 @@ export default function Create({ start }) {
       <TopBar light onClose={back} />
       <div className="relative z-10 px-5 pt-1"><BigName name="Check in first" max={tall < 640 ? 56 : 76} lines={2} pad={90} /><p className="mt-3 text-body font-semibold max-w-[280px]">{asked ? `Then post what you got at ${asked.name}.` : 'Then post what you got.'}</p></div>
       <div aria-hidden className="relative flex-1 min-h-[180px] land:min-h-[80px] overflow-x-clip"><Food id="c2" px={tall < 460 ? 140 : tall < 640 ? 190 : 280} eager shadow className="absolute -left-10 top-1/2 -translate-y-1/2" /></div>
-      <div className="relative px-5 pb-[max(14px,env(safe-area-inset-bottom))]"><Bite icon={<Icon.Here />} onClick={() => (asked ? doCheckIn(asked).then(r => !r.ok && r.state !== 'guest' && !r.demo && nav('/checkin', { replace: true })) : nav('/checkin', { replace: true }))}>Check in</Bite>{!demo && <div className="mt-1 flex justify-center"><TryDemo to="create" /></div>}</div>
+      <div className="relative px-5 pb-[max(14px,env(safe-area-inset-bottom))]"><Bite icon={<Icon.Here />} onClick={() => (asked ? doCheckIn(asked).then(r => !r.ok && !['guest', 'busy'].includes(r.state) && !r.demo && nav('/checkin', { replace: true })) : nav('/checkin', { replace: true }))}>Check in</Bite>{!demo && <div className="mt-1 flex justify-center"><TryDemo to="create" /></div>}</div>
     </div>)
   if (!posting && !demo) return (
     <div className="on-food min-h-full flex flex-col" style={toneOfFood(food.id)} data-testid="create-paused"><TopBar light onClose={back} /><div className="px-5 pt-1 flex-1"><BigName name="Posting is paused" max={72} lines={2} /><p className="mt-3 text-body font-semibold max-w-[300px]">For everybody, for a little while. Film it anyway: you can post it later today.</p></div><div className="px-5 pb-[max(18px,env(safe-area-inset-bottom))]"><Bite icon={<Icon.Check />} onClick={back}>OK</Bite></div></div>)
@@ -72,15 +73,24 @@ export default function Create({ start }) {
   // The clip plays right away, as it was filmed. Making it small goes on behind it, while you say what it is.
   const pick = async e => {
     const x = e.target.files?.[0]; e.target.value = ''; if (!x) return
-    setErr(''); drop(); const w = begin(x), video = !/^image\//.test(x.type) && !/\.(jpe?g|png|webp|heic)$/i.test(x.name), raw = URL.createObjectURL(x); held.current = w
+    setErr(''); setHint(false); drop(); const w = begin(x), video = !/^image\//.test(x.type) && !/\.(jpe?g|png|webp|heic)$/i.test(x.name), raw = URL.createObjectURL(x); held.current = w
     setWork(w); setM({ kind: video ? 'video' : 'image', url: raw, raw: x, work: w })
     try { const next = await w.done; if (held.current !== w) return; setM(o => ({ ...next, url: video ? o.url : next.url, cover: next.poster && URL.createObjectURL(next.poster) })); if (!video) URL.revokeObjectURL(raw); else URL.revokeObjectURL(next.url); setWork(null) } catch (z) { if (held.current !== w) return; drop(); if (z.code !== 'stopped') setErr(z.message) }
   }
-  const camera = r => { if (!demo && outside(setSheet, 'use the camera', `/create/${p?.key || ''}`)) return; r.current.click() }
-  const post = async () => { if (gone) return; if (!p) { setSheet({ type: 'postplace', places: been, at: key }); return } document.activeElement?.blur?.(); if (await postClip(p, m, { dish: said, caption: cap })) { held.current = null; url.current = null; sendOff(() => go('watch')) } }
+  // Trying it inside Instagram has no wall in front of it, but the camera may not open there: ask for the normal picker and say what else works.
+  const inside = demo && !!inApp(), lens = inside ? undefined : 'environment'
+  const camera = r => { if (!demo && outside(setSheet, 'use the camera', `/create/${p?.key || ''}`)) return; if (inside && r !== lib) setHint(true); r.current.click() }
+  words.current = { dish: said, caption: cap }
+  const post = async () => {
+    if (gone || sending.current) return; if (!p) { setSheet({ type: 'postplace', places: been, at: key }); return } document.activeElement?.blur?.(); sending.current = true; setBusy(true)
+    try {
+      let x = m; if (demo && m.work) { x = await m.work.done.catch(() => null); if (!x || held.current !== m.work) return } // a demo clip stays here, so it has to be ready first. When it cannot be, pick() says why
+      if (await postClip(p, x, words.current) && here.current) { held.current = null; url.current = null; sendOff(() => go('watch')) }
+    } finally { sending.current = false; setBusy(false) }
+  }
   const sample = demo && (CLIPS.filter(c => c.kind === 'image').find(c => c.place_id === start) || CLIPS.find(c => c.id === 'demo-c-p2'))
   const change = been.length > 1 && !demo, choose = () => change && setSheet({ type: 'postplace', places: been, at: key })
-  const inputs = <><input ref={photo} type="file" accept="image/*" capture="environment" className="hidden" onChange={pick} aria-label="Take a photo file" /><input ref={film} type="file" accept="video/*" capture="environment" className="hidden" onChange={pick} aria-label="Record a clip" /><input ref={lib} type="file" accept="image/*,video/mp4,video/quicktime" className="hidden" onChange={pick} aria-label="Choose a clip" /></>
+  const inputs = <><input ref={photo} type="file" accept="image/*" capture={lens} className="hidden" onChange={pick} aria-label="Take a photo file" /><input ref={film} type="file" accept="video/*" capture={lens} className="hidden" onChange={pick} aria-label="Record a clip" /><input ref={lib} type="file" accept="image/*,video/mp4,video/quicktime" className="hidden" onChange={pick} aria-label="Choose a clip" /></>
 
   if (!m) return (
     <div className="min-h-full flex flex-col" data-testid="create" style={toneOfFood(food.id)}>{inputs}
@@ -91,6 +101,7 @@ export default function Create({ start }) {
         <span className="flex-1 min-w-0"><span className="text-t4 font-bold line-clamp-2 [overflow-wrap:anywhere]">{p ? p.name : 'Which place?'}</span><span className="block mt-0.5 text-cap font-semibold text-muted">{p ? `You were here ${dayWord(lastVisit(p))}` : 'Pick one you checked in at'}</span></span>{change && <span className="btn-text" aria-hidden>{p ? 'Change' : 'Pick'}</span>}</button>
       {err && <p role="alert" data-testid="media-error" className="mx-5 mt-2 max-w-[480px] rounded-md bg-raised px-4 py-3 text-ui font-semibold fade-up">{err}</p>}
       <div className="mt-auto px-5 pt-4 w-full max-w-[520px] pb-[max(12px,env(safe-area-inset-bottom))]">
+        {hint && <p role="status" className="mb-2.5 text-ui font-semibold">No camera here? Pick from your phone{sample ? ' or use a sample photo' : ''}.</p>}
         <Bite icon={<Icon.Video />} sub="7 to 9 seconds, just the food" onClick={() => camera(film)}>Film it</Bite>
         <Button full variant="outline" className="mt-2.5" icon={<Icon.Camera size={22} />} onClick={() => camera(photo)}>Take a photo</Button>
         <div className="mt-1 flex flex-wrap justify-center gap-x-7"><Button variant="text" onClick={() => camera(lib)}>Pick from your phone</Button>{sample && <Button variant="text" onClick={() => { const x = MEDIA[sample.id]; setErr(''); setM({ sample: sample.id, kind: 'image', url: x.url }) }}>Use a sample photo</Button>}</div>
@@ -115,7 +126,7 @@ export default function Create({ start }) {
             <input value={cap} onChange={e => setCap(e.target.value)} maxLength={150} aria-label="Say something (optional)" placeholder="Ask for the green sauce" autoCapitalize="sentences" enterKeyHint="done" onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} className="on-card on-card-2" />
             <div className="foot-rail" aria-hidden><span className="rail-act"><Icon.Heart solid size={30} /></span><span className="rail-act"><Icon.Share size={28} /></span><span className="rail-act"><Icon.Save solid size={27} /></span></div>
           </div>
-          <Bite className="mt-3.5" disabled={!!sheet} icon={p ? <Icon.Go /> : <Icon.Pin />} onClick={post}>{p ? 'Post' : 'Pick the place'}</Bite>
+          <Bite className="mt-3.5" busy={busy} disabled={!!sheet} icon={p ? <Icon.Go /> : <Icon.Pin />} onClick={post}>{p ? 'Post' : 'Pick the place'}</Bite>
           <p className="mt-2 text-mini font-semibold">{demo ? <>Only you will see this. It stays on this phone. <DemoTag on /></> : 'Everyone can see it, with the place and the day. Members also see your name.'}</p>
         </div>
         <i data-chomp /><i data-chomp /><i data-chomp />

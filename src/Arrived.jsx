@@ -8,7 +8,7 @@ import { cutOf, cut } from './cuts'
 import { ems, useFrame } from './fit'
 import { run } from './motion'
 import { visitFirst } from './db/visits'
-import { useDishes, wanted } from './dishes'
+import { useDishes, useDishesReady, wanted } from './dishes'
 import { Burger, burgerH, drop, give, rise, stampIn } from './Burger'
 import { DemoCheckIn } from './Demo'
 import { CheckNote, sameDay, useCheck, useTall } from './CheckIn'
@@ -71,7 +71,7 @@ function Here({ p, at = null }) {
   const { uid, feed, blocks, demo, go, back, nav, visitsOf, friendsAt, setSheet, clearCheck, stay, myRating, doCheckIn, undoCheckIn, phone, setP } = useApp(), made = isDemo(p), my = stay[p.key] || {}
   const [fresh] = useState(() => !!at && Date.now() - at < 6000 && !reduced()) // the entrance plays only when you have just walked in
   const f = useFrame(), tall = useTall(), c = cutOf(p), page = useRef(null), dish = useRef(null), name = useRef(null), hi = useRef(null), when = useRef(null), table = useRef(null), { busy, say, stop } = useCheck(p)
-  const list = useDishes(p), posted = (made ? demo.mine : feed || []).some(x => x.place_id === p.id && (made || (x.user_id === uid && !blocks[x.user_id] && x.at > (at || 0)))), rated = !!myRating(p)
+  const list = useDishes(p), ready = useDishesReady(p), posted = (made ? demo.mine : feed || []).some(x => x.place_id === p.id && (made || (x.user_id === uid && !blocks[x.user_id] && x.at > (at || 0)))), rated = !!myRating(p)
   const [ate, setAte] = useState(() => !!at && (posted || rated || Date.now() - at > 18e5)) // half an hour later the food has come
   const prev = at && visitsOf(p)[1]?.at, friend = friendsAt(p)[0]?.person, side = f >= 480 && tall < 500, getting = my.dish || '', auto = !!my.auto && at && Date.now() - at < 15 * 6e4
   const askFirst = !!at && !made && my.first && !my.fh && !ate, askAuto = !!at && !made && phone.autoHere === null && !my.auto && Date.now() - at < 36e5
@@ -106,7 +106,7 @@ function Here({ p, at = null }) {
       </div>
       <div ref={table} className="relative bg-white text-ink rounded-t-xl land:rounded-t-none land:self-stretch land:flex land:flex-col land:justify-center pt-8 wide:pb-4 wide:[&>*]:w-full wide:[&>*]:max-w-[560px] wide:[&>*]:mx-auto [--color-soft:#57433A] [--color-muted:#75604F]" data-plate>
         {ate ? <Rate p={p} />
-          : list.length > 0 ? <Dishes p={p} list={list} /> : <p data-late className="human text-say2 px-5 max-w-[330px]">{at ? 'Nobody has filmed a dish here yet. Yours is the first.' : 'Nobody has filmed a dish here yet.'}</p>}
+          : list.length > 0 ? <Dishes p={p} list={list} /> : ready && <p data-late className="human text-say2 px-5 max-w-[330px]">{at ? 'Nobody has filmed a dish here yet. Yours is the first.' : 'Nobody has filmed a dish here yet.'}</p>}
         <div data-late className="mt-2">
           {askFirst ? <FirstTime p={p} /> : askAuto ? <div className="px-5 flex items-center gap-3 min-h-11 text-ui font-bold" data-testid="ask-auto"><span className="flex-1 min-w-0 leading-5">Next time, check you in when you open this there?</span><Button size="md" onClick={() => { tick(); setP('autoHere', 'trip') }}>Yes</Button><button type="button" className="chip" onClick={() => setP('autoHere', false)}>No</button></div> : friend && !ate && at ? <div className="mx-5 min-h-11 flex items-center gap-3"><Face p={friend} size={32} /><span className="flex-1 min-w-0 text-ui flex items-center gap-1.5 flex-wrap"><b><Who p={friend} onDemo={() => setSheet({ type: 'demo' })} /></b> was here too</span><Button variant="text" onClick={() => setSheet({ type: 'share', place: p, note: 'I made it here' })}>Tell {friend.name.split(' ')[0]}</Button></div> : null}</div>
         <div data-late className="here-foot">

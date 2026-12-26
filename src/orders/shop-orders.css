@@ -1,0 +1,31 @@
+/* shop-orders.css — the shop's order screen. One column on a phone; on a tablet at the counter the money stands beside the orders. */
+.so-wrap { display: grid; gap: 28px; padding: 22px 20px 12px; align-items: start; }
+.so-group + .so-group { margin-top: 30px; }
+.so-list { display: grid; gap: 14px; margin-top: 12px; }
+.so-card, .so-money { background: #fff; border-radius: 22px; padding: 18px; box-shadow: inset 0 0 0 1.5px var(--color-hair); }
+.so-card[data-state=waiting] { box-shadow: inset 0 0 0 2px var(--color-ink); }
+.so-left { flex-shrink: 0; padding: 6px 12px; border-radius: 18px; background: var(--color-raised); color: var(--color-ink); font-size: var(--text-ui); line-height: var(--text-ui--line-height); font-weight: 700; }
+.so-left[data-soon] { background: var(--color-danger); color: #fff; }
+.so-lines { margin: 14px 0; border-block: 1px solid var(--color-hair); padding-block: 4px; }
+.so-lines > li { display: flex; gap: 10px; padding-block: 8px; }
+.so-n { min-width: 28px; font-size: var(--text-t4); line-height: var(--text-t4--line-height); font-weight: 700; }
+.so-note { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 10px; background: var(--color-raised); font-weight: 600; overflow-wrap: anywhere; }
+.so-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+.so-acts > :last-child { flex: 1 1 124px; width: auto; }
+.so-money dl > div { display: flex; justify-content: space-between; gap: 16px; padding-block: 10px; border-top: 1px solid var(--color-hair); }
+.so-money dt { min-width: 0; font-weight: 600; } .so-money dd { flex-shrink: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.so-money dl > .so-keep { border-top: 2px solid var(--color-ink); } .so-keep dd { font-size: 22px; line-height: 26px; }
+.so-ended { margin-top: 8px; }
+.so-ended > li { display: flex; align-items: flex-start; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--color-hair); }
+.so-off { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; padding: 14px 16px; border-radius: 18px; background: var(--color-raised); }
+.so-code input { font-size: 28px; font-weight: 700; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.so-empty { margin-inline: -20px; }
+.so-only-wide { display: none; } .so-only-phone { margin-top: 30px; }
+@container (max-width: 359px) { .so-acts > .btn-outline { flex: 1 1 100%; } } /* the two answers do not fit side by side: two full rows */
+
+@container (min-width: 760px) {
+  .so-page [data-plate], .so-page > header > :not([data-topbar]) { max-width: 1080px; }
+  .so-wrap { grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; }
+  .so-only-wide { display: block; margin-top: 30px; } .so-only-phone { display: none; }
+  .so-empty { margin-inline: 0; }
+}

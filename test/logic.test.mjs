@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 // A browser, as little of it as these files need.
 const bag = () => { const o = {}; return { getItem: k => o[k] ?? null, setItem: (k, v) => { o[k] = String(v) }, removeItem: k => { delete o[k] }, key: i => Object.keys(o)[i] ?? null, get length() { return Object.keys(o).length }, dump: () => JSON.stringify(o) } }
@@ -80,7 +81,7 @@ assert.ok(!out.includes('40.0362') && !out.includes('ISO6709') && !out.includes(
 for (const bad of [Buffer.concat([head, mdat]), Buffer.from('not a video at all'), Buffer.concat([head, box('moov', box('cmov', 'x')), mdat])]) await assert.rejects(M.scrubVideo(new Blob([bad])), /could not be prepared/)
 await assert.rejects(M.prepare(new File(['x'], 'a.webm', { type: 'video/webm' })), /does not work here/); await assert.rejects(M.prepare(new File(['x'], 'a.txt')), /Pick a video/)
 if (spawnSync('ffmpeg', ['-version']).status === 0) { // a real file, when ffmpeg is here
-  const dir = mkdtempSync(join(tmpdir(), 'sb-')), src = new URL('../src/parked/videos/s1.mp4', import.meta.url).pathname
+  const dir = mkdtempSync(join(tmpdir(), 'sb-')), src = fileURLToPath(new URL('../src/parked/videos/s1.mp4', import.meta.url))
   for (const ext of ['mov', 'mp4']) for (const flags of ['use_metadata_tags', 'faststart+use_metadata_tags']) { const f = join(dir, 'a.' + ext), g = join(dir, 'b.' + ext); spawnSync('ffmpeg', ['-y', '-i', src, '-c', 'copy', '-metadata', `location=${GEO}`, '-metadata', `com.apple.quicktime.location.ISO6709=${GEO}`, '-movflags', flags, f]); assert.ok(existsSync(f)); const a = readFileSync(f); assert.ok(a.includes('40.0362'), 'the test file has a location'); const b = Buffer.from(await (await M.scrubVideo(new Blob([a]))).arrayBuffer()); assert.equal(b.length, a.length); assert.ok(!b.includes('40.0362')); (await import('node:fs')).writeFileSync(g, b); const sum = x => spawnSync('ffmpeg', ['-v', 'error', '-i', x, '-map', '0:v', '-f', 'md5', '-']); assert.equal(String(sum(g).stdout), String(sum(f).stdout)); assert.equal(String(sum(g).stderr), '') }
   rmSync(dir, { recursive: true })
 }

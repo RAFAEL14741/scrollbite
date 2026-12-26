@@ -3,11 +3,18 @@
 import { useEffect, useState } from 'react'
 import { useApp } from './store'
 import { BackBtn, Bone, Button } from './kit'
+import { appBase } from './router'
 let got = null, going = null, tell
 // A file that will not come twice in a row: this copy of the app is probably older than what is on the server. Start over, once per visit. (Watch opens on
 // the same card again, see kept.js.) Only for somebody who tapped and waits for it; else when they leave the app, never under a finger.
-let missed = 0
-const over = () => { try { if (sessionStorage['sb-again']) return; sessionStorage['sb-again'] = '1' } catch { return } location.reload() }
+let missed = 0, looking = false
+// First look if the app can be had at all: on a dead line a reload would put Safari's error page in the place of an app that works.
+const over = async () => {
+  try { if (looking || sessionStorage['sb-again']) return } catch { return }
+  looking = true; const base = import.meta.env.BASE_URL, there = await Promise.race([fetch((base.startsWith('.') ? appBase() + '/' : base) + 'index.html', { cache: 'no-store' }).then(r => r.ok, () => false), new Promise(ok => setTimeout(() => ok(false), 4000))]); looking = false
+  if (!there || missed < 2) return // no answer, or the file came meanwhile
+  try { sessionStorage['sb-again'] = '1' } catch { return } location.reload()
+}
 const miss = wanted => { if (++missed < 2 || navigator.onLine === false) return; if (wanted || document.hidden) over(); else document.addEventListener('visibilitychange', () => document.hidden && !got && over(), { once: true }) }
 const Again = ({ className = '' }) => <div className={className} role="alert"><p className="text-body font-semibold">This part did not load.</p><Button size="md" className="mt-3" onClick={() => location.reload()}>Try again</Button></div>
 // What a page looks like until its file is here: never a blank screen, never a dead end.
@@ -34,7 +41,7 @@ export const again = load => load().catch(e => {
   document.querySelectorAll('link[rel=stylesheet]').forEach(l => { if (!l.sheet) { const n = l.cloneNode(); n.href = l.href.split('?')[0] + '?again=' + ++tries; l.replaceWith(n) } })
   return import(/* @vite-ignore */ new URL(f, import.meta.url).href + '?again=' + ++tries)
 })
-const ask = wanted => (going ||= again(() => import('./rest')).then(m => { got = m; tell(); return m }, e => { going = null; miss(wanted); throw e }))
+const ask = wanted => (going ||= again(() => import('./rest')).then(m => { got = m; missed = 0; tell(); return m }, e => { going = null; miss(wanted); throw e }))
 export const loadRest = () => ask(false)
 // The first touch means that a tap on something else may come next: do not wait for the clip.
 if (typeof addEventListener === 'function') addEventListener('pointerdown', () => { if (!got) loadRest().catch(() => {}) }, { capture: true, once: true, passive: true })
@@ -42,7 +49,7 @@ if (typeof addEventListener === 'function') addEventListener('pointerdown', () =
  *  file, it does not ask for it (unless `now`: then somebody tapped, and a waiting sheet comes up at once). */
 export const later = (name, Other = null, quiet) => function Later(props) {
   const [, up] = useState(0), [bad, setBad] = useState(false), C = got?.[name], asks = !quiet || props.now
-  useEffect(() => { if (got) return undefined; let on = true, t; if (!asks) { restIn.then(() => on && up(n => n + 1)); return () => { on = false } } const go = () => ask(!Other || Other === Page || !!props.now).then(() => on && up(n => n + 1), () => { if (!on) return; setBad(true); t = setTimeout(go, 2000) }); go(); return () => { on = false; clearTimeout(t) } }, [props.now]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (got) { if (!C) up(n => n + 1); return undefined } let on = true, t; if (!asks) { restIn.then(() => on && up(n => n + 1)); return () => { on = false } } const go = () => ask(!Other || Other === Page || !!props.now).then(() => on && up(n => n + 1), () => { if (!on) return; setBad(true); t = setTimeout(go, 2000) }); go(); return () => { on = false; clearTimeout(t) } }, [props.now]) // eslint-disable-line react-hooks/exhaustive-deps
   if (C) return <C {...props} />
   if (quiet) return props.now && !got ? <SoonSheet bad={bad} /> : null
   const W = got && !Other ? null : Other || Soon; return W && <W {...props} bad={bad} />
@@ -50,6 +57,6 @@ export const later = (name, Other = null, quiet) => function Later(props) {
 /** The same for a screen that has its own file: laterFrom('shop', () => import('./shop'), 'Shop'). Loaded when it is opened. */
 export const laterFrom = (file, load, name) => function LaterFrom(props) {
   const x = (extra[file] ||= {}), [, up] = useState(0), [bad, setBad] = useState(false), C = x.got?.[name]
-  useEffect(() => { let on = true, t; const go = () => x.got || (x.going ||= again(load).then(m => (x.got = m), e => { x.going = null; miss(true); throw e })).then(() => on && up(n => n + 1), () => { if (!on) return; setBad(true); t = setTimeout(go, 2000) }); go(); return () => { on = false; clearTimeout(t) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true, t; const go = () => { if (x.got) { if (!C) up(n => n + 1); return } (x.going ||= again(load).then(m => { missed = 0; return (x.got = m) }, e => { x.going = null; miss(true); throw e })).then(() => on && up(n => n + 1), () => { if (!on) return; setBad(true); t = setTimeout(go, 2000) }) }; go(); return () => { on = false; clearTimeout(t) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return C ? <C {...props} /> : <Page bad={bad} />
 }

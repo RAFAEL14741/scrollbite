@@ -27,6 +27,7 @@ setTimeout(() => loadRest().catch(() => {}), /\/t\/?$/.test(location.pathname) ?
 const Owner = laterFrom('desk', () => import('./Owner'), 'default')
 const Plan = laterFrom('plan', () => import('./Plan'), 'default')
 const Try = laterFrom('try', () => import('./try/Page'), 'default')
+const [OrderPage, OrderStatus, StandinPay, ShopOrders] = ['OrderPage', 'OrderStatus', 'StandinPay', 'ShopOrders'].map(n => laterFrom('orders', () => import('./orders/Orders'), n)) // the demo shop only
 // The first page, once per phone, over Watch while that loads. The same orange as the boot screen until its file is here; without it the app just opens.
 const Boot = () => <div className="fixed inset-0 z-[45] grid place-items-center bg-[#FFB81C]"><Logo size={72} className="text-[#22130C]" /></div>
 const Front = lazy(() => import('./try/Front').catch(() => ({ default: function Gone({ onDone }) { useEffect(onDone, []); return null } }))) // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,6 +69,9 @@ function page(path) {
     case 'menu': return <WithPlace k={r.key} C={Menu} />
     case 'pick': return <Pick />
     case 'try': return <Try />
+    case 'order': return r.id ? <OrderStatus key={r.id} k={r.key} id={r.id} /> : <OrderPage key={r.key} k={r.key} />
+    case 'orderpay': return <StandinPay key={r.id} k={r.key} id={r.id} />
+    case 'orders': return <ShopOrders key={r.key} k={r.key} />
     case 'settings': return <Settings sub={r.key} />
     case 'edit': return <EditDoor />
     case 'remove': return <Remove />
@@ -79,7 +83,7 @@ function page(path) {
 }
 
 // Every page tells the browser, the history list and a screen reader what it is: a title, and the focus on its own headline.
-const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop', try: 'What to try' }
+const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop', try: 'What to try', order: 'Order', orderpay: 'Test payment', orders: 'Orders' }
 function usePageNews(route) {
   const prev = useRef(route.path), from = useRef([])
   const at = route.key && byKey(route.key), name = at ? (route.page === 'go' ? `Go to ${at.name}` : at.name) : route.username ? '@' + route.username : TITLES[route.page || route.tab] || 'Nothing here'
@@ -134,7 +138,7 @@ function Shell() {
   const bars = dock.h ? <div className="px-1"><Dock dock={dock} /></div> : null
   return (
     <div className={frame} data-layout={layout} data-tone style={{ ...tone(!covered && tab === 'watch' ? null : wear), ...room }}>
-      {rail && route.page !== 'shop' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(drawn || front)} />}
+      {rail && route.page !== 'shop' && route.page !== 'orders' && <NavRail {...pick} tab={tab} go={go} unread={waiting(app) + unread} layout={layout} onCheckIn={() => nav('/checkin')} inert={off(drawn || front)} />}
       <div className="relative flex-1 min-w-0 h-full overflow-clip" data-content>
         <div className="absolute inset-0" inert={off(drawn || front)}>
           {Object.entries(SCREENS).filter(([k]) => alive.current.has(k)).map(([k, C]) => { const on = k === tab; return (

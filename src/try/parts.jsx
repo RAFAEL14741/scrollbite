@@ -64,7 +64,7 @@ export function TesterCard({ className = '' }) {
   const { nav } = useApp(), { real } = useReal()
   return (
     <section className={`try-card ${className}`} data-testid="tester">
-      <p className="text-ui font-bold">Test account. It lives on this phone only.</p>
+      <p className="text-ui font-bold">Test account. Only this phone can open it. What you post at real places, others see.</p>
       <div className="flex flex-wrap gap-x-6"><button type="button" className="btn-text" onClick={() => nav('/try')}>What to try</button><button type="button" className="btn-text" onClick={real}>Make a real account</button></div>
     </section>)
 }

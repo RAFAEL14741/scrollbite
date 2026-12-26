@@ -2,7 +2,7 @@
 // when it cannot. The work is done in guide.js. Go.jsx puts these around its own map, DemoGo.jsx around a drawn street.
 import { useApp } from './store'
 import { arrival } from './hours'
-import { inApp, realBrowser } from './inapp'
+import { inApp, isApple, realBrowser } from './inapp'
 import { locationSteps, REACH } from './places'
 import { bend, course, far, farSaid, minsOf } from './way'
 import { Icon, Bite, Button, BigName } from './ui'
@@ -34,7 +34,7 @@ export function TurnCard({ kind, angle, big, bigSaid, say, note, warn, car }) {
 /** What the card says right now. g = useGuide(), p = the place. */
 export function Turn({ g, p, car }) {
   const lost = 'Not sure where you are. Step away from the wall.', low = t => t.charAt(0).toLowerCase() + t.slice(1)
-  if (!g.me) return <TurnCard kind="wait" car={car} say="Finding you" note={g.weak ? 'Your phone needs a view of the sky.' : null} warn />
+  if (!g.me) return <TurnCard kind="wait" car={car} say="Finding you" note={g.rough ? `Your phone only shares a rough location. Turn on ${isApple ? 'Precise Location' : 'your exact location'}, or open another map.` : g.weak ? 'Your phone needs a view of the sky.' : null} warn />
   if (!g.way) return g.offline || g.failed ? <TurnCard car={car} angle={Math.round(bend(g.heading, course([g.me.lng, g.me.lat], [p.lng, p.lat])))} big={far(g.left / 1.25)} bigSaid={farSaid(g.left / 1.25)} say="Head this way" note={g.offline ? 'No signal. This is the straight line.' : 'No street route right now. This is the straight line.'} warn /> : <TurnCard kind="wait" car={car} say="Finding the way" />
   if (g.off) return <TurnCard angle={Math.round(bend(g.heading, course([g.me.lng, g.me.lat], g.line.p)))} car={car} say="You left the line" note={g.offline ? 'No signal for a new way. Go back to the line.' : g.failed ? 'No new way yet. Go back to the line.' : 'Looking for a new way.'} warn />
   if (!g.next) return <TurnCard car={car} big={far(g.left)} bigSaid={farSaid(g.left)} say="Follow the line" note={g.weak ? lost : null} warn />

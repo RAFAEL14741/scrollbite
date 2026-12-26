@@ -2,6 +2,7 @@
 // Nothing here throws, except downloadMyData and deleteAccount. An action answers { ok: true, ... } or { ok: false, reason }:
 //   'network' no connection | 'signin' signed out | 'off' the server cannot do this yet (hide it) | 'server' it broke | and the ones named at each function.
 import { sb, call, ask, account, ageMonths, noNet, fileUrl, join as joinNow, deleteAccount } from '../db.js'
+import { reset } from './flags.js'
 export { signIn, signOut, justJoined, deleteAccount, resetLink, setPassword, getSharing, setSharing } from '../db.js'
 
 // ---- age
@@ -35,10 +36,15 @@ const fine = p => typeof p === 'string' && p.length >= 8 && p.length <= 72, SHOR
 const others = () => sb.auth.signOut({ scope: 'others' }).catch(() => {})
 /** Forgot it: sends a code. Say "If we know that email, a code is on its way." whatever comes back, except 'network' and 'slow'. */
 export const forgotPassword = async email => { const r = await run(() => sb.auth.resetPasswordForEmail(String(email).trim().toLowerCase())); return r.ok || ['network', 'slow'].includes(r.reason) ? r : { ok: true } }
-/** The code from that email and the new password, together. Signs this phone in and every other one out. reason: code | password | same | slow. After 'same' or 'server' the code is used up and you are signed in: newPassword(password) is enough. */
+/** The code was right and is used up: only newPassword(password) is left. */
+export const codeTaken = () => reset.half === 2
+/** The password is saved, or they gave up on it. */
+export const endReset = () => { reset.half = 0 }
+/** The code from that email and the new password, together. Call endReset() when it is over. Signs this phone in and every other one out. reason: code | password | same | slow. After 'same' or 'server' the code is used up and you are signed in: newPassword(password) is enough. */
 export async function resetWithCode(email, code, password) {
   if (!fine(password)) return SHORT
-  return run(() => sb.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token: code6(code), type: 'recovery' }), async () => { await soft(account({ action: 'prove' })); return newPassword(password) })
+  reset.half = 1; const r = await run(() => sb.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token: code6(code), type: 'recovery' }), async () => { reset.half = 2; await soft(account({ action: 'prove' })); return newPassword(password) })
+  if (reset.half === 1) reset.half = 0; return r
 }
 /** A new password for whoever is signed in, without the old one: only right after a code (resetWithCode, or proveEmail with new_password). */
 export const newPassword = password => (fine(password) ? run(() => sb.auth.updateUser({ password }), async () => { await others() }) : Promise.resolve(SHORT))
@@ -65,7 +71,7 @@ export const signOutEverywhere = () => run(() => sb.auth.signOut({ scope: 'globa
 export const signOutOthers = () => run(() => sb.auth.signOut({ scope: 'others' }))
 
 // ---- switches of the app
-export { flags, flagsNow, ownerFlag } from './flags.js'
+export { flags, flagsNow, ownerFlag, resetting } from './flags.js'
 /** Rafael only: lets someone who typed a wrong month type it again. Throws. */
 export const ownerBirthdayClear = user => call('owner_birthday_clear', { p_user: user })
 /** Rafael only: { db_mb, files_mb, files, views_week, avg_clip_mb, errors: [{ place, message, version, n, last }], orphans } or null. */

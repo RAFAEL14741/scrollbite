@@ -140,6 +140,7 @@ export function StatusTag({ visited, small, className = '' }) {
 // Neon dot + "Open until 11pm", or "Closed, opens 11am". Renders nothing when the hours are unknown.
 export function OpenStatus({ place, short, className = '' }) {
   const { now } = useApp(), st = openState(place, now)
+  if (place.gone) return null
   if (!st.known) return st.holiday && place.hours ? <span className={`text-muted font-semibold ${className}`}>Holiday, call first</span> : null
   if (!st.open) return <span className={`inline-flex items-center gap-1.5 text-muted font-semibold ${className}`}>{short ? 'Closed' : st.label}</span>
   return <span className={`inline-flex items-center gap-1.5 text-neon font-semibold ${className}`}><span aria-hidden className="w-[7px] h-[7px] rounded-full bg-neon shrink-0" />{short ? 'Open' : st.label}</span>
@@ -249,7 +250,7 @@ export function TabBar({ tab, go, onPick, unread = 0, inert, trip, here, seen, m
         <div className="flex">{TAB_ITEMS.map(([t, label, Ic]) => {
           if (t === 'pick') return <button key={t} type="button" data-float data-testid="pick-btn" onClick={onPick} aria-label={say} className="tab tab-pick"><PickDisc id={id} here={here} size={trip ? 46 : 62} /><span className="pick-word">{word}</span></button>
           const on = active === t
-          return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+          return <button key={t} type="button" onClick={() => go(t)} aria-label={t === 'friends' && unread > 0 && !on ? `${label}, ${unread} new` : label} aria-current={on ? 'page' : undefined} className="tab"><span data-ic><Ic size={26} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
         })}</div></div>
     </nav>)
 }
@@ -261,7 +262,7 @@ export function NavRail({ tab, go, onPick, onCheckIn, unread = 0, layout, inert,
       {TAB_ITEMS.map(([t, label, Ic]) => {
         if (t === 'pick') return <button key={t} type="button" data-testid="pick-btn" onClick={onPick} aria-label={say} className="rail-btn tab-pick py-1.5 flex flex-col items-center gap-0.5"><PickDisc id={id} here={here} size={56} /><span className="pick-word">{word}</span></button>
         const on = active === t
-        return <button key={t} type="button" onClick={() => go(t)} aria-label={label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
+        return <button key={t} type="button" onClick={() => go(t)} aria-label={t === 'friends' && unread > 0 && !on ? `${label}, ${unread} new` : label} aria-current={on ? 'page' : undefined} className={`rail-btn mr-2 h-[56px] rounded-r-md flex flex-col items-center justify-center gap-0.5 text-mini ${on ? 'bg-gold text-on-gold font-extrabold' : 'text-muted font-semibold hover:text-ink'}`}><span data-ic className="relative"><Ic size={24} />{t === 'friends' && unread > 0 && !on && <New n={unread} />}</span>{label}</button>
       })}
     </nav>)
   return (

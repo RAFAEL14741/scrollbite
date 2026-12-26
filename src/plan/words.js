@@ -46,6 +46,8 @@ const p2 = n => String(n).padStart(2, '0')
 export const localInput = ms => { const d = new Date(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}` }
 /** "Kayla", "Kayla and Dev", "Kayla, Dev and 3 more" */
 export const list = (names, max = 4) => (names.length <= 1 ? names[0] || '' : names.length <= max ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names.slice(0, max - 1).join(', ')} and ${names.length - max + 1} more`)
+/** The line about who eats. names = everybody who is in, with you as "You". yours = you asked. */
+export const whoIn = (names, yours) => (!names.length ? 'Nobody is in yet.' : names.length > 1 ? `${list(names)} are in.` : names[0] !== 'You' ? `${names[0]} is in.` : yours ? 'Nobody else yet.' : 'You are in.')
 /** A calendar file for dinner, as an address you can put on a link. */
 export function calendar({ name, street, at, url }) {
   const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, ''), e = t => String(t || '').replace(/([\\;,])/g, '\\$1')

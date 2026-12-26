@@ -10,7 +10,7 @@ import { CRAVES, MORE, craveOrder, foodOf, tone } from './crave'
 import { watchRows, demoRows, mediaUrl, coverUrl, dayOnly } from './feed'
 import { order, keepSeen, inOrder, stopSays } from './order'
 import { kept, keep } from './kept'
-import { claim, letGo, start, unlock, wake, hasSound, mix, players } from './sound'
+import { claim, letGo, start, unlock, wake, hasSound, mix, players, isHeld } from './sound'
 import { heartAt, buzz, reduced } from './fx'
 import { usePull, PullIndicator } from './pull'
 import { useLongPress } from './interact'
@@ -36,34 +36,41 @@ const SEEN = new Set()
 
 // ============================================================ one moving picture
 /** The photo, and one of the three players over it. mode: play | hold (paused by you) | ready (next in line) | off. */
-const Film = memo(function Film({ src, cover, alt = '', mode, loud, loop, show, fill, onEnd, onHeard, eager }) {
+const Film = memo(function Film({ src, cover, alt = '', mode, loud, loop, show, fill, onEnd, onHeard, eager, real }) {
   const host = useRef(null), me = useRef(null), cb = useRef({}), [bad, setBad] = useState(false), [blocked, setBlocked] = useState(false)
-  cb.current = { onEnd, onHeard, loud, mode }
-  const wait = on => fill?.current?.parentElement?.toggleAttribute('data-wait', on)
+  cb.current = { onEnd, onHeard, loud, mode, fill }
+  const wait = on => cb.current.fill?.current?.parentElement?.toggleAttribute('data-wait', on)
   if (!me.current) me.current = {
-    mode: 'off', playing: (_e, v) => { wait(false); setBlocked(false); cb.current.onHeard?.(hasSound(v)) }, waiting: () => cb.current.mode === 'play' && wait(true), ended: () => cb.current.onEnd?.(), bad: () => { wait(false); setBad(true) },
-    time: (_e, v) => { const f = fill?.current; if (cb.current.mode !== 'play' || !v.duration) return; wait(false); if (f) { f.style.transition = v.currentTime < 0.3 ? 'none' : 'transform .26s linear'; f.style.transform = `scaleX(${v.currentTime / v.duration})` } const h = hasSound(v); if (h !== null) cb.current.onHeard?.(h) },
+    mode: 'off', playing: (_e, v) => { wait(false); setBlocked(false); cb.current.onHeard?.(hasSound(v)) }, waiting: () => cb.current.mode === 'play' && wait(true), ended: () => cb.current.onEnd?.(), bad: (_e, v) => { wait(false); setBad(b => (b === 'format' || !v.error || v.error.code === 3 ? 'format' : 'load')) }, // Safari gives code 4 for a lost signal too, so only what is certain is called a format
+    time: (_e, v) => { const f = cb.current.fill?.current; if (cb.current.mode !== 'play' || !v.duration) return; wait(false); if (f) { f.style.transition = v.currentTime < 0.3 ? 'none' : 'transform .26s linear'; f.style.transform = `scaleX(${v.currentTime / v.duration})` } const h = hasSound(v); if (h !== null) cb.current.onHeard?.(h) },
   }
+  // NOW is only ever the clip on the screen: a card without a video has none, so a tap there never starts one you cannot see.
   useLayoutEffect(() => {
-    me.current.mode = mode === 'hold' ? 'play' : mode
-    if (!src || bad || mode === 'off') { const p = players().find(x => x.me === me.current); if (p) p.v.pause(); return }
+    me.current.mode = mode === 'hold' ? 'play' : mode; me.current.held = mode === 'hold'
+    if (!src || bad || mode === 'off') { const p = players().find(x => x.me === me.current); if (p) p.v.pause(); if (me.current.mode === 'play' || (p && NOW === p.v)) NOW = null; return }
     const v = claim(me.current, host.current, src); if (!v) return
     v.loop = !!loop
-    if (mode === 'ready') { v.pause(); v.muted = true; if (v.currentTime) v.currentTime = 0; return }
+    if (mode === 'ready') { if (NOW === v) NOW = null; v.pause(); v.muted = true; if (v.currentTime) v.currentTime = 0; return }
     NOW = v
     if (mode === 'hold') { v.pause(); return }
     wait(v.readyState < 3); start(v, cb.current.loud).then(r => { if (cb.current.mode !== 'play') return; if (r === 'blocked') { wait(false); setBlocked(true) } else if (r === 'quiet' && cb.current.loud) cb.current.onHeard?.('refused') })
   }, [mode, src, bad, loop]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const p = players().find(x => x.me === me.current); if (p && mode === 'play') p.v.muted = !loud }, [loud]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const m = me.current; return () => letGo(m) }, [])
+  useEffect(() => { const m = me.current; return () => { const p = players().find(x => x.me === m); if (p && NOW === p.v) NOW = null; letGo(m) } }, [])
+  // It did not load: once more when you come to it, and when the signal is back. Never straight from the error, that would go round and round.
+  const retry = () => { setBlocked(false); setBad(false) }
+  useEffect(() => { if (mode === 'play' && bad === 'load') retry() }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (bad !== 'load') return undefined; addEventListener('online', retry); return () => removeEventListener('online', retry) }, [bad])
   return <>
     {cover && show && <img src={cover} alt={alt} draggable={false} decoding="async" fetchPriority={eager ? 'high' : 'low'} className="absolute inset-0 w-full h-full object-cover" />}
     <span ref={host} aria-hidden className="absolute inset-0" />
-    {bad && <p className="absolute inset-x-8 top-[30%] text-center text-ui font-semibold bg-[rgb(34_19_12/.8)] rounded-md px-4 py-3" data-testid="cant-play">This clip was filmed in a format this phone cannot play. The place is still real.</p>}
+    {bad && <p className="absolute inset-x-8 top-[30%] text-center text-ui font-semibold bg-[rgb(34_19_12/.8)] rounded-md px-4 py-3" data-testid="cant-play">{bad === 'load' ? 'This clip did not load.' : `This clip was filmed in a format this phone cannot play.${real ? ' The place is still real.' : ''}`}</p>}
     {((mode === 'hold') || (blocked && mode === 'play')) && !bad && <span aria-hidden className="absolute inset-0 grid place-items-center pointer-events-none"><Icon.Play size={72} className="on-clip text-white play-in" /></span>}
   </>
 })
 
+/** Space pauses and plays, unless it belongs to the button or field that has the focus. */
+const isSpace = e => e.key === ' ' && !e.target.closest?.('button,a,input,textarea,select,[contenteditable]')
 /** Tap = pause or play. Two quick taps = like (onLike gets the spot), and the clip never stops for it. */
 function useTaps(on, onLike) {
   const [held, setHeld] = useState(false), last = useRef(null), t = useRef(0)
@@ -81,6 +88,8 @@ function useTaps(on, onLike) {
 /** One bar per clip. Slide a finger along it: the clip follows. Only the bar of the clip you are on moves. */
 function Bars({ n, k, fill }) {
   const box = useRef(null)
+  // The bars you are not on: no fill left over from when you were.
+  useLayoutEffect(() => { [...box.current.children].forEach((b, i) => { if (i === k) return; b.removeAttribute('data-wait'); const s = b.firstElementChild.style; s.transform = ''; s.transition = '' }) }, [k, n])
   const at = e => { const v = NOW, r = fill.current?.parentElement?.getBoundingClientRect(); if (!v?.duration || !r) return; const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); v.currentTime = x * (v.duration - 0.05); fill.current.style.transition = 'none'; fill.current.style.transform = `scaleX(${x})` }
   const end = e => { if (!box.current?.hasAttribute('data-on')) return; box.current.removeAttribute('data-on'); e.stopPropagation(); if (box.current.dataset.run) NOW?.play().catch(() => {}) }
   return (
@@ -100,8 +109,8 @@ const Foot = memo(function Foot({ row, c }) {
   const liked = !!likes[c.id], saved = isSaved(place), friends = friendsAt(place).filter(f => f.person.id !== c.user_id) // whoever filmed it is named already
   useOnChange(liked, (p, v) => { pop(heart.current, v ? 1.35 : 0.85) }); useOnChange(saved, (p, v) => { if (v) drop(mark.current) })
   const food = demo && CRAVES.find(x => x.id === foodOf(place).id), real = useMemo(() => !!food && [...PLACES.values()].some(p => miles(spot, p) <= 3 && (food.re.test(p.name) || food.re.test(p.cuisine || ''))), [food, spot, PLACES.size]) // eslint-disable-line react-hooks/exhaustive-deps
-  const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine, who = own ? 'You' : c.anon ? null : c.author.name, chose = () => { CHOSE = true }
-  const when = own ? 'only on this phone' : demo ? '' : c.anon ? `Filmed ${dayOnly(c.at)}` : `${ago(c.at)}${/\d[mhd]$/.test(ago(c.at)) ? ' ago' : ''}`
+  const other = shut ? nextOpen(place, spot, now) : null, own = demo && c.mine, who = own ? 'You' : c.as_shop ? 'From the shop' : c.anon ? null : c.author.name, chose = () => { CHOSE = true }
+  const when = own ? 'only on this phone' : demo ? '' : c.anon ? `${c.as_shop ? '' : 'Filmed '}${dayOnly(c.at)}` : `${ago(c.at)}${/\d[mhd]$/.test(ago(c.at)) ? ' ago' : ''}`
   return (
     <div data-over data-pass className="foot">
       <div className="foot-text">
@@ -115,7 +124,7 @@ const Foot = memo(function Foot({ row, c }) {
         <div className="foot-rail land:!flex-row land:!items-end land:gap-1">
           {!c.anon && !own && <button type="button" onClick={() => nav(`/u/${c.author.username}`)} className="when-tall mb-2 rounded-full" aria-label={`Filmed by ${c.author.name}, open profile`}><Face p={c.author} size={44} ring /></button>}
           <Act label={liked ? 'Unlike' : 'Like'} on={liked} n={c.likes} hold={heart} onClick={() => toggleLike(c)}><Icon.Heart solid on={liked} size={30} /></Act>
-          {c.comments > 0 && <Act label={`Comments, ${c.comments}`} n={c.comments} onClick={() => setSheet({ type: 'comments', clip: c })}><Icon.Chat size={27} /></Act>}
+          {(!demo || c.comments > 0) && <Act label={c.comments > 0 ? `Comments, ${c.comments}` : 'Comments'} n={c.comments} onClick={() => setSheet({ type: 'comments', clip: c })}><Icon.Chat size={27} /></Act>}
           <Act label={`Send ${place.name} to a friend`} onClick={() => setSheet({ type: 'share', place, clip: c })}><Icon.Share size={28} /></Act>
           {!shut && <Act label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} on={saved} hold={mark} onClick={() => toggleSave(place)}><Icon.Save solid size={27} /></Act>}
           <Act label="More about this clip" onClick={() => setSheet({ type: 'clip', clip: c, place })}><Icon.More size={25} /></Act>
@@ -147,14 +156,14 @@ const Reel = memo(function Reel({ row, i, on, near, ready, loud, onHeard, hint }
   useEffect(() => { const el = box.current; if (!el || clips.length < 2 || typeof ResizeObserver === 'undefined') return undefined; let w = el.clientWidth; const o = new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== w) { w = el.clientWidth; el.scrollLeft = kNow.current * w } }); o.observe(el); return () => o.disconnect() }, [own0, clips.length > 1]) // eslint-disable-line react-hooks/exhaustive-deps
   const step = d => { const el = box.current, to = k + d; if (!el || clips.length < 2 || to < 0) return; el.scrollTo({ left: (to % clips.length) * el.clientWidth, behavior: reduced() || to === clips.length ? 'auto' : 'smooth' }) }
   const [held, click, setHeld] = useTaps(on ? c.id : null, (el, x, y) => { buzz(10); heartAt(el, x, y); if (!liked) { if (guest && !demo) setTimeout(() => toggleLike(c), 700); else toggleLike(c) } }) // a guest sees the heart eaten before the app asks them to join
-  const keys = useRef(null); keys.current = e => { if (/^Arrow(Left|Right)$/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1); else if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); setHeld(h => !h) } else if (e.key === 'l' && !e.metaKey && !e.ctrlKey) toggleLike(c) }
+  const keys = useRef(null); keys.current = e => { if (/^Arrow(Left|Right)$/.test(e.key)) step(e.key === 'ArrowRight' ? 1 : -1); else if (isSpace(e)) { e.preventDefault(); if (!e.repeat) setHeld(h => !h) } else if (e.key === 'l' && !e.metaKey && !e.ctrlKey) toggleLike(c) }
   useEffect(() => { if (!on) return undefined; const h = e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) keys.current(e) }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on])
   const lp = useLongPress(() => { buzz(10); setSheet({ type: 'clip', clip: c, place }) }, 450)
   return (
     <section className="reel" data-i={i} data-place={place.key} aria-label={place.name} style={tone(foodOf(place), false)} onClick={click} {...lp}>
       <div key={own0} ref={box} tabIndex={-1} className="clip-row" onScroll={e => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); if (n !== k) { setK(n); onHeard(null) } }}>
         {clips.map((x, n) => <div key={x.id} data-slide data-clip={x.id}><Film src={x.kind === 'video' ? mediaUrl(x) : null} cover={coverUrl(x)} alt={x.dish || ''} fill={n === k ? fill : undefined} loud={loud} onHeard={on && n === k ? onHeard : undefined} loop={clips.length === 1} onEnd={() => step(1)} eager={on && n === k}
-          show={on ? n === k || (n === k + 1 && ready) : near && n === 0} mode={on && n === k ? (held ? 'hold' : 'play') : (near === 1 && ready && n === 0) || (on && ready && n === k + 1) ? 'ready' : 'off'} /></div>)}
+          real={!demo} show={n === k ? on || !!near : on && (n === k - 1 || (n === k + 1 && ready))} mode={on && n === k ? (held ? 'hold' : 'play') : (near === 1 && ready && n === 0) || (on && ready && n === k + 1) ? 'ready' : 'off'} /></div>)}
       </div>
       {on && c.kind === 'image' && clips.length > 1 && !held && <Still5 key={c.id} fill={fill} onEnd={() => step(1)} />}
       <div aria-hidden className="shade-top" />
@@ -194,7 +203,8 @@ const CraveFoot = memo(function CraveFoot({ c, state, rows, hint, plain }) {
     </div>)
 })
 const CraveReel = memo(function CraveReel({ c, i, on, near, ready, state, rows, hint }) {
-  const fill = useRef(null), [held, click] = useTaps(on ? c.id : null), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), word = `${c.short}?`
+  const fill = useRef(null), [held, click, setHeld] = useTaps(on ? c.id : null), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), word = `${c.short}?`
+  useEffect(() => { if (!on) return undefined; const h = e => { if (isSpace(e)) { e.preventDefault(); if (!e.repeat) setHeld(x => !x) } }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [on]) // eslint-disable-line react-hooks/exhaustive-deps
   const size = Math.floor(Math.min(layout === 'land' ? 76 : innerHeight < 640 ? 96 : 140, (W - 34) / ems(word)))
   return (
     <section className="reel" data-i={i} data-crave={c.id} aria-label={c.title} style={tone(c, false)} onClick={click}>
@@ -248,8 +258,9 @@ function EndCard({ onTop }) {
 }
 // The end of the feed while nothing real is posted near you: the nearest real place nobody has filmed, and one button to go be the first.
 function FirstClip({ active }) {
-  const { gps, gpsState, findMe, mine, nav, go, spot, now } = useApp(), near = useNear(1000, active && !!gps), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), short = layout === 'phone' && innerHeight < 640
-  const been = mine.map(c => byDbId(c.place_id)).find(Boolean), next = openNear(spot, now, 1, near.rows.map(r => r.place))[0], look = <button type="button" className="btn-text" onClick={() => go('discover')}>See everything near you</button>
+  const { gps, gpsState, findMe, mine, nav, go, spot, now, feed } = useApp(), { minor } = useAge(), near = useNear(1000, active && !!gps), layout = useLayout(), W = Math.min(useFrame(), layout === 'wide' ? 430 : 480), short = layout === 'phone' && innerHeight < 640
+  const filmed = new Set((feed || []).map(c => c.place_id)) // also by somebody you blocked: "nobody has filmed it" has to be true
+  const been = mine.map(c => byDbId(c.place_id)).find(Boolean), next = openNear(spot, now, 1, near.rows.map(r => r.place).filter(p => !filmed.has(p.id) && !(minor && p.kind === 'bars')))[0], look = <button type="button" className="btn-text" onClick={() => go('discover')}>See everything near you</button>
   const [text, main] = been ? [<>You have been to <b>{been.name}</b>. Show people what it is like.</>, <Bite key="a" icon={<Icon.Camera />} onClick={() => nav(`/create/${been.key}`)}>Post a photo or clip</Bite>]
     : gps && next ? [<><b>{next.place.name}</b> is a {next.leg.text} away and nobody has filmed it. Go, check in, and show people what you get.</>, <Bite key="b" mins={next.leg.mins} onClick={() => nav(`/go/${next.place.key}`)}>Go there</Bite>]
     : gps ? ['Go eat somewhere, check in, and film what you get.', <Bite key="c" onClick={() => go('discover')}>See places near you</Bite>]
@@ -269,8 +280,8 @@ export default function Watch({ active }) {
   const app = useApp(), { feed, blocks, load, refresh, phone, setP, spot, now, gps, whereLabel, route, sheet, setSheet, isFriend, places, demo, demoOn, demoPlaces } = app
   const ref = useRef(null), hand = useRef(false), rolled = useRef(-1e9), anew = useRef(false), back = useRef(BACK && KEEP === BACK.k ? BACK.ks : null), dirty = useRef(false), [tick, flush] = useState(0), [gaveUp, setGaveUp] = useState(!back.current), [ready, setReady] = useState(false), [idx, setIdx] = useState(0), [mid, setMid] = useState(0), nowRef = useRef(now), wide = useLayout() === 'wide'; nowRef.current = now
   const on = active && !route.depth && !sheet
-  // Friends: only when a friend, real or demo, has a clip there.
-  const hasFriends = (feed || []).some(c => !blocks[c.user_id] && isFriend(c.user_id)) || (demoOn && demoPlaces.length > 0 && demo.clips.some(c => demo.isFriend(c.user_id) && demoPlaces.some(p => p.id === c.place_id)))
+  // Friends: only when a friend, real or demo, has a clip that the list there will really show.
+  const hasFriends = useMemo(() => watchRows(feed, blocks, spot, nowRef.current, isFriend).some(may) || (demoOn && demoRows(demo, demoPlaces, isFriend).some(may)), [feed, blocks, app.follows, places.size, demo, demoOn, demoPlaces, minor]) // eslint-disable-line react-hooks/exhaustive-deps
   const friends = phone.mode === 'friends' && hasFriends, who = friends ? isFriend : null
   // Open first, then the nearest half mile, then newest. The order changes only when the clips or your area do, or when you come back to Watch: never under your thumb.
   const ids = (feed || []).map(c => c.id).join() + Object.keys(blocks).filter(b => blocks[b]).join(), at = `${spot.lat.toFixed(2)},${spot.lng.toFixed(2)},${spot.real}`
@@ -283,9 +294,9 @@ export default function Watch({ active }) {
   const around = useNear(2600, active && want, 3), part = Math.floor(now.mins / 360), far = around.rows.length + around.state
   const craves = useMemo(() => {
     if (!want) return []
-    const l = craveNear(craveOrder(nowRef.current.mins), around.rows, around.state, feed || []).filter(x => !x.empty), rank = x => { if (!x.n) return around.state === 'busy' ? 0 : 3; const k = sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind; return k === 'open' ? 0 : k === 'closed' || LATE(nowRef.current.mins) ? 2 : 1 }
+    const l = craveNear(craveOrder(nowRef.current.mins), around.rows.filter(may), around.state, feed || []).filter(x => !x.empty), rank = x => { if (!x.n) return around.state === 'busy' ? 0 : 3; const k = sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind; return k === 'open' ? 0 : k === 'closed' || LATE(nowRef.current.mins) ? 2 : 1 }
     return l.map(x => ({ ...x, rank: rank(x) })).sort((a, b) => a.rank - b.rank) // known to be open first, then hours not listed, then closed; the clock decides the rest
-  }, [want, far, part, Math.floor(now.mins / 15), at, !!feed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [want, far, part, Math.floor(now.mins / 15), at, minor, !!feed]) // eslint-disable-line react-hooks/exhaustive-deps
   // The other foods, after the last clip: only those a place near here really has, and is open for.
   const others = useMemo(() => (want && around.state === 'ok' ? MORE.map(c => ({ c, rows: around.rows.filter(r => may(r) && (c.re.test(r.place.name) || c.re.test(r.place.cuisine || ''))) })).filter(x => x.rows.length && sortOpen(x.rows.map(r => r.place), spot, nowRef.current)[0].kind === 'open').slice(0, 5) : []), [want, far, at, minor, Math.floor(now.mins / 15)]) // eslint-disable-line react-hooks/exhaustive-deps
   const was = useRef([]), idxRef = useRef(0) // idxRef = the card you are on, known at once (idx follows with the next picture)
@@ -367,18 +378,19 @@ export default function Watch({ active }) {
   useEffect(() => { if (ready) return undefined; const f = () => setReady(true), t = setTimeout(f, 6000); addEventListener('playing', f, true); return () => { clearTimeout(t); removeEventListener('playing', f, true) } }, [ready]) // the next clip waits until this one plays
 
   // ---- sound. It starts silent, always (phones allow nothing else). The button says what you hear, not what you wished for.
+  const pressed = useRef(false) // you pressed the sound button this visit: then the phone's silent switch does not count. Not after the first tap, and not kept.
   const [loud, setLoud] = useState(false), [heard, setHeard] = useState(null) // heard: does this clip have sound at all? null = not known yet
   const onHeard = useCallback(h => { if (h === 'refused') setLoud(false); else setHeard(h) }, [])
-  const sound = (v, kind) => { mix(v ? kind : 'ambient'); if (v) wake(NOW); setLoud(v); if (NOW) { NOW.muted = !v; if (v && NOW.paused) NOW.play()?.catch(() => {}) } }
+  const sound = (v, kind) => { mix(v ? kind : 'ambient'); if (v) wake(NOW); setLoud(v); if (NOW) { NOW.muted = !v; if (v && NOW.paused && !isHeld(NOW)) NOW.play()?.catch(() => {}) } }
   // You had it on last time: the first tap of this visit brings it back, but then the phone's silent switch still counts.
-  const tapped = useRef(false), touch = e => { if (tapped.current) return; tapped.current = true; unlock(); const asleep = NOW?.isConnected && NOW.paused && !NOW.ended && !e.target.closest('button,a') && !!e.target.closest('.reel')?.contains(NOW); if (asleep) { NOW.play().catch(() => {}); e.stopPropagation() }
-    if (phone.clipSound && !loud) { sound(true, 'ambient'); if (!e.target.closest('button,a')) e.stopPropagation() } } // that tap did its work: it does not pause as well
-  useEffect(() => { if (!loud) return undefined; if (!on) mix('ambient'); else if (phone.pressed) mix('playback'); return () => mix('ambient') }, [on, loud]) // eslint-disable-line react-hooks/exhaustive-deps
-  const press = () => { tapped.current = true; const v = !loud; sound(v, 'playback'); setP('clipSound', v); buzz(5); popIn(spk.current, { from: 0.7 }) }, spk = useRef(null)
+  const tapped = useRef(false), touch = e => { if (tapped.current) return; tapped.current = true; unlock(); const asleep = NOW?.isConnected && NOW.paused && !NOW.ended && !isHeld(NOW) && !!e.target.closest('.reel')?.contains(NOW); if (asleep) { NOW.play().catch(() => {}); if (!e.target.closest('button,a')) e.stopPropagation() }
+    if (phone.clipSound && !loud) { sound(true, 'ambient'); if (!e.target.closest('button,a') && !isHeld(NOW)) e.stopPropagation() } } // that tap did its work: it does not pause as well. A clip you paused yourself does get the tap, and goes on
+  useEffect(() => { if (!loud) return undefined; if (!on) mix('ambient'); else if (pressed.current) mix('playback'); return () => mix('ambient') }, [on, loud]) // eslint-disable-line react-hooks/exhaustive-deps
+  const press = () => { tapped.current = true; const v = !loud; pressed.current = v; sound(v, 'playback'); setP('clipSound', v); buzz(5); popIn(spk.current, { from: 0.7 }) }, spk = useRef(null)
   useEffect(() => { if (!on || !wide) return undefined; const h = e => { if (e.key === 'm' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && heard) press() }; addEventListener('keydown', h); return () => removeEventListener('keydown', h) }) // eslint-disable-line react-hooks/exhaustive-deps
 
   const area = () => setSheet({ type: 'area' })
-  const tab = (v, l, click = () => { setP('mode', v); KEEP = null; back.current = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
+  const tab = (v, l, click = () => { if ((friends ? 'friends' : 'near') === v) { step(-idxRef.current); return } setP('mode', v); KEEP = null; back.current = null; was.current = []; buzz(5) }, more) => <button type="button" key={v} onClick={click} aria-pressed={(friends ? 'friends' : 'near') === v} aria-label={more ? `${l}, change where you start from` : undefined} className="feed-tab">{l}{more && <Icon.ChevronDown size={15} />}</button>
   const topCard = above ? items[idx - 1] || cur : cur, light = down || pale(topCard), noName = topCard?.k === 'duel'
   useEffect(() => { if (feed || load.state !== 'error') return undefined; const f = () => refresh(); addEventListener('online', f); return () => removeEventListener('online', f) }, [!!feed, load.state]) // eslint-disable-line react-hooks/exhaustive-deps
   // The foods still play when the server does not answer, but nobody is left to think that this is all there is.

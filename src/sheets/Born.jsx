@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import { setBirthday } from '../db/account'
 import { success } from '../fx'
@@ -16,7 +16,10 @@ function BornSheet({ sheet, onClose }) {
     if (r.reason === 'age') { setStop(true); return }
     setErr({ network: 'No connection. Nothing was saved.', off: 'Not possible yet. We ask again another day.', date: 'That month is not here yet.', signin: 'You are signed out. Sign in and try again.' }[r.reason] || 'That did not go through. Try again.')
   }
-  if (stop) return <Sheet title="See you later" cut="pancakes" onClose={() => signOut(true)}><p className="text-body">ScrollBite is for people who are 13 or older. Your account and what you posted are deleted. Come back when you are 13, we would love that.</p><Bite className="mt-6" icon={<Icon.Check />} onClick={() => signOut(true)}>OK</Bite></Sheet>
+  // The account is gone: however this sheet closes, also with the phone's Back button, they are signed out. Once.
+  const left = useRef(false), out = () => { if (left.current) return; left.current = true; signOut(true) }
+  useEffect(() => (stop ? out : undefined), [stop]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (stop) return <Sheet title="See you later" cut="pancakes" onClose={out}><p className="text-body">ScrollBite is for people who are 13 or older. Your account and what you posted are deleted. Come back when you are 13, we would love that.</p><Bite className="mt-6" icon={<Icon.Check />} onClick={out}>OK</Bite></Sheet>
   if (ask) return (
     <Sheet title={`${monthYear(b)}?`} onClose={onClose}><div style={wear('orange')}>
       <p className="text-body">You can only tell us once, so please check it.</p>{err && <p role="alert" className="mt-3 text-ui font-semibold text-danger">{err}</p>}

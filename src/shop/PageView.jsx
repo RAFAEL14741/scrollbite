@@ -35,7 +35,7 @@ export default function PageView({ place, page, cover, rating, top, notes, clips
       <ShopHero place={place} page={page} top={top} crop={crop} cover={cover} />
       <div className={`px-5 ${photo ? 'mt-[62px]' : 'mt-7'}`} style={photo || land ? undefined : { minHeight: W < 360 ? 74 : 88, paddingRight: dishPad(W) }}>
         {photo && <Part id="known" text={{ cls: 'human text-say', before: 'Known for ' }} on={!!page.known} empty={<span className="human text-say2 text-muted">Known for...</span>}><p className="human text-say text-balance mb-3">Known for {page.known}</p></Part>}
-        <Part id="hours" className="!w-fit"><p className="text-body font-bold"><OpenLine st={st} />{!st.known && !st.holiday && (E ? 'Add your hours' : food || 'Food')}</p></Part>
+        {!place.gone && <Part id="hours" className="!w-fit"><p className="text-body font-bold"><OpenLine st={st} />{!st.known && !st.holiday && (E ? 'Add your hours' : food || 'Food')}</p></Part>}
         <p className="mt-0.5 text-ui font-medium text-soft">{[rating, food, away || null].filter(Boolean).join(', ')}</p>
         {kind === 'example' && !cover && <p data-testid="example" className="mt-2 text-mini font-semibold text-muted">Example dish</p>}
         {notes}

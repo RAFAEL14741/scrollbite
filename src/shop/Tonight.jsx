@@ -44,14 +44,14 @@ const Came = ({ t, play }) => (
     <p className="mt-1 text-cap font-medium text-soft">{play ? 'Sample numbers. In a real shop these are people who checked in at your door.' : 'These checked in with us. The month leaves out a phone that was not sure where it was.'}</p>
   </section>)
 
-export default function Tonight({ shop, place, page, owner, go }) {
+export default function Tonight({ shop, place, page, owner, go, reload }) {
   const { say, setSheet } = useApp(), wide = useLayout() === 'wide', [t, set] = useState(kept.get(place.id)), [lost, setLost] = useState(null), [pop, setPop] = useState(''), [busy, setBusy] = useState(false), food = cutOf(place).id
-  const load = async () => { try { const x = await shopTonight(place); kept.set(place.id, { ...x, got: Date.now() }); set(kept.get(place.id)); setLost(null) } catch { setLost(kept.get(place.id)?.got || 0) } }
+  const load = async () => { try { const x = await shopTonight(place); kept.set(place.id, { ...x, got: Date.now() }); set(kept.get(place.id)); setLost(null) } catch (e) { if (e.code === '42501') { kept.delete(place.id); set(undefined); setLost(null); reload(); return } /* taken off the team: nothing of the shop stays on the screen */ setLost(kept.get(place.id)?.got || 0) } }
   useEvery(load, 15000, place.id); useAwake(wide); const flag = !!t?.ask?.flag, [asks, again] = useAsks(place, flag ? 5000 : 0, flag), open = (flag && asks?.filter(a => a.state === 'open')) || []
   const changed = () => Promise.all([load(), getPage(place.id)])
   if (!t) return lost === 0 ? <Failed text="Tonight could not load." onRetry={load} /> : <div className="p-5"><Bone className="h-64 w-full" /><Bone className="h-24 w-full mt-5" /><Bone className="h-24 w-full mt-3" /></div>
   // ---- the hours in words
-  const e = t.early, gone = e && Date.parse(e.at) <= Date.now(), hours = e?.why === 'kitchen' ? ['Kitchen closed', 'Guests see it now. Tomorrow is a normal day.', 'off'] : e?.why === 'sold' ? ['Sold out', 'Guests see it now. Tomorrow is a normal day.', 'off'] : e ? [gone ? 'Closed for today' : `Closing at ${at(e.at)}`, 'Only today. Tomorrow is a normal day.', 'off']
+  const e = t.early, off = `${t.live ? 'Guests see it now. ' : ''}Tomorrow is a normal day.`, gone = e && Date.parse(e.at) <= Date.now(), hours = e?.why === 'kitchen' ? ['Kitchen closed', off, 'off'] : e?.why === 'sold' ? ['Sold out', off, 'off'] : e ? [gone ? 'Closed for today' : `Closing at ${at(e.at)}`, 'Only today. Tomorrow is a normal day.', 'off']
     : t.open === null ? ['Your hours', owner ? 'Not set yet. Closing early works anyway.' : 'The owner has not set them. Closing early works anyway.'] : t.open ? [t.closes ? `Open until ${at(t.closes)}` : 'Open now', 'Close early, kitchen closed, sold out'] : t.opens ? [`Opens at ${at(t.opens)}`, 'Not today? Say so here.'] : ['Closed today', 'Your normal hours']
   const s = t.special, k = t.ask, on = k.on && k.hears && !k.off_until && !k.silent
   const flip = async what => { setBusy(true); const r = await shopAsk(place, what); if (r.ok) { await load(); say({ on: 'Guests can ask you now', tonight: 'No questions until tomorrow' }[what]) } else say(r.reason === 'network' ? 'No connection. Nothing changed.' : 'That did not go through. Tap again.'); setBusy(false) }

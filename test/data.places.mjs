@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSy
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-const dir = mkdtempSync(join(tmpdir(), 'sb-places-')), src = join(dir, 'x.geojsonseq'), out = join(dir, 'places'), ROOT = new URL('..', import.meta.url).pathname
+import { fileURLToPath } from 'node:url'
+const dir = mkdtempSync(join(tmpdir(), 'sb-places-')), src = join(dir, 'x.geojsonseq'), out = join(dir, 'places'), ROOT = fileURLToPath(new URL('..', import.meta.url))
 const py = (...a) => spawnSync('python3', [ROOT + 'scripts/places.py', ...a], { encoding: 'utf8' })
 
 // ---- a made-up export, the way osmium writes it: one GeoJSON per line, with or without the record separator in front

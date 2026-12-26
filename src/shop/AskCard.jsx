@@ -40,7 +40,7 @@ export default function AskCard({ a, closes, onDone, now, compact }) {
   const go = async ([key, , n]) => {
     if (busy) return; buzz(8); setBusy(key + (n ?? '')); const r = await askAnswer(a.id, key, n); setBusy('')
     if (!r.ok) { say(r.reason === 'closed' ? 'That question is over.' : askSay(r)); if (r.reason === 'closed') onDone?.(); return }
-    setAgain(false); setSent(r.body); if (key === 'd_out') say('Off the menu until tomorrow'); setTimeout(() => { setSent(null); onDone?.() }, 1700)
+    setAgain(false); setSent(r.body); if (key === 'd_out') say('Off the menu until tomorrow'); setTimeout(() => onDone?.(), 1700) // the answer stays on the card until the list has it
   }
   const btn = x => <button key={x[0] + x[2]} type="button" className="ak-b" data-look={x[3]} disabled={!!busy} onClick={() => go(x)} aria-label={x[3] === 'round' ? `Yes, about ${x[1]} minutes wait` : undefined}>{busy === x[0] + (x[2] ?? '') ? <Dots /> : x[3] === 'round' ? <><b>{x[1]}</b><small>min</small></> : x[1]}</button>
   return (

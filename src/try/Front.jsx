@@ -9,12 +9,13 @@ import { Bite, Button, useBar } from '../kit'
 import { useCan, useTry } from './parts'
 
 export default function Front({ onDone }) {
-  const can = useCan(), { nav, uid, setSheet } = useApp(), box = useRef(null), w = useFrame(), tall = innerHeight, side = useLayout() === 'land', col = Math.min(w, 480); useBar('#FFB81C')
+  const can = useCan(), { nav, uid, setSheet, say } = useApp(), box = useRef(null), here = useRef(false), w = useFrame(), tall = innerHeight, side = useLayout() === 'land', col = Math.min(w, 480); useBar('#FFB81C')
   const away = (then, slow) => { const el = box.current, a = !el || reduced() ? null : el.animate([{ transform: 'none' }, { transform: 'translateY(-102%)' }], { duration: 340, delay: slow ? 380 : 0, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }); then?.(); if (a) { a.onfinish = onDone; setTimeout(onDone, slow ? 900 : 520) /* never leave the app asleep under a page that is gone */ } else setTimeout(onDone, slow ? 380 : 0) }
-  const { go, busy, err } = useTry({ done: () => {}, young: onDone })
+  // Gone already ("Just look around" while it was still trying)? Then the usual words tell them they are in.
+  const { go, busy, err } = useTry({ done: name => { if (!here.current) say(`You\u2019re in, ${name}.`, () => nav('/try'), 'What to try') }, young: onDone })
   // In, from here or from the sheet with the link: the page with everything to try comes, and this one leaves.
   useEffect(() => { if (uid) away(() => nav('/try'), true) }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => { here.current = true; box.current?.focus({ preventScroll: true }); return () => { here.current = false } }, [])
   const room = side ? tall - 40 : tall - 366, s = Math.round(Math.min((col - 40) / 2.67, side ? room / 3.1 : room / 2.5)), burger = Math.round(Math.min(col * 1.08, side ? s * 1.75 : (room - s * 1.3) / 0.772 + 24))
   return (
     <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Welcome to ScrollBite" className="try-front on-food" data-testid="front">

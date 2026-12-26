@@ -8,13 +8,26 @@ const even = n => 2 * Math.round(n / 2), no = (why, more) => ({ ok: false, why, 
 /** What size it becomes: the short side 720, never bigger than it was. Upright clips are 720 wide. */
 export function sizeFor(w, h) { const k = Math.min(1, SHORT / Math.min(w, h)); return { width: even(w * k), height: even(h * k) } }
 
+/** Did it hang? Time away from the app does not count: the phone freezes the page then, and nothing is wrong with the clip. */
+export function patience(ms, still, t0) {
+  let from = t0, moved = t0, last = t0
+  return { move: t => { moved = t }, slow: (t, hidden) => { const gap = t - last; last = t; if (hidden || gap > 2000) { from += gap; moved = Math.min(t, moved + gap) } return t - from > ms || t - moved > still } }
+}
+const hidden = () => typeof document !== 'undefined' && document.hidden
+/** Back on screen, or stopped. */
+const back = signal => new Promise(ok => { if (!hidden() || signal?.aborted) { ok(); return } const f = () => { if (hidden() && !signal?.aborted) return; document.removeEventListener('visibilitychange', f); signal?.removeEventListener('abort', f); ok() }; document.addEventListener('visibilitychange', f); signal?.addEventListener('abort', f) })
+
 /** -> { ok: true, blob, secs, cut } (cut = how long it was, when only the first 15 seconds were kept) or { ok: false, why, secs }:
  *  'fine' it is small enough already | 'nocodec' this phone cannot do it | 'long' over a minute: cut it by hand | 'sound' the sound would be lost | 'slow' it took too long or stopped moving | 'broken' the file could not be read | 'stopped' by signal.
  *  onProgress(0..1). ms = the longest it may take, still = the longest it may stand still. */
-export async function shrink(file, { onProgress, signal, ms = 45000, still = 12000 } = {}) {
+export async function shrink(file, o = {}) {
+  const r = await once(file, o); if (r.why !== 'broken' || !r.left) return r
+  await back(o.signal); return once(file, o) // the phone took the video chip away while you were in another app: one more time
+}
+async function once(file, { onProgress, signal, ms = 45000, still = 12000 } = {}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') return no('nocodec')
-  let input = null, conv = null, why = 'broken', secs = null, timer = null; let give; const given = new Promise((_, x) => { give = x }), halt = w => { why = w; conv?.cancel().catch(() => {}); give(new Error(w)) }, stop = () => halt('stopped')
-  given.catch(() => {})
+  let input = null, conv = null, why = 'broken', secs = null, timer = null, left = hidden(); const gone = () => { if (hidden()) left = true }; let give; const given = new Promise((_, x) => { give = x }), halt = w => { why = w; conv?.cancel().catch(() => {}); give(new Error(w)) }, stop = () => halt('stopped')
+  given.catch(() => {}); if (typeof document !== 'undefined') document.addEventListener('visibilitychange', gone)
   try {
     if (signal?.aborted) return no('stopped')
     input = new Input({ formats: [MP4, QTFF], source: new BlobSource(file) })
@@ -30,12 +43,12 @@ export async function shrink(file, { onProgress, signal, ms = 45000, still = 120
       video: { ...to, fit: 'fill', codec: 'avc', quality, ...(fps > FPS + 1 && { frameRate: FPS }), keyFrameInterval: 2, forceTranscode: true, allowTransformationMetadata: false } })
     if (!conv.isValid) return no('nocodec', { secs })
     if (a && !conv.utilizedTracks.includes(a)) return no('sound', { secs })
-    let moved = Date.now(), from = moved
-    conv.onProgress = p => { moved = Date.now(); onProgress?.(Math.min(1, p)) }
+    const wait = patience(ms, still, Date.now())
+    conv.onProgress = p => { wait.move(Date.now()); onProgress?.(Math.min(1, p)) }
     signal?.addEventListener('abort', stop); if (signal?.aborted) return no('stopped', { secs })
-    timer = setInterval(() => { const t = Date.now(); if (t - from > ms || t - moved > still) halt('slow') }, 500)
+    timer = setInterval(() => { if (wait.slow(Date.now(), hidden())) halt('slow') }, 500)
     await Promise.race([conv.execute(), given]) // a chip that hangs may never answer, not even to "cancel"
     const blob = new Blob([output.target.buffer], { type: 'video/mp4' }); if (blob.size < 1000) return no('broken', { secs })
     return { ok: true, blob, secs: Math.min(secs, SECS), cut: long ? Math.round(secs) : null, ...to }
-  } catch { return no(why, { secs }) } finally { clearInterval(timer); signal?.removeEventListener('abort', stop); input?.dispose?.() }
+  } catch { return no(why, { secs, left }) } finally { clearInterval(timer); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', gone); signal?.removeEventListener('abort', stop); input?.dispose?.() }
 }

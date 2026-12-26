@@ -21,7 +21,7 @@ import { ems, fitName, hang, useFrame } from './fit'
 import { breakName } from './Place'
 import { PlaceRow } from './rows'
 import { count, placeFacts } from './db/pick'
-import { foodById, foodsNow, foodsOf, pair, tap, start, widen, rank, reason, noun, goGet, firstOpen, howWePick, learn, loadTaste, saveTaste, passPlace, passedNow } from './pick'
+import { foodById, foodsNow, foodsOf, pair, tap, start, widen, rank, reason, noun, goGet, firstOpen, howWePick, learn, loadTaste, saveTaste, onlyOpen, stillThere, passPlace, passedNow, passes, whenWent } from './pick'
 import * as router from './router'
 import { useAge } from './quiet/state'
 import { Icon, Bite, Button, IconButton, Food, OsmCredit, Dots, useBar } from './ui'
@@ -46,9 +46,9 @@ export function useKitchen(on = true) {
   useEffect(() => { if (!on || !ids) return undefined; let live = true; placeFacts(ids.split(','), !!uid).then(f => live && setFacts(f), () => {}); return () => { live = false } }, [ids, uid, on])
   const extra = key => {
     const p = P.byKey(key); if (!p) return {}
-    const l = (p.id && clips.get(p.id)) || [], v = visitsOf(p), f = friendsAt(p).sort((a, b) => b.at - a.at)[0], days = f && Math.floor((Date.now() - f.at) / 864e5)
-    return { clips: l.length, clip: l[0], dish: l.map(c => c.dish).filter(Boolean).join(' '), saved: isSaved(p), visits: v.length, lastDays: v.length ? (Date.now() - v[0].at) / 864e5 : null, ...(p.id && facts[p.id]),
-      friend: f && days < 60 ? { name: f.person.name, when: days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 7 ? DAY[(new Date(f.at).getDay() + 6) % 7] : days < 14 ? 'last week' : days < 31 ? `${Math.round(days / 7)} weeks ago` : 'last month' } : null }
+    const l = (p.id && clips.get(p.id)) || [], v = visitsOf(p), f = friendsAt(p).sort((a, b) => b.at - a.at)[0], when = f && whenWent(f.at), went = l.filter(c => !c.as_shop) // the shop's own clips are not visits
+    return { clips: went.length, clip: went[0] || l[0], dish: l.map(c => c.dish).filter(Boolean).join(' '), saved: isSaved(p), visits: v.length, lastDays: v.length ? (Date.now() - v[0].at) / 864e5 : null, ...(p.id && facts[p.id]),
+      friend: when ? { name: f.person.name, when } : null }
   }
   const ctx = { mins: now.mins, adult, skip: phone.skip || [], localFirst: !!phone.localFirst, member: !!uid, day, holiday: !!now.holiday, me: uid || phoneId(), passed: passedNow(), extra }
   // Taste: what you picked before (on this phone), plus what your visits and likes already say.
@@ -93,7 +93,7 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
   const lock = useRef(0), live = useRef([]), foods = k.foods, now = useRef({}); now.current = { st, foods }
   useLayoutEffect(() => { const e = root.current, f = () => { const W = e.clientWidth, H = e.clientHeight, across = W > H * 1.15; if (W && H) setBox({ W, H, across, w: across ? W / 2 : W, h: across ? H : H / 2 }) }; f(); const o = new ResizeObserver(f); o.observe(e); return () => o.disconnect() }, [])
   // The first two foods, once there are places. They stay put: later news from the map only changes what comes next.
-  const first = !st && foods.length ? pair(begin || start(), foods, colour) : null, empty = !st && !k.busy && !first
+  const first = !st && foods.length ? pair(begin || start(), foods, colour) : null, empty = !st && k.state !== 'busy' && !first // not before the map answered: half a list is no reason to skip the question
   useEffect(() => { if (!first) return undefined; let on = true; Promise.race([Promise.all(first.map(f => load(f.cut))), new Promise(r => setTimeout(r, 450))]).then(() => on && setSt(o => o || { s: begin || start(), two: first, past: [], fresh: true })); return () => { on = false } }, [first?.map(f => f.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (empty && on) onEmpty?.() }, [empty, on]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (memo && st) memo.current = { ...st, fresh: false }; onDepth?.(st?.past.length || 0); if (st && shown) foods.filter(x => !st.s.out.includes(x.f.id) && !st.two.includes(x.f)).slice(0, 3).forEach(x => load(x.f.cut)) }, [st, shown]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -166,11 +166,12 @@ function DuelView({ k, compact, on = true, onDone, onEmpty, title = compact, top
 const PhoneGlyph = <svg aria-hidden width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M7.4 2.6l2.3 4.8a1.6 1.6 0 0 1-.4 1.900L7.800 10.600a12.500 12.500 0 0 0 5.600 5.600l1.300-1.500a1.600 1.600 0 0 1 1.900-.4l4.800 2.300a1.600 1.600 0 0 1 .9 1.800l-.5 2.200a1.700 1.700 0 0 1-1.700 1.300C10.400 21.900 2.100 13.600 2.100 3.900a1.700 1.700 0 0 1 1.300-1.700l2.200-.5a1.600 1.600 0 0 1 1.800.9z" /></svg>
 const telOf = p => (p.phone ? `tel:${p.phone.split(/[;,]/)[0].replace(/[^+\d]/g, '')}` : null)
 const SAYS = { meat: 'vegetarian', nothalal: 'halal', notkosher: 'kosher' }
-const fewWord = k => { const s = k.ctx.skip.map(x => SAYS[x]).filter(Boolean); return s.length && k.rows.length < 6 ? `Only ${k.rows.length} ${k.rows.length === 1 ? 'place' : 'places'} near you ${k.rows.length === 1 ? 'says' : 'say'} ${s.join(' and ')}.` : '' }
+const saying = k => k.all.filter(r => r.mi <= 1.6 && r.place.kind !== 'bars' && !r.place.gone && passes(r.place, k.ctx.skip)).length // the same places as the skip sheet counts
+const fewWord = k => { const s = k.ctx.skip.map(x => SAYS[x]).filter(Boolean), n = s.length ? saying(k) : 0; return n && n < 6 ? `Only ${n} ${n === 1 ? 'place' : 'places'} near you ${n === 1 ? 'says' : 'say'} ${s.join(' and ')}.` : '' }
 
-function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
+function One({ k, r, food, no, from, only, nth, steers, onNext, onAsk, onGo }) {
   const { now, spot, nav, isSaved, toggleSave, openPlace } = useApp(), p = r.place, st = openState(p, now), W = Math.min(useFrame(), 480), x = k.ctx.extra(p.key), clip = x.clip, saved = isSaved(p)
-  const f = food || foodsOf(p, x.dish)[0] || null, id = f?.cut || 'tomato', goes = goGet(f, p), size = fitName(p.name, W - 40, innerHeight < 640 ? 56 : 84, 3), b = breakName(p.name, size, W - 40)
+  const f = food || foodsOf(p, x.dish).find(z => !no.includes(z.id)) || null, id = f?.cut || 'tomato', goes = goGet(f, p), size = fitName(p.name, W - 40, innerHeight < 640 ? 56 : 84, 3), b = breakName(p.name, size, W - 40)
   const root = useRef(null), area = useRef(null), name = useRef(null), art = useRef(null), chew = useRef(null), vid = useRef(null), [g, setG] = useState(null)
   // Where the last letter ends decides where the food lies: beside a short last line, else with its head on the letters.
   useLayoutEffect(() => {
@@ -193,7 +194,7 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
     root.current.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 20 + i * 24, easing: EASE_UI, fill: 'backwards' }))
   }, [!!g]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!clip || clip.kind !== 'video' || reduced()) return undefined; const v = vid.current, go = () => { if (document.hidden || v.closest('[inert]')) v.pause(); else v.play().catch(() => {}) }; go(); document.addEventListener('visibilitychange', go); const t = setInterval(go, 1500); return () => { clearInterval(t); document.removeEventListener('visibilitychange', go) } }, [clip?.id])
-  const open = st.known && st.open ? low(st.label) : now.holiday && p.hours ? 'holiday, call first' : 'hours not listed', call = r.kind === 'unknown' && telOf(p), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : p.street || r.leg.dist // the street says where it is, "250 ft from Mayfair" does not
+  const open = st.known ? low(st.label) : now.holiday && p.hours ? 'holiday, call first' : 'hours not listed', call = r.kind === 'unknown' && telOf(p), way = r.leg.real ? `${r.leg.mins} min ${r.leg.mode}` : p.street || r.leg.dist // the street says where it is, "250 ft from Mayfair" does not
   const few = fewWord(k), why = reason(r, { ...k.ctx, first: null, member: false }, f) || few || (only && r.kind === 'open' ? `The only ${noun(f)} open near you.` : reason(r, k.ctx, f))
   return (
     <div ref={root} className="one on-food" style={paint(id)} data-testid="one" data-key={p.key}>
@@ -203,7 +204,7 @@ function One({ k, r, food, from, only, nth, steers, onNext, onAsk, onGo }) {
           <h1 ref={name} data-in tabIndex={-1} className="display name relative" style={{ fontSize: size, lineHeight: 1.04, marginLeft: `${hang(p.name)}em`, width: b.width + 4 }}>{p.name}{g && <span ref={chew} aria-hidden className="one-chew" style={{ left: g.hole.left, top: g.hole.top, width: g.hole.d, height: g.hole.d }} />}</h1>
         </button>
         <div ref={area} className="one-art">
-          {clip && <button type="button" className="one-clip" onClick={() => openPlace(p)} aria-label={`Clip from ${p.name}`}>{clip.kind === 'video' ? <video ref={vid} src={mediaUrl(clip)} poster={coverUrl(clip) || undefined} muted loop playsInline preload="metadata" /> : <img src={mediaUrl(clip)} alt={clip.dish || ''} />}</button>}
+          {clip && <button type="button" className="one-clip" onClick={() => openPlace(p)} aria-label={`Clip from ${p.name}`}>{clip.kind === 'video' ? <video ref={vid} src={mediaUrl(clip)} poster={coverUrl(clip) || undefined} muted loop playsInline preload="metadata" /> : <img src={mediaUrl(clip)} alt={clip.dish || ''} />}{clip.as_shop && <span className="absolute left-2 top-2 px-2 rounded-full bg-white text-ink text-mini font-bold grid place-items-center" style={{ width: 'auto', height: 24 }}>From the shop</span>}</button>}
           {g && <span ref={art} aria-hidden className="one-food" style={{ left: g.left, top: g.top, width: g.w, height: g.h }}><span className="grid place-items-center w-full h-full"><Food id={id} px={g.px} size={clip ? 'm' : SIZE} eager shadow /></span></span>}
           {!clip && <p className="one-eg" data-in>Example dish</p>}
         </div>
@@ -225,7 +226,7 @@ const low = t => t.charAt(0).toLowerCase() + t.slice(1)
 const NUM = ['Nothing', 'One', 'Two', 'Three']
 function Three({ k, list, all, food, onSkip, onAgain }) {
   const { spot, now } = useApp(), [every, setEvery] = useState(false), [how, setHow] = useState(false), id = food?.cut || 'burger_2', shown = every ? all : list, few = fewWord(k)
-  const sub = r => { const st = openState(r.place, now); return reason(r, k.ctx, food) || (st.known ? st.label : 'Hours not listed') }
+  const sub = r => { const st = openState(r.place, now); return reason(r, k.ctx, food) || (st.known ? st.label : now.holiday && r.place.hours ? 'Holiday, call first' : 'Hours not listed') }
   return (
     <div className="three" data-testid="three" style={paint(id)}>
       <div className="three-top on-food"><p className="human text-say">{list.length > 1 ? 'Now pick one.' : 'That was it'}</p><h1 tabIndex={-1} className="display three-word">{list.length > 1 ? `Your ${NUM[list.length]}` : 'Just one'}</h1><span aria-hidden className="three-food"><Food id={id} px={170} eager shadow rotate={8} /></span></div>
@@ -258,21 +259,22 @@ function Group({ foods, onDone }) {
 }
 
 // ============================================================ D. Nothing open
-function Shut({ k, onAgain, tried }) {
-  const { now, phone, isSaved, toggleSave, setSheet, gps } = useApp(), [show, setShow] = useState(false), list = useRef(null), x = useMemo(() => firstOpen(k.all, k.ctx, now, parseHours), [k.all.length, now.mins]) // eslint-disable-line react-hooks/exhaustive-deps
-  const night = now.mins >= 1200 || now.mins < 300, dunno = k.all.filter(r => r.kind === 'unknown').slice(0, 20), saved = x && isSaved(x.place), few = fewWord(k), when = x && `${clock(x.at)}${x.day === 0 ? '' : x.day === 1 && now.mins >= 300 ? ' tomorrow' : x.day === 1 ? '' : ` ${DAY[(now.day + x.day) % 7]}`}`
-  const dead = k.state === 'error' && !k.all.length
-  const say = dead ? 'The map did not answer.' : tried ? 'That was everything open.' : !k.all.length ? 'Nothing on the map here.' : k.ctx.skip.length && !x ? few || 'Nothing near you says that.' : 'Kitchens are closed.', word = dead ? 'Hold on.' : tried ? 'Picky. Good.' : night ? 'Sleep on it.' : !k.all.length ? 'Look wider' : 'Not yet.'
+function Shut({ k, onAgain, tried, wait }) {
+  const { now, phone, spot, isSaved, toggleSave, setSheet, gps } = useApp(), [show, setShow] = useState(false), list = useRef(null), x = useMemo(() => firstOpen(k.all, k.ctx, now, parseHours), [k.all.length, now.mins]) // eslint-disable-line react-hooks/exhaustive-deps
+  const night = now.mins >= 1200 || now.mins < 300, dunno = k.all.filter(r => r.kind === 'unknown').slice(0, 20), saved = x && isSaved(x.place), few = fewWord(k), when = x && `${clock(x.at)}${x.day === 0 ? '' : x.day === 1 && now.mins >= 300 ? ' tomorrow' : ` ${DAY[(now.day + x.day) % 7]}`}`
+  const dead = k.state === 'error' && !k.all.length, looking = k.state === 'busy' && !tried && (wait || !k.all.length), skips = k.ctx.skip.length > 0, askSkip = () => setSheet({ type: 'skip' }), skipFirst = skips && !tried && !dead && !looking && !k.busy && !x
+  const say = looking ? 'Looking near you.' : dead ? 'The map did not answer.' : tried ? 'That was everything open.' : !k.all.length ? 'Nothing on the map here.' : skips && !x && (few || !saying(k)) ? few || 'Nothing near you says that.' : 'Kitchens are closed.', word = looking || dead ? 'Hold on.' : tried ? 'Picky. Good.' : night ? 'Sleep on it.' : !k.all.length ? 'Look wider' : 'Not yet.'
   return (
     <div className="shut on-food" data-testid="shut" style={paint('toast')}><div className="shut-col">
       <p className="human text-say">{say}</p><h1 tabIndex={-1} className="display shut-word" style={{ fontSize: Math.min(116, innerHeight * 0.13, Math.floor((Math.min(innerWidth, 480) - 40) / Math.max(...word.split(' ').map(ems)) * (word.length < 9 ? 0.72 : 1))) }}>{word}</h1>
       <span aria-hidden className="shut-food"><Food id="toast" px={Math.min(300, innerHeight * 0.36)} size={SIZE} eager shadow /></span>
       <div className="shut-foot">
-        {tried ? <Bite onClick={onAgain}>Start over</Bite> : dead ? <Bite onClick={k.retry}>Try again</Bite> : k.busy ? <Bite busy>Try again</Bite> : x ? <><p className="one-when mb-3">First one open: {x.place.name}, {when}.</p><Bite icon={<Icon.Save solid />} done={saved} onClick={() => !saved && toggleSave(x.place)}>{saved ? 'Saved' : night || x.day ? 'Save it for the morning' : 'Save it for later'}</Bite></>
-          : <Bite icon={<Icon.Pin />} onClick={() => setSheet({ type: 'area' })}>{gps ? 'Pick another area' : `Not in ${phone.area}?`}</Bite>}
+        {tried ? <Bite onClick={onAgain}>Start over</Bite> : dead ? <Bite onClick={k.retry}>Try again</Bite> : looking || k.busy ? <Bite busy>Try again</Bite> : x ? <><p className="one-when mb-3">First one open: {x.place.name}, {when}.</p><Bite icon={<Icon.Save solid />} done={saved} onClick={() => !saved && toggleSave(x.place)}>{saved ? 'Saved' : night || x.day ? 'Save it for the morning' : 'Save it for later'}</Bite></>
+          : skipFirst ? <Bite onClick={askSkip}>What I skip</Bite> : spot.real ? <Bite onClick={k.retry}>Try again</Bite> : <Bite icon={<Icon.Pin />} onClick={() => setSheet({ type: 'area' })}>{gps ? 'Pick another area' : `Not in ${phone.area}?`}</Bite>}
+        {skips && !skipFirst && <div className="flex justify-center"><Button variant="text" onClick={askSkip}>What I skip</Button></div>}
         {!tried && dunno.length > 0 && <div className="flex justify-center"><Button variant="text" aria-expanded={show} onClick={() => { setShow(v => !v); setTimeout(() => list.current?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }), 60) }}>Show what we know</Button></div>}
       </div></div>
-      {show && <div ref={list} className="shut-list"><p className="px-5 pt-5 text-ui font-bold">These did not tell us their hours. Call before you go.</p><ul className="mt-2">{dunno.map(r => <PlaceRow key={r.place.key} place={r.place} sub={r.place.phone ? r.place.phone.split(/[;,]/)[0] : 'Hours not listed'} right={telOf(r.place) ? <a className="min-disc" href={telOf(r.place)} aria-label={`Call ${r.place.name}`}>{PhoneGlyph}</a> : null} />)}</ul></div>}
+      {show && <div ref={list} className="shut-list"><p className="px-5 pt-5 text-ui font-bold">{now.holiday ? 'Holiday hours can differ. Call before you go.' : 'These did not tell us their hours. Call before you go.'}</p><ul className="mt-2">{dunno.map(r => <PlaceRow key={r.place.key} place={r.place} sub={r.place.phone ? r.place.phone.split(/[;,]/)[0] : now.holiday && r.place.hours ? 'Holiday, call first' : 'Hours not listed'} right={telOf(r.place) ? <a className="min-disc" href={telOf(r.place)} aria-label={`Call ${r.place.name}`}>{PhoneGlyph}</a> : null} />)}</ul></div>}
     </div>)
 }
 
@@ -303,9 +305,9 @@ export default function Pick() {
   const settle = c => { const ctx = ctxOf(c), seen = c.seen || [], left = listOf(c).filter(r => !seen.includes(r.place.key)), last = P.byKey(seen.at(-1)); if (!left.length) return null
     if (c.how) { const l = rank(c.food, left, { ...ctx, lastMins: last ? wayMins(k, last) : 99 }, c.how)[0]; if (l) return l } return left[0] }
   const one = c => { const r = settle(c); return r ? { ...c, view: 'one', key: r.place.key } : null }
-  const answer = (food, { from = null, no = [] } = {}, opts) => { const c = one({ food, no, seen: [], from }); if (c) { count('pick_show'); show(c, { up: !from, ...opts }) } else show({ view: 'shut', tried: true }) }
+  const answer = (food, { from = null, no = [] } = {}, opts) => { const c = one({ food, no, seen: [], from }); if (c) { count('pick_show'); show(c, { up: !from, ...opts }) } else show(k.state === 'busy' ? { view: 'shut', wait: true, food, no } : { view: 'shut', tried: true }, opts) } // still looking: wait for the map with this answer, never ask the same again
   // Opened with a food already chosen on another screen.
-  useEffect(() => { if (cur.view === 'one' && !cur.key && (k.rows.length || !k.busy)) { const c = one({ ...cur, seen: [] }); count('pick_show'); setCur(c ? { ...c, id: cur.id } : { view: 'shut', id: cur.id }) } }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cur.view === 'one' && !cur.key && (k.rows.length || !k.busy)) { const c = one({ ...cur, seen: [] }); if (!c && k.state === 'busy') { if (!cur.wait) setCur({ ...cur, wait: true }); return } count('pick_show'); setCur(c ? { ...c, id: cur.id } : { view: 'shut', id: cur.id }) } }) // eslint-disable-line react-hooks/exhaustive-deps
   const next = how => {
     const c = now.current.cur, seen = [...(c.seen || []), c.key]; count('pick_pass'); tick()
     if (how === 'not') { passPlace(c.key); show({ view: 'duel', memo: { current: null }, begin: start([c.food.id], 2) }); return }
@@ -313,24 +315,37 @@ export default function Pick() {
     if (x) { count('pick_show'); show(x) } else show({ view: 'three', food: c.food, no: c.no, seen })
   }
   const go = (p, called) => { const c = now.current.cur; count('pick_go'); log('pick_go', p); if (c.food) saveTaste(uid, learn(loadTaste(uid), c.food.id, 1, Date.now())); if (!called) nav(`/go/${p.key}`) }
-  const empty = () => { if (cur.view !== 'duel' || past.length) return; if (k.rows.length) answer(k.foods[0]?.f || null, {}, { keep: false, up: false }); else { count('pick_none'); show({ view: 'shut' }, { keep: false, up: false }) } }
+  const empty = () => {
+    if (cur.view !== 'duel') return
+    const quiet = { keep: false, up: false }, out = cur.begin?.out
+    if (out) { if (out.length) answer(k.foods.find(x => !out.includes(x.f.id))?.f || null, { no: out }, quiet); else show({ view: 'shut', tried: true }, quiet); return } // "Something else" with one food or none left: take it, never two blank halves
+    if (past.length) return; if (k.rows.length) answer(k.foods[0]?.f || null, {}, quiet); else { count('pick_none'); show({ view: 'shut' }, quiet) }
+  }
   const again = () => { setPast([]); setDepth(0); show({ view: 'duel', memo: { current: null } }, { keep: false }) }
 
   const skipKey = k.ctx.skip.join(), skipWas = useRef(skipKey)
   useEffect(() => { if (skipWas.current !== skipKey) { skipWas.current = skipKey; if (!sheet) again(); else skipWas.current = '?' } }, [skipKey, !!sheet]) // what you skip changed: ask again, with what is left
-  useEffect(() => { if (cur.view === 'shut' && !cur.tried && k.rows.length) again() }) // another area, or the map came back
+  useEffect(() => {
+    if (cur.view !== 'shut' || cur.tried) return
+    if (!cur.wait) { if (k.rows.length) again(); return } // another area, or the map came back
+    const c = one({ food: cur.food, no: cur.no, seen: [] })
+    if (c) { count('pick_show'); setCur({ ...c, id: cur.id }) } else if (k.state !== 'busy') setCur({ view: 'shut', tried: k.rows.length > 0, id: cur.id })
+  })
+  const known = key => k.all.some(z => z.place.key === key), lost = cur.view === 'one' ? !!cur.key && !known(cur.key) : cur.view === 'three' && !stillThere(cur.seen, k.all).length
+  useEffect(() => { if (here && !sheet && lost) again() }, [here, !!sheet, lost]) // eslint-disable-line react-hooks/exhaustive-deps -- you moved, or the place is gone: ask again where you are now
 
   const draw = (c, live) => {
     if (c.view === 'duel') return <DuelView k={k} title memo={c.memo} begin={c.begin} ctl={live ? ctl : undefined} onDepth={live ? setDepth : undefined} foot={14} onEmpty={live ? empty : undefined} onDone={(food, o) => answer(food, o)} />
     if (c.view === 'one' && c.key) {
       const l = listOf({ ...c, seen: [] }), r = l.find(z => z.place.key === c.key) || k.all.find(z => z.place.key === c.key); if (!r) return null
-      const seen = c.seen || [], left = l.filter(z => z.place.key !== c.key && !seen.includes(z.place.key)), first = rank(c.food, k.rows, { ...ctxOf(c), passed: new Set() }).sort((a, b) => a.mi - b.mi)[0], kk = { ...k, ctx: { ...k.ctx, first: first?.place.key } }, mine = kk.ctx.extra(c.key)
+      const seen = c.seen || [], left = l.filter(z => z.place.key !== c.key && !seen.includes(z.place.key)), first = rank(c.food, k.rows, { ...ctxOf(c), passed: new Set() }).sort((a, b) => a.mi - b.mi)[0], only = !!c.food && k.state === 'ok' && onlyOpen(c.food, c.key, k.all, k.ctx, app.now), kk = { ...k, ctx: { ...k.ctx, first: k.state === 'ok' ? first?.place.key : null } }, mine = kk.ctx.extra(c.key)
       const steers = !seen.length ? [] : [left.some(z => wayMins(k, z.place) < wayMins(k, r.place)) && ['closer', 'Closer'], uid && mine.visits > 0 && left.some(z => !k.ctx.extra(z.place.key).visits) && ['new', 'Somewhere new'], c.food && k.foods.length > 2 && ['not', `Not ${low(c.food.id === 'chinese' ? 'Chinese' : c.food.big)}`], left.filter(z => k.ctx.extra(z.place.key).paid).length >= 3 && ['cheaper', 'Cheaper']].filter(Boolean)
-      return <One k={kk} r={r} food={c.food} from={c.from} only={l.length === 1 && !seen.length} steers={steers} nth={left.length && seen.length < 2 ? 'Another one' : seen.length ? 'See them together' : 'Something else'} onNext={h => (!left.length && !seen.length ? show({ view: 'duel', memo: { current: null }, begin: start(c.food ? [c.food.id] : []) }) : next(h))} onAsk={p => setSheet({ type: 'share', what: 'ask', place: p })} onGo={go} />
+      return <One k={kk} r={r} food={c.food} no={c.no || []} from={c.from} only={only} steers={steers} nth={left.length && seen.length < 2 ? 'Another one' : seen.length ? 'See them together' : 'Something else'} onNext={h => (!left.length && !seen.length ? show({ view: 'duel', memo: { current: null }, begin: start(c.food ? [c.food.id] : []) }) : next(h))} onAsk={p => setSheet({ type: 'share', what: 'ask', place: p })} onGo={go} />
     }
-    if (c.view === 'three') { const ctx = { ...k.ctx, no: c.no || [], passed: new Set() }, all = rank(c.food, k.rows, ctx), first = [...all].sort((a, b) => a.mi - b.mi)[0]; return <Three k={{ ...k, ctx: { ...k.ctx, first: first?.place.key } }} food={c.food} list={c.seen.map(z => all.find(r => r.place.key === z)).filter(Boolean)} all={all} onSkip={() => setSheet({ type: 'skip' })} onAgain={again} /> }
+    if (c.view === 'one' && c.wait) return <Shut k={k} wait onAgain={again} />
+    if (c.view === 'three') { const ctx = { ...k.ctx, no: c.no || [], passed: new Set() }, ranked = rank(c.food, k.rows, ctx), list = stillThere(c.seen, k.all), all = [...list.filter(z => !ranked.some(r => r.place.key === z.place.key)), ...ranked], first = [...all].sort((a, b) => a.mi - b.mi)[0]; return <Three k={{ ...k, ctx: { ...k.ctx, first: k.state === 'ok' ? first?.place.key : null } }} food={c.food} list={list} all={all} onSkip={() => setSheet({ type: 'skip' })} onAgain={again} /> }
     if (c.view === 'group') return <Group foods={k.foods} onDone={no => { count('group_pick'); answer(null, { no }) }} />
-    if (c.view === 'shut') return <Shut k={k} tried={c.tried} onAgain={again} />
+    if (c.view === 'shut') return <Shut k={k} tried={c.tried} wait={c.wait} onAgain={again} />
     return null
   }
   const memoFood = cur.view === 'duel' ? null : cur.view === 'three' ? cur.food?.cut || 'burger_2' : null

@@ -77,7 +77,7 @@ export default function You({ active }) {
     <div style={wear(tone)}>
       <Screen title={me?.name || 'You'} tab="you" testid="you" className="pb-10" right={gear} name={me?.name} pad={photo ? 152 : 128} height={plated ? 232 : 186} sub={me && `@${me.username}`} food={photo ? undefined : { id: foodOfTone(tone), px: 146, top: 18, right: foodOfTone(tone) === 'icetea' ? 10 : -36 }}
         top={me && <>{photo && <button type="button" onClick={() => nav('/edit')} aria-label="Change your photo" className="absolute right-5 top-2 rounded-full ring-4 ring-white"><Face p={me} size={92} /></button>}<Button size="md" variant="outline" className="mt-3.5" onClick={() => nav('/edit')}>Edit profile</Button>{plated && <div className="h-[46px]" />}</>}>
-        {!me ? (load.state === 'error' ? <Failed text={load.msg} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
+        {!me ? (['error', 'ok'].includes(load.state) /* ok without you: the clips stayed, your page did not come */ ? <Failed text={load.msg || 'Your page could not load.'} onRetry={() => refresh()} /> : <div className="mt-4"><RowBones n={4} /></div>) : <>
           {plated && <Plates full className="px-5 -mt-11 relative z-10" list={four} covers={cov} onOpen={(p, el) => openPlace(p, cov[p.id] ? el : null)} />}
           {tester && <TesterCard className={`mx-5 ${plated ? 'mt-6' : 'mt-5'}`} />}
           <MyShops />

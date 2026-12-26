@@ -7,8 +7,8 @@ import { success } from '../fx'
 import { Bite, Button, Chip, Dots, Icon, Sheet } from '../ui'
 import { at, halfHours, MIN, shrinkPhoto } from './parts'
 import { Stock } from './Practice'
+import { toCents } from './words'
 
-const cents = s => { const n = parseFloat(String(s).replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(n) && n > 0 && n <= 1000 ? Math.round(n * 100) : null }
 export default function Special({ t, place, page, onClose, onDone }) {
   const { say } = useApp(), old = t.special, last = t.last_special, pick = useRef(null)
   const ends = useMemo(() => { const c = t.closes && Date.parse(t.closes) - Date.now() > 20 * MIN ? Date.parse(t.closes) : 0, l = halfHours(c || Date.now() + 5 * 60 * MIN, 50, 12).filter(x => new Date(x).getMinutes() === 0).slice(0, 4); return c ? [...l.filter(x => c - x > 20 * MIN), c] : l }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -18,8 +18,9 @@ export default function Special({ t, place, page, onClose, onDone }) {
   const photo = async file => { if (!file) return; setBusy('photo'); try { const x = await shrinkPhoto(file); setPic({ ...x, url: URL.createObjectURL(x.big) }); setBad('') } catch { setBad('This phone cannot read that picture. Take a new one.') } finally { setBusy('') } }
   const save = async () => {
     if (busy) return; const title = f.title.trim() || (pic || f.photo ? 'Today\u2019s special' : ''); if (!title) { setBad('Write what it is, or take a photo.'); return }
+    const cents = toCents(f.price); if (Number.isNaN(cents)) { setBad('Write the price like 14 or 14.50.'); return }
     setBusy('save'); let path = f.photo; if (pic) { const r = await savePhoto(place.id, pic.big, pic.tiny); if (!r.ok) { setBad(r.say); setBusy(''); return } path = r.value }
-    const r = await setSpecial(place, { title, ends: f.ends, cents: cents(f.price), photo: path, dish: f.dish }); if (!r.ok) { setBad(r.say); setBusy(''); return }
+    const r = await setSpecial(place, { title, ends: f.ends, cents: cents || null, photo: path, dish: f.dish }); if (!r.ok) { setBad(r.say); setBusy(''); return }
     await onDone(); success(); say(`Up until ${at(f.ends)}`); onClose()
   }
   const gone = async () => { setBusy('gone'); const r = await setSpecial(place, null); if (r.ok) { await onDone(); say('It is gone'); onClose() } else { setBad(r.say); setBusy('') } }

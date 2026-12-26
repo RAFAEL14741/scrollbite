@@ -23,6 +23,8 @@ const pages = new Map(), ears = new Set(), tell = () => ears.forEach(f => f())
 export function keepPage(id, page) { pages.set(id, page || null); tell(); return page }
 /** Everything a guest may see of a shop's page in one answer, or null when the shop has none (or it is not live). */
 export async function getPage(id) { if (!uuid(id)) return null; try { return keepPage(id, await call('shop_page', { p_place: id })) } catch { return pages.get(id) || null } }
+/** What the server said last: undefined = it never answered, null = this place has no page. */
+export const pageNow = id => pages.get(id)
 /** The page of a place: undefined while it loads, null = this place has no page of its own. */
 export function useShopPage(place) {
   const id = place && (isPractice(place) || !isDemo(place)) && uuid(place.id) ? place.id : null, page = useSyncExternalStore(f => { ears.add(f); return () => ears.delete(f) }, () => (id ? pages.get(id) : null)), [, bump] = useState(0)
@@ -35,34 +37,52 @@ const NAMES = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], hhmm = m => `${String(
 export const weekText = week => (week ? week.map((d, i) => `${NAMES[i]} ${d.length ? d.map(([a, b]) => `${hhmm(a)}-${hhmm(b >= 1440 ? b - 1440 : b)}`).join(',') : 'off'}`).join('; ') : null)
 /** The day it is in Philadelphia, n days from now: '2026-12-24'. */
 export const dayKey = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+/** "Closed at 10:31pm" on a day without hours of its own comes as [[0, 1351]]: only the end was said, the 0 is a filler. -> that end, null = the ranges are real. */
+const onlyEnd = (page, d) => (!page.week && d.why && d.ranges?.[0]?.[0] === 0 ? d.ranges.at(-1)[1] : null)
+const SHUT = { kitchen: 'Kitchen closed', sold: 'Sold out for today' }
+/** The hours of a day with a break in it: 3 to 5 in the afternoon when it fits, else one hour in the middle. null = too short for one, or it would open again after midnight: hours cannot say that. */
+export const withBreak = ([a, b]) => { if (b - a < 180) return null; if (a <= 840 && b >= 1080) return [[a, 900], [1020, b]]; const m = Math.round((a + b) / 30) * 15; return m + 30 >= 1440 ? null : [[a, m - 30], [m + 30, b]] }
 /** The coming days as one week text: a special day takes the place of its weekday. null = the shop never said. */
 function shopHours(page, now) {
   if (!page?.week && !page?.days?.length) return null
   const week = (page.week || parseHours(page.map) || null)?.map(d => d); if (!week) return null
-  for (let i = -1; i < 6; i++) { const s = page.days?.find(d => d.day === dayKey(i)), n = (now.day + i + 7) % 7; if (s) week[n] = s.closed ? [] : s.ranges || week[n] }
+  for (let i = -1; i < 6; i++) { const s = page.days?.find(d => d.day === dayKey(i)), n = (now.day + i + 7) % 7; if (!s) continue; const end = onlyEnd(page, s); week[n] = s.closed ? [] : end != null ? (week[n] || []).filter(([a]) => a < end).map(([a, b]) => [a, Math.min(b, end)]) : s.ranges || week[n] }
   return weekText(week)
 }
 /** The place with the shop's own hours in it, so that every rule of the app (open, too tight, closed) counts with them. */
-export const withHours = (place, page, now) => { const h = page && shopHours({ ...page, map: place.hours }, now); return h ? { ...place, hours: h } : place }
+export const withHours = (place, page, now) => {
+  const h = page && shopHours({ ...page, map: place.hours }, now), hours = h || place.hours; if (!page?.days?.length) return h ? { ...place, hours } : place
+  // The days it spoke about go along by date, so that a holiday among them counts as known.
+  const base = page.week || parseHours(place.hours), f = place.facts, own = page.days.map(s => { const end = onlyEnd(page, s), l = base?.[(new Date(s.day + 'T12:00:00Z').getUTCDay() + 6) % 7]; return { day: s.day, ranges: s.closed ? [] : end != null ? l?.filter(([a]) => a < end).map(([a, b]) => [a, Math.min(b, end)]) : s.ranges || l } }).filter(d => d.ranges)
+  const rest = !page.week && f?.of === place.hours ? (f?.days || []).filter(d => !page.days.some(s => s.day === d.day)) : []
+  return { ...place, hours, facts: { ...f, of: hours, days: [...own, ...rest] } }
+}
 /** Open now? Same answer as openState in hours.js, with the shop's own hours and days in it. A day the shop spoke about is known, holiday or not. */
 export function shopState(place, page, now) {
   const today = page?.days?.find(d => d.day === dayKey()), st = openState(withHours(place, page, now), today ? { ...now, holiday: false } : now)
-  return today?.closed && !st.open ? { ...st, known: true, label: 'Closed today' } : st
+  if (st.open) return st; if (today?.closed) return { ...st, known: true, label: 'Closed today' }
+  // Closed early, and that moment has passed. After midnight it can be the evening before that they closed.
+  const over = (d, m) => !!d?.why && !d.closed && !!d.ranges && (!d.ranges.length || m >= d.ranges.at(-1)[1]), eve = now.mins < 300 && page?.days?.find(d => d.day === dayKey(-1)), d = over(today, now.mins) ? today : eve?.ranges?.at(-1)?.[1] > 1440 && over(eve, now.mins + 1440) ? eve : null
+  return d && (SHUT[d.why] || !st.known) ? { ...st, known: true, open: false, left: 0, label: SHUT[d.why] || 'Closed today' } : st
 }
 export const shopWeek = (place, page) => weekRows(page?.week ? { hours: weekText(page.week) } : place)
-/** [{ day, when: 'Thu, Dec 24', text: 'Closed' }]: the special days of the next two weeks. */
-export const specialDays = page => (page?.days || []).filter(d => d.day >= dayKey() && d.day <= dayKey(14)).map(d => ({ day: d.day, when: d.day === dayKey() ? 'Today' : new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), text: d.closed ? 'Closed' : (d.ranges || []).map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ') || 'Normal hours' }))
+const dayText = (page, d) => { const end = onlyEnd(page, d); return d.closed ? 'Closed' : SHUT[d.why] || (!d.ranges ? 'Normal hours' : !d.ranges.length ? 'Closed' : end != null ? `Closed from ${clock(end)}` : d.ranges.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')) }
+/** [{ day, when: 'Thu, Dec 24', text: 'Closed' }]: the special days of the next two weeks, or as many days as you say. */
+export const specialDays = (page, until = 14) => (page?.days || []).filter(d => d.day >= dayKey() && d.day <= dayKey(until)).map(d => ({ day: d.day, when: d.day === dayKey() ? 'Today' : new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), text: dayText(page, d) }))
 export const money = cents => (cents == null ? '' : cents % 100 ? `$${(cents / 100).toFixed(2)}` : `$${cents / 100}`)
 export const priceOf = d => (d.cents != null ? money(d.cents) : d.price_varies ? 'Price changes' : '')
 
 // ---- your shops
-let mineOf = null, mine, asking = null
+let mineOf = null, mine, mineBad = false, asking = null
 /** [{ place_id, osm_id, name, cuisine, kind, role, live, tone, key }]. [] = none. Asked once per person and visit; again = ask now. */
 export async function myShops(uid, again) {
-  if (!uid) return []; if (uid !== mineOf) { mineOf = uid; mine = undefined; asking = null } if (mine && !again) return mine
-  return (asking ||= call('my_shops').then(l => { const x = (l || []).map(s => ({ ...s, key: byDbId(s.place_id)?.key || (s.osm_id ? s.osm_id.replace('/', '-') : s.place_id) })); if (mineOf === uid) { mine = x; tell() } return x }, () => mine || []).finally(() => { asking = null }))
+  if (!uid) return []; if (uid !== mineOf) { mineOf = uid; mine = undefined; mineBad = false; asking = null } if (mine && !again) return mine
+  if (again && mineBad) { mineBad = false; tell() }
+  return (asking ||= call('my_shops').then(l => { const x = (l || []).map(s => ({ ...s, key: byDbId(s.place_id)?.key || (s.osm_id ? s.osm_id.replace('/', '-') : s.place_id) })); if (mineOf === uid) { mine = x; mineBad = false; tell() } return x }, () => { if (mineOf === uid && !mine) { mineBad = true; tell() } return mine || [] }).finally(() => { asking = null }))
 }
 export function useMyShops(uid) { const l = useSyncExternalStore(f => { ears.add(f); return () => ears.delete(f) }, () => (uid && uid === mineOf ? mine : undefined)); useEffect(() => { myShops(uid) }, [uid]); return l }
+/** true = the list could not be asked and there is no older one. The list itself stays undefined then: no answer is not "no shops". */
+export const useShopsFailed = uid => useSyncExternalStore(f => { ears.add(f); return () => ears.delete(f) }, () => !!uid && uid === mineOf && mineBad)
 
 // ---- hand-over. The token is shown once, works once, for 48 hours.
 /** -> { ok, value: token }. role 'owner' | 'helper'. words: 'team is full'. */
@@ -81,9 +101,9 @@ export const savePage = async (id, patch) => { const r = await act('shop_save', 
 export const saveDish = (place, d) => act('dish_save', { p_place: place, p_id: d.id || null, p_name: d.name, p_cents: d.cents ?? null, p_varies: !!d.price_varies, p_words: d.words || null, p_section: d.section || null, p_photo: d.photo_path || null, p_sort: d.sort || 0 })
 /** what: 'off' sold out until tomorrow | 'on' | 'remove' | 'prices_ok'. */
 export const setDish = (id, what) => act('dish_set', { p_id: id, p_what: what })
-/** The dishes in this order. Prices keep the day they were checked (sql/fix_shop); an older server saves the ones that moved. */
-export async function orderDishes(place, list) {
-  const r = await act('dish_order', { p_place: place, p_ids: list.map(d => d.id) }); if (r.reason !== 'off') return r
+/** The dishes in this order. Prices keep the day they were checked (sql/fix_shop); an older server saves the ones that moved, unless resave = false. */
+export async function orderDishes(place, list, resave = true) {
+  const r = await act('dish_order', { p_place: place, p_ids: list.map(d => d.id) }); if (r.reason !== 'off' || !resave) return r
   for (let i = 0; i < list.length; i++) if (list[i].sort !== i) { const x = await saveDish(place, { ...list[i], sort: i }); if (!x.ok) return x }
   return { ok: true }
 }

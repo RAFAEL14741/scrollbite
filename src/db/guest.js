@@ -1,7 +1,9 @@
 // db/guest.js — what someone without an account saved. Stays on this phone and moves to the account the first time they sign in here.
 // Safari can clear it after a week without a visit, so say once: "Safari may clear these after a week. Join to keep them."
+import { sb } from '../db.js'
 import { isDemo } from '../demo.js'
 import { put, keyOf } from '../places.js'
+import { isTester } from '../try/mark.js'
 const K = 'sb-guest-saves', MAX = 100, SNAP = ['osm_id', 'id', 'name', 'cuisine', 'kind', 'street', 'area', 'lat', 'lng', 'hours', 'website', 'phone', 'diet', 'brand']
 let kept = null // read from the phone once: every row on screen asks guestSaved
 const read = () => (kept ||= fetchAll())
@@ -18,10 +20,10 @@ export function toggleGuestSave(place) {
   return write(next) ? !had : null
 }
 let moving = null
-/** After signing in: saveOne(place) must put one place on the account and throw when that fails. What got through leaves the phone, the rest waits for next time. -> how many moved. */
+/** After signing in: saveOne(place) must put one place on the account and throw when that fails. What got through leaves the phone, the rest waits for next time. Not into a test account: it is deleted, and the places with it. -> how many moved. */
 export function moveGuestSaves(saveOne) {
   return (moving ||= (async () => {
-    let n = 0
+    let n = 0; if (!read().length || isTester((await sb.auth.getSession()).data.session?.user?.email)) return 0
     for (const x of read().reverse()) { try { await saveOne(put(x.place)); write(read().filter(y => y.key !== x.key)); n++ } catch { /* stays for next time */ } }
     return n
   })().finally(() => { moving = null }))

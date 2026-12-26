@@ -16,7 +16,7 @@ import { Crop, cutBlob, openPhoto } from './crop'
 import { FactsTray, HoursTray, InPlace, linkProblem, LinksTray, LookTray, MenuTray, PhotoTray, WordsTray, weekOf } from './PageTrays'
 import { Lights } from './Handover'
 import { DishForm } from './MenuDish'
-import { useDraft } from './useDraft'
+import { LINKS, useDraft } from './useDraft'
 import { noEmoji, wordProblem } from './words'
 import { Pen, Undo } from './icons'
 
@@ -50,9 +50,12 @@ export default function Page({ shop, place, go }) {
   // What the page looks like with everything that is not live yet.
   const view = useMemo(() => { const p = D.page || {}, d = D.draft || {}, v = { ...p, dish_path: p.dish_path ?? (D.cut?.state !== 'no' ? D.cut?.dish_path : null), ...Object.fromEntries(Object.entries(d).filter(([k]) => k[0] !== '_')), ...tmp, editing: !peek }; if ('dish_path' in d && d.dish_path !== D.cut?.dish_path && !tmp.cut_path) v.cut_path = null; if (/\.png$/.test(v.dish_path || '') && !v.cut_path) v.cut_path = v.dish_path; return v }, [D.page, D.draft, D.cut, tmp, peek])
   const kind = view.hero === 'dish' || view.hero === 'photo' ? view.hero : heroOf(view) === 'dish' ? 'dish' : 'photo', shown = { ...view, hero: part === 'photo' || view.hero ? kind : view.hero, ...(photo && part === 'photo' && (kind === 'dish' ? { dish_path: photo.src, cut_path: null } : { cover_path: photo.src, cover_kind: 'image' })) }
-  const problem = part === 'known' || part === 'line' ? wordProblem(view[part]) || (part === 'line' ? wordProblem(view.signed) : '') : part === 'menu' ? wordProblem(view.pick_why) : part === 'links' ? ['phone', 'website', 'instagram', 'book_url'].map(k => linkProblem(k, view[k])).find(Boolean) || '' : ''
+  const whyOn = view.dishes?.length > 1 && view.dishes.some(d => d.id === view.pick_dish) // "Why this one?" is on the screen
+  const problem = part === 'known' || part === 'line' ? wordProblem(view[part]) || (part === 'line' ? wordProblem(view.signed) : '') : part === 'menu' ? (whyOn ? wordProblem(view.pick_why) : '') : part === 'links' ? ['phone', 'website', 'instagram', 'book_url'].map(k => linkProblem(k, view[k])).find(Boolean) || '' : ''
 
   useEffect(() => { if (D.state !== 'ok' || begun.current) return; begun.current = true; const p = D.page || {}, d = D.draft || {}; if (!p.live && !['cover_path', 'dish_path', 'known', 'tone', 'week'].some(k => p[k] || d[k])) { setStep(0); setPart(STEPS[0]) } }, [D.state]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Words about a pick that is gone: nobody can see or change them any more, and the server would still refuse them.
+  const stale = D.state === 'ok' && !!view.dishes && !whyOn && !!D.draft?.pick_why; useEffect(() => { if (stale) D.set({ pick_why: null }, false) }, [stale]) // eslint-disable-line react-hooks/exhaustive-deps
   // Lift: bring the part into the room between the top and the tray.
   useLayoutEffect(() => {
     const box = stage.current; if (!box || !part) return undefined
@@ -76,19 +79,20 @@ export default function Page({ shop, place, go }) {
     } catch (e) { setTmp({}); setErr(e.message || 'That photo could not be prepared.') } finally { setBusy(false) }
   }
   const publish = async () => {
-    if (busy) return; setBusy(true); setBad(''); const cutNow = me?.is_admin && /\.png$/.test(D.patch.dish_path || '') ? D.patch.dish_path : null, r = await D.publish(); setBusy(false)
+    if (busy) return; setBusy(true); setBad(''); const cutNow = me?.is_admin && /\.png$/.test(D.patch.dish_path || '') ? D.patch.dish_path : null, keys = Object.keys(D.patch), r = await D.publish(); setBusy(false)
     if (!r.ok) { setBad(/^(phone|website|instagram|book_url)$/.test(r.say) ? 'One of your links does not look right. Check phone and links.' : r.say); return }
     if (cutNow) await call('owner_cut', { p_place: place.id, p_path: cutNow }).then(D.fresh, () => say('The cut-out has to be approved at your desk.'))
     success(); if (r.first) { setLive(true); return }
-    say('It\u2019s live', Object.keys(r.old).length ? async () => { setToast(null); const x = await D.takeBack(r.old); say(x.ok ? 'Back to how it was' : x.say) } : undefined)
+    const held = keys.filter(k => LINKS.includes(k) && (!r.waiting || r.waiting.some(w => w.field === k))); if (held.length && held.length === keys.length) { say('Sent. Rafael checks it first, the old one stays until then.'); return }
+    say(held.length ? 'It\u2019s live. Rafael checks the link first.' : 'It\u2019s live', Object.keys(r.old).length ? async () => { setToast(null); const x = await D.takeBack(r.old); say(x.ok ? 'Back to how it was' : x.say) } : undefined)
   }
   const E = { part, peek, view, open, done, type: p => set(p, false) }
-  const Tray = { photo: () => <PhotoTray {...{ place, view, kind, photo, crop, busy, err, cut: D.cut, admin: !!me?.is_admin }} setKind={k => set({ hero: k })} onFile={pickFile} onUse={useIt} onDrop={() => setPhoto(null)} />, look: () => <LookTray place={place} view={view} set={set} near={near} />, known: () => <WordsTray id="known" view={view} set={set} problem={err || problem} />, line: () => <WordsTray id="line" view={view} set={set} problem={err || problem} signRef={sign} />, hours: () => <HoursTray place={place} view={view} set={set} fresh={D.fresh} />, facts: () => <FactsTray view={view} set={set} />, links: () => <LinksTray place={place} view={view} set={set} waiting={D.waiting || []} />, menu: () => <MenuTray view={view} set={set} onDish={setForm} go={go} /> }[part]
+  const Tray = { photo: () => <PhotoTray {...{ place, view, kind, photo, crop, busy, err, cut: D.cut, admin: !!me?.is_admin }} setKind={k => set({ hero: k })} onFile={pickFile} onUse={useIt} onDrop={() => setPhoto(null)} />, look: () => <LookTray place={place} view={view} set={set} near={near} />, known: () => <WordsTray id="known" view={view} set={set} problem={err || problem} />, line: () => <WordsTray id="line" view={view} set={set} problem={err || problem} signRef={sign} />, hours: () => <HoursTray place={place} view={view} set={set} fresh={D.fresh} />, facts: () => <FactsTray view={view} set={set} />, links: () => <LinksTray place={place} view={view} set={set} waiting={D.waiting || []} />, menu: () => <MenuTray view={view} set={set} onDish={setForm} go={go} problem={err || problem} /> }[part]
   const has = { photo: view.cover_path || view.dish_path, look: true, known: view.known, menu: view.dishes?.length > 2, hours: weekOf(place, view) }[part]
 
   if (D.state !== 'ok') return <div className="ed" aria-busy={D.state === 'busy'}><div className="ed-top"><IconButton label="Back to the shop" onClick={() => go('')}><Icon.Close size={22} /></IconButton></div><div className="px-8 pt-28">{D.state === 'busy' ? <><Bone className="h-60 w-full" /><Bone className="h-8 w-1/2 mt-8" /></> : D.state === 'team' ? <p className="human text-say2">This page is for the shop&#8217;s team.</p> : <Failed text="Your page could not load." onRetry={D.reload} />}</div></div>
   if (live) return <Live place={place} play={isPractice(place)} view={view} onSee={() => nav(`/place/${shop.key}`)} onBack={() => go(view.dishes?.length ? '' : 'menu')} />
-  const status = { busy: 'Saving', offline: 'No signal. Kept on this phone.', no: 'Not saved yet. We keep trying.', ok: D.n ? 'Saved, not live yet' : view.live ? 'Live' : 'Nobody sees it yet' }[D.save]
+  const status = { busy: 'Saving', offline: 'No signal. Kept on this phone.', no: 'Not saved yet. We keep trying.', stuck: 'Not saved. Kept on this phone.', ok: D.n ? 'Saved, not live yet' : view.live ? 'Live' : 'Nobody sees it yet' }[D.save]
   return (
     <div className="ed" style={wear(shopTone(place, view))} data-lift={part || undefined} data-peek={peek || undefined} data-testid="editor">
       <h1 className="sr-only">Your page</h1>
@@ -104,7 +108,7 @@ export default function Page({ shop, place, go }) {
       </div>
       {peek && <button type="button" className="peek-off" onClick={() => setPeek(false)}><Pen size={18} />Back to changing it</button>}
       {part && <section ref={tray} key={part} className="tray" role="region" aria-label={NAME[part]} data-testid="tray">
-        <div className="tray-top"><h2 className="display text-t3">{step >= 0 ? ASKS[part] : NAME[part]}</h2>{step < 0 && <button type="button" className="btn btn-ink" data-size="md" onClick={done}>Done</button>}</div>
+        <div className="tray-top"><h2 className="display text-t3">{step >= 0 ? ASKS[part] : NAME[part]}</h2>{step < 0 && !photo && <button type="button" className="btn btn-ink" data-size="md" onClick={done}>Done</button>}</div>
         <div className="tray-in hide-scroll">{Tray()}
           {step >= 0 && !photo && <div className="mt-5 flex items-center justify-between gap-3"><button type="button" className="btn-text" onClick={has ? leaveSteps : done}>{has ? 'I\u2019ll do the rest later' : 'Skip'}</button><span className="steps" role="img" aria-label={`Part ${step + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} data-on={i <= step || undefined} />)}</span>{has ? <Button size="md" onClick={done}>{step === STEPS.length - 1 ? 'That\u2019s it' : 'Next'}</Button> : <span className="w-10" />}</div>}</div>
       </section>}

@@ -95,7 +95,7 @@ const LOST = 15000 // this long without a position worth anything: say so
  *  pos = { lat, lng, accuracy, heading, speed }. now().need = true: you left the line (or have none yet), ask for a new route.
  *  A position that jumps (indoors, between tall houses) is not believed until three in a row say the same. */
 export function guide(place, foot = true) {
-  let way = null, on = null, me = null, prev = null, odd = [], away = 0, far_ = 0, door = 0, doorAt = 0, there = false, head = null, seen = 0, vague = 0, since = null
+  let way = null, on = null, me = null, prev = null, odd = [], away = 0, far_ = 0, door = 0, doorAt = 0, there = false, head = null, seen = 0, vague = 0, blur = 0, since = null
   const goal = [place.lng, place.lat], top = foot ? 7 : 55
   const put = (pos, t) => {
     const c = [pos.lng, pos.lat]
@@ -113,7 +113,7 @@ export function guide(place, foot = true) {
   return {
     line(w) { way = w; on = null; far_ = 0; away = 0; if (w && me) { on = onLine(w, me); far_ = on.m } },
     fix(pos, t) {
-      since ??= t; if (!(pos.accuracy <= 150)) { vague = t; return }
+      since ??= t; if (!(pos.accuracy <= 150)) { vague = t; blur = pos.accuracy; return }
       if (me) {
         const d = gap(me.c, [pos.lng, pos.lat]), dt = Math.max(1, (t - me.t) / 1000)
         if (d > top * dt + pos.accuracy + Math.min(60, me.accuracy)) {
@@ -130,7 +130,7 @@ export function guide(place, foot = true) {
       const m = on?.m ?? 0, i = way ? way.turns.findIndex(x => x.m > m + (foot ? 4 : 8)) : -1, next = way ? way.turns[i] || way.turns.at(-1) || null : null, then = i >= 0 ? way.turns[i + 1] : null, moving = head && t - head.t < 6000 ? head.a : null, along = way && on ? lineCourse(way, m) : null
       const left = way ? Math.max(0, way.len - m) : me ? gap(me.c, goal) * 1.25 : null, off = away >= 3 && gap(me.c, goal) > (foot ? 60 : 110), weak = me ? t - seen > LOST || odd.length > 0 && t - seen > 6000 : (vague > 0 && t - since > 4000) || t - since > LOST
       return {
-        there, me: me && { lat: me.lat, lng: me.lng, accuracy: me.accuracy }, way, on, off, weak, need: !!me && (!way || off), left,
+        there, me: me && { lat: me.lat, lng: me.lng, accuracy: me.accuracy }, way, on, off, weak, rough: !me && vague > 0 && t - since > 10000 && blur > 1000, need: !!me && (!way || off), left,
         secs: way ? way.secs(m) : left === null ? null : left / (foot ? 1.3 : 9), next, to: next ? Math.max(0, next.m - m) : null, then: then && then.m - next.m < (foot ? 45 : 160) && !then.end ? then : null,
         // On the line and going its way the map turns with the line, which is calm; else with you.
         turn: moving !== null && (along === null || off || Math.abs(bend(moving, along)) > 60) ? moving : along ?? moving ?? (me ? course(me.c, goal) : 0), at: on && !off && on.off < (foot ? 18 : 30) ? on.p : me?.c || null,

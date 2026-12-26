@@ -25,7 +25,7 @@ function CommentsSheet({ sheet, onClose }) {
   const post = async (body, k, at = to) => { // at = the comment this answers
     const v = (body ?? txt).trim(); if (!v) { impact(); box.current?.focus(); return } const id = k || (demo ? Date.now() : newComment(v).id); buzz(6)
     if (!k) { setTxt(''); setTo(null) } setNo(''); setMine(l => (k ? l.map(x => (x.id === k ? { ...x, bad: false } : x)) : [...l, { id, body: v, at }])); if (at) setOpen(o => ({ ...o, [at.id]: true })); else setTimeout(() => end.current?.scrollIntoView({ block: 'nearest' }), 0)
-    try { await (demo ? src.addComment(uid, c.id, v) : sendComment(uid, c.id, { id, body: v, at })); const l = await get(); if (l) count(l); setMine(o => o.filter(x => x.id !== id)); if (!at) end.current?.scrollIntoView({ block: 'nearest' }) } catch (e) {
+    try { await (demo ? src.addComment(uid, c.id, v) : sendComment(uid, c.id, { id, body: v, at })); const l = await get(); if (l) { count(l); setMine(o => o.filter(x => x.id !== id)) } /* sent, but the list did not come: yours stays on screen */ if (!at) end.current?.scrollIntoView({ block: 'nearest' }) } catch (e) {
       if (e.code === '42501') { setMine(l => l.filter(x => x.id !== id)); setNo('Only friends can write under this clip.'); return } // filmed by someone under 18, or a server that says no
       setMine(l => l.map(x => (x.id === id ? { ...x, bad: true } : x))); oops(e, 'Your comment did not go through.')
     }

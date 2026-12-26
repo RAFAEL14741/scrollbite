@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useApp } from './store'
 import { springTo, velocity, impact, skipVT } from './fx'
+import { FIRM } from './firm'
 
 // Swipe from the left edge to go back, like every iPhone app: the page follows the finger, the page underneath
 // slides in from -30%, and letting go past halfway (or with a flick) finishes the pop. Otherwise it springs back.
@@ -25,7 +26,7 @@ export default function EdgeBack() {
   const down = e => {
     cancelAnimationFrame(roll.current); if (g.current) { const out = g.current.out; end(g.current); if (out) return }
     const p = parts(); if (!p) return
-    g.current = { ...p, x0: e.clientX, y0: e.clientY, W: p.top.offsetWidth || 390, s: [[performance.now(), e.clientX]], ys: [[performance.now(), e.clientY]], x: 0, past: false, axis: null }
+    g.current = { ...p, x0: e.clientX, y0: e.clientY, at: performance.now(), W: p.top.offsetWidth || 390, s: [[performance.now(), e.clientX]], ys: [[performance.now(), e.clientY]], x: 0, past: false, axis: null }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const move = e => {
@@ -39,6 +40,8 @@ export default function EdgeBack() {
   }
   const up = e => {
     const s = g.current; if (!s || s.anim) return
+    // A finger slides a little on a tap. Only Back and Close under it take that as a tap: on a list a short flick would open a row.
+    if (s.axis && e.type === 'pointerup' && performance.now() - s.at < 300 && Math.hypot(e.clientX - s.x0, e.clientY - s.y0) < 12) { const el = beneath(strip.current, s.x0, s.y0)?.closest(FIRM); if (el && !el.disabled) { rest(s); g.current = null; el.click(); return } }
     if (s.axis === 'y') { // it rolls on like a normal scroll
       let v = -velocity(s.ys), t = performance.now(), y = s.box?.scrollTop || 0; g.current = null
       const step = n => { const dt = Math.min(40, n - t); t = n; v *= 0.998 ** dt; y += v * dt; s.box.scrollTop = y; if (Math.abs(v) > 0.03) roll.current = requestAnimationFrame(step) }

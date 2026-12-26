@@ -35,7 +35,7 @@ export async function drawMonth(c, { place, page, m }) {
   if (logo) g.drawImage(logo, 884, 1138, 126, 126); plain(g, 'ScrollBite', 884, 1310, 25, INK, 700)
 }
 /** The card on a table, one A6 page: 1240x1748 = 300 dots an inch. */
-export async function drawCard(c, { place, page, url }) {
+export async function drawCard(c, { place, page, url, practice }) {
   await fonts(); const [fill, on] = TONES[shopTone(place, page)], g = start(c, 1240, 1748, fill), [img, logo] = await Promise.all([load(cut(cutOf(place).id, 'l')), mark(INK)])
   human(g, `At ${place.name}`, 84, 146, Math.min(78, 78 * 1000 / Math.max(1000, (g.font = 'italic 78px "Instrument Serif"', g.measureText(`At ${place.name}`).width))), on)
   ;['Not sure', 'what', 'to get?'].forEach((w, i) => big(g, w, 84, 404 + i * 218, 228, on))
@@ -44,12 +44,14 @@ export async function drawCard(c, { place, page, url }) {
   const size = code(g, url, 84, 1096, 500), x = 84 + size + 66
   big(g, 'Point your', x, 1186, 88, INK); big(g, 'camera here', x, 1290, 88, INK); g.font = 'italic 62px "Instrument Serif"'; wrap(g, 'See the dishes people filmed at this place.', 1240 - x - 60).forEach((r, i) => human(g, r, x, 1386 + i * 66, 62, INK))
   if (logo) g.drawImage(logo, 84, 1626, 62, 62); plain(g, 'ScrollBite. Nobody can pay to be first.', 166, 1669, 34, INK, 600)
+  if (practice) big(g, 'Practice', 1156 - ems('Practice') * 72, 1688, 72, INK)
 }
 /** The sticker for the door, square, 1200x1200 (10 cm). */
-export async function drawSticker(c, { place, page, url }) {
+export async function drawSticker(c, { place, page, url, practice }) {
   await fonts(); const [fill, on] = TONES[shopTone(place, page)], g = start(c, 1200, 1200, fill), [img, logo] = await Promise.all([load(cut(cutOf(place).id, 'l')), mark(on)])
   big(g, 'See it', 74, 236, 208, on); big(g, 'before you', 74, 440, 208, on); big(g, 'eat it', 74, 644, 208, on); food(g, img, 1010, 730, 560, -8)
-  g.fillStyle = PLATE; g.beginPath(); g.roundRect(74, 708, 420, 420, 46); g.fill(); const q = QR.create(url, { errorCorrectionLevel: 'M' }).modules.size, k = Math.floor(350 / q); code(g, url, 74 + (420 - k * q) / 2, 708 + (420 - k * q) / 2, 350)
+  g.fillStyle = PLATE; g.beginPath(); g.roundRect(74, 708, 420, practice ? 476 : 420, 46); g.fill(); const q = QR.create(url, { errorCorrectionLevel: 'M' }).modules.size, k = Math.floor(350 / q); code(g, url, 74 + (420 - k * q) / 2, 708 + (420 - k * q) / 2, 350)
+  if (practice) big(g, 'Practice', 74 + (420 - ems('Practice') * 48) / 2, 1168, 48, INK)
   if (logo) g.drawImage(logo, 540, 1052, 72, 72); plain(g, 'ScrollBite', 628, 1102, 40, on, 700)
 }
 const blob = c => new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('picture'))), 'image/png'))

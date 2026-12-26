@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     step(p.g.evaluate("[...document.querySelectorAll('[data-page],[data-navbar]')].every(e=>!e.style.transform)"), 'and everything under it stands straight again'); p.close()
     # 4. a tap while something still moves
     p = S.Phone(b); p.go('/', 6500)
-    def quick(): p.tap('.tab[aria-label=Discover]'); time.sleep(.09); p.tap('.tab[aria-label=You]'); time.sleep(.09); p.tap('.tab[aria-label=Friends]')
+    def quick(): p.tap('.tab[aria-label=Discover]'); time.sleep(.09); p.tap('.tab[aria-label=You]'); time.sleep(.09); p.tap('.tab[aria-label^=Friends]')
     p.film(quick, 900); step(p.g.evaluate('location.pathname') == '/friends', 'three tabs in a row: the last one shows'); p.close()
     left = []
     for wait in (0, 60, 120, 200, 300):
@@ -55,7 +55,7 @@ with sync_playwright() as pw:
         p.go('/', 2500); p.tap("[data-tab=watch] .reel [aria-label^='Share'], [data-tab=watch] .reel [aria-label^='Send']"); p.g.wait_for_timeout(500 if how == 'slow' else 4500) # gone: the app starts again once by itself (later.jsx), on the same card
         up = p.g.evaluate("!!document.querySelector('[role=dialog]')")
         if up: p.g.evaluate("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()=='Close').click()"); p.g.wait_for_timeout(500)
-        free = p.g.evaluate("!document.querySelector('[data-content]>[inert]')"); p.tap('.tab[aria-label=Friends]'); p.g.wait_for_timeout(500)
+        free = p.g.evaluate("!document.querySelector('[data-content]>[inert]')"); p.tap('.tab[aria-label^=Friends]'); p.g.wait_for_timeout(500)
         step((up or how == 'gone') and free and p.g.evaluate('location.pathname') == '/friends' and p.g.evaluate("document.querySelector('[data-page=\"/friends\"]').childElementCount>0"), f'sheet file {how}: a waiting sheet, it closes, the tabs work and are not white'); [r.continue_() for r in held]; p.close()
     # 6. a message covers no button of the clip, and a broken link says so
     p = S.Phone(b); p.go('/', 3500); p.tap("[data-tab=watch] .reel [aria-label^='Save ']"); p.g.wait_for_selector('[data-testid=toast]'); p.g.wait_for_timeout(400)

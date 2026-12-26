@@ -30,10 +30,11 @@ export async function planSee(token) {
   const early = globalThis.sbEarly?.plan; if (early) { delete globalThis.sbEarly.plan; const r = await early.catch(() => null); if (r?.ok && !waitingVote(token)) return ready(r) } // asked by t/index.html before this file was here
   return ready(await ask('plan_see', { p_token: token, p_voter: voter(token) }))
 }
-/** v = { name, picks: [place ids], answer: 'vote' | 'none' | 'out' }. No signal: it is kept, and answers { ok: false, reason: 'network' }. */
-export async function planVote(token, v) {
+/** v = { name, picks: [place ids], answer: 'vote' | 'none' | 'out' }. No signal: it is kept, and answers { ok: false, reason: 'network' }.
+ *  again = v is the one that was kept: a server that is busy or down does not lose it, and a newer one that waits by now stays. */
+export async function planVote(token, v, again) {
   if (isPractice(token)) return ready(await act('planVote', token, v))
-  const r = await ask('plan_vote', { p_token: token, p_voter: voter(token), p_name: v.name || null, p_picks: v.picks || [], p_answer: v.answer }); hold(token, r.reason === 'network' ? v : null); return ready(r)
+  const r = await ask('plan_vote', { p_token: token, p_voter: voter(token), p_name: v.name || null, p_picks: v.picks || [], p_answer: v.answer }); if (!again || waitingVote(token) === v) hold(token, r.reason === 'network' || (again && (r.reason === 'server' || r.reason === 'slow')) ? v : null); return ready(r)
 }
 /** places = [{ id, meters }], the ids of rows in `places`. The server only needs to know which one is closer (that settles a tie), so it gets
  *  1, 2, 3, 4 instead of real distances: with those, anybody with the link could work out where you live. */

@@ -11,7 +11,7 @@ import { useNear } from '../near'
 import { covers, visible } from '../feed'
 import { impact, success, tick } from '../fx'
 import { popIn, shake } from '../motion'
-import { planMake, planAgain, planVote, planUrl, openPlan } from '../db/plans'
+import { planMake, planAgain, planOff, planVote, planUrl, openPlan } from '../db/plans'
 import { friendText, LAST, localInput, phl, whenChips, whenLine } from '../plan/words'
 import { usePeople } from '../people'
 import { isPractice } from '../practice/door'
@@ -31,6 +31,8 @@ function AskFriends({ sheet, onClose }) {
   }, [near.rows, saves, then]) // eslint-disable-line react-hooks/exhaustive-deps
   const add = p => { if (list.length >= MAX) { shake(plates.current); impact(); return } tick(); setErr(''); setList(l => [...l, p]) }, drop = p => { tick(); setList(l => l.filter(x => x.key !== p.key)) }
   useEffect(() => { const e = plates.current?.children[list.length - 1]?.firstElementChild; if (e && list.length > 1) popIn(e, { from: 0.4 }) }, [list.length])
+  // Something changed after the plan was made but before it went out: that plan is off, the next tap makes a new one.
+  useEffect(() => { if (made) { planOff(made.id); setMade(null) } }, [list, pick, other, to]) // eslint-disable-line react-hooks/exhaustive-deps
   const text = friendText({ names: list.length ? list.map(p => p.name) : ['', ''], at: Math.max(at, t0), now: t0 })
   const out = async m => { // the phone's own share sheet; without one the message is copied
     const all = `${m.text} ${m.url}`
@@ -48,7 +50,7 @@ function AskFriends({ sheet, onClose }) {
       if (again) { const r = await planAgain(again.id, rows); if (r.ok === false) { setErr(WHY[r.reason] || 'That did not go through. Try again.'); setBusy(false); return } sheet.take?.(r); onClose(); say('New places, same link'); return }
       const r = await planMake(rows, at, to); if (!r.ok) { setErr(WHY[r.reason] || 'That did not go through. Try again.'); setBusy(false); return }
       if (rows.length === 1) planVote(r.token, { answer: 'vote', picks: [rows[0].id], name: me?.name.split(' ')[0] || (prac ? 'You' : undefined) }) // you asked for this one: you are in
-      success(); if (prac) { openPlan(r.token, nav); return } await out({ token: r.token, url: planUrl(r.token), text })
+      success(); if (prac) { openPlan(r.token, nav); return } await out({ id: r.id, token: r.token, url: planUrl(r.token), text })
     } catch { setErr('No connection. Nothing was sent.'); setBusy(false) }
   }
   const setClock = v => { const x = Date.parse(v); if (!x) return; setOther(Math.min(Math.max(x, Date.now()), Date.now() + LAST)); setPick('other') }

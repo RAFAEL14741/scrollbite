@@ -3,7 +3,7 @@
 Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all from Supabase. Since Dec 22 2026 a labelled demo ships too (phone only, see the end).
 
 ## RULES (from Rafael)
-- No ordering or delivery, no paid ranking, nothing game-like. No made-up deals, numbers or places. Unknown = say nothing.
+- Pickup ordering with payment: yes (Rafael, Dec 25 2026), see the last section. Only the labelled demo shop, test money only. No ScrollBite drivers, no paid ranking, nothing game-like. No made-up deals, numbers or places. Unknown = say nothing.
 - Black and gold "Front Window" look, gold never on a light surface. 12px text and 44px taps at least, reduced motion respected. He hates clutter.
 - Netlify only when he says so. Never put an invite code in this repo.
 
@@ -98,5 +98,13 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Swiping: `src/shop/{Dish,Near,Menu}.jsx`, `src/{menu,plates,next,deck}.js`, `src/demo/menu.js`: dishes on the place page, "Swipe the menu", after the last dish the next place. Works without an account. Drawn food is marked "Example picture".
 - Without the link nothing offers "Try it" any more (`useCan` in `src/try/parts.jsx`); `open_join` on = everybody may.
 - The feed jump of 2:17pm was very likely ours: switching Friends/Mayfair at the top while the list still rolled. Fixed in Watch.jsx (`aim`); the black box writes `box3` with `by:app` when the app itself moves the list.
-- Money: no payments, no delivery, no order button yet (Rafael decides). GitHub Pages does not allow shops: move before the first paid order.
+- Money: this line said no payments and no order button. Out of date since Dec 25, see below. GitHub Pages does not allow shops: move before the first paid order.
 - Tests new: test/{swipe,guide}.py, node test/{way,facts,...}.test.mjs. Not proven: a real walk with an iPhone.
+
+## Dec 25 2026: pickup ordering (demo shop only, not live)
+- `src/orders/`, one lazy file (`Orders.jsx`). `/order/demo` menu, order, pay time. `/order/demo/pay/:id` stand-in payment page. `/order/demo/:id` code and state. `/orders/demo` the shop's screen. Ways in: Order button on the page and menu of Demo Burger (`where.js`), two tiles on /try, a link on the order's page.
+- No real place can take orders. Money is whole cents. Fee = `FEE_BPS` in `config.js` (10% of the food on a new customer's first order there, then 0). The card is held at checkout, charged when the shop says yes, let go on no or after `ANSWER_MIN` (15) minutes. A refund gives all of it back, our fee too.
+- Now: `PAY_BY = 'standin'` in `demo-shop.js`. Orders live in this phone's storage (`sb-orders`), no money moves, no card field anywhere.
+- Later: `PAY_BY = 'stripe'` uses `server.js` and an edge function `orders` (Stripe Connect direct charges, test keys only). That code sits outside this repo, was never deployed and never met Stripe or a real database. The open question there: is a fee sent only at capture accepted?
+- No ScrollBite drivers: a shop with its own shows one line with its phone or page (`Delivery.jsx`).
+- Tests: node test/orders.{rules,standin}.test.mjs, test/orders.py (the whole walk on 2 phone sizes).

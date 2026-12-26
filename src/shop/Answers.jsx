@@ -10,14 +10,14 @@ import { at } from './parts'
 import '../tonight.css'
 
 const kept = new Map() // what was there last time, so coming back shows it at once
-/** [questions, load(), ok]. undefined while the first answer is on its way. seen = tell the guest somebody has it on the screen. */
-export function useAsks(place, ms = 5000, seen = false) {
+/** [questions, load(), ok]. undefined while the first answer is on its way. seen = tell the guest somebody has it on the screen. onOff = you were taken off the team. */
+export function useAsks(place, ms = 5000, seen = false, onOff) {
   const [l, set] = useState(kept.get(place.id)), [ok, setOk] = useState(true)
-  const load = async () => { const x = await shopAsks(place); setOk(!!x); if (!x) return; kept.set(place.id, x); set(x); if (seen && x.some(a => a.state === 'open')) askSeen(place) }
+  const load = async () => { const x = await shopAsks(place); if (x === null) { kept.delete(place.id); set(undefined); setOk(true); onOff?.(); return } setOk(!!x); if (!x) return; kept.set(place.id, x); set(x); if (seen && x.some(a => a.state === 'open')) askSeen(place) }
   useEvery(load, ms, place.id); return [l, load, ok]
 }
-export default function Answers({ place, go }) {
-  const [l, load, ok] = useAsks(place, 5000, true), [t, setT] = useState(null), now = Date.now(); useEvery(async () => setT(await shopTonight(place)), 60000, place.id)
+export default function Answers({ place, go, reload }) {
+  const [l, load, ok] = useAsks(place, 5000, true, reload), [t, setT] = useState(null), now = Date.now(); useEvery(async () => setT(await shopTonight(place)), 60000, place.id)
   const open = l?.filter(a => a.state === 'open') || [], day = 20 * 36e5, done = (l || []).filter(a => a.state !== 'open' && now - Date.parse(a.at) < day).reverse(), k = t?.ask, off = k && (!k.on || !k.hears || k.off_until || k.silent)
   return (
     <div className="an" data-testid="answers">

@@ -17,6 +17,7 @@ OUT = opt.get('--out', '/tmp/scrollbite-shots'); PF, PA = int(os.environ.get('SB
 BASE, FAKE = f'http://localhost:{PA}', f'http://localhost:{PF}'
 SIZES = [tuple(map(int, s.split('x'))) for s in opt.get('--sizes', '320x568,360x740,390x844,430x932,844x390,768x1024,1280x800').split(',')]
 BANNED = re.compile(r"\b(order now|cart|checkout|delivery|streak|badge|points|family-run|first-visit)\b", re.I)
+ORDERING = re.compile(r'/orders?/'); ORDER_OK = {'order now', 'cart', 'checkout', 'delivery'} # these words may stand on the order pages, nowhere else
 NET = re.compile(r'Failed to load resource|ERR_|net::', re.I)
 HOME = {'latitude': 40.0362, 'longitude': -75.0465, 'accuracy': 15}
 fails, errs, steps = [], [], [0]
@@ -89,6 +90,7 @@ def page_of(c, tag):
     pg.on('console', lambda m: m.type == 'error' and not NET.search(m.text) and errs.append(f'{tag}: {m.text}')); pg.on('pageerror', lambda e: errs.append(f'{tag}: PAGEERROR {e}'))
     return pg
 B = lambda pg, name, exact=False: pg.get_by_role('button', name=name, exact=exact).and_(pg.locator('button:not([inert] button)')) # only what a person can tap right now
+FRIENDS = lambda pg: pg.locator('[data-navbar], [data-rail]').get_by_role('button', name=re.compile(r'^Friends(, \d+ new)?$')) # the tab in the bar, which also says how many wait. Watch has a Friends button of its own
 def born(pg, m=5, y=1990): pg.locator('[data-f=born] button').click(); pg.get_by_label('Birthday month').select_option(str(m)); pg.get_by_label('Birthday year').select_option(str(y)); pg.wait_for_timeout(350); pg.get_by_role('dialog').locator('.bite').click(); pg.wait_for_timeout(350)
 def login(pg, who='testme', hash_='#now=18:30'):
     pg.goto(BASE + '/signin' + hash_); pg.get_by_label('Email').fill(who + '@example.com'); pg.get_by_label('Password').fill('password1'); B(pg, 'Sign in', True).click(); pg.wait_for_function("!/signin|join/.test(location.pathname)"); pg.wait_for_timeout(250)
@@ -97,6 +99,7 @@ def code(pg, c): B(pg, 'Paste my code').click(); pg.get_by_label('Invite code').
 
 def check(pg, label, touch, skip_text=False):
     bad = sorted(set(m.group(0) for m in BANNED.finditer(pg.evaluate('document.body.innerText'))))
+    if ORDERING.match(pg.evaluate('location.pathname')): bad = [w for w in bad if w.lower() not in ORDER_OK]
     if bad and 'about' not in label: fail(f'{label}: banned words {bad}')
     small = pg.evaluate(JS_SMALL)
     if small: fail(f'{label}: text under 12px {small}')
@@ -141,7 +144,7 @@ def fit():
                     if r == '/discover' and B(pg, 'Use my location').count(): B(pg, 'Use my location').click(); pg.wait_for_timeout(600)
                     shot(r.strip('/').replace('/', '_'), skip=r == '/map')
                 pg.goto(BASE + '/you'); pg.wait_for_timeout(700); B(pg, 'Settings').click(); pg.wait_for_timeout(500); shot('settings')
-                for r in ('/settings/eating', '/settings/privacy', '/settings/help', '/settings/delete', '/edit', '/help/remove', '/terms', '/about', '/pick'): pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1000); shot(r.strip('/').replace('/', '_'), skip=r == '/pick')
+                for r in ('/settings/eating', '/settings/privacy', '/settings/help', '/settings/delete', '/edit', '/help/remove', '/terms', '/about', '/pick', '/order/demo', '/orders/demo'): pg.goto(BASE + r + '#now=18:30'); pg.wait_for_timeout(1000); shot(r.strip('/').replace('/', '_'), skip=r == '/pick')
                 if scene == 'full':
                     post('/__owner', {}); pg.goto(BASE + '/owner'); pg.wait_for_timeout(900)
                     for t in ('Now', 'People', 'Invites', 'Places'): pg.get_by_role('tab', name=t).click(); pg.wait_for_timeout(400); shot('desk_' + t)
@@ -187,7 +190,7 @@ def flows():
         pg.go_back(); pg.wait_for_timeout(500); step('/join' not in pg.url, 'the phone Back button leaves the form'); pg.goto(BASE + '/join#now=18:30'); step(pg.get_by_label('Your name').input_value() == 'New Tester' and pg.get_by_label('Email').input_value() == 'new@example.com' and pg.get_by_label('Password').input_value() == '', 'coming back, what was typed is there, never the password')
         pg.get_by_label('Password').fill('password1'); born(pg); B(pg, 'Join', True).click(); pg.get_by_text('That invite code does not work').wait_for(); step(pg.get_by_label('Your name').input_value() == 'New Tester', 'a wrong code keeps the form and asks only for the code'); shot(pg, 'join_wrong_code')
         pg.get_by_label('Invite code').fill('TEST-CODE'); B(pg, 'Join', True).click(); pg.get_by_text('That username is taken').wait_for()
-        post('/__fail', {'match': 'functions/v1/account', 'times': 1}); pg.get_by_label('Username').fill('new.tester'); B(pg, 'Join', True).click(); pg.get_by_text('Nothing was created').wait_for(); step(not any(x['username'] == 'new.tester' for x in data()['profiles']), 'a failed join creates nothing')
+        post('/__fail', {'match': 'functions/v1/account', 'times': 1}); pg.get_by_label('Username').fill('new.tester'); B(pg, 'Join', True).click(); pg.get_by_text('The connection dropped. Try again.').wait_for(); step(not any(x['username'] == 'new.tester' for x in data()['profiles']), 'a failed join creates nothing')
         B(pg, 'Join', True).click(); pg.wait_for_selector('[data-crave]'); step(True, 'joined and signed in')
         # ---- empty app: one clear next step that leads to a real place
         pg.wait_for_timeout(1200); pg.evaluate("(()=>{const e=document.querySelector('.feed');e.scrollTo({top:e.scrollHeight,behavior:'instant'})})()"); B(pg, 'Use my location').last.click(); pg.get_by_text('nobody has filmed it').wait_for(); shot(pg, 'first_clip'); B(pg, 'Go there', True).click(); pg.wait_for_selector('[data-testid=go]')
@@ -225,7 +228,7 @@ def flows():
         first.locator('xpath=ancestor::main').evaluate('e=>e.scrollTo(0,e.clientHeight*2)'); pg.wait_for_timeout(500); B(pg, 'Discover', True).click(); pg.wait_for_timeout(500); B(pg, 'Watch', True).click(); pg.wait_for_timeout(500)
         top = lambda: pg.evaluate("document.querySelector('.feed').scrollTop"); step(top() > 800, f'Watch keeps its place {top()}'); B(pg, 'Watch', True).click(); pg.wait_for_timeout(600); step(top() == 0, 'tapping the tab again goes to the top')
         # friends
-        B(pg, 'Friends', True).last.click(); B(pg, 'Accept').click(); step(wait(lambda: any(f['follower'] == me for f in data()['follows'] if f['followee'] == next(x['id'] for x in data()['profiles'] if x['username'] == 'test.bo'))), 'follow back'); B(pg, "I'm in").click(); step(wait(lambda: data()['sends'][0]['answer'] == "I'm in"), 'answer reaches the sender')
+        FRIENDS(pg).click(); B(pg, 'Accept').click(); step(wait(lambda: any(f['follower'] == me for f in data()['follows'] if f['followee'] == next(x['id'] for x in data()['profiles'] if x['username'] == 'test.bo'))), 'follow back'); B(pg, "I'm in").click(); step(wait(lambda: data()['sends'][0]['answer'] == "I'm in"), 'answer reaches the sender')
         pg.get_by_label('Find someone by username').fill('@test.cy'); pg.get_by_text('@test.cy').first.wait_for(); shot(pg, 'find'); pg.get_by_label('Clear').click()
         pg.goto(BASE + '/place/node-104#now=18:30'); pg.wait_for_selector('[data-testid=place]'); B(pg, 'to a friend').click(); B(pg, 'Send to Test Ana').click(); step(wait(lambda: any(s.get('note') == 'Tonight?' for s in data()['sends'])), 'sent to a friend'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
         B(pg, 'Rate', True).click(); B(pg, '4 stars').click() if B(pg, '4 stars').count() else pg.get_by_role('radio', name='4 stars').click(); B(pg, 'Post', True).click(); step(wait(lambda: any(r['user_id'] == me and r['stars'] == 4 for r in data()['reviews'])), 'rated'); B(pg, 'Skip').click(); pg.wait_for_timeout(500)
@@ -257,8 +260,9 @@ def flows():
         swipe(6, 400, 236, 400, hold=True); x = pg.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('[data-page^=\"/go\"]')).transform).m41"); step(190 < x < 260, f'the page follows the finger from the edge ({x})'); shot(pg, 'edge'); cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(800); step('/place/' in pg.url and pg.get_by_test_id('go').count() == 0, 'letting go past half goes back one page')
         swipe(6, 400, 60, 400, ms=40); pg.wait_for_timeout(700); step('/place/' in pg.url, 'a short pull springs back'); pg.go_back(); pg.wait_for_timeout(700); step(pg.get_by_test_id('place').count() == 0, 'the phone back button works too')
         pg.locator('.reel').first.get_by_role('button', name=re.compile('^Comments')).click(); pg.wait_for_timeout(700); g = pg.get_by_test_id('sheet-grab').bounding_box(); swipe(150, g['y'] + 10, 150, g['y'] + 260); pg.wait_for_timeout(700); step(pg.get_by_role('dialog').count() == 0, 'a sheet closes when dragged down')
-        swipe(200, 300, 40, 300); pg.wait_for_timeout(900); step('Double burger' in pg.locator('.reel').first.inner_text(), 'sideways shows the next clip from the same place'); step('/place/' not in pg.url, 'and does not leave Watch')
-        B(pg, 'Friends', True).last.click(); pg.wait_for_timeout(500); pg.get_by_test_id('friends').evaluate('e=>e.scrollTo(0,300)'); pg.wait_for_timeout(250); step(pg.get_by_test_id('friends').evaluate("e=>+getComputedStyle(e.querySelector('header [aria-hidden]')).opacity") > .9, 'the large title shrinks into the bar'); c.close()
+        # Chromium on Windows never finishes a made-up flick, not even on a bare page: there the finger drags it past half instead.
+        swipe(340, 300, 60, 300, ms=40) if os.name == 'nt' else swipe(200, 300, 40, 300); pg.wait_for_timeout(900); step('Double burger' in pg.locator('.reel').first.inner_text(), 'sideways shows the next clip from the same place'); step('/place/' not in pg.url, 'and does not leave Watch')
+        FRIENDS(pg).click(); pg.wait_for_timeout(500); pg.get_by_test_id('friends').evaluate('e=>e.scrollTo(0,300)'); pg.wait_for_timeout(250); step(pg.get_by_test_id('friends').evaluate("e=>+getComputedStyle(e.querySelector('header [aria-hidden]')).opacity") > .9, 'the large title shrinks into the bar'); c.close()
 
         # ---- the owner's desk: reports, people, invite links, and a one-time link for a forgotten password
         reset('full'); c = ctx_of(b); pg = page_of(c, 'report'); login(pg); pg.goto(BASE + '/place/node-101#now=18:30'); pg.get_by_test_id('reviews').scroll_into_view_if_needed(); B(pg, 'Report', True).first.click(); pg.get_by_role('radio', name='Spam').click(); B(pg, 'Send report').click(); step(wait(lambda: any(r.get('review_id') for r in data()['reports'])), 'a rating can be reported'); B(pg, 'Done').click(); pg.wait_for_timeout(400)
@@ -281,10 +285,10 @@ def flows():
         B(pg, 'Already ate? Rate it').click(); pg.get_by_role('radio', name='4 stars').click(); pg.get_by_text('You gave it 4 stars').wait_for(); B(pg, 'Post a photo or clip').click(); B(pg, 'Use a sample photo').click(); pg.get_by_label('What did you get?').fill('My slice'); B(pg, 'Post', True).click(); pg.wait_for_timeout(700)
         pg.goto(BASE + '/you#now=18:30'); pg.get_by_test_id('clip-grid').get_by_text('My slice').wait_for(); step(pg.get_by_text('Demo', exact=True).count() >= 1, 'practice sits in You, marked Demo'); pg.get_by_test_id('clip-grid').get_by_role('button').first.click(); step(B(pg, 'Report clip').count() == 0 and B(pg, 'About this demo').count() == 1, 'nothing to report on a demo clip'); B(pg, 'Comments').click(); pg.get_by_label('Write a comment').fill('Hello'); B(pg, 'Post comment').click(); pg.get_by_test_id('comments').get_by_text('Hello').wait_for(); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
         pg.goto(BASE + '/u/demo.maya'); pg.get_by_text('Demo person. Not a real account.').wait_for(); step(B(pg, 'More about').count() == 0, 'no report or block on a demo person'); pg.reload(); step(not [x for x in log() if 'demo-' in x['url'] + x['body'] or 'demo.' in x['url'] + x['body']], 'nothing demo reaches the server'); step(had == {k: len(v) for k, v in data().items() if isinstance(v, list)}, 'and no row is written')
-        B(pg, 'Demo, what is this?').first.click(); B(pg, 'Hide demo').click(); pg.wait_for_timeout(600); pg.goto(BASE + '/friends'); pg.wait_for_selector('[data-testid=guest]'); step('Maya' not in txt(pg), 'Hide demo hides it'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); pg.get_by_role('switch', name='Demo places').click(); B(pg, 'Back').click(); pg.wait_for_timeout(600); B(pg, 'Friends', True).click(); pg.get_by_text('Want to go tonight?').wait_for(); step(True, 'and Settings brings it back'); c.close()
+        B(pg, 'Demo, what is this?').first.click(); B(pg, 'Hide demo').click(); pg.wait_for_timeout(600); pg.goto(BASE + '/friends'); pg.wait_for_selector('[data-testid=guest]'); step('Maya' not in txt(pg), 'Hide demo hides it'); pg.goto(BASE + '/you'); B(pg, 'Settings').click(); pg.get_by_role('switch', name='Demo places').click(); B(pg, 'Back').click(); pg.wait_for_timeout(600); FRIENDS(pg).click(); pg.get_by_text('Want to go tonight?').wait_for(); step(True, 'and Settings brings it back'); c.close()
 
         # ---- a new person taps through the whole practice, no addresses typed, nothing sent
-        reset('empty', True); c = ctx_of(b, geo=None); pg = page_of(c, 'loop'); pg.goto(BASE + '/#now=18:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(900); B(pg, 'Friends', True).last.click()
+        reset('empty', True); c = ctx_of(b, geo=None); pg = page_of(c, 'loop'); pg.goto(BASE + '/#now=18:30'); pg.wait_for_selector('.reel'); pg.wait_for_timeout(900); FRIENDS(pg).click()
         B(pg, "I'm in").first.click(); B(pg, re.compile('^Go there')).first.click(); pg.get_by_text('On the way to').wait_for(); pg.wait_for_timeout(500); B(pg, re.compile('here, check in')).click(); pg.wait_for_timeout(700)
         if pg.get_by_test_id('demo-checkin').count(): B(pg, re.compile('^Check in')).last.click()
         pg.wait_for_selector('[data-testid=checked-in]'); pg.wait_for_timeout(1400); B(pg, 'Already ate? Rate it').click(); pg.get_by_role('radio', name='5 stars').click(); pg.get_by_text('You gave it 5 stars').wait_for(); B(pg, 'Post a photo or clip').click(); B(pg, 'Use a sample photo').click(); pg.get_by_label('What did you get?').fill('My slice'); B(pg, 'Post', True).click()

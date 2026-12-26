@@ -9,7 +9,7 @@ import { isPractice } from '../demo'
 import { byKey } from '../places'
 import { TONES } from '../cuts'
 import { flagsNow } from '../db/account'
-import { getPage, myShops, useMyShops, useShopPage } from '../db/shops'
+import { getPage, myShops, useMyShops, useShopPage, useShopsFailed } from '../db/shops'
 import { ems } from '../fit'
 import { Icon, IconButton, Bite, Bone, Button, Failed, FoodTile, Logo, Sheet, useBar } from '../ui'
 import { Quiet } from '../quiet/parts'
@@ -47,16 +47,17 @@ function Doors({ shop, shops, owner, onClose, go, leave }) {
 }
 
 export default function Shop({ k, part = '' }) {
-  const { uid, me, guest, nav, go: tab, back, openKey, touch } = useApp(), own = useMyShops(uid), place = byKey(k), play = isPractice(place), shops = play ? undefined : own, out = useOut(), [fresh, setFresh] = useState(0), [bad, setBad] = useState(''), [doors, setDoors] = useState(false)
+  const { uid, me, guest, nav, go: tab, back, openKey, touch } = useApp(), own = useMyShops(uid), lost = useShopsFailed(uid), place = byKey(k), play = isPractice(place), shops = play ? undefined : own, out = useOut(), [fresh, setFresh] = useState(0), [bad, setBad] = useState(''), [doors, setDoors] = useState(false)
   const mine = shops?.find(s => s.key === k || s.place_id === k), admin = !!me?.is_admin, page = useShopPage(place), shop = play ? { place_id: place.id, key: k, name: place.name, cuisine: place.cuisine, kind: place.kind, role: 'owner', live: !!page?.live, tone: page?.tone, practice: true } : mine || (admin && place?.id ? { place_id: place.id, key: k, name: place.name, cuisine: place.cuisine, kind: place.kind, role: 'owner', live: !!page?.live, tone: page?.tone, rafael: true } : null)
-  const load = () => { setBad(''); openKey(k).then(p => { if (!p) setBad('none'); touch() }, () => setBad('net')) }
+  const load = () => { setBad(''); if (!place) openKey(k).then(p => { if (!p) setBad('none'); touch() }, () => setBad('net')); if (!play) myShops(uid, true) }
   useEffect(() => { if (!place) load() }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
+  const asked = play || !uid || own !== undefined; useEffect(() => { if (asked) return undefined; const f = () => document.hidden || myShops(uid, true); addEventListener('online', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('online', f); document.removeEventListener('visibilitychange', f) } }, [asked, uid])
   const onTeam = !!mine; useEffect(() => { if (onTeam) stay(k) }, [onTeam, k])
   const tone = shopTone(place || shop, page || shop); useBar(TONES[tone]?.[0])
   const go = p => p === part ? setDoors(false) : nav(`/shop/${k}${p ? '/' + p : ''}`, { replace: true }), leave = () => { if (play) { setDoors(false); out(); return } stay(''); setDoors(false); tab('you') }, reload = () => Promise.all([place?.id && getPage(place.id), myShops(uid, true)])
   if (guest && !play) return <Quiet title={'Sign in\nfirst'} tone="orange" food="burger_2" back={back} testid="shop-guest"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team.</p><Bite className="mt-6" onClick={() => nav('/signin')}>Sign in</Bite></Quiet>
   if (bad === 'none' || (shops && place && !shop)) return <Quiet title={'Kitchen\nonly'} tone="orange" food="pancakes" back={back} testid="shop-closed"><p className="mt-8 text-body font-semibold max-w-[320px]">This page is for the shop&#8217;s team. If you were on it, somebody took you off or the page was given back.</p><Bite className="mt-6" onClick={() => (place ? nav(`/place/${k}`, { replace: true }) : tab('watch'))}>{place ? 'See what guests see' : 'Back to ScrollBite'}</Bite></Quiet>
-  if (!shop || !place) return <div className="min-h-full px-5 pt-[calc(env(safe-area-inset-top)+72px)]" aria-busy="true">{bad === 'net' ? <Failed className="!px-0" text="Your shop could not load." onRetry={load} /> : <><Bone className="h-16 w-3/4" /><Bone className="h-52 w-full mt-6" /></>}</div>
+  if (!shop || !place) return <div className="min-h-full px-5 pt-[calc(env(safe-area-inset-top)+72px)]" aria-busy={!(bad === 'net' || lost)}>{bad === 'net' || (lost && !shop && !play) ? <><IconButton label="Back" className="-ml-2 mb-4" onClick={back}><Icon.Back size={22} /></IconButton><Failed className="!px-0" text="Your shop could not load." onRetry={load} /></> : <><Bone className="h-16 w-3/4" /><Bone className="h-52 w-full mt-6" /></>}</div>
   const owner = shop.role === 'owner', at = part.split('/')[0], C = (owner || !/^(page|month)$/.test(at)) && PARTS[at] || Tonight, props = { shop, place, page, owner, go, reload, part }, tall = Math.min(26, Math.floor(224 / Math.max(1, ems(shop.name))))
   if (C === Page) return <div style={wear(tone)} className="h-full"><Page {...props} /></div>
   const TABS = [['', 'Tonight', Moon], ...(play || flagsNow().ask ? [['answers', 'Answers', Icon.Chat]] : []), ['menu', 'Menu', Plate], ...(owner ? [['page', 'Page', Phone]] : [])], on = at === 'tonight' ? '' : at

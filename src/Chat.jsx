@@ -9,9 +9,9 @@ import { first as firstName } from './plan/words'
 import { chatMark, chatRead, chatTakeBack, getMessages, PAGE } from './db/chat'
 import { getTone } from './db/quiet'
 import { openPlan } from './db/plans'
-import { askInbox, patchChat, useInbox } from './inbox'
+import { askInbox, readChat, useInbox } from './inbox'
 import * as out from './chat/out'
-import { LINES, readyFor } from './chat/lines'
+import { answerOf, LINES, readyFor } from './chat/lines'
 import { MARKS, Mark, PlaceCard, stampOf, useHold, Words, Faces } from './chat/parts'
 import { usePlans, planTitle } from './chat/plans'
 import { useAgain } from './plan/parts'
@@ -27,12 +27,15 @@ import './chat.css'
 
 const BAD = { contact: 'No links or phone numbers in here. It keeps everybody safe.', slow: 'That was a lot at once. Wait a minute, then try again.', ready_only: 'Quick lines and places only in this chat.', friends: 'You are not friends any more, so this was not sent.', closed: 'This plan is done, so this was not sent.', birthday: 'Add your birthday to write your own words.', off: 'Own words are switched off right now.', signin: 'You are signed out. Sign in and try again.', empty: 'This one did not go through.' }
 const tones = new Map()
+// Which line of yours answered which place: { card id: line id }.
+const LK = 'sb-answers-v1', linksNow = () => { try { return JSON.parse(localStorage.getItem(LK)) || {} } catch { return {} } }
 /** The colour somebody chose for themselves. Friends only; a plan wears butter. */
 function useTheirTone(id) { const [t, set] = useState(() => tones.get(id)); useEffect(() => { if (!id || isDemo(id) || tones.has(id)) { set(tones.get(id)); return } getTone(id).then(x => { tones.set(id, x); set(x) }, () => {}) }, [id]); return TONES[t] ? t : id ? 'salmon' : 'butter' }
 
 export default function Chat({ id }) {
   const app = useApp(), { uid, flags, nav, back, setSheet, sends, answer, learnPlace, say, now, people, learnPeople, refresh, isFriend } = app, made = isPractice(id), pr = usePractice(made), box = useInbox(uid, flags.chat && !made), c = made ? pr.thread : box.list?.find(x => x.id === id)
-  const [L, setL] = useState(null), [bad, setBad] = useState(false), [more, setMore] = useState(null), [txt, setTxt] = useState(''), [held, setHeld] = useState(null), mine = useSyncExternalStore(out.subscribe, out.snapshot).filter(m => m.chat === id), scroll = useRef(null), pinned = useRef(true), field = useRef(null), plans = usePlans(c?.kind === 'plan'), plan = plans?.find(p => p.chat === id)
+  const [L, setL] = useState(null), [bad, setBad] = useState(false), [more, setMore] = useState(null), [txt, setTxt] = useState(''), [held, setHeld] = useState(null), mine = useSyncExternalStore(out.subscribe, out.snapshot).filter(m => m.chat === id), scroll = useRef(null), pinned = useRef(true), field = useRef(null), plans = usePlans(c?.kind === 'plan'), plan = plans?.find(p => p.chat === id), [links, setLinks] = useState(linksNow), [asked, setAsked] = useState('')
+  const top = app.route.path === `/chat/${id}`, onTop = useRef(top); onTop.current = top // false = another page lies over this one
   const known = c?.people || [], friend = c?.kind === 'friend' ? known[0] : null, tone = useTheirTone(friend?.id), W = wear(tone); useBar(TONES[tone][0])
   // ---- reading
   const get = async () => {
@@ -40,12 +43,13 @@ export default function Chat({ id }) {
     try {
       const l = await getMessages(id); setBad(false); setL(o => { const old = (o || []).filter(m => l.length === PAGE && m.at < l[l.length - 1].at); return [...l, ...old] }); setMore(m => (m === null ? l.length === PAGE : m)); out.settle(id, new Set(l.map(m => m.id)), from)
       l.forEach(m => m.place_id && !byDbId(m.place_id) && learnPlace(m.place_id).catch(() => {})); if (!made) learnPeople(l.map(m => m.from_id)).catch(() => {})
-      if (l[0] && l[0].from_id !== uid && !document.hidden) seen(l[0].at)
+      if (l[0] && l[0].from_id !== uid && !document.hidden && onTop.current) seen(l[0].at)
     } catch { setBad(true) }
   }
-  const read = useRef(0), seen = at => { if (at <= read.current) return; read.current = at; if (!made) patchChat(id, { unread: 0 }); chatRead(id) }
-  useEffect(() => { get(); if (!made) askInbox() }, [id, flags.chat, made && uid]) // eslint-disable-line react-hooks/exhaustive-deps
-  useAgain(() => { out.flush(); return get() }, flags.chat && !made && !held ? 4000 : 0)
+  const read = useRef(0), seen = at => { if (at <= read.current) return; read.current = at; if (!made) readChat(id, at); chatRead(id) }
+  const ask = () => { setAsked(a => (a === 'bad' ? '' : a)); askInbox(true).then(l => setAsked(l ? 'ok' : 'bad')) } // a thread made a second ago is not in an older list
+  useEffect(() => { if (!top) return; get(); if (!made) ask() }, [id, flags.chat, made && uid, top]) // eslint-disable-line react-hooks/exhaustive-deps
+  useAgain(() => { out.flush(); return get() }, flags.chat && !made && !held && top ? 4000 : 0)
   useEffect(() => (made ? onPractice(() => get()) : undefined), [made, uid]) // eslint-disable-line react-hooks/exhaustive-deps -- practice says when something is new, nobody has to ask
   useEffect(() => out.onSent(m => m.chat === id && get()), [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const older = async () => { setMore('busy'); try { const l = await getMessages(id, L[L.length - 1].created_at), s = scroll.current, h = s.scrollHeight - s.scrollTop; pinned.current = false; setL(o => [...o, ...l]); setMore(l.length === PAGE); requestAnimationFrame(() => { s.scrollTop = s.scrollHeight - h }) } catch { setMore(true); say('No connection. Try again.') } }
@@ -54,16 +58,16 @@ export default function Chat({ id }) {
   useLayoutEffect(() => { const s = scroll.current; if (!s || !all.length) return; const l = all[all.length - 1]; if (pinned.current || l.from_id === uid) s.scrollTop = s.scrollHeight }, [all.length, !!L]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const s = scroll.current; if (!s) return undefined; const o = new ResizeObserver(() => { if (pinned.current) s.scrollTop = s.scrollHeight }); o.observe(s); if (s.firstElementChild) o.observe(s.firstElementChild); return () => o.disconnect() }, [!!L, !!c])
   // ---- writing
-  const send = m => { pinned.current = true; buzz(6); out.push({ chat: id, ...m }); if (!c) askInbox() }
+  const send = m => { pinned.current = true; buzz(6); const x = out.push({ chat: id, ...m }); if (!c) askInbox(); return x }
   const write = () => { const v = txt.replace(/\s+/g, ' ').trim(); if (!v) { impact(); field.current?.focus(); return } setTxt(''); send({ body: v }); field.current?.focus() }
   const sendRow = m => m.send_id && sends.find(s => s.id === m.send_id)
-  const reply = (m, k) => { const s = sendRow(m); pinned.current = true; if (s) answer(s, { in: "I'm in", another: 'Another night', been: 'Been there' }[k]).then(get); else send({ ready: k, body: LINES[k] }) }
-  const answeredTo = (m, i) => { const s = sendRow(m); if (s?.answer) return s.answer; const a = all.slice(i + 1).find(x => x.from_id === uid && ["I'm in", 'Another night', 'Been there', 'Not for me'].includes(String(x.body || '').replace('\u2019', "'"))); return a ? a.body : null }
+  const reply = (m, k) => { const s = sendRow(m); pinned.current = true; if (s) answer(s, { in: "I'm in", another: 'Another night', been: 'Been there' }[k]).then(get); else { const l = Object.fromEntries([...Object.entries(linksNow()).slice(-200), [m.id, send({ ready: k, body: LINES[k] }).id]]); setLinks(l); try { localStorage.setItem(LK, JSON.stringify(l)) } catch { /* it lives as long as the page */ } } }
+  const answeredTo = (m, i) => { const s = sendRow(m); return s?.answer || answerOf(all, i, uid, links) }
   const mark = async (m, k) => { setHeld(null); const had = m.marks.find(x => x.user_id === uid)?.mark, v = had === k ? null : k, put = l => setL(o => o?.map(x => (x.id === m.id ? { ...x, marks: l } : x))); tick(); put([...m.marks.filter(x => x.user_id !== uid), ...(v ? [{ user_id: uid, mark: v }] : [])]); const r = await chatMark(m.id, v); if (!r.ok && r.reason) { put(m.marks); say('That did not go through.') } }
   const takeBack = async m => { setHeld(null); const old = L; setL(o => o?.filter(x => x.id !== m.id)); out.drop(m.id); const r = await chatTakeBack(m.id); if (r.ok === false) { setL(old); say('It is still there. Try again.') } else if (m.send_id) refresh(true) }
   if (!flags.chat && !made) return <Off back={back} nav={nav} />
   if (app.guest && !made) return <SignFirst back={back} text="This chat is between friends." />
-  const who = x => people[x] || known.find(p => p.id === x), title = c ? (c.kind === 'plan' ? planTitle(plan, known) : friend?.name || 'Chat') : '', ended = c && (c.ended || (c.kind === 'friend' && c.can === false)), gone = made ? !app.demo.on : box.state === 'ok' && !c && L !== null && !L.length
+  const who = x => people[x] || known.find(p => p.id === x), title = c ? (c.kind === 'plan' ? planTitle(plan, known) : friend?.name || 'Chat') : '', ended = c && (c.ended || (c.kind === 'friend' && c.can === false)), gone = made ? !app.demo.on : asked === 'ok' && box.state === 'ok' && !c && L !== null && !L.length
   const last = all[all.length - 1], eat = plan && plan.state !== 'off' ? (plan.eat - Date.now()) / 6e4 : pr.plan?.name ? (pr.plan.eat - Date.now()) / 6e4 : null, quick = readyFor({ mins: now.mins, weekday: now.day, eat, last: last && { mine: last.from_id === uid, kind: last.kind, body: last.body, ago: (Date.now() - last.at) / 6e4 } })
   const lead = [...all].reverse().find(m => m.place_id)?.id, own = c && c.text === null, none = L && !all.length
   return (
@@ -74,10 +78,11 @@ export default function Chat({ id }) {
       {made && !gone && <Bar plan={pr.plan} all={all} onAgain={() => { mine.forEach(m => out.drop(m.id)); read.current = 0; pinned.current = true; setHeld(null); setTxt('') }} />}
       <div ref={scroll} className="ch-list" onScroll={e => { const s = e.currentTarget; pinned.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80 }} inert={held ? true : undefined}><div className="ch-in" role="log" aria-label={`Messages with ${title}`}>
         {gone ? <Empty cut="pretzel" title="No chat here" text="It ended, or the link is wrong." action={<Bite onClick={back}>Go back</Bite>} />
-          : L === null ? (bad ? <Failed text="The messages could not load." onRetry={get} /> : <Waiting />) : <>
+          : L === null ? (bad ? <Failed text="The messages could not load." onRetry={get} /> : <Waiting />)
+          : none && !c && !made ? (asked === 'bad' ? <Failed text="This chat could not load." onRetry={ask} /> : <Waiting />) : <>
             {more && <div className="grid place-items-center pb-3"><Button variant="text" busy={more === 'busy'} onClick={older}>Earlier</Button></div>}
             {plan && <PlanNote plan={plan} nav={nav} />}
-            {none && <div className="ch-none"><Food id={c?.kind === 'plan' ? 'pizza_whole' : 'dumplings'} px={170} shadow rotate={-8} eager /><p className="human text-say text-balance">{c?.kind === 'plan' ? 'Everybody who voted is in here.' : `What are you and ${firstName(friend?.name)} eating?`}</p></div>}
+            {none && <div className="ch-none"><Food id={c?.kind === 'plan' ? 'pizza_whole' : 'dumplings'} px={170} shadow rotate={-8} eager /><p className="human text-say text-balance">{c?.kind === 'plan' ? 'Everybody who voted with an account can write here.' : `What are you and ${firstName(friend?.name)} eating?`}</p></div>}
             {all.map((m, i) => { const p = all[i - 1], n = all[i + 1], me = m.from_id === uid, gap = !p || m.at - p.at > 36e5, end = !n || n.from_id !== m.from_id || n.at - m.at > 36e5 || n.kind === 'place'; return (
               <Msg key={m.id} m={m} me={me} gap={gap} end={end} start={gap || p.from_id !== m.from_id} who={c?.kind === 'plan' ? who(m.from_id) : null} fresh={i === all.length - 1} onHold={(el, h) => { if (m.st === 'wait') return; buzz(8); document.activeElement?.blur(); setHeld({ m, me, rect: el.getBoundingClientRect(), html: h }) }}
                 again={() => out.again(m.id)} drop={() => out.drop(m.id)}>

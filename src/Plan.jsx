@@ -17,7 +17,7 @@ import * as db from './db/plans'
 import { Band, Giant, Letters, openThen, paint, tonesFor, useAgain, useFlip } from './plan/parts'
 import { DemoTag } from './ui'
 import { isPractice, onPractice } from './practice/door'
-import { byVotes, calendar, friendText, list, timeOf, whenIn, whenLine } from './plan/words'
+import { byVotes, calendar, friendText, list, timeOf, whenIn, whenLine, whoIn } from './plan/words'
 import { Bite, Bone, Button, Failed, Food, Icon, IconButton, Logo, useBar } from './ui'
 import './quiet.css'
 import './pick.css'
@@ -47,7 +47,7 @@ function Shut({ human, word, text, food = 'pretzel', act, children }) {
 const named = (p, votes) => { const m = p.mine; let me = false; const l = votes.map(v => (!me && m && v.name === m.name && v.answer === m.answer && v.picks.length === m.picks.length ? ((me = true), 'You') : v.name)); return me ? ['You', ...l.filter(n => n !== 'You')] : l }
 
 /** Your name, once. It is the last thing we ask, and only when this phone does not know it. */
-function NameIt({ onDone, busy, err, one }) {
+function NameIt({ onDone, busy, err, label = 'Send my vote' }) {
   const [n, setN] = useState(db.myName), [bad, setBad] = useState(''), el = useRef(null), box = useRef(null), say = bad || err
   useLayoutEffect(() => { rise(box.current, { y: 26, ms: 260 }) }, [])
   useEffect(() => { el.current?.focus({ preventScroll: true }) }, [])
@@ -56,14 +56,14 @@ function NameIt({ onDone, busy, err, one }) {
     <form ref={box} noValidate onSubmit={e => { e.preventDefault(); go() }}>
       <label className="block"><span className="human text-say2 block mb-2">What do they call you?</span><input ref={el} id="pl-name" value={n} onChange={e => { setN(e.target.value); setBad('') }} maxLength={20} placeholder="First name" autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="send" aria-invalid={!!say || undefined} className="field w-full px-4 outline-none" /></label>
       {say && <p role="alert" className="mt-2 text-ui font-semibold">{say}</p>}
-      <Bite type="submit" className="mt-3" busy={busy} icon={<Icon.Check />}>{one ? 'I\u2019m in' : 'Send my vote'}</Bite>
+      <Bite type="submit" className="mt-3" busy={busy} icon={<Icon.Check />}>{label}</Bite>
     </form>)
 }
 
 export default function Plan() {
   const app = useApp(), { uid, me, say, setSheet, touch } = app, W = Math.min(useFrame(), 480)
   const [token] = useState(() => db.planToken(hashKey())), made = isPractice(token), [p, setP] = useState(null), [bad, setBad] = useState(''), [picks, setPicks] = useState([]), [edit, setEdit] = useState(false), [step, setStep] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ghost, setGhost] = useState(null), [late, setLate] = useState(() => !!db.waitingVote(token))
-  const box = useRef(null), root = useRef(null), cur = useRef(null), from = useRef(null), run_ = useRef(0); cur.current = p
+  const box = useRef(null), root = useRef(null), cur = useRef(null), from = useRef(null), run_ = useRef(0), top = app.route.path === '/t'; cur.current = p
   useEffect(() => { if (!made) countIt('plan_open'); document.title = 'Where are we eating?'; return () => db.closePlan(token) }, [token])
   useEffect(() => { if (app.route.path !== '/t') db.closePlan(token) }, [app.route.path]) // eslint-disable-line react-hooks/exhaustive-deps -- another page over this one: the secret is not in its address
   // Everything the server says comes in here. When it settles while you look, we keep the old page for half a second and grow the winner out of it.
@@ -76,12 +76,19 @@ export default function Plan() {
     }
     touch(); setP(r); return r
   }
-  const get = async () => { if (!token) return; const n = ++run_.current, held = db.waitingVote(token), r = held ? await db.planVote(token, held) : await db.planSee(token); if (n !== run_.current) return; if (held && r.ok) setLate(false); take(r) }
-  useEffect(() => { if (token) get(); else setBad('gone') }, [token, uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  const get = async () => {
+    if (!token) return; const n = ++run_.current, held = db.waitingVote(token); let r = held ? await db.planVote(token, held, true) : await db.planSee(token); const waits = !!db.waitingVote(token); setLate(waits)
+    if (held && r.ok === false && r.reason !== 'gone') {
+      if (!waits) say(r.reason === 'closed' ? 'The vote had just closed.' : NO[r.reason] || NO.server) // it did not count: say so, and show the plan without it
+      if (!r.options && r.reason !== 'network' && (!waits || !cur.current)) r = await db.planSee(token)
+    }
+    if (n === run_.current) take(r)
+  }
+  useEffect(() => { if (!token) setBad('gone'); else if (top) get() }, [token, uid, top]) // eslint-disable-line react-hooks/exhaustive-deps
   // The link opens a file of its own first (public/t/index.html) that already shows the question: it goes when we have something to show.
   useEffect(() => { if (p || bad) requestAnimationFrame(() => document.getElementById('t-first')?.remove()) }, [!p, bad])
   const live = p && !['off', 'over'].includes(p.state)
-  useAgain(get, !token || made || bad === 'gone' ? 0 : !p ? 4000 : live ? (p.state === 'settled' ? 15000 : 4000) : 0)
+  useAgain(get, !token || (!top && !late) || made || bad === 'gone' ? 0 : !p ? 4000 : live ? (p.state === 'settled' ? 15000 : 4000) : 0)
   useEffect(() => (made ? onPractice(() => get()) : undefined), [token]) // eslint-disable-line react-hooks/exhaustive-deps -- practice: the phone says when a vote came in
   // The minute it closes everybody sees it, not four seconds later.
   useEffect(() => { if (p?.state !== 'open') return undefined; const ms = p.closes - Date.now() - p.skew + 250; if (ms > 9e5 || ms < 0) return undefined; const t = setTimeout(get, ms); return () => clearTimeout(t) }, [p?.state, p?.closes]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,14 +98,15 @@ export default function Plan() {
 
   const tones = useMemo(() => (p ? tonesFor(p.options) : []), [p?.options.map(o => o.place_id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p) setPicks(l => (l.every(x => p.options.some(o => o.place_id === x)) ? l : l.filter(x => p.options.some(o => o.place_id === x)))) }, [tones]) // eslint-disable-line react-hooks/exhaustive-deps -- other places under the same link: what you tapped before is gone, the server would refuse it
+  useEffect(() => { if (p && !p.mine) setEdit(false) }, [!p, !p?.mine]) // eslint-disable-line react-hooks/exhaustive-deps -- the votes started over while you were changing yours
   const vote = async (answer, ids, name) => {
     const n = first(name || p.mine?.name || (me && me.name) || db.myName() || (made ? 'You' : '')); if (!n) { flushSync(() => { setErr(''); setStep({ answer, ids }) }); document.getElementById('pl-name')?.focus({ preventScroll: true }); return }
     if (busy) return; buzz(8); setBusy(true); setErr(''); const before = p, mine = { name: n, picks: ids, answer }, v = n; run_.current++
     // It shows at once. The server has the last word.
     if (name || p.mine || me) setP({ ...p, mine, votes: [...p.votes.filter(x => !(p.mine && x.name === p.mine.name && x.answer === p.mine.answer)), mine] })
     setStep(null); setEdit(false); if (!made) db.setMyName(v)
-    const r = await db.planVote(token, mine); setBusy(false)
-    if (r.reason === 'network') { setLate(true); return }
+    const r = await db.planVote(token, mine); setBusy(false); setLate(!!db.waitingVote(token))
+    if (r.reason === 'network') return
     if (r.ok === false) { if (r.reason === 'closed' && r.options) { take(r); if (answer !== 'out') say('The vote had just closed.') } else { setP(before); if (r.reason === 'name') { setErr(NO.name); setStep({ answer, ids }) } else if (r.reason === 'gone') setBad('gone'); else say(NO[r.reason] || NO.server) } return }
     take(r)
   }
@@ -110,14 +118,15 @@ export default function Plan() {
 
   const askNow = async () => { if (made) { say('Practice. Your demo friends have it already.'); return } const url = db.planUrl(token), text = friendText({ names: p.options.map(o => o.place.name), at: p.eat }); try { if (navigator.share) await navigator.share({ text: `${text} ${url}` }); else { await navigator.clipboard.writeText(`${text} ${url}`); say('Copied. Paste it in your group chat.') } } catch { /* closed */ } }
   const pick = async id => { const r = await db.planPick(token, p.id, id); if (r.ok === false) say('That did not go through. Try again.'); else take(r) }
-  const menu = p.yours ? () => setSheet({ type: 'share', what: 'plan', plan: p, take, askNow, pick, off: async () => { await db.planOff(p.id); get() }, drop: async n => { await db.planDrop(p.id, n); get() } }) : null
+  const did = async r => { if (r.ok === false) say('That did not go through. Try again.'); else await get() }
+  const menu = p.yours ? () => setSheet({ type: 'share', what: 'plan', plan: p, take, askNow, pick, off: async () => did(await db.planOff(p.id)), drop: async n => did(await db.planDrop(p.id, n)) }) : null
   const said = p.votes.filter(v => v.answer === 'vote'), out = p.votes.filter(v => v.answer === 'out'), none = p.votes.filter(v => v.answer === 'none')
   const settled = p.state === 'settled', win = settled && p.options.find(o => o.place_id === p.winner)
   // Who eats: everybody who said yes, and whoever asked, unless they cannot come themselves. You first.
   const going = (() => { const l = named(p, said), rest = l.filter(n => n !== 'You' && n !== host), you = l[0] === 'You' || (p.yours && p.mine?.answer !== 'out'), asker = !p.yours && p.mine?.name !== host && !out.some(v => v.name === host); return [...(you ? ['You'] : []), ...(asker ? [host] : []), ...rest] })()
   const props = { p, tones, W, box, picks, setPicks, edit, setEdit, step, setStep, vote, busy, err, late, menu, who, said, out, none, askNow, pick, host, anew: () => setSheet({ type: 'share', what: 'ask', again: p, take, places: [] }) }
   if (settled && win) return <div ref={root} className="pl-stage">{ghost && <div className="pl-page" inert aria-hidden><Vote {...props} p={ghost} frozen={p.winner} /></div>}<Big key="big" {...props} o={win} tone={tones[p.options.indexOf(win)]} going={going} from={from.current} settled /></div>
-  if (one) return <div ref={root} className="pl-stage"><Big key="big" {...props} o={p.options[0]} tone={tones[0]} going={going} /></div>
+  if (one && p.state === 'open') return <div ref={root} className="pl-stage"><Big key="big" {...props} o={p.options[0]} tone={tones[0]} going={going} /></div>
   return <div ref={root} className="pl-page" data-testid="plan"><Vote {...props} /></div>
 
 }
@@ -141,29 +150,33 @@ function Vote({ p, tones, W, box, picks, setPicks, edit, setEdit, step, vote, bu
         <Band o={o} tone={tones[pos]} me={W} h={high(r)} at={p.eat} on={on} n={done || over ? n : null} names={names} who={names.join(', ')} disabled={done && !over} onTap={() => (over ? p.yours && pick(o.place_id) : tap(o.place_id))} /></div>) })}</div>
     <div className="pl-foot">
       {late && <p role="status" className="mb-2 text-ui font-bold">No signal. Your vote goes out as soon as you&#8217;re back.</p>}
-      {step ? <NameIt busy={busy} err={err} one={step.answer === 'out'} onDone={n => vote(step.answer, step.ids, n)} />
+      {step ? <NameIt busy={busy} err={err} label={step.answer === 'out' ? 'I can\u2019t come' : undefined} onDone={n => vote(step.answer, step.ids, n)} />
         : over ? (p.yours ? <><Bite icon={<Icon.Arrow />} onClick={anew}>Try other places</Bite><p className="mt-2 text-ui font-semibold">Or tap one of these and it is settled.</p></> : <Button variant="outline" full onClick={() => nav('/pick')}>Look for a place yourself</Button>)
         : done ? <>
           {(out.length > 0 || none.length > 0) && <p className="mb-2.5 text-ui font-semibold text-soft">{[none.length && `${list(named(p, none))} would eat at none of these.`, out.length && `${list(named(p, out))} can\u2019t come.`].filter(Boolean).join(' ')}</p>}
           {p.yours ? (lead ? <Bite sub="Ends the vote now" aria-label={`Make it ${lead}`} onClick={() => pick(rows[0].o.place_id)} icon={<Icon.Check />}>{lead.length < 18 ? `It\u2019s ${lead}` : 'End the vote'}</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>{isPractice(p.id) ? 'Waiting for them' : 'Send the link'}</Bite>) : guest ? <Button variant="outline" full onClick={() => nav('/')}>See food near you meanwhile</Button> : null}
           <div className="pl-links"><Button variant="text" onClick={() => { setPicks(p.mine.picks); setEdit(true) }}>Change my vote</Button>{p.yours ? !isPractice(p.id) && <Button variant="text" onClick={askNow}>Send it again</Button> : p.mine.answer !== 'out' && <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button>}</div></>
         : <><Bite disabled={!picks.length} busy={busy} icon={<Icon.Arrow />} sub={picks.length ? others.length ? `${list(others, 3)} voted` : undefined : undefined} onClick={() => vote('vote', picks)}>{picks.length ? 'Send my vote' : 'Tap what you\u2019d eat'}</Bite>
-          <div className="pl-links">{edit && p.mine.answer === 'vote' ? <Button variant="text" onClick={() => setEdit(false)}>Leave it</Button> : <Button variant="text" onClick={() => vote('none', [])}>None of these</Button>}<Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button></div></>}
+          <div className="pl-links">{edit && p.mine?.answer === 'vote' ? <Button variant="text" onClick={() => setEdit(false)}>Leave it</Button> : <Button variant="text" onClick={() => vote('none', [])}>None of these</Button>}<Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button></div></>}
       {step && <Button variant="text" className="mt-1" onClick={() => setStep(null)}>Back to the vote</Button>}
     </div></>
 }
 
 function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, err, late, menu, out, askNow, host, pick }) {
-  const { nav, guest, spot, now, openPlace, need } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, made = isPractice(p.id), yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out', alone = going.length < 2; useBar(tone[0])
+  const { nav, guest, spot, now, openPlace, need, say } = useApp(), root = useRef(null), st = openThen(o, p.eat), leg = legOf(o.place, spot, now), mine = p.mine, made = isPractice(p.id), yes = mine?.answer === 'vote' || (p.yours && settled), no = mine?.answer === 'out'; useBar(tone[0])
   // The band you were looking at opens to the whole screen; the words come up when the food has landed.
   useLayoutEffect(() => {
     if (reduced()) return; const e = root.current
     if (from) run(e, [{ clipPath: `inset(${Math.max(0, from.top)}px 0 ${Math.max(0, from.bottom)}px 0)` }, { clipPath: 'inset(0px 0 0px 0)' }], { duration: 440, easing: EASE.drawer, fill: 'backwards', id: 'flood' })
     e.querySelectorAll('[data-in]').forEach((q, i) => run(q, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: (from ? 220 : 40) + i * 45, easing: EASE.out, fill: 'backwards', id: 'in' }))
   }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
-  const human = settled ? (alone ? 'Just you so far' : p.changed ? (p.yours ? 'You changed it' : `${host} changed it`) : p.tie && p.options.length > 1 ? 'So close. It\u2019s settled' : 'It\u2019s settled') : p.yours ? 'You asked them to' : `${host} wants to go to`
+  const human = settled ? (going.length === 1 && going[0] === 'You' ? 'Just you so far' : p.changed ? (p.yours ? 'You changed it' : `${host} changed it`) : p.tie && p.options.length > 1 ? 'So close. It\u2019s settled' : 'It\u2019s settled') : p.yours ? 'You asked them to' : `${host} wants to go to`
   const minutes = leg.real ? leg.mins : undefined
   const join = () => { saveInvite(p.token || db.planToken('')); need('keep places like this', 'nav', '/t') }
+  const keep = e => { // a Home Screen app on an iPhone cannot download, it can share
+    if (!navigator.standalone) return; const h = e.currentTarget.href, file = new File([decodeURIComponent(h.slice(h.indexOf(',') + 1))], 'dinner.ics', { type: 'text/calendar' })
+    if (navigator.canShare?.({ files: [file] })) { e.preventDefault(); navigator.share({ files: [file] }).catch(x => { if (x.name !== 'AbortError') say('That did not go through. Try again.') }) }
+  }
   return (
     <div ref={root} className="pl-page pl-big on-food" style={paint(tone)} data-testid={settled ? 'plan-settled' : 'plan-one'} data-key={o.place.key}>
       <Top p={p} menu={menu} light />
@@ -172,18 +185,18 @@ function Big({ p, o, tone, W, going, from, settled, step, setStep, vote, busy, e
         <div className="pl-low">
           <p data-in className="pl-at">{whenLine(p.eat)}</p>
           <p data-in className="text-ui font-semibold">{st.ok === false ? `${st.text}. Call first, or change the time.` : st.text}{o.street ? `, ${o.street}` : ''}</p>
-          <div data-in className="mt-3 flex items-center gap-3 min-h-[36px]"><Letters names={going.map(n => (n === 'You' ? mine?.name || 'You' : n))} size={36} /><p className="text-ui font-bold min-w-0">{alone ? (p.yours ? 'Nobody else yet.' : settled ? `${going[0]} is going.` : `${host} is in.`) : `${list(going)} are in.`}</p></div>
+          <div data-in className="mt-3 flex items-center gap-3 min-h-[36px]"><Letters names={going.map(n => (n === 'You' ? mine?.name || 'You' : n))} size={36} /><p className="text-ui font-bold min-w-0">{whoIn(going, p.yours)}</p></div>
           {out.length > 0 && <p data-in className="mt-1 text-cap font-semibold">{list(named(p, out))} can&#8217;t come.</p>}
           {late && <p role="status" className="mt-2 text-ui font-bold">No signal. Your answer goes out as soon as you&#8217;re back.</p>}
           <div data-in className="mt-4">
-            {step ? <NameIt busy={busy} err={err} one={step.answer !== 'out'} onDone={n => vote(step.answer, step.ids, n)} />
+            {step ? <NameIt busy={busy} err={err} label={step.answer === 'out' ? 'I can\u2019t come' : 'I\u2019m in'} onDone={n => vote(step.answer, step.ids, n)} />
               : settled ? <Bite mins={minutes} icon={<Icon.Go />} sub={minutes ? leg.arrive || undefined : undefined} aria-label={`Go there: ${o.place.name}`} onClick={() => nav(`/go/${o.place.key}`)}>Go there</Bite>
               : p.yours ? (made && going.length > 1 ? <Bite icon={<Icon.Check />} sub="Ends the vote now" onClick={() => pick(o.place_id)}>Settle it</Bite> : <Bite icon={<Icon.Share />} onClick={askNow}>{made ? 'Waiting for them' : 'Send the link'}</Bite>)
               : yes ? <Bite done icon={<Icon.Check />} disabled className="pl-yes" sub={`We know at ${timeOf(p.closes)}`}>You&#8217;re in</Bite>
               : <Bite busy={busy} icon={<Icon.Check />} onClick={() => vote('vote', [o.place_id])}>I&#8217;m in</Bite>}
           </div>
           {step ? <div className="pl-links"><Button variant="text" onClick={() => setStep(null)}>Back</Button></div> : <div data-in className="pl-links">
-            {settled && !made && <a className="btn-text" href={calendar({ name: o.place.name, street: o.place.street, at: p.eat, url: db.planUrl(db.planToken('')) })} download="dinner.ics">Add to calendar</a>}
+            {settled && !made && <a className="btn-text" href={calendar({ name: o.place.name, street: o.place.street, at: p.eat, url: db.planUrl(db.planToken('')) })} download="dinner.ics" onClick={keep}>Add to calendar</a>}
             {settled && p.yours && p.options.length > 1 ? <Button variant="text" onClick={menu}>Change it</Button> : !p.yours && !no ? <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t come</Button> : no ? <Button variant="text" onClick={() => vote('vote', [o.place_id])}>I can come after all</Button> : settled ? null : <Button variant="text" onClick={() => vote('out', [])}>I can&#8217;t make it</Button>}</div>}
           {settled && guest && !made && <p data-in className="pl-join">Keep places like this. <button type="button" className="q-inline" onClick={join}>Join ScrollBite</button></p>}
         </div>

@@ -40,8 +40,8 @@ export function useMyAsk(place) {
 export const askSay = r => ({ network: 'No connection. It was not sent.', signin: 'Sign in and ask again.', slow: 'That is enough questions for today. Calling works.', one_open: 'You already have a question open here.', closed: 'They just closed. Ask again when they open.', off: 'They are not taking questions right now.', none: 'They are not taking questions right now.', silent: 'They are not taking questions right now.', team: 'This is your own shop.', allergy: 'Ask a person about allergies, not an app.', contact: 'Just a first name, no numbers or links.', empty: 'Something is missing.' }[r?.reason] || 'It was not sent. Try again.')
 
 // ---- the shop's team
-/** Every question of the last 30 days, open ones first: [{ id, kind, state, at, ends_at, people, at_time, dish_id, answered_at, back, lines: [{ shop, ready, body, at }] }]. undefined = could not be asked. */
-export const shopAsks = place => call('shop_asks', { p_place: place.id }).then(l => l || [], () => undefined)
+/** Every question of the last 30 days, open ones first: [{ id, kind, state, at, ends_at, people, at_time, dish_id, answered_at, back, lines: [{ shop, ready, body, at }] }]. undefined = could not be asked, null = you are not on this team any more. */
+export const shopAsks = place => call('shop_asks', { p_place: place.id }).then(l => l || [], e => (e.code === '42501' ? null : undefined))
 /** The open questions are on this screen right now. */
 export const askSeen = place => { ask('ask_seen', { p_place: place.id }) }
 /** ready = a key of READY, n = the minutes or the time in it. reason: closed (it ended, or was answered twice). */

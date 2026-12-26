@@ -7,7 +7,7 @@ import { put } from './places'
 import { isDemo } from './demo'
 import { cardOpen } from './db/visits'
 import { cutOf } from './cuts'
-import { useDishes } from './dishes'
+import { useDishes, useDishesReady } from './dishes'
 import { useFrame } from './fit'
 import { tick } from './fx'
 import { useCheck, CheckNote } from './CheckIn'
@@ -35,7 +35,7 @@ export default function TableCard() {
     </div>)
 }
 function Table({ p }) {
-  const { uid, guest: out, need, doCheckIn, go, nav, lastVisit, stay, setStay, phone } = useApp(), guest = out && !isDemo(p), list = useDishes(p), c = cutOf(p), f = useFrame(), { busy, say, stop } = useCheck(p), at = lastVisit(p), today = !!at && new Date(at).toDateString() === new Date().toDateString(), got = stay[p.key]?.dish || ''
+  const { uid, guest: out, need, doCheckIn, go, nav, lastVisit, stay, setStay, phone, feed, load } = useApp(), guest = out && !isDemo(p), list = useDishes(p), ready = useDishesReady(p), c = cutOf(p), f = useFrame(), { busy, say, stop } = useCheck(p), at = lastVisit(p), today = !!at && new Date(at).toDateString() === new Date().toDateString(), got = stay[p.key]?.dish || ''
   useBar(c.tone[0])
   // "Check me in when I open the app there": the card is the clearest sign there is. The server still looks at the position.
   const auto = useRef(false); useEffect(() => { if (uid && phone.autoHere && phone.loc && !today && !auto.current) { auto.current = true; doCheckIn(p, { open: false }) } }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,7 +47,8 @@ function Table({ p }) {
       <div className="flex-1 px-5 pt-8 pb-4 w-full max-w-[640px] mx-auto">
         {list.length ? <><p className="text-ui font-semibold text-soft">{list.every(d => d.films) ? 'Filmed by people who ate here.' : list.some(d => d.films) ? 'From the menu, and from people who ate here.' : 'From their menu.'} Tap the one you are getting.</p>
           <ul className="table-grid" data-n={Math.min(3, list.length)}>{list.map(d => { const on = got === d.name; return <li key={d.name}><button type="button" aria-pressed={on} aria-label={`${d.name}${on ? ', you are getting this' : ''}`} onClick={() => { tick(); setStay(p, { dish: on ? '' : d.name }) }} className="eat"><span className="eat-pic">{d.photo ? <img src={d.photo} alt="" decoding="async" /> : <span className="absolute inset-0 grid place-items-center bg-gold"><Food id={c.id} px={120} /></span>}</span>{on && <span aria-hidden className="eat-ok"><Icon.Check size={18} /></span>}<span className="eat-name display !text-[20px] !leading-[23px] !font-normal">{d.name}</span></button></li> })}</ul></>
-          : <><p className="human text-say max-w-[320px]">Nobody has filmed a dish here yet.</p><p className="mt-3 text-body max-w-[320px]">Yours could be what the next table looks at.</p></>}
+          : !ready || (!isDemo(p) && !feed && load.state !== 'error') ? <div role="status" aria-label="Getting the dishes"><Bone className="h-8 w-3/5" /><Bone className="h-32 w-full mt-4" /></div>
+          : <>{(feed || isDemo(p)) && <p className="human text-say max-w-[320px]">Nobody has filmed a dish here yet.</p>}<p className="mt-3 text-body max-w-[320px]">Yours could be what the next table looks at.</p></>}
         <p className="mt-7 text-cap font-medium text-soft">Nobody pays to be on this list.</p>
       </div>
       <div className="here-foot w-full max-w-[640px] mx-auto">

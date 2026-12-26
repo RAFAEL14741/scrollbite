@@ -73,6 +73,8 @@
 .dishes-prev, .dishes-next { position: absolute !important; z-index: 5; top: 38%; } .dishes-prev { left: 16px; } .dishes-next { right: 16px; }
 [data-layout=wide] .dish, [data-layout=land] .dish { flex-direction: row; align-items: stretch; } [data-layout=wide] .dish-pic, [data-layout=land] .dish-pic { height: 100%; flex: 0 0 54%; } [data-layout=wide] .dish-say, [data-layout=land] .dish-say { flex: 1 1 0; min-width: 0; padding-top: 88px; overflow-y: auto; } :is([data-layout=wide], [data-layout=land]) .dishes > .dishes-next { right: calc(46% + 16px); } [data-layout=land] .dish-say { padding-top: 60px; } [data-layout=land] .dish-say > .bite { position: sticky; bottom: 0; z-index: 1; } [data-layout=land] :is(.dishes-prev, .dishes-next) { top: 50%; }
 [data-layout=phone] .dishes[data-chips] [data-dish] .art { padding-top: 62px; }
+/* A small phone: the picture gives way, and what still does not fit scrolls. */
+[data-layout=phone] .dish { overflow-x: hidden; overflow-y: auto; } @media (max-height: 620px) { [data-layout=phone] .dish-pic { min-height: 110px; } }
 /* The name comes a little after its photo while you swipe. */
 @supports (animation-timeline: view(inline)) { @media (prefers-reduced-motion: no-preference) {
   .dish-cell { view-timeline: --dish inline; }

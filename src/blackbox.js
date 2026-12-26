@@ -3,9 +3,11 @@
 import { sb } from './db.js'
 
 const LIVE = 'button,a,[role=button],[role=radio],[role=switch],[role=tab],input,label', now = () => Math.round(performance.now())
-let left = 12, lastClick = -1e9, lastScroll = -1e9, finger = -1e9, changed = 0, down = null
+let left = 12, lastClick = -1e9, lastFile = -1e9, lastScroll = -1e9, finger = -1e9, changed = 0, down = null
 const name = e => { if (!e || !e.tagName) return 'nothing'; const c = String(e.getAttribute('class') || '').split(/\s+/)[0].slice(0, 18); return `${e.tagName.toLowerCase()}${e.dataset?.testid ? '#' + e.dataset.testid : c ? '.' + c : ''}` }
-const word = b => (b.matches('input') ? 'field' : (b.dataset.testid || b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 16))
+// Only words of our own from this list: any other label can hold the name of a person or a place.
+const OURS = new Set(['Back', 'Close', 'Like', 'Unlike', 'Save', 'Share', 'Comments', 'Send', 'Retry', 'Watch', 'Discover', 'Map', 'Friends', 'You', 'Saved', 'Pick', 'Go', 'Join', 'Filters', 'Clear search', 'Show the map', 'Show my location', 'Post comment'])
+const word = b => { if (b.matches('input')) return 'field'; const l = b.getAttribute('aria-label'); return b.dataset.testid || (OURS.has(l) ? l : '') }
 const vv = () => { const v = window.visualViewport; return `${innerWidth}x${innerHeight}/${v ? `${Math.round(v.height)}+${Math.round(v.offsetTop)}` : '-'}/${document.documentElement.clientHeight}/${Math.round(scrollY)}` }
 const where = (p = location.pathname) => '/' + (p.replace(/^\/scrollbite/, '').split('/')[1] || '') // the kind of page, never whose or which
 const note = (what, more = '') => { if (left-- <= 0) return; try { sb.rpc('log_error', { p_where: 'box', p_message: `${what} | ${where()} | ${more} | ${vv()}`.slice(0, 295), p_version: 'box3' }).then(() => {}, () => {}) } catch { /* never in the way */ } }
@@ -18,7 +20,7 @@ function follow(t) {
     const top = document.elementFromPoint(x, y), r = b.getBoundingClientRect(), shut = b.closest('[inert]')
     note('no click', `${word(b)} ${name(b)} top:${b.contains(top) ? 'own' : name(top)}${shut ? ' inert:' + name(shut) : ''}${b.disabled ? ' off' : ''} scrolled:${moving} moved:${t.d} ${t.stopped ? 'stopped' : ''} box:${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)} at:${x},${y}`)
   }, 650)
-  setTimeout(() => { if (lastClick >= at && location.pathname === was.path && changed === was.n && !b.matches('input,label,a[href]')) note('click, nothing changed', `${word(b)} ${name(b)}${b.disabled ? ' off' : ''} scrolled:${moving}`) }, 1300)
+  setTimeout(() => { if (lastClick >= at && lastFile < at && location.pathname === was.path && changed === was.n && !b.matches('input,label,a[href]')) note('click, nothing changed', `${word(b)} ${name(b)}${b.disabled ? ' off' : ''} scrolled:${moving}`) }, 1300)
 }
 export function record() {
   if (navigator.webdriver && !/[?&]box\b/.test(location.search)) return // our own test robots
@@ -32,7 +34,7 @@ export function record() {
   on('touchmove', e => { finger = now(); if (!down) return; const p = e.touches[0]; down.d = Math.max(down.d, Math.round(Math.hypot(p.clientX - down.x, p.clientY - down.y))); if (e.defaultPrevented) down.stopped = 1 })
   on('touchend', e => { finger = now(); const t = down; down = null; if (e.defaultPrevented && t) t.stopped = 1; if (t?.b && t.d < 14 && now() - t.at < 600) follow(t) })
   on('touchcancel', () => { finger = now(); const t = down; down = null; if (t?.b && t.d < 14) note('cancelled', `${word(t.b)} ${name(t.b)} after:${now() - t.at} scrolled:${t.moving}`) })
-  on('click', () => { lastClick = now() })
+  on('click', e => { lastClick = now(); if (e.target?.type === 'file') lastFile = lastClick }) // the phone's own photo picker opens: nothing changes on the page
   new MutationObserver(() => { changed++ }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'aria-label', 'aria-busy', 'aria-pressed', 'aria-checked', 'aria-expanded', 'inert', 'data-on'] })
   // A list that was far down and stands at its top a moment later, with no finger that took it there.
   const at = new WeakMap()

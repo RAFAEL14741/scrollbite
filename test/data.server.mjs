@@ -1,8 +1,9 @@
 // node test/data.server.mjs : src/db.js and src/db/*.js against the fake server, also when it says no or does not know a function. SB_PORT=5520 (default) picks the port.
 import assert from 'node:assert'
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 const PORT = +(process.env.SB_PORT || 5520) + 7, FAKE = `http://localhost:${PORT}`, real = globalThis.fetch
-const srv = spawn(process.execPath, [new URL('./fake-supabase.mjs', import.meta.url).pathname, String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] }); process.on('exit', () => srv.kill()); await new Promise(ok => srv.stdout.once('data', ok))
+const srv = spawn(process.execPath, [fileURLToPath(new URL('./fake-supabase.mjs', import.meta.url)), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] }); process.on('exit', () => srv.kill()); await new Promise(ok => srv.stdout.once('data', ok))
 const def = (k, value) => Object.defineProperty(globalThis, k, { configurable: true, writable: true, value }), box = {}
 def('localStorage', { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = String(v) }, removeItem: k => { delete box[k] } }); def('sessionStorage', localStorage); def('addEventListener', () => {}); def('location', new URL('https://sb.test/')); def('document', { hidden: false, addEventListener() {}, removeEventListener() {} })
 let offline = false; const calls = []

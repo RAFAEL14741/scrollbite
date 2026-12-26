@@ -1,6 +1,7 @@
 // try/in.js: one tap in, one tap out. A test account is a real account on the real server with an email nobody types or sees, so every
 // button works and testers find each other. Signing out deletes it: nobody could ever get back into it.
 import { join, justJoined, signIn, deleteAccount } from '../db/account'
+import { sb } from '../db'
 import { wipe } from '../uploads'
 import { wipe as wipeDemo } from '../demo'
 import { MAIL } from './mark'
@@ -31,8 +32,10 @@ let going = null
 /** -> { ok: true, name } or { ok: false, reason: 'network' | 'slow' | 'code' | 'age' | 'server' }. Two taps are one try. */
 export const enter = code => (going ||= run(code).finally(() => { going = null }))
 
+/** Is the account really gone? Only the server's own "no such user" counts: no connection or an old login is not that. */
+const isGone = async () => { try { return (await sb.auth.getUser()).error?.code === 'user_not_found' } catch { return false } }
 /** The test account and everything it posted, gone, and this phone as before. false = nothing changed (it was said). */
 export async function leave({ signOut, oops }) {
-  try { await deleteAccount() } catch (e) { oops(e, 'The test account is still there. Try again.'); return false }
+  try { await deleteAccount() } catch (e) { if (!await isGone()) { oops(e, 'The test account is still there. Try again.'); return false } } // gone = the last try worked, and only its answer got lost
   await wipe().catch(() => {}); await wipeDemo().catch(() => {}); await signOut(true); return true
 }
