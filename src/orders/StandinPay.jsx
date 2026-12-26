@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Page, Bite, Button, Bone, Failed, DemoTag, Icon } from '../ui'
 import { useApp } from '../store'
 import { success } from '../fx'
-import { clockAt } from '../hours'
 import { order as ask, watch } from './api'
 import { pay } from './standin'
 import { money } from './rules'
+import { at } from './when'
 
 const Line = ({ children, cents, strong }) => <div className={`flex items-baseline justify-between gap-4 py-1.5 ${strong ? 'text-t4 font-bold' : 'text-ui font-semibold text-soft'}`}><span className="min-w-0 [overflow-wrap:anywhere]">{children}</span><span className="tabular shrink-0">{money(cents)}</span></div>
 
@@ -26,15 +26,16 @@ export default function StandinPay({ k = 'demo', id }) {
     setSays(r.say); load()
   }
   const open = o?.state === 'unpaid', closed = o && ['canceled', 'declined', 'expired', 'refunded'].includes(o.state)
-  const foot = !o ? null
-    : open ? <><Bite icon={<Icon.Check />} busy={busy === 'yes'} onClick={() => tap(true)}>Card works</Bite>
+  const main = !o ? null
+    : open ? <><Bite icon={<Icon.Check />} busy={busy === 'yes'} sub={`${money(o.total)} in all`} onClick={() => tap(true)}>Card works</Bite>
       <Button full variant="outline" className="mt-3" busy={busy === 'no'} onClick={() => tap(false)}>Card declined</Button>
       <div className="mt-1 flex justify-center"><Button variant="text" onClick={() => back()}>Go back</Button></div></>
     : closed ? <Bite onClick={menu}>Back to the menu</Bite> : <Bite onClick={see}>See your order</Bite>
+  const foot = <div className="wide:mx-auto wide:max-w-[560px]">{main}<p className={`text-cap font-semibold text-soft text-center ${main && !open ? 'mt-2' : ''}`} data-testid="test-tag">Test payment. No money moves.</p></div>
   return (
-    <Page title="Test payment" sub="No money moves." onBack={() => back()} right={<DemoTag />} tone="burger_2" food={{ id: 'burger_2', px: 150 }} foot={foot} testid="standin-pay">
+    <Page title="Test payment" onBack={() => back()} right={<DemoTag />} tone="burger_2" food={{ id: 'burger_2', px: 150 }} foot={foot} testid="standin-pay">
       <div className="px-5 pt-5">
-        {bad ? <Failed text={bad} onRetry={load} /> : !o ? <div aria-busy="true"><Bone className="h-20 w-full" /><Bone className="h-32 w-full mt-4" /></div> : <>
+        {bad ? <Failed text={bad} onRetry={load} /> : !o ? <div role="status" aria-label="Loading your order"><Bone className="h-20 w-full" /><Bone className="h-32 w-full mt-4" /></div> : <>
           <p className="text-body font-semibold">{open ? 'Pick what the card does.' : closed ? 'This order is closed. No money moved.' : 'This order is already paid. It was a test, no money moved.'}</p>
           <div role="alert">{says && <p className="mt-3 text-body font-bold text-danger" data-testid="pay-says">{says}</p>}</div>
           <section className="mt-5 border-t border-hair pt-3" aria-label="Your order">
@@ -42,7 +43,7 @@ export default function StandinPay({ k = 'demo', id }) {
             <Line cents={o.tax}>Tax</Line>
             <div className="mt-1 border-t border-hair pt-1"><Line strong cents={o.total}>Total</Line></div>
           </section>
-          <p className="mt-3 text-cap font-medium text-soft">{o.shopName}, pickup {clockAt(o.pickup)}{open && '. A real card would only be charged when the shop accepts.'}</p>
+          <p className="mt-3 text-cap font-medium text-soft">{o.shopName}, pickup {at(o.pickup)}{open && '. A real card would only be charged when the shop accepts.'}</p>
         </>}
       </div>
     </Page>)

@@ -1,13 +1,14 @@
 // The stand-in for the server and for Stripe: orders of the demo shop, kept on this phone. No money moves here, ever.
 // Every change goes through change(): one tab at a time, read again inside the lock, so two taps or two tabs can never both win.
 import { ANSWER_MIN } from './config.js'
-import { MAX_N, MAX_NOTE, next, totals, feeOf, slots, code as newCode } from './rules.js'
+import { MAX_N, MAX_NOTE, MAX_OPEN, next, totals, feeOf, slots, readyBy, code as newCode } from './rules.js'
 import { SHOP, PAY_BY } from './demo-shop.js'
 
 const K = 'sb-orders', MIN = 6e4
 const UNPAID_MIN = 30 // a payment page left open this long is given up, like Stripe's own
 const SLOW_MIN = 5 // choosing and typing takes a moment: a time that was on the list 5 minutes ago can still be ordered, and paid 5 minutes after that
-const TRIES = 5, LOCK_MIN = 15, KEEP = 60, MAX_LINES = 30, MAX_WAITING = 3
+const TRIES = 5, LOCK_MIN = 15, KEEP = 60, MAX_LINES = 30
+const COMING = ['waiting', 'accepted', 'ready']
 const USED = ['accepted', 'ready', 'done'] // these use up "first order"; declined, expired, canceled and refunded do not
 const GONE = ['declined', 'expired', 'canceled', 'refunded']
 const no = say => ({ ok: false, say })
@@ -71,8 +72,8 @@ const find = (list, id) => list.find(o => o.id === id)
 // ---- who sees what: a list of what goes out, never the whole order
 const pick = (o, keys) => structuredClone(Object.fromEntries(keys.map(k => [k, o[k]])))
 const BOTH = ['id', 'key', 'shopName', 'lines', 'food', 'tax', 'total', 'pickup', 'name', 'state', 'madeAt', 'answerBy', 'why', 'test']
-const forCustomer = o => ({ ...pick(o, BOTH), code: ['waiting', ...USED].includes(o.state) ? o.code : null })
-const forShop = o => pick(o, [...BOTH, 'fee', 'first'])
+const forCustomer = o => ({ ...pick(o, BOTH), readyBy: o.readyBy ?? null, code: ['waiting', ...USED].includes(o.state) ? o.code : null })
+const forShop = o => ({ ...pick(o, [...BOTH, 'fee', 'first']), acceptedAt: o.acceptedAt ?? null })
 const fresh = (list, o) => { if (o.state !== 'waiting') return o; const first = isFirst(list, o); return { ...o, first, fee: feeOf(o.food, first) } } // before the yes the shop reads the fee as it is now: another order may have been refunded since
 
 // ---- the shop
@@ -112,15 +113,18 @@ export async function place(want) {
     const times = slots(now, shop)
     if (!times.length) return no('The shop is closed now.')
     if (!times.includes(pickup) && !slots(now - SLOW_MIN * MIN, shop).includes(pickup)) return no('That time has passed. Pick a new time.')
-    if (list.filter(o => o.key === key && o.state === 'waiting').length >= MAX_WAITING) return no(`${MAX_WAITING} of your orders wait for an answer. Try again after that.`)
+    const open = list.filter(o => o !== old && o.key === key && ['unpaid', 'waiting'].includes(o.state))
+    if (open.length >= MAX_OPEN) return no(open.filter(o => o.state === 'waiting').length >= MAX_OPEN ? `${MAX_OPEN} of your orders wait for an answer. Try again after that.` : 'You have too many orders that are not paid. Try again in half an hour.')
     if (old) move(old, 'cancel') // went back from the payment page and changed the order: the unpaid one makes room
-    const o = { id: newId(), rev: 1, token, same, key, shopName: shop.name, lines: own, ...totals(own, shop.taxBps), pickup, code: newCode(), name, state: 'unpaid', madeAt: now, answerBy: null, why: '', test: true, paidAt: null, late: false, tries: 0, lockedUntil: 0 }
+    const o = { id: newId(), rev: 1, token, same, key, shopName: shop.name, lines: own, ...totals(own, shop.taxBps), pickup, code: newCode(), name, state: 'unpaid', madeAt: now, answerBy: null, why: '', test: true, paidAt: null, acceptedAt: null, readyBy: null, late: false, tries: 0, lockedUntil: 0 }
     o.first = isFirst(list, o); o.fee = feeOf(o.food, o.first) // for now; settled for good when the shop accepts
     list.push(o)
     return nextStep(o)
   })
 }
 export const order = id => change(list => { const o = find(list, id); return o ? { ok: true, order: forCustomer(o) } : no(LOST) })
+/** The way back to the code: what is under way at this shop, newest first. */
+export const myOrders = key => change(list => ({ ok: true, orders: list.filter(o => o.key === key && COMING.includes(o.state)).sort((a, b) => b.madeAt - a.madeAt).slice(0, 10).map(forCustomer) }))
 export const cancel = id => change(list => {
   const o = find(list, id)
   if (!o) return no(LOST)
@@ -165,7 +169,7 @@ export const act = (id, what, { code, why } = {}) => change((list, now) => {
       return no(`Wrong code. ${TRIES - o.tries} ${TRIES - o.tries === 1 ? 'try' : 'tries'} left.`)
     }
   }
-  if (what === 'accept') { o.first = isFirst(list, o); o.fee = feeOf(o.food, o.first) }
+  if (what === 'accept') { o.first = isFirst(list, o); o.fee = feeOf(o.food, o.first); o.acceptedAt = now; o.readyBy = readyBy(now, o.pickup, shopOf(o.key).prepMin) }
   if (what === 'decline' || what === 'refund') o.why = line(why, MAX_NOTE)
   move(o, what)
   return { ok: true, order: forShop(o) }

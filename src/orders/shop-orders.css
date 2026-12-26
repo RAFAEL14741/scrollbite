@@ -27,5 +27,5 @@
   .so-page [data-plate], .so-page > header > :not([data-topbar]) { max-width: 1080px; }
   .so-wrap { grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; }
   .so-only-wide { display: block; margin-top: 30px; } .so-only-phone { display: none; }
-  .so-empty { margin-inline: 0; }
+  .so-empty { margin-inline: 0; padding-inline: 0; } .so-empty > :nth-child(2) { right: 28px !important; } /* the food and its shadow stay inside its column here */
 }

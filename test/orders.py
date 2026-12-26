@@ -59,9 +59,10 @@ def walk(b, W, HH):
         paid(); says(you, 'Waiting for the shop', 'paid: waiting'); shot(you, 'waiting'); step(you.get_by_test_id('code').count() == 0, f'{tag}: no code before the yes')
         # the shop's tab hears of it by itself
         says(shop, 'No onions', 'the order is on the shop screen with its note'); fee = (m[0] * 1000 + 5000) // 10000; step(f'${fee / 100:.2f}' in has(shop), f'{tag}: 10% fee on a first order: {fee}'); step(code() not in shop.evaluate('document.body.innerText').split(), f'{tag}: the shop does not see the code'); shop.wait_for_timeout(4500); shot(shop, 'shop_new') # the message about it is gone by then
-        btn(shop, 'Accept Test Sam').click(); says(shop, 'Food is ready', 'accepted'); says(you, 'They said yes', 'the customer sees the yes'); step(you.get_by_test_id('code').locator('strong').inner_text().strip() == code(), f'{tag}: the pickup code'); shot(you, 'code')
-        btn(shop, 'Test Sam is ready').click(); says(shop, 'Type their code', 'marked ready'); says(you, 'Your food is ready', 'the customer sees ready'); shot(you, 'ready')
-        k = code(); wrong = f'{(int(k) + 1) % 10000:04}'; btn(shop, 'Type the code of Test Sam').click(); f = shop.get_by_role('dialog').get_by_label('Code'); f.fill(wrong); shop.get_by_role('dialog').get_by_role('button', name='Picked up').click(); expect(shop.get_by_role('dialog').get_by_text('Wrong code').first).to_be_visible(); step(True, 'wrong code'); shot(shop, 'wrong_code'); step(you.locator('[data-state]').last.get_attribute('data-state') == 'ready', f'{tag}: a wrong code changes nothing')
+        btn(shop, 'Accept Test Sam').click(); says(shop, 'Food is ready', 'accepted'); says(you, 'They said yes', 'the customer sees the yes'); step(you.get_by_test_id('code').locator('strong').inner_text().strip() == code(), f'{tag}: the pickup code'); shot(you, 'code'); step(shop.evaluate("document.activeElement?.dataset.order") is not None, f'{tag}: after Accept the focus is on that order')
+        you.goto(BASE + '/order/demo'); r = you.get_by_test_id('my-orders').get_by_role('button'); r.wait_for(); step(r.count() == 1 and 'they said yes' in r.inner_text(), f'{tag}: the menu shows the order under way'); r.evaluate("e => e.scrollIntoView({ block: 'center' })"); shot(you, 'menu_way_back'); r.click(); you.wait_for_url(re.compile(r'/order/demo/[0-9a-f]{32}$')); says(you, 'Your pickup code', 'and leads back to the code')
+        btn(shop, 'Food is ready, Test Sam').click(); says(shop, 'Type their code', 'marked ready'); says(you, 'Your food is ready', 'the customer sees ready'); shot(you, 'ready')
+        k = code(); wrong = f'{(int(k) + 1) % 10000:04}'; btn(shop, 'Type their code, Test Sam').click(); f = shop.get_by_role('dialog').get_by_label('Code'); f.fill(wrong); shop.get_by_role('dialog').get_by_role('button', name='Picked up').click(); expect(shop.get_by_role('dialog').get_by_text('Wrong code').first).to_be_visible(); step(True, 'wrong code'); shop.wait_for_timeout(100); step(f.evaluate('e => e === document.activeElement'), f'{tag}: after a wrong code you can type again at once'); shot(shop, 'wrong_code'); step(you.locator('[data-state]').last.get_attribute('data-state') == 'ready', f'{tag}: a wrong code changes nothing')
         f.fill(k); shop.get_by_role('dialog').get_by_role('button', name='Picked up').click(); shop.get_by_role('dialog').wait_for(state='detached'); says(you, 'Enjoy your food.', 'right code: picked up'); says(shop, 'Finished', 'in the finished list'); shop.wait_for_timeout(4500); shot(shop, 'shop_done')
         # a second order: no fee, the shop says no
         order(name='Test Kim'); paid(); says(shop, 'No ScrollBite fee', 'no fee on the second order'); btn(shop, 'Decline Test Kim').click(); d = shop.get_by_role('dialog'); d.get_by_role('button', name='Too busy').click(); shot(shop, 'decline'); d.get_by_role('button', name='Decline it').click(); d.wait_for(state='detached'); says(you, 'It did not go through', 'declined'); says(you, 'Too busy', 'with the reason'); says(you, 'You were not charged', 'and nobody was charged'); shot(you, 'declined')
@@ -76,6 +77,26 @@ def walk(b, W, HH):
         you.goto(BASE + '/about'); says(you, 'ScrollBite does not deliver.', 'About tells the truth')
     except Exception as e: T.fail(f'{tag}: STOPPED {type(e).__name__} {str(e)[:900]}'); [p.screenshot(path=f'{OUT}/{tag}_STOP_{k}.png') for k, p in (('you', you), ('shop', shop))]
     c.close()
+def edges(b): # its own phone: a double tap on Accept, a pickup tomorrow, more than 20 of a dish, the test label on every screen height, midnight
+    c = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, reduced_motion='reduce', service_workers='block'); c.set_default_timeout(9000); c.route(lambda u: not u.startswith(BASE), lambda r: r.abort()); shop = T.page_of(c, 'edges')
+    seed = """async names => { const now = Date.now(), M = 6e4; localStorage['sb-orders'] = JSON.stringify(names.map((name, i) => ({ id: String(i + 1).repeat(32), rev: 2, token: 't' + i, same: '', key: 'demo', shopName: 'Demo Burger', lines: [{ dish: 'fries', name: 'Fries', n: 2, cents: 500, note: '' }], food: 1000, tax: 80, total: 1080, pickup: now + (i ? 60 * M : 1440 * M), code: '1234', name, state: 'waiting', madeAt: now - 3 * M + i, answerBy: now + 12 * M + i, why: '', test: true, paidAt: now - 3 * M + i, late: false, tries: 0, lockedUntil: 0, first: true, fee: 100 }))) }"""
+    states = lambda: shop.evaluate("JSON.parse(localStorage['sb-orders']).map(o => o.state)")
+    try:
+        for gap in (60, 150, 250):
+            shop.goto(BASE + '/orders/node-101'); shop.get_by_test_id('shop-orders').wait_for(); shop.evaluate(seed, ['Ann', 'Bob']); shop.goto(BASE + '/orders/demo'); a = shop.get_by_role('button', name='Accept Ann'); a.wait_for(); shop.wait_for_timeout(600); a.scroll_into_view_if_needed(); x = a.bounding_box(); p = (x['x'] + x['width'] / 2, x['y'] + x['height'] / 2)
+            shop.mouse.click(*p); shop.wait_for_timeout(gap); shop.mouse.click(*p); shop.wait_for_timeout(900); step(states() == ['accepted', 'waiting'], f'double tap on Accept, {gap} ms apart: only Ann ({states()})')
+        shop.get_by_role('button', name='Accept Bob').click(); shop.wait_for_timeout(500); step(states() == ['accepted', 'accepted'], 'after a moment Bob can be accepted')
+        for h in (0, 99999): shop.evaluate("y => { for (const e of document.querySelectorAll('*')) if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = y }", h); shop.wait_for_timeout(200); y = shop.get_by_test_id('test-tag').last.bounding_box(); step(y and 0 < y['y'] < 844, 'the shop screen always says it is a demo')
+        shop.goto(BASE + '/order/demo/' + '1' * 32); shop.get_by_text('They said yes').first.wait_for(); t = shop.locator('[data-page]').last.inner_text(); step('tomorrow' in t, 'a pickup tomorrow says tomorrow')
+        shop.goto(BASE + '/order/demo'); shop.locator('[data-dish=fries]').click(); d = shop.get_by_role('dialog'); d.wait_for()
+        for _ in range(14): d.get_by_role('button', name='One more').click()
+        d.get_by_role('button', name='Add to order').click(); d.wait_for(state='detached'); shop.locator('[data-dish=fries]').click(); d = shop.get_by_role('dialog'); d.wait_for()
+        for _ in range(4): d.get_by_role('button', name='One more').click()
+        step(d.get_by_role('button', name='One more').is_disabled() and 'You have 15 already' in d.inner_text(), '15 fries and 5 more is the most, and it says so'); shop.screenshot(path=f'{OUT}/390x844_most_fries.png')
+        d.get_by_role('button', name='Add to order').click(); d.wait_for(state='detached'); step('20 in your order' in shop.locator('[data-dish=fries]').inner_text(), '20 in the order')
+        shop.goto(BASE + '/orders/node-101'); shop.evaluate("() => { const l = JSON.parse(localStorage['sb-orders']); l[0].madeAt -= 864e5; localStorage['sb-orders'] = JSON.stringify(l) }"); shop.goto(BASE + '/orders/demo'); m = shop.get_by_test_id('shop-money'); m.wait_for(); step('2 orders you accepted' in m.inner_text(), 'an order from yesterday, accepted today, counts today')
+    except Exception as e: T.fail(f'edges: STOPPED {type(e).__name__} {str(e)[:900]}'); shop.screenshot(path=f'{OUT}/edges_STOP.png')
+    c.close()
 def wide(b): # a desk or a tablet: it fits, and the shop's screen has no side bar
     c = b.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce', service_workers='block'); pg = T.page_of(c, 'wide'); c.route(lambda u: not u.startswith(BASE), lambda r: r.abort())
     for r, id_ in (('/order/demo', 'order'), ('/orders/demo', 'shop-orders')): pg.goto(BASE + r); pg.get_by_test_id(id_).wait_for(); pg.wait_for_timeout(900); pg.screenshot(path=f'{OUT}/1280x800_{id_}.png'); T.check(pg, 'wide ' + id_, False)
@@ -84,7 +105,7 @@ def wide(b): # a desk or a tablet: it fits, and the shop's screen has no side ba
 with sync_playwright() as p:
     b = p.chromium.launch()
     for s in ((390, 844), (320, 568)): walk(b, *s)
-    wide(b)
+    edges(b); wide(b)
     b.close()
 srv.shutdown()
 for e in sorted(set(T.errs)): T.fail(e)

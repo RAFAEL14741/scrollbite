@@ -17,6 +17,7 @@ export async function shopInfo(key) {
 }
 export const place = ({ key, lines, pickup, name, token }) => ask('place', { key, lines: lines.map(({ dish, n, note }) => ({ dish, n, note })), pickup, name, token })
 export const order = id => ask('order', { id })
+export const myOrders = key => ask('myOrders', { key })
 export const cancel = id => ask('cancel', { id })
 export const shopOrders = key => ask('shopOrders', { key })
 export const act = (id, what, { code, why } = {}) => ask('act', { id, what, code, why })

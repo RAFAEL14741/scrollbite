@@ -7,6 +7,7 @@ import { success } from '../fx'
 import { cancel, order as readOrder, watch } from './api'
 import { ANSWER_MIN } from './config'
 import { money } from './rules'
+import { at } from './when'
 import './orders.css'
 
 const down = { ok: false, say: 'No answer. Check your signal and try again.' }, ask = p => p.catch(() => down)
@@ -16,7 +17,7 @@ const free = 'You were not charged. The hold on your card is let go.'
 const words = (o, late) => ({
   unpaid: ['Not paid yet', 'The shop has not seen this order.', 'Pay to send it. If you just paid, wait a moment: this page changes by itself.'],
   waiting: ['Waiting for the shop', late ? 'Their time to answer is up.' : `They answer by ${clockAt(o.answerBy)}.`, late ? 'This order is closing. You are not charged.' : 'Your card is not charged yet. When they say yes, your pickup code shows here.'],
-  accepted: ['They said yes', `Pick it up at ${clockAt(o.pickup)}.`, 'They are making your food. This page tells you when it is ready.'],
+  accepted: ['They said yes', o.readyBy ? `Running late. Ready around ${at(o.readyBy)}.` : `Pick it up at ${at(o.pickup)}.`, 'They are making your food. This page tells you when it is ready.'],
   ready: ['Your food is ready', 'Go get it.', 'Say your code at the counter.'],
   done: ['Picked up', 'Enjoy your food.', 'This order is finished.'],
   declined: ['It did not go through', o.why || 'The shop cannot make this order.', free],
@@ -34,6 +35,7 @@ export default function OrderStatus({ k, id }) {
     was.current = r.order?.state
   }, [id])
   useEffect(() => { load(); const stop = watch(id, load), seen = () => { if (!document.hidden) load() }; document.addEventListener('visibilitychange', seen); return () => { stop?.(); document.removeEventListener('visibilitychange', seen) } }, [id, load])
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) setNow(Date.now()) }, 30000); return () => clearInterval(t) }, []) // "tomorrow" turns into today while the page is open
   // Their time to answer runs out: look again then.
   const until = o?.state === 'waiting' ? o.answerBy : 0
   useEffect(() => { if (!until) return undefined; const t = setTimeout(load, Math.max(0, until - Date.now()) + 400); return () => clearTimeout(t) }, [until, load])
@@ -57,7 +59,7 @@ export default function OrderStatus({ k, id }) {
         {code && <p className="mt-5 text-ui text-soft">Need to change something? Ask the shop. Only they can cancel it now.</p>}
         {/^(unpaid|waiting)$/.test(o.state) && !late && <Button variant="danger" className="mt-4" onClick={stop}>Cancel order</Button>}
 
-        <section className="mt-8" aria-label="What you ordered"><h2 className="display text-t3">{o.shopName}</h2><p className="mt-1 text-ui text-soft">Pickup {clockAt(o.pickup)}, for {o.name}</p>
+        <section className="mt-8" aria-label="What you ordered"><h2 className="display text-t3">{o.shopName}</h2><p className="mt-1 text-ui text-soft">Pickup {at(o.pickup)}, for {o.name}</p>
           <ul className="mt-2">{o.lines.map((l, i) => <li key={i} className="ord-line"><span className="tabular text-body font-bold min-w-[24px]">{l.n}</span><span className="flex-1 min-w-0"><span className="block text-body font-bold [overflow-wrap:anywhere]">{l.name}</span>{l.note && <span className="block text-cap text-soft [overflow-wrap:anywhere]">{l.note}</span>}</span><span className="tabular text-body">{money(l.cents * l.n)}</span></li>)}</ul>
           <dl className="ord-sums mt-4 text-body"><dt>Food</dt><dd className="tabular">{money(o.food)}</dd><dt>Tax</dt><dd className="tabular">{money(o.tax)}</dd><dt className="text-t4 font-bold">Total</dt><dd className="tabular text-t4 font-bold">{money(o.total)}</dd></dl>
         </section>

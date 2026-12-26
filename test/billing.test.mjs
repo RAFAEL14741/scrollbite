@@ -19,6 +19,12 @@ assert.deepEqual([c({ state: 'asked', card: null }).words, c({ state: 'asked', c
 assert.match(c({}).words, /first month that can cost something is February/); assert.ok(!/February/.test(B.costs(base, new Date('2027-02-15T12:00:00Z')).words)); assert.equal(c({}).card, 'Visa ending in 4242'); assert.equal(c({ mine: false }).open, false); assert.equal(c({}).bad, '')
 assert.match(c({ bills: [{ month: '2027-02-01', state: 'failed' }] }).bad, /did not work for February/); assert.match(standing({ new_ever: 3, state: 'free' })[1], /pay nothing/)
 
+// stopped, or no card any more, with a bill that is still open: never "you pay nothing"
+const jan = { month: '2027-01-01', state: 'failed' }, feb = { month: '2027-02-01', state: 'open' }, off = { state: 'stopped', card: null }
+assert.deepEqual(c({ ...off, bills: [jan] }), { head: 'You stopped.', words: 'No new bills. The bill for January is still open and can still be charged.', open: true }); assert.match(c({ ...off, bills: [feb, jan] }).words, /bills for January and February are still open/)
+assert.equal(c({ ...off, mine: false, bills: [feb] }).open, false); assert.equal(c({ ...off, bills: [{ ...jan, state: 'paid' }, { ...feb, state: 'void' }] }), null)
+for (const state of ['asked', 'paid']) { const x = c({ state, card: null, bills: [jan] }); assert.match(x.words, /January is still open/); assert.ok(!/pay nothing/.test(x.words + (x.no || ''))); assert.ok(x.yes && x.open) }
+
 // nothing secret and no live key in the public files; the yes comes before the card page
 for (const f of ['db/billing.js', 'shop/Month.jsx', 'quiet/DeskShops.jsx']) assert.ok(!/[sr]k_(live|test)_|whsec_/.test(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')), f)
 console.log('billing: all good'); process.exit(0)

@@ -17,9 +17,9 @@ const dayOf = ms => DATE.format(ms), shortDay = ms => dayOf(ms).split(',')[0]
 const PAID = ['accepted', 'ready', 'done'], pct = `${FEE_BPS / 100}%`
 const ENDED = { done: 'Picked up', declined: 'You declined it', expired: 'Nobody answered in time', canceled: 'They canceled', refunded: 'Refunded' }
 
-/** What one Philadelphia day brought in. Only orders the shop accepted count: before that the money is held, and a refund gives it all back. */
+/** What one Philadelphia day brought in, by the moment the shop said yes: that is when the card is charged. Only orders the shop accepted count: before that the money is held, and a refund gives it all back. */
 export function takings(orders, now) {
-  const today = orders.filter(o => dayOf(o.madeAt) === dayOf(now)), paid = today.filter(o => PAID.includes(o.state)), sum = (list, k) => list.reduce((n, o) => n + o[k], 0)
+  const today = orders.filter(o => dayOf(o.acceptedAt ?? o.madeAt) === dayOf(now)), paid = today.filter(o => PAID.includes(o.state)), sum = (list, k) => list.reduce((n, o) => n + o[k], 0)
   const total = sum(paid, 'total'), fee = sum(paid, 'fee')
   return { count: paid.length, food: sum(paid, 'food'), tax: sum(paid, 'tax'), fee, news: paid.filter(o => o.first).length, keep: total - fee, back: sum(today.filter(o => o.state === 'refunded'), 'total') }
 }
@@ -34,7 +34,7 @@ const Lines = ({ o, off }) => (
 function Order({ o, now, prep, off, lead, busy, on }) {
   const left = o.answerBy - now, isNew = o.state === 'waiting', late = isNew && prep != null && now + prep * MIN > o.pickup
   return (
-    <li className="so-card" data-state={o.state} data-testid="shop-order">
+    <li className="so-card" tabIndex={-1} data-order={o.id} data-state={o.state} data-testid="shop-order">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h3 className="display name text-t3">{o.name}</h3><p className="mt-1 text-ui font-semibold text-soft">Pickup {clockAt(o.pickup)}{dayOf(o.pickup) !== dayOf(now) && `, ${shortDay(o.pickup)}`}</p></div>
         {isNew ? <span className="so-left tabular" data-soon={left < 3 * MIN || undefined}>{leftText(left)}</span> : <span className="text-t4 font-bold tabular">{money(o.total)}</span>}
@@ -49,12 +49,12 @@ function Order({ o, now, prep, off, lead, busy, on }) {
       {isNew && left <= 0 && <p className="mt-3 text-ui font-semibold">Letting go of the hold on their card.</p>}
       {!isNew && <div className="so-acts">
         <Button variant="danger" disabled={busy} onClick={() => on.sheet('refund', o)} aria-label={`Refund ${o.name}`}>Refund</Button>
-        {o.state === 'accepted' ? <Button variant="ink" busy={busy} onClick={() => on.run(o, 'ready')} aria-label={`${o.name} is ready`}>Food is ready</Button> : <Button variant="ink" disabled={busy} onClick={() => on.sheet('pickup', o)} aria-label={`Type the code of ${o.name}`}>Type their code</Button>}
+        {o.state === 'accepted' ? <Button variant="ink" busy={busy} onClick={() => on.run(o, 'ready')} aria-label={`Food is ready, ${o.name}`}>Food is ready</Button> : <Button variant="ink" disabled={busy} onClick={() => on.sheet('pickup', o)} aria-label={`Type their code, ${o.name}`}>Type their code</Button>}
       </div>}
     </li>)
 }
 
-const Group = ({ title, list, ...p }) => !!list.length && <section className="so-group"><h2 className="display text-t2">{title} <span className="tabular">{list.length}</span></h2><ul className="so-list">{list.map((o, i) => <Order key={o.id} o={o} {...p} lead={p.lead && i === 0} busy={p.busy === o.id} />)}</ul></section>
+const Group = ({ title, list, ...p }) => !!list.length && <section className="so-group"><h2 className="display text-t2" tabIndex={-1}>{title} <span className="tabular">{list.length}</span></h2><ul className="so-list">{list.map((o, i) => <Order key={o.id} o={o} {...p} lead={p.lead && i === 0} busy={p.busy === o.id} />)}</ul></section>
 
 function Money({ t }) {
   return (
@@ -75,9 +75,9 @@ function Ended({ list, now, on, busy }) {
   const [all, setAll] = useState(false)
   if (!list.length) return null
   return (
-    <section className="so-group"><h2 className="display text-t2">Finished</h2>
+    <section className="so-group"><h2 className="display text-t2" tabIndex={-1}>Finished</h2>
       <ul className="so-ended">{(all ? list : list.slice(0, 6)).map(o => (
-        <li key={o.id} data-testid="shop-ended"><div className="min-w-0 flex-1"><h3 className="text-t4 font-bold [overflow-wrap:anywhere]">{o.name}</h3><p className="text-cap font-medium text-soft">{ENDED[o.state]}{o.state === 'declined' && o.why ? `: ${o.why}` : ''}{dayOf(o.madeAt) !== dayOf(now) && `, ${shortDay(o.madeAt)}`}</p>
+        <li key={o.id} tabIndex={-1} data-order={o.id} data-testid="shop-ended"><div className="min-w-0 flex-1"><h3 className="text-t4 font-bold [overflow-wrap:anywhere]">{o.name}</h3><p className="text-cap font-medium text-soft">{ENDED[o.state]}{o.state === 'declined' && o.why ? `: ${o.why}` : ''}{dayOf(o.madeAt) !== dayOf(now) && `, ${shortDay(o.madeAt)}`}</p>
           {o.state === 'done' && <Button variant="danger" className="!text-ui" disabled={busy === o.id} onClick={() => on.sheet('refund', o)} aria-label={`Refund ${o.name}`}>Refund</Button>}</div>
           <span className="shrink-0 text-ui font-bold tabular text-right">{o.state === 'done' ? money(o.total) : o.state === 'refunded' ? `${money(o.total)} back` : 'Not charged'}</span></li>))}</ul>
       {!all && list.length > 6 && <Button variant="text" className="mt-2" onClick={() => setAll(true)}>Show all {list.length}</Button>}
@@ -86,11 +86,11 @@ function Ended({ list, now, on, busy }) {
 
 /** The three questions. go(what, extra) -> a sentence when it did not work. */
 function Ask({ what, o, close, go }) {
-  const [why, setWhy] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), at = useRef(false)
-  const run = async extra => { if (at.current) return; at.current = true; setBusy(true); setErr(''); const no = await go(o, what, extra); at.current = false; setBusy(false); if (no) { setErr(no); setCode('') } else close() }
+  const [why, setWhy] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), at = useRef(false), form = useRef(null)
+  const run = async extra => { if (at.current) return; at.current = true; setBusy(true); setErr(''); const no = await go(o, what, extra); at.current = false; setBusy(false); if (no) { setErr(no); setCode(''); form.current?.querySelector('input')?.focus() } else close() }
   const bad = err && <p role="alert" className="mt-4 text-ui font-semibold text-danger">{err}</p>
   if (what === 'pickup') return (
-    <Sheet title="Pickup code" onClose={close}><form onSubmit={e => { e.preventDefault(); if (code.length === 4) run({ code }) }}>
+    <Sheet title="Pickup code" onClose={close}><form ref={form} onSubmit={e => { e.preventDefault(); if (code.length === 4) run({ code }) }}>
       <p className="text-body mb-4">Ask {o.name} for the 4 numbers on their phone.</p>
       <Field label="Code" value={code} onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr('') }} error={err} inputMode="numeric" autoComplete="off" enterKeyHint="done" className="so-code" />
       <Bite type="submit" className="mt-5" icon={<Icon.Check />} disabled={code.length !== 4} busy={busy}>Picked up</Bite></form></Sheet>)
@@ -111,7 +111,7 @@ const LOST = 'That did not go through. Try again.'
 
 export default function ShopOrders({ k }) {
   const { back, say, setToast } = useApp(), [shop, setShop] = useState(), [list, setList] = useState(null), [err, setErr] = useState(''), [now, setNow] = useState(Date.now), [busy, setBusy] = useState(''), [ask, setAsk] = useState(null)
-  const turn = useRef(0), last = useRef(0), seen = useRef(null), at = useRef(false), sayRef = useRef(say); sayRef.current = ask ? () => {} : say // a message would lie on the buttons of an open question
+  const turn = useRef(0), last = useRef(0), seen = useRef(null), at = useRef(false), calm = useRef({ id: '', t: -1e4 }), moved = useRef(''), box = useRef(null), sayRef = useRef(say); sayRef.current = ask ? () => {} : say // a message would lie on the buttons of an open question
 
   const load = useCallback(async () => {
     const mine = ++turn.current; last.current = Date.now()
@@ -143,21 +143,32 @@ export default function ShopOrders({ k }) {
   }, [waits, list, load])
 
   const go = async (o, what, extra = {}) => {
-    const r = await act(o.id, what, extra).catch(() => null); load()
+    const r = await act(o.id, what, extra).catch(() => null)
+    if (r?.ok) moved.current = o.id
+    await Promise.race([load(), new Promise(done => setTimeout(done, 3000))]) // the buttons stay locked until the list has moved
     if (!r?.ok) return r?.say || LOST
     success(); say(what === 'refund' ? `${money(o.total)} goes back to ${o.name}` : OK[what]); return ''
   }
-  const run = async (o, what) => { if (at.current) return; at.current = true; setBusy(o.id); const no = await go(o, what); at.current = false; setBusy(''); if (no) say(no) }
+  // The list moves up after a yes, and the next order's button lands under the same finger: the second half of a double tap is not a yes to that one.
+  const run = async (o, what) => { if (at.current || (o.id !== calm.current.id && performance.now() - calm.current.t < 600)) return; at.current = true; setBusy(o.id); const no = await go(o, what); at.current = false; if (!no) calm.current = { id: o.id, t: performance.now() }; setBusy(''); if (no) say(no) }
+  // The button that was pressed is gone with its card: the keyboard goes on from the same order, or from the top of the list. By touch nothing scrolls.
+  useEffect(() => {
+    const id = moved.current; if (!id || ask) return
+    moved.current = ''
+    if (document.activeElement && document.activeElement !== document.body) return
+    const all = [...(box.current?.querySelectorAll('[data-order], h2[tabindex]') || [])].filter(e => e.getClientRects().length), to = all.find(e => e.dataset.order === id) || all.find(e => e.tagName === 'H2')
+    to?.focus({ preventScroll: true }); if (to?.matches(':focus-visible')) to.scrollIntoView({ block: 'nearest' })
+  }, [list, ask])
   const on = { run, sheet: (what, o) => { setToast(null); setAsk({ what, o }) } }
 
   const of = (s, by) => (list || []).filter(o => o.state === s).sort((a, b) => a[by] - b[by])
   const fresh = of('waiting', 'answerBy'), cook = of('accepted', 'pickup'), ready = of('ready', 'pickup'), ended = (list || []).filter(o => ENDED[o.state]).sort((a, b) => b.madeAt - a.madeAt)
   const p = { now, prep: shop?.prepMin, off: new Set(shop?.dishes?.filter(d => d.off).map(d => d.id)), busy, on }
   return (
-    <Page className="so-page" title="Orders" human={shop?.name} sub={shop ? 'Demo shop. No money moves.' : undefined} onBack={back} right={shop ? <DemoTag /> : undefined} tone="burger_2" food={{ id: 'burger_2', px: 130 }} testid="shop-orders">
+    <Page className="so-page" title="Orders" human={shop?.name} foot={shop ? <p className="text-cap font-semibold text-soft text-center" data-testid="test-tag">Demo shop. No money moves.</p> : undefined} onBack={back} right={shop ? <DemoTag /> : undefined} tone="burger_2" food={{ id: 'burger_2', px: 130 }} testid="shop-orders">
       {shop === null ? <Empty title="No orders here" text="This place does not take orders on ScrollBite." action={<Bite full={false} onClick={back}>Go back</Bite>} />
-        : !list ? err ? <Failed text={err} onRetry={shop ? load : start} /> : <div className="so-wrap" aria-hidden><Bone className="h-52 w-full" /><Bone className="h-52 w-full" /></div>
-          : <div className="so-wrap">
+        : !list ? err ? <Failed text={err} onRetry={shop ? load : start} /> : <div className="so-wrap" role="status" aria-label="Loading the orders"><Bone className="h-52 w-full" /><Bone className="h-52 w-full" /></div>
+          : <div className="so-wrap" ref={box}>
             <div className="min-w-0">
               {err && <div role="alert" className="so-off"><p className="flex-1 text-ui font-semibold">{err} This list may be old.</p><Button variant="outline" size="md" onClick={load}>Try again</Button></div>}
               <Group title="New" list={fresh} {...p} lead />

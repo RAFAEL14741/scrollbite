@@ -5,11 +5,11 @@ import { useApp } from '../store'
 import { Bite, Bone, Button, Chip, DemoTag, Empty, Failed, Field, H2, Icon, IconButton, Page, Sheet } from '../ui'
 import { DishArt, DishDot } from '../shop/Dish'
 import Pop from '../shop/Pop'
-import { clockAt } from '../hours'
 import { reduced, tick } from '../fx'
-import { cancel, order as readOrder, place, shopInfo, watch } from './api'
+import { cancel, myOrders, order as readOrder, place, shopInfo, watch } from './api'
 import { MAX_N, MAX_NOTE, money, slots, totals } from './rules'
 import { takeDish } from './where'
+import { at } from './when'
 import Delivery from './Delivery'
 import './orders.css'
 
@@ -19,13 +19,13 @@ const recall = k => { try { const o = JSON.parse(sessionStorage.getItem(box(k)))
 const keep = (k, o) => { try { sessionStorage.setItem(box(k), JSON.stringify(o)) } catch { /* it lives on this screen only */ } }
 const newId = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('')
 const down = { ok: false, say: 'No answer. Check your signal and try again.' }, ask = p => p.catch(() => down)
-const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' })
-const at = ms => clockAt(ms) + (DAY.format(ms) === DAY.format(Date.now()) ? '' : ' tomorrow')
+const OPEN = { waiting: 'Your order: waiting for the shop', accepted: 'Your order: they said yes', ready: 'Your food is ready' }
 const count = n => (n === 1 ? '1 item' : `${n} items`)
 
-/** One dish: how many, a note. line = the one you are changing, without it a new one. */
-function Tray({ d, line, onSave, onDrop, onClose }) {
-  const [n, setN] = useState(line?.n || 1), [note, setNote] = useState(line?.note || ''), step = by => { tick(); setN(x => Math.min(MAX_N, Math.max(1, x + by))) }
+/** One dish: how many, a note. line = the one you are changing, without it a new one. rest = the other lines: the same dish with the same note becomes one line, and one line holds 20. */
+function Tray({ d, line, rest, onSave, onDrop, onClose }) {
+  const [many, setN] = useState(line?.n || 1), [note, setNote] = useState(line?.note || '')
+  const have = rest.find(x => x.dish === d.id && x.note === note.trim())?.n || 0, room = MAX_N - have, n = Math.max(1, Math.min(many, room)), step = by => { tick(); setN(Math.min(room, Math.max(1, n + by))) }
   return (
     <Sheet title={d.name} onClose={onClose}>
       <div className="ord-shot"><DishArt d={d} px={170} eager /></div>
@@ -35,13 +35,14 @@ function Tray({ d, line, onSave, onDrop, onClose }) {
         <div className="flex items-center gap-3" role="group" aria-label="How many">
           <IconButton square label="One less" disabled={n <= 1} onClick={() => step(-1)}><span aria-hidden className="text-[26px] leading-none font-bold">−</span></IconButton>
           <span className="display text-t3 min-w-[36px] text-center tabular" aria-live="polite">{n}</span>
-          <IconButton square label="One more" disabled={n >= MAX_N} onClick={() => step(1)}><Icon.Plus /></IconButton>
+          <IconButton square label="One more" disabled={n >= room} onClick={() => step(1)}><Icon.Plus /></IconButton>
         </div>
       </div>
+      <p role="status" className={n >= room ? 'mt-4 text-ui font-semibold' : 'sr-only'}>{n >= room ? `You can order up to ${MAX_N} of ${d.name}.${have ? ` You have ${have} already.` : ''}` : ''}</p>
       <label className="block mt-5"><span className="eyebrow block">Note for the kitchen</span>
         <textarea className="field w-full px-4 py-3 mt-1.5 outline-none resize-none text-body" rows={2} maxLength={MAX_NOTE} value={note} onChange={e => setNote(e.target.value)} placeholder="No onions" /></label>
       <p className="mt-1 text-cap text-muted">{note.length > MAX_NOTE - 30 ? `${MAX_NOTE - note.length} letters left` : 'You can leave this empty.'}</p>
-      <Bite className="mt-5" icon={line ? <Icon.Check /> : <Icon.Plus />} sub={money(d.cents * n)} onClick={() => onSave({ dish: d.id, n, note: note.trim() })}>{line ? 'Save' : 'Add to order'}</Bite>
+      <Bite className="mt-5" icon={line ? <Icon.Check /> : <Icon.Plus />} sub={room > 0 ? money(d.cents * n) : undefined} disabled={room < 1} onClick={() => onSave({ dish: d.id, n, note: note.trim() })}>{line ? 'Save' : 'Add to order'}</Bite>
       {line && <Button variant="text" className="mt-2" onClick={onDrop}>Take it off</Button>}
     </Sheet>)
 }
@@ -52,12 +53,19 @@ export default function OrderPage({ k, dish }) {
   const [shop, setShop] = useState(undefined), [fail, setFail] = useState(''), [now, setNow] = useState(Date.now)
   const [lines, setLines] = useState(was?.lines || []), [name, setName] = useState(was?.name || me?.name || ''), [chosen, setChosen] = useState(was?.chosen || null)
   const [sent, setSent] = useState(was?.sent || null) // { sig, token, id }: the order these lines became. The same lines again = the same token = the same order.
+  const [open, setOpen] = useState([]) // orders under way: the way back to them, and to the code
   const [tray, setTray] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [noName, setNoName] = useState(false), [seen, setSeen] = useState(false)
   const mine = useRef(null), end = useRef(null), head = useRef(null), who = useRef(null), lock = useRef(false), calm = useRef(0)
 
   const load = useCallback(async () => { const r = await ask(shopInfo(k)); if (r.ok) { setShop(r.shop); setFail('') } else setFail(r.say); return r }, [k])
   useEffect(() => { load() }, [load])
   useEffect(() => { keep(k, { lines, name, chosen, sent }) }, [k, lines, name, chosen, sent])
+  const under = open.map(o => o.id).join()
+  useEffect(() => {
+    let on = true; const look = async () => { const r = await ask(myOrders(k)); if (on && r.ok) setOpen(r.orders) }, seen = () => { if (!document.hidden) look() }
+    look(); const stops = under.split(',').filter(Boolean).map(x => watch(x, look)); document.addEventListener('visibilitychange', seen)
+    return () => { on = false; stops.forEach(f => f()); document.removeEventListener('visibilitychange', seen) }
+  }, [k, under])
   // Pickup times go by while you read.
   useEffect(() => { const go = () => { if (!document.hidden) setNow(Date.now()) }, t = setInterval(go, 15000); document.addEventListener('visibilitychange', go); return () => { clearInterval(t); document.removeEventListener('visibilitychange', go) } }, [])
 
@@ -129,6 +137,8 @@ export default function OrderPage({ k, dish }) {
       foot={<div className="wide:mx-auto wide:max-w-[560px]">{err && <p role="alert" className="mb-2 text-ui font-semibold text-danger">{err}</p>}
         {canPay && (seen ? <Bite busy={busy} sub={pickup ? `Pick up at ${at(pickup)}` : 'Pick a time first'} onClick={pay}>{sum ? `Pay ${money(sum.total)}` : 'Pay'}</Bite> : <Bite icon={<Icon.ChevronDown />} sub={sum ? `${count(many)}, ${money(sum.total)} with tax` : undefined} onClick={show}>See your order</Bite>)}
         <div className={canPay ? 'mt-2' : ''}>{test}</div></div>}>
+      {open.length > 0 && <ul className="px-5 pt-2" aria-label="Your orders under way" data-testid="my-orders">{open.map(o => <li key={o.id}><button type="button" className="ord-line row-press !items-center" onClick={() => nav(`/order/${k}/${o.id}`)}>
+        <span className="flex-1 min-w-0"><span className="block text-t4 font-bold">{OPEN[o.state]}</span><span className="block mt-0.5 text-cap font-medium text-soft [overflow-wrap:anywhere]">{o.state === 'ready' ? 'See your code' : `Pickup ${at(o.pickup)}`}, for {o.name}</span></span><Icon.ChevronRight size={20} className="shrink-0" /></button></li>)}</ul>}
       {shut && <p className="mx-5 mt-5 text-body font-semibold" role="status">{shop.open ? 'No pickup times left today. You can still look at the menu.' : 'Closed right now, so you cannot order. You can still look at the menu.'}</p>}
       <Delivery delivery={shop.delivery} className="px-5 pt-3" />
       <section className="px-5 pt-4" aria-label="Menu">
@@ -160,6 +170,6 @@ export default function OrderPage({ k, dish }) {
         <span ref={end} className="block h-px" />
       </section>}
 
-      {tray && <Pop onClose={() => setTray(null)}>{close => <Tray d={tray.d} line={tray.i == null ? null : lines[tray.i]} onClose={close} onSave={l => { setErr(''); save(tray.i, l); close() }} onDrop={() => { drop(tray.i); close() }} />}</Pop>}
+      {tray && <Pop onClose={() => setTray(null)}>{close => <Tray d={tray.d} line={tray.i == null ? null : lines[tray.i]} rest={lines.filter((_, j) => j !== tray.i)} onClose={close} onSave={l => { setErr(''); save(tray.i, l); close() }} onDrop={() => { drop(tray.i); close() }} />}</Pop>}
     </Page>)
 }

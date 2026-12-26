@@ -61,4 +61,6 @@ assert.equal(show(slots(at('2026-12-25T23:55:00-05:00'), { opens: 0, closes: 144
 assert.equal(slots(at('2026-03-07T23:00:00-05:00'), { ...late, closes: 240 }).at(-1), at('2026-03-08T04:00:00-04:00'))
 assert.equal(slots(at('2026-10-31T23:00:00-04:00'), { ...late, closes: 240 }).at(-1), at('2026-11-01T04:00:00-05:00'))
 for (const bad of [{ ...day, opens: null }, { ...day, closes: 'late' }, { ...day, stepMin: 0 }, { ...day, prepMin: undefined }]) assert.deepEqual(slots(at('2026-12-25T18:00:00-05:00'), bad), [])
+// A yes that comes too late for the picked time.
+{ const { readyBy } = await import('../src/orders/rules.js'), p = at('2026-12-25T12:30:00-05:00'); assert.equal(readyBy(p - 20 * 6e4, p, 20), null); assert.equal(readyBy(p - 20 * 6e4 + 1, p, 20), p + 5 * 6e4); assert.equal(readyBy(at('2026-12-25T12:33:00-05:00'), p, 20), at('2026-12-25T12:55:00-05:00')) }
 console.log('orders rules ok')

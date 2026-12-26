@@ -9,6 +9,7 @@ const run = name => async (...args) => { try { return await (await who())[name](
 export const shopInfo = run('shopInfo') // (key) -> { shop } , shop: null = takes no orders
 export const place = run('place') // ({ key, lines: [{ dish, n, note }], pickup, name, token }) -> { id, pay, total } , pay = where to go next: a path in the app, or an https address
 export const order = run('order') // (id) -> { order } , as the customer sees it
+export const myOrders = run('myOrders') // (key) -> { orders } , this customer's own that wait, are made or are ready, newest first
 export const cancel = run('cancel') // (id) -> { order }
 export const shopOrders = run('shopOrders') // (key) -> { orders } , as the shop sees them, newest first
 export const act = run('act') // (id, 'accept' | 'decline' | 'ready' | 'pickup' | 'refund', { code, why }) -> { order }

@@ -80,9 +80,18 @@ await refused(api.act(j, 'accept'), /No answer in 15 minutes/); assert.equal((aw
 const k = await make(); now += 30 * MIN; await refused(pay(k, true), /not charged/); assert.equal((await fine(api.order(k))).state, 'canceled')
 const m = await make({ pickup: slots(now, SHOP)[0] }); now += 25 * MIN; await refused(pay(m, true), /Pick a new time/); assert.equal((await fine(api.order(m))).state, 'declined'); assert.ok(!(await api.shopOrders('demo')).orders.some(x => x.id === m)); await refused(api.act(m, 'accept'), /can't find/)
 // a time that left the list while somebody was typing still works
-const slow = want({ pickup: slots(now, SHOP)[0] }); now = slow.pickup - SHOP.prepMin * MIN + 2 * MIN; assert.ok(!slots(now, SHOP).includes(slow.pickup)); assert.ok((await api.place(slow)).ok)
+const slow = want({ pickup: slots(now, SHOP)[0] }); now = slow.pickup - SHOP.prepMin * MIN + 2 * MIN; assert.ok(!slots(now, SHOP).includes(slow.pickup)); const late = await api.place(slow); assert.ok(late.ok)
 for (const x of ['nope', undefined, 'constructor']) { await refused(api.order(x), /can't find/); await refused(api.cancel(x), /can't find/); await refused(api.act(x, 'accept'), /can't find/); await refused(pay(x, true), /can't find/) }
-for (let n = 0; n < 3; n++) await paid(); await refused(api.place(want()), /wait for an answer/)
+await paid(); await paid(); await refused(api.place(want()), /not paid/); await fine(api.cancel(late.id)) // not paid and not answered count together, so paying later can not pass three
+await paid(); await refused(api.place(want()), /wait for an answer/)
+// the way back to the code: what is under way, newest first, without the fee
+fresh(); const u1 = await paid(); now += MIN; const u2 = await paid(); await make(); await fine(api.act(u2, 'accept'))
+const under = await api.myOrders('demo'); assert.deepEqual(under.orders.map(x => [x.id, x.state]), [[u2, 'accepted'], [u1, 'waiting']]); assert.equal(under.orders[0].code, raw(u2).code); assert.ok(!/"(fee|first|acceptedAt)"/.test(JSON.stringify(under))); assert.deepEqual((await api.myOrders('other')).orders, [])
+await fine(api.act(u2, 'ready')); await fine(api.act(u2, 'pickup', { code: raw(u2).code })); assert.equal((await api.myOrders('demo')).orders.length, 1)
+// a yes that comes too late for the picked time says when the food is really ready; the shop's day counts the moment of the yes
+fresh(); const v = await paid({ pickup: slots(now, SHOP)[0] }), v2 = await paid({ pickup: slots(now, SHOP)[8] }), real = now; now += 14 * MIN; await fine(api.act(v, 'accept')); await fine(api.act(v2, 'accept'))
+o = await fine(api.order(v)); assert.equal(o.readyBy, now + SHOP.prepMin * MIN > o.pickup ? Math.ceil((now + SHOP.prepMin * MIN) / (5 * MIN)) * 5 * MIN : null); assert.ok(o.pickup - real > 34 * MIN || o.readyBy > o.pickup)
+assert.equal((await fine(api.order(v2))).readyBy, null); assert.equal((await api.shopOrders('demo')).orders.find(x => x.id === v).acceptedAt, now)
 
 // watch: this tab, another tab, and time
 fresh()
