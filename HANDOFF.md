@@ -101,7 +101,7 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Money: this line said no payments and no order button. Out of date since Dec 25, see below. GitHub Pages does not allow shops: move before the first paid order.
 - Tests new: test/{swipe,guide}.py, node test/{way,facts,...}.test.mjs. Not proven: a real walk with an iPhone.
 
-## Dec 25 2026: pickup ordering (demo shop only, not live)
+## Dec 25 2026: pickup ordering (demo shop only, live since Dec 27 2026: gh-pages 823e7a6, the version before is 45f4c66)
 - `src/orders/`, one lazy file (`Orders.jsx`). `/order/demo` menu, order, pay time. `/order/demo/pay/:id` stand-in payment page. `/order/demo/:id` code and state. `/orders/demo` the shop's screen. Ways in: Order button on the page and menu of Demo Burger (`where.js`), two tiles on /try, a link on the order's page.
 - No real place can take orders. Money is whole cents. Fee = `FEE_BPS` in `config.js` (10% of the food on a new customer's first order there, then 0). The card is held at checkout, charged when the shop says yes, let go on no or after `ANSWER_MIN` (15) minutes. A refund gives all of it back, our fee too.
 - Now: `PAY_BY = 'standin'` in `demo-shop.js`. Orders live in this phone's storage (`sb-orders`), no money moves, no card field anywhere.
