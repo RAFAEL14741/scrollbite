@@ -31,6 +31,7 @@ const [OrderPage, OrderStatus, StandinPay, ShopOrders] = ['OrderPage', 'OrderSta
 // The first page, once per phone, over Watch while that loads. The same orange as the boot screen until its file is here; without it the app just opens.
 const Boot = () => <div className="fixed inset-0 z-[45] grid place-items-center bg-[#FFB81C]"><Logo size={72} className="text-[#22130C]" /></div>
 const Front = lazy(() => import('./try/Front').catch(() => ({ default: function Gone({ onDone }) { useEffect(onDone, []); return null } }))) // eslint-disable-line react-hooks/exhaustive-deps
+const Sell = laterFrom('sell', () => import('./sell/Sell'), 'default')
 const Shop = laterFrom('shop', () => import('./shop'), 'Shop'), Handover = laterFrom('shop', () => import('./shop'), 'Handover'), Menu = ({ p }) => <Place p={p} menu />
 const SCREENS = { watch: memo(Watch), discover: memo(Discover), map: memo(MapScreen), friends: memo(Friends), you: memo(You), saved: memo(Saved) }
 
@@ -71,6 +72,7 @@ function page(path) {
     case 'try': return <Try />
     case 'order': return r.id ? <OrderStatus key={r.id} k={r.key} id={r.id} /> : <OrderPage key={r.key} k={r.key} />
     case 'orderpay': return <StandinPay key={r.id} k={r.key} id={r.id} />
+    case 'sell': return <Sell />
     case 'orders': return <ShopOrders key={r.key} k={r.key} />
     case 'settings': return <Settings sub={r.key} />
     case 'edit': return <EditDoor />
@@ -83,7 +85,7 @@ function page(path) {
 }
 
 // Every page tells the browser, the history list and a screen reader what it is: a title, and the focus on its own headline.
-const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop', try: 'What to try', order: 'Order', orderpay: 'Test payment', orders: 'Orders' }
+const TITLES = { watch: 'Watch', discover: 'Discover', map: 'Map', friends: 'Friends', you: 'You', saved: 'Saved', pick: 'Pick', checkin: 'Check in', create: 'Post', settings: 'Settings', edit: 'Edit your page', owner: 'Your desk', sell: 'Sell your food', privacy: 'What we keep', terms: 'Terms', about: 'About', remove: 'Take it down', join: 'Join', signin: 'Sign in', reset: 'New password', at: 'What to get', t: 'Where to eat', chats: 'Chats', chat: 'Chat', ask: 'Your question', shop: 'Your shop', run: 'Your shop', try: 'What to try', order: 'Order', orderpay: 'Test payment', orders: 'Orders' }
 function usePageNews(route) {
   const prev = useRef(route.path), from = useRef([])
   const at = route.key && byKey(route.key), name = at ? (route.page === 'go' ? `Go to ${at.name}` : at.name) : route.username ? '@' + route.username : TITLES[route.page || route.tab] || 'Nothing here'

@@ -42,6 +42,9 @@ export async function call(name, args) {
 export const ask = async (name, args) => { try { return (await call(name, args)) ?? { ok: true } } catch (e) { return { ok: false, reason: e.code === 'off' || e.code === 'demo' ? e.code : noNet(e) ? 'network' : e.status === 401 || e.code === '42501' ? 'signin' : 'server' } } }
 export const fileUrl = (bucket, path) => isPractice(path) ? shopFiles.get(path) || null : (path ? `${URL_}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}` : null)
 
+/** A file of the private bucket: an address that works for two minutes. Throws when it is not yours to open. */
+export const signedUrl = async (bucket, path) => URL_ + '/storage/v1' + (await file('POST', `sign/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { expiresIn: 120 })).data.signedURL
+
 /** An edge function by name -> the raw Response. Used by orders/server.js, which only runs once the demo shop is on test Stripe. */
 export const fn = (name, body) => withKey(`${URL_}/functions/v1/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
