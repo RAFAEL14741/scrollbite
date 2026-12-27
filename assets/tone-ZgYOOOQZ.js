@@ -1,0 +1,1 @@
+import{Gt as e,qt as t}from"./index-B63eaBTm.js";var n=t=>Object.keys(e).find(n=>e[n]===t)||`orange`,r=(r,i)=>e[i?.tone]?i.tone:n(t(r).tone);export{r as t};
