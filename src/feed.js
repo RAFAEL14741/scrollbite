@@ -24,7 +24,7 @@ export const realNear = (feed, blocks, spot) => new Set(visible(feed, blocks).fi
 /** Real places with clips, the way Watch shows them: open, hours unknown, closed; inside each by half miles; then newest clip.
  *  Places closed for good are left out. -> [{ k, place, clips, leg, kind, rank, mi }]. who = (user id) => bool keeps only some people's clips. */
 export function watchRows(feed, blocks, spot, now, who = null) {
-  return byPlace(visible(feed, blocks).filter(c => !who || who(c.user_id))).filter(r => !r.place.gone).map(r => ({ ...rowOf(r.place, spot, now), k: r.place.key, clips: r.clips })).sort((a, b) => a.rank - b.rank || Math.min(20, Math.ceil(a.mi / 0.5)) - Math.min(20, Math.ceil(b.mi / 0.5)) || b.clips[0].at - a.clips[0].at)
+  return byPlace(visible(feed, blocks).filter(c => !who || who(c.user_id))).filter(r => !r.place.gone || r.place.away).map(r => ({ ...rowOf(r.place, spot, now), k: r.place.key, clips: r.clips })).sort((a, b) => a.rank - b.rank || Math.min(20, Math.ceil(a.mi / 0.5)) - Math.min(20, Math.ceil(b.mi / 0.5)) || b.clips[0].at - a.clips[0].at)
 }
 /** The demo places still shown, in Watch order, your own practice clips first in theirs. lead = you made one since the app was opened: show it before the real rows.
  *  d = useDemo(), places = the demo places left (demoPlaces in the store). -> [{ k, place, clips, demo: true, lead }] */

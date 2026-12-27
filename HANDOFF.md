@@ -108,3 +108,8 @@ Branch `feel-good`. The app is now REAL: accounts, places, clips, friends, all f
 - Later: `PAY_BY = 'stripe'` uses `server.js` and an edge function `orders` (Stripe Connect direct charges, test keys only). That code sits outside this repo, was never deployed and never met Stripe or a real database. The open question there: is a fee sent only at capture accepted?
 - No ScrollBite drivers: a shop with its own shows one line with its phone or page (`Delivery.jsx`).
 - Tests: node test/orders.{rules,standin}.test.mjs, test/orders.py (the whole walk on 2 phone sizes).
+
+## Dec 27 2026: small sellers (branch `small-sellers`, not live, switch `sellers` off)
+- Trucks, pop-ups, caterers, rented kitchens. Plan and rules: src/sell/PLAN.md. Contract: src/db/sellers.js. Server: sql/sellers.sql, NOT run on the live database.
+- Before it goes on: an adult behind the business; run the SQL; one real upload to the private bucket `papers`; one real iPhone photo; add papers to the privacy page (Legal.jsx) and to the account delete function (files stay behind today, see private.seller_trash()).
+- Tests: bash test/sellers.sql.sh, python3 test/sell.py, python3 test/sellers.py, node test/sellers.test.mjs.

@@ -5,12 +5,14 @@
 //   scene 'empty'|'full'. server 'new' (default) = after plan2/sql 001 to 003, log_error of 009, 0-missing.sql and account v3: guests see no names, limits,
 //   no birthday counts as under 18, friends' visits 3 hours late, find_person, the new functions. 'today' = the server before all that: those answer 404.
 //   demo = what demo_on() says; it starts off, so the older scenes show real things only. flags = app_flags, for example {"posting":false,"email":true}.
+//   sellers: 'scene' adds the small sellers of fake-sellers.mjs.
 //   born = the birthday month of test.me: "1990-01" (default), "2011-05", or null for never asked. kid: true adds test.kid (15), who posted and is nobody's friend.
 //   Everybody else in the scene is an adult. Email codes are always 123456 and sit in /__db under mails. /__log = every request since the reset.
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { randomUUID as uuid } from 'node:crypto'
+import { sellers } from './fake-sellers.mjs'
 const PORT = +(process.argv[2] || 5440), HERE = fileURLToPath(new URL('.', import.meta.url)), VID = HERE + '../src/parked/videos/', PIC = HERE + '../src/parked/photos/'
 const HOME = { lat: 40.0362, lng: -75.0465 }, CODE = 'TEST-CODE'
 const COLS = { profiles: 'tone', profile_plates: 'user_id pos place_id',
@@ -22,7 +24,7 @@ const OWN = { clips: 'user_id', likes: 'user_id', comments: 'user_id', saves: 'u
 const UPD = { profiles: 'username name photo_path tone', reviews: 'stars body', sends: 'answer', checkins: 'shared' }
 const EVENTS = ['open', 'clip_view', 'go_there', 'maps_open', 'trip_start', 'im_here']
 let db, files, users, fails, rules = 'new', demoOn = false, log = [], flags = {}, live = new Set(), tries = []
-const FLAGS = { open_join: false, google: false, email: false, chat: false, ask: false, push: false, posting: true }
+const FLAGS = { open_join: false, google: false, email: false, chat: false, ask: false, push: false, sellers: false, posting: true }
 const isNew = () => rules === 'new'
 const QUOTA = { places: [1440, 40], clips: [1440, 30], comments: [60, 60], feedback: [1440, 20], reports: [1440, 30], sends: [1440, 100], events: [1440, 3000], likes: [60, 400], saves: [60, 200], follows: [1440, 200], blocks: [1440, 200] } // minutes, how many
 const at = mins => new Date(Date.now() - mins * 60000).toISOString()
@@ -37,8 +39,8 @@ const osm = [ // made-up places around HOME, only for tests
 
 function person(username, name, admin = false, born = '1990-01', how = 'invite') { const id = uuid(); db.accounts.push({ user_id: id, born, how, email_ok_at: null }); users.push({ id, email: `${username.replace(/[._]/g, '')}@example.com`, password: 'password1' }); db.profiles.push({ id, username, name, photo_path: null, is_admin: admin, created_at: at(9999) }); return id }
 function reset(scene = 'empty', o = {}) {
-  db = Object.fromEntries(['profiles', 'places', 'clips', 'likes', 'comments', 'saves', 'follows', 'blocks', 'reviews', 'sends', 'reports', 'events', 'feedback', 'checkins', 'accounts', 'told', 'removals', 'errors', 'mails', 'profile_plates'].map(t => [t, []])); db.counts = {}; files = new Map(); users = []; fails = []; log = []; live = new Set(); tries = []; flags = { ...FLAGS, ...o.flags }
-  const me = person('test.me', 'Test Me', false, o.born === undefined ? '1990-01' : o.born); if (scene === 'empty') return
+  db = Object.fromEntries(['profiles', 'places', 'clips', 'likes', 'comments', 'saves', 'follows', 'blocks', 'reviews', 'sends', 'reports', 'events', 'feedback', 'checkins', 'accounts', 'told', 'removals', 'errors', 'mails', 'profile_plates', 'sellers'].map(t => [t, []])); db.counts = {}; files = new Map(); users = []; fails = []; log = []; live = new Set(); tries = []; flags = { ...FLAGS, ...o.flags }
+  const me = person('test.me', 'Test Me', false, o.born === undefined ? '1990-01' : o.born); if (o.sellers === 'scene') SELL.scene(me, person); if (scene === 'empty') return
   const [ana, bo, cy] = [person('test.ana', 'Test Ana'), person('test.bo', 'Test Bo'), person('test.cy', 'Test Cy')]
   const place = e => { const p = { id: uuid(), osm_id: `${e.type}/${e.id}`, name: e.tags.name, cuisine: (e.tags.cuisine || 'Bar').split(';')[0].replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()), kind: { cafe: 'cafes', bar: 'bars' }[e.tags.amenity] || 'food', street: e.tags['addr:street'] || null, area: null, lat: e.lat ?? e.center.lat, lng: e.lon ?? e.center.lon, hours: e.tags.opening_hours || null, website: e.tags.website || null, phone: e.tags.phone || null, created_by: ana, created_at: at(9000) }; db.places.push(p); return p }
   const [t, c, b, z] = osm.slice(0, 4).map(place)
@@ -77,7 +79,7 @@ const er = (code, message, status) => Object.assign(new Error(message), { code, 
 
 function rest(m, table, q, body, u, one) {
   if (!u && !(m === 'GET' && table === 'places')) throw er('42501', 'not signed in', 401)
-  const src = table === 'feed' ? feed(u) : ['accounts', 'told', 'removals', 'errors', 'mails', 'counts'].includes(table) ? null : db[table]; if (!src) throw er('42P01', 'no table ' + table, 404)
+  const src = table === 'feed' ? feed(u) : ['accounts', 'told', 'removals', 'errors', 'mails', 'counts', 'sellers'].includes(table) ? null : db[table]; if (!src) throw er('42P01', 'no table ' + table, 404)
   const tests = []; for (const [k, v] of q) { if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue; tests.push(k === 'or' ? (l => r => l.some(f => f(r)))(v.slice(1, -1).split(',').map(x => { const i = x.indexOf('.'); return cond(x.slice(0, i), x.slice(i + 1)) })) : cond(k, v)) }
   const hit = r => tests.every(f => f(r)) && (!SEE[table] || SEE[table](r, u)), pick = l => { const c = q.get('select'); return !c || c === '*' ? l : l.map(r => Object.fromEntries(c.split(',').map(k => { if (!(k in r) && !`${COLS[table]} id created_at photo_path answer is_admin${isNew() ? ' gone_at shared' : ''}`.split(' ').includes(k)) throw er('42703', `column ${table}.${k} does not exist`, 400); return [k, r[k] ?? null] }))) }
   if (m === 'GET') { let l = src.filter(hit); const o = q.get('order'); if (o) { const [k, d] = o.split('.'); l = [...l].sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (d === 'desc' ? -1 : 1)) } return pick(l.slice(0, +(q.get('limit') || 1000))) }
@@ -109,6 +111,7 @@ const day = t => t.slice(0, 10) + 'T00:00:00+00:00', nobody = r => (isNew() ? { 
 const RPC = { guest_feed: () => feed().filter(c => !c.hidden && !banned(c.user_id)).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(c => ({ ...c, ...nobody(c) })),
 guest_reviews: a => db.reviews.filter(r => r.place_id === a.p_place && !r.hidden && !banned(r.user_id)).map(r => ({ user_id: r.user_id, stars: r.stars, body: r.body, created_at: r.created_at, ...who(r.user_id), ...nobody(r) })), check_in(a, u) {
   if (!u || (isNew() && banned(u))) return { ok: false, reason: 'signin' }; const p = db.places.find(x => x.id === a.p_place), me = db.profiles.find(x => x.id === u); if (!p) return { ok: false, reason: 'unknown' }
+  if (SELL.notOut(p.id)) throw er('P0001', 'Not out right now.', 400)
   let test = false; if (a.p_lat == null) return { ok: false, reason: 'nolocation' }; const d = meters({ lat: a.p_lat, lng: a.p_lng }, p)
   if (me.is_admin) test = d > 150; else { if (a.p_accuracy > 200) return { ok: false, reason: 'inaccurate' }; if (d > 150) return { ok: false, reason: 'far', meters: Math.round(d) } }
   const mine = db.checkins.filter(c => c.user_id === u && c.place_id === p.id); if (mine.some(c => Date.parse(c.created_at) > Date.now() - 20 * 36e5 && new Date(c.created_at).toDateString() === new Date().toDateString())) return { ok: false, reason: 'today' }
@@ -128,6 +131,8 @@ const LATER = {
   owner_place_off(a, u) { own(u); const gone = new Set(db.clips.filter(c => c.place_id === a.p_id).map(c => c.id)); ['clips', 'checkins', 'reviews', 'saves', 'sends', 'events'].forEach(t => { db[t] = db[t].filter(r => r.place_id !== a.p_id) }); ['likes', 'comments'].forEach(t => { db[t] = db[t].filter(r => !gone.has(r.clip_id)) }); db.places = db.places.filter(p => p.id !== a.p_id); return null },
 }
 const place = id => db.places.find(p => p.id === id), GUESTS = 'guest_feed guest_reviews demo_on check_in app_flags place_news place_says ask_removal count_it log_error'.split(' ')
+const SELL = sellers({ db: () => db, files: () => files, flags: () => flags, uuid, member, admin, banned, own, HOME, born: u => acc(u)?.born, age: u => age(acc(u)?.born) })
+Object.assign(LATER, SELL.rpc); GUESTS.push('sellers_checked')
 const COUNT = 'open open_inapp pick_open pick_show pick_pass pick_go pick_none pick_went group_pick go went join_open plan_open'.split(' ')
 // 002, 003 (find_person, friend_visits), 0-missing and log_error. Same names, same answers, also when they say no.
 Object.assign(LATER, {
@@ -177,7 +182,7 @@ function account(b, u, tok) {
   const no = (reason, st = isNew() ? 200 : 400) => [st, { ok: false, reason }]
   if (b.action === 'resetlink') { own(u); const t = (uuid() + uuid()).replace(/-/g, ''); resets.set(t, b.user); return [200, { ok: true, token: t }] }
   if (b.action === 'reset') { const id = resets.get(b.token), x = users.find(y => y.id === id); if (!x) return [200, { ok: false, reason: 'link' }]; resets.delete(b.token); x.password = b.password; endSessions(id); return [200, { ok: true, email: x.email }] }
-  if (b.action === 'delete') { if (!u) return no('signin', 401); Object.keys(db).filter(t => Array.isArray(db[t])).forEach(t => { db[t] = db[t].filter(r => ![r.user_id, r.follower, r.followee, r.blocker, r.blocked, r.from_id, r.to_id, t === 'profiles' && r.id].includes(u)) }); [...files.keys()].forEach(k => { if (k.split('/')[1] === u) files.delete(k) }); users = users.filter(x => x.id !== u); endSessions(u); return [200, { ok: true }] }
+  if (b.action === 'delete') { if (!u) return no('signin', 401); SELL.left(u); Object.keys(db).filter(t => Array.isArray(db[t])).forEach(t => { db[t] = db[t].filter(r => ![r.user_id, r.follower, r.followee, r.blocker, r.blocked, r.from_id, r.to_id, t === 'profiles' && r.id].includes(u)) }); [...files.keys()].forEach(k => { if (k.split('/')[1] === u) files.delete(k) }); users = users.filter(x => x.id !== u); endSessions(u); return [200, { ok: true }] }
   if (isNew() && b.action === 'prove') {
     if (!u) return no('signin', 401); if (!['otp', 'recovery', 'email_change', 'oauth'].includes(tok?.amr?.[0]?.method)) return no('proof'); const x = acc(u); if (!x) return [200, { ok: true, profile: false }]; if (x.email_ok_at) return [200, { ok: true, profile: true }]
     x.email_ok_at = new Date().toISOString(); const was = claims(b.was); if (was?.sub === u && was.amr?.[0]?.method === 'password') return [200, { ok: true, profile: true }]
@@ -237,7 +242,11 @@ http.createServer(async (req, res) => {
     if (p === '/functions/v1/account') return out(...account(js(), u, tok))
     if (p.startsWith('/rest/v1/rpc/')) { const f = RPC[p.slice(13)] || (isNew() && LATER[p.slice(13)]); if (f && !u && isNew() && !GUESTS.includes(p.slice(13))) throw er('42501', 'permission denied for function ' + p.slice(13), 401); return f ? out(200, f(js(), u) ?? null) : out(404, { code: 'PGRST202', message: `Could not find the function public.${p.slice(13)}` }) }
     if (p.startsWith('/rest/v1/')) { const one = /vnd\.pgrst\.object/.test(req.headers.accept || ''), rep = /return=representation/.test(req.headers.prefer || ''), r = rest(req.method, p.slice(9), U.searchParams, req.method === 'POST' || req.method === 'PATCH' ? js() : null, u, one); if (req.method !== 'GET' && !rep) return out(req.method === 'POST' ? 201 : 204); return one ? (r.length === 1 ? out(200, r[0]) : out(406, { code: 'PGRST116', message: 'rows', details: `The result contains ${r.length} rows` })) : out(200, r) }
-    if (p.startsWith('/storage/v1/object/public/')) { const x = files.get(decodeURIComponent(p.slice(26))); if (!x) return out(404, {}); const b = x.buf || readFileSync(x.path), rg = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''); if (rg) { const a = +rg[1], z = rg[2] ? +rg[2] : b.length - 1; return out(206, b.subarray(a, z + 1), { 'content-type': x.type, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${b.length}` }) } return out(200, b, { 'content-type': x.type, 'accept-ranges': 'bytes' }) }
+    // The private bucket "papers": the seller's own folder and the owner, a signed address to open one.
+    if (p.startsWith('/storage/v1/object/sign/papers/')) { const path = decodeURIComponent(p.slice(31)); if (req.method === 'GET') { const x = U.searchParams.get('token') && files.get('papers/' + path); return x ? out(200, x.buf, { 'content-type': x.type }) : out(400, { message: 'not found' }) }
+      return u && (path.split('/')[0] === u || admin(u)) && files.has('papers/' + path) ? out(200, { signedURL: `/object/sign/papers/${p.slice(31)}?token=x` }) : out(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }) }
+    if (p.startsWith('/storage/v1/object/papers/') && req.method === 'POST') { const path = decodeURIComponent(p.slice(26)), type = req.headers['content-type']; if (!SELL.mayUpload(u, path)) return out(403, { message: 'row-level security' }); if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(type)) return out(415, { message: 'mime type not supported' }); if (raw.length > 8 * 1048576) return out(413, { message: 'exceeded the maximum allowed size' }); if (files.has('papers/' + path)) return out(400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }); files.set('papers/' + path, { buf: raw, type }); return out(200, { Key: 'papers/' + path }) }
+    if (p.startsWith('/storage/v1/object/public/')) { const k = decodeURIComponent(p.slice(26)), x = !k.startsWith('papers/') && files.get(k); if (!x) return out(404, {}); const b = x.buf || readFileSync(x.path), rg = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''); if (rg) { const a = +rg[1], z = rg[2] ? +rg[2] : b.length - 1; return out(206, b.subarray(a, z + 1), { 'content-type': x.type, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${b.length}` }) } return out(200, b, { 'content-type': x.type, 'accept-ranges': 'bytes' }) }
     // Only what you may see comes back, so a refused delete or list looks like an empty one, as on the real server.
     const may = path => !!u && (path.split('/')[0] === u || p.includes('/object/shops') || (isNew() && admin(u)))
     if (p.startsWith('/storage/v1/object/list/')) { const b = p.slice(24), dir = js().prefix.replace(/\/$/, '') + '/'; return out(200, [...files.keys()].filter(k => k.startsWith(b + '/' + dir)).map(k => k.slice(b.length + 1)).filter(may).map(k => ({ name: k.slice(dir.length), id: k })).slice(0, js().limit || 100)) }

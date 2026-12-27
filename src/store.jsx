@@ -5,7 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as db from './db'
 import * as up from './uploads'
 import * as demo from './demo'
-import { PLACES, put, byKey, byDbId, keyOf, osmOf, loadOsm, startSpot, AREAS, REACH, metersTo, awayText, placeAt, forgetAreas } from './places'
+import { useSellerWatch } from './sellers'
+import { PLACES, placesStamp, put, byKey, byDbId, keyOf, osmOf, loadOsm, startSpot, AREAS, REACH, metersTo, awayText, placeAt, forgetAreas } from './places'
 import { nowPhl } from './hours'
 import { realNear, coverUrl } from './feed'
 import { clearDraft } from './invite'
@@ -58,6 +59,7 @@ function checkSay(state, place, meters, code) {
   const [text, sub] = {
     far: [`You are about ${awayText(meters)} away.`, 'Check in when you are at the door.'], inaccurate: ['Your phone is not sure where you are.', 'Step near a window or outside and try again.'],
     nolocation: code === 'denied' ? ['Location is off.', 'Checking in needs it, only for this moment.'] : code === 'none' ? ['This browser does not share a location.', 'Open ScrollBite in Safari or Chrome.'] : ['Your phone could not find where you are.', 'Step near a window or outside and try again.'],
+    notout: [`${place.name} is not out right now.`, 'You can check in while they are.'],
     today: [`You already checked in at ${place.name} today.`, ''], signin: ['You are signed out.', 'Sign in and try once more.'], offline: ['No connection.', 'Nothing was saved. Try again when you have signal.'], limit: ['That is 25 places in one day.', 'Tomorrow you can check in again.'], error: ['The check-in did not go through.', 'Nothing was saved. Try again.'], done: ['You\u2019re checked in', ''],
   }[state]; return { key: place.key, state, text, sub, meters: Math.round(meters || 0), code: code || null }
 }
@@ -114,6 +116,7 @@ export function Provider({ children }) {
   }
   const learnPlace = async id => { if (byDbId(id) || isDemo(id)) return; const p = await db.getPlaceById(id); if (p) { put(p); touch() } }
   const loading = useRef(false), [flags, setFlags] = useState(flagsNow), posting = flags.posting !== false || !!d.me?.is_admin
+  useSellerWatch(flags, touch)
   const paused = () => { if (posting) return false; say('Posting is paused right now. Looking around works.'); return true }
   const onlyPlan = !uid && !d.feed && router.parse(router.current()).page === 't'
   const placesAt = useRef(0), places_ = async quiet => { if (quiet && Date.now() - placesAt.current < 36e5) return []; const l = await db.getPlaces(); placesAt.current = Date.now(); return l }
@@ -260,6 +263,7 @@ export function Provider({ children }) {
       nav(done, { replace: ['checkin', 'go', 'at'].includes(x.page) })
     }
     if (isDemo(place)) { const ok = await local(() => demo.checkIn(place.id)); if (ok) { success(); setCheck(checkSay('done', place)); show() } return { ok, state: ok ? 'done' : 'error', demo: true } }
+    if ((byKey(place.key) || place).away) { if (!auto) setCheck(checkSay('notout', place)); return { ok: false, state: 'notout', reason: 'notout' } } // a seller without a live spot
     if (!auto && outside(setSheet, 'check in', `/place/${place.key}`)) return { ok: false, state: 'busy' }
     if (need(`check in at ${place.name}`, 'doCheckIn', place)) return { ok: false, state: 'guest', reason: 'signin' }
     if (check.key && WAITS[check.state] && !given) return { ok: false, state: 'busy' }
@@ -371,14 +375,14 @@ export function Provider({ children }) {
   useEffect(() => { if (auth === 'loading' || demo.snapshot().active) return; if (onDemoPage(routeRef.current.path)) run('/', 'pop', 0, () => router.replace('/')); else if (sheetNow.current && (demoSheet(sheetNow.current) || isDemo(sheetNow.current.person))) setSheet(null) }, [demoOn, auth]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- small answers for screens
-  const here = useMemo(() => placeAt(gps, PLACES.values(), trip && trip.phase !== 'later' ? trip.place.key : null), [gps, trip?.place.key, trip?.phase, PLACES.size, d.feed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const here = useMemo(() => placeAt(gps, PLACES.values(), trip && trip.phase !== 'later' ? trip.place.key : null), [gps, trip?.place.key, trip?.phase, PLACES.size, d.feed, placesStamp()]) // eslint-disable-line react-hooks/exhaustive-deps
   // The middle button says I'M HERE instead of PICK: on a trip, or at the door of a place you have not checked in at today.
   // Somebody who lives over a pizza shop is "there" every day: after three days at the same door without a check-in it stays PICK.
   const todayIn = p => { const t = lastVisit(p); return !!t && new Date(t).toDateString() === new Date().toDateString() }
   const doors = phone.doors || {}, lives = p => (doors[p.key]?.[0] || 0) > 3 && !visited(p), onWay = !!trip && (trip.phase === 'going' || trip.phase === 'leave'), hereNow = onWay ? trip.place : here && !todayIn(here) && !lives(here) ? here : null
   useEffect(() => { if (!here || trip) return; const day = new Date().toDateString(); setP('doors', o => { const [n, last] = o?.[here.key] || [0]; return last === day ? o : { ...Object.fromEntries(Object.entries(o || {}).slice(-20)), [here.key]: [n + 1, day] } }) }, [here?.key]) // eslint-disable-line react-hooks/exhaustive-deps
   // tripNear: 'door' | 'near' | null, at the place you were heading to. sure: the one place you must be in, without a trip.
-  const tripNear = trip && trip.phase !== 'later' && !todayIn(trip.place) ? atPlace(gps, trip.place) : null, sure = useMemo(() => (!trip && gps ? sureAt(gps, PLACES.values()) : null), [gps, !!trip, PLACES.size, d.feed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tripNear = trip && trip.phase !== 'later' && !todayIn(trip.place) ? atPlace(gps, trip.place) : null, sure = useMemo(() => (!trip && gps ? sureAt(gps, PLACES.values()) : null), [gps, !!trip, PLACES.size, d.feed, placesStamp()]) // eslint-disable-line react-hooks/exhaustive-deps
   // Nobody has to remember: open the app there and it is done. Only when you said so (autoHere), only from a good position, and a try that
   // failed is not repeated for three minutes. The server decides, as for every check-in.
   const tried = useRef({})

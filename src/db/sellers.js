@@ -21,17 +21,21 @@ export async function addPaper(uid, kind, blob, onProgress) {
   const path = `${uid}/${kind}-${crypto.randomUUID()}.${ext}`; await uploadFile('papers', path, blob, blob.type, onProgress)
   const r = await ask('seller_paper', { p_kind: kind, p_path: path }); if (!r.ok) throw Object.assign(new Error(r.reason), { code: r.reason }); return path
 }
+/** New dates for papers that run out within 30 days, after their new paper went up (addPaper). They wait for the owner; mySeller().renew holds them.
+ *  d = { license: '2027-12-31', insured: null }. reason: 'missing' (no new paper yet) | 'date' | 'locked' */
+export const renewSeller = d => ask('seller_renew', { p_license: d.license || null, p_insured: d.insured || null })
 /** Where and until when. from, until = ISO times. reason: 'state'|'place'|'time'|'expired' */
 export const setSpot = s => ask('seller_spot', { p_lat: s.lat, p_lng: s.lng, p_street: s.street || null, p_from: s.from, p_until: s.until })
 export const endSpot = () => ask('seller_spot_end')
 
-/** Everybody may read this: [{ place_id, kind, checked_on, spot: { street, from, until } | null }]. Only approved sellers whose papers are still good. */
+/** Everybody may read this: [{ place_id, kind, checked_on, spot: { street, from, until, lat, lng } | null }] for approved sellers whose papers are still good,
+ *  and { place_id, off: true } for a seller who is hidden right now (we never say why). */
 export const checkedSellers = () => call('sellers_checked')
 
 /** The owner's list, oldest first: everything of mySeller, plus who, username, sent_at, checks, checked_on. Throws. */
 export const ownerSellers = () => call('owner_sellers')
 export const CHECKS = [['name', 'The name on the license is theirs'], ['date', 'Not expired'], ['fits', 'It covers what they sell'], ['city', 'I found the number with the city'], ['kitchen', 'I called the kitchen', 'cook'], ['insured', 'The insurance is real and current']]
-/** what: approve | fix | refuse | pause | resume. fix, refuse and pause need a note the seller reads. approve needs every check. -> { ok, reason } */
+/** what: approve | fix | refuse | pause | resume, and for a row with `renew`: renew (new dates count) | norenew (with a note). fix, refuse and pause need a note the seller reads. approve needs every check. -> { ok, reason } */
 export const ownerSeller = (id, what, note = null, checks = null) => ask('owner_seller', { p_id: id, p_do: what, p_note: note, p_checks: checks })
 /** A paper, opened for two minutes. */
 export const paperUrl = path => signedUrl('papers', path)

@@ -52,7 +52,20 @@ function Chosen({ clip, trip }) {
 const newer = (old, x) => (x.live || !old?.live ? x : { ...old, mins: x.mins, miles: x.miles })
 const Dot = () => <span aria-hidden className="mx-1.5 inline-block w-[4px] h-[4px] rounded-full bg-current align-middle" />
 
-export default function Go({ p }) { return isDemo(p) ? <DemoGo p={p} /> : <RealGo p={p} /> }
+export default function Go({ p }) { return isDemo(p) ? <DemoGo p={p} /> : p.away ? <NotOut p={p} /> : <RealGo p={p} /> }
+/** A seller without a live spot: there is nowhere to go yet, and it says so. */
+function NotOut({ p }) {
+  const { back, isSaved, toggleSave, openPlace, trip, endTrip } = useApp(), saved = isSaved(p), food = cutOf(p)
+  return (
+    <div className="min-h-full flex flex-col" data-testid="go" data-state="notout">
+      <TopBar onBack={back} />
+      <div className="flex-1 px-5 max-w-[560px] w-full mx-auto"><Food id={food.id} px={170} eager shadow rotate={6} /><p className="human text-say2 mt-4">{p.say}</p><BigName name={p.name} max={56} lines={3} className="mt-1" /><p className="mt-3 text-body text-soft">There is nowhere to go yet. You can go there and check in while they are out.</p></div>
+      <div className="px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] max-w-[560px] w-full mx-auto">
+        <Bite icon={<Icon.Save solid />} done={saved} onClick={() => toggleSave(p)} aria-label={saved ? `Remove ${p.name} from Saved` : `Save ${p.name}`}>{saved ? 'Saved' : 'Save for later'}</Bite>
+        <div className="mt-1 flex justify-center gap-7"><Button variant="text" onClick={() => openPlace(p)}>See their page</Button>{trip?.place.key === p.key && <Button variant="text" onClick={() => { endTrip(); back() }}>Not going</Button>}</div>
+      </div>
+    </div>)
+}
 function RealGo({ p }) {
   const app = useApp(), { back, spot, now, trip: t, startTrip, endTrip, setSheet, log, doCheckIn, check, isSaved, toggleSave, openPlace, feed, blocks, phone, setP, findMe, gpsState, gps, say, uid, clearCheck } = app
   const trip = t?.place.key === p.key ? t : null, planned = trip?.phase === 'later', going = !!trip && !planned, sharp = spot.real && !spot.rough, way = wayOf(p, spot, now, planned && spot.real && !trip.mins ? null : trip), f = useFrame()

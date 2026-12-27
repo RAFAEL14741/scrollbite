@@ -93,6 +93,8 @@ export function openState(place, now) {
 // Seven rules, a day each: how a shop's own hours are written (weekText in db/shops.js). Its special days are already in there, but nothing says which ones they were.
 const OWN = /^Mo [^;]+; Tu [^;]+; We [^;]+; Th [^;]+; Fr [^;]+; Sa [^;]+; Su [^;]+$/
 function posted(place, now) {
+  // A seller's spot is their opening hours (src/sellers.js): a moment on the clock, so midnight and holidays do not matter.
+  if (place?.seller) { const left = place.away ? 0 : Math.ceil((place.until - Date.now()) / 6e4); return left > 0 ? { known: true, open: true, left, since: Math.floor((Date.now() - place.from) / 6e4), label: left <= 45 ? `Closes soon, ${clockAt(place.until)}` : `Open until ${clockAt(place.until)}` } : { known: true, open: false, left: 0, label: place.away ? place.say : 'Not out right now' } }
   // Days a source named (Dec 24 till 3pm) beat the normal week, holiday or not. They belong to the hours text they came with: a shop that set its own hours is not touched by them.
   const f = place?.facts, days = now.ymd && f?.days?.length && f.of === place.hours ? f.days : [], said = o => days.find(d => d.day === dayAfter(now.ymd, o))
   if (now.holiday && !said(0)) return { known: false, holiday: true }

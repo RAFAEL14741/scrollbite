@@ -56,7 +56,7 @@ export default function Discover({ active }) {
   const { feed, blocks, spot, now, gps, gpsState, canAskLoc, setSheet, go, nav, touch, crave, setCrave, demo, demoPlaces, places } = useApp(), want = craveOf(crave)
   const toMap = () => { mapFrom.tab = 'discover'; go('map') }
   const [q, setQ] = useState(''), [kind, setKind] = useState(null), [n, setN] = useState(12), [find, setFind] = useState('idle'), [again, setAgain] = useState(0), [at, setAt] = useState(false) // at = the search is open, with or without a word in it
-  const { minor } = useAge(), may = p => !(minor && p.kind === 'bars'), near = useNear(1000, active || !!feed), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
+  const { minor } = useAge(), may = p => !p.away && !(minor && p.kind === 'bars'), near = useNear(1000, active || !!feed), clips = useMemo(() => visible(feed, blocks), [feed, blocks]), cov = useMemo(() => covers(clips), [clips])
   const wider = useNear(2600, active, 3)
   // Foods you can get now stand first, then the ones whose hours nobody listed, then what is closed.
   const foods = useMemo(() => { const at = x => (!x.n ? 1 : x.rows.some(r => openKind(r.place, now) === 'open') ? 0 : x.rows.some(r => openKind(r.place, now) === 'unknown') ? 1 : 2)

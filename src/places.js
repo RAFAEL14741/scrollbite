@@ -39,12 +39,20 @@ const NEWS = 'sb-news', TOLD = 'sb-told', WEEKS2 = 12096e5
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch { return d } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* memory still has it */ } }
 let news = null, mine = null // { key or id: ['gone' | 'shut', ms] }: what the server says, and what this phone said itself (believed for two weeks)
 const learnNews = () => { if (!news) { news = load(NEWS, {}); mine = load(TOLD, {}) } }
+// Sellers (src/sellers.js): what a seller's place wears right now. null = no sellers, and then nothing here changes.
+let SELLER = null
+export function setSellers(f) { SELLER = f; return mark() }
+const PLAIN_AGAIN = { seller: false, away: false, from: null, until: null, say: null }
 function toldOf(p) {
+  const s = SELLER?.(p) || (p.seller ? PLAIN_AGAIN : null), x = told(p)
+  return !s ? x : !s.seller ? { ...x, ...s } : { ...s, gone: s.away, goneMine: false, shut: x.shut } // in the list = the server has them as not gone
+}
+function told(p) {
   learnNews(); const l = [news[p.key], news[p.id], mine[p.key]].filter(x => x && !(x === mine[p.key] && Date.now() - x[1] > WEEKS2)), shut = Math.max(0, ...l.filter(x => x[0] === 'shut').map(x => x[1]))
   const fact = FACTS?.factOf(p), heard = [news[p.key], news[p.id]].some(x => x?.[0] === 'gone') || !!(fact?.closed || fact?.off), gone = heard || l.some(x => x[0] === 'gone')
   return { gone, goneMine: gone && !heard, shut: Date.now() - shut < SHUT ? shut : null }
 }
-function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.goneMine !== !!p.goneMine || t.shut !== (p.shut || null)) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
+function mark() { let changed = false; for (const [k, p] of PLACES) { const t = toldOf(p); if (t.gone !== !!p.gone || t.goneMine !== !!p.goneMine || t.shut !== (p.shut || null) || ['seller', 'away', 'until', 'say', 'street', 'lat'].some(f => f in t && t[f] !== p[f])) { PLACES.set(k, { ...p, ...t }); changed = true } } if (changed) stamp++; return changed }
 /** rows of place_news(): [{ place_id, osm_id, what, at }], the whole list each time. true = a place we know changed. */
 export function setNews(rows) {
   learnNews(); news = {}; rows.forEach(r => { const x = [r.what, Date.parse(r.at)]; [r.osm_id?.replace('/', '-'), r.place_id].filter(Boolean).forEach(k => { if (news[k]?.[0] !== 'gone') news[k] = x }) })
@@ -69,6 +77,7 @@ export const driveMins = m => Math.max(2, Math.round(m * 1.3 * 2.6 + 2))
 const FAR = 30 // more than a 30 minute walk: show the drive
 /** Everything a screen says about getting there. spot.real = false means we only know your area, spot.rough that the phone is not sure: distance, but no promises about time. */
 export function legOf(place, spot, now) {
+  if (place.away) return { mi: miles(spot, place), dist: '', mode: 'walk', mins: 0, real: false, text: '', ok: false, at: '', arrive: place.say } // a seller who is not out: nowhere to go
   if (isDemo(place)) return { demo: true, mi: Infinity, dist: 'Demo Street', mode: 'walk', mins: 0, real: false, text: 'Practice, no walking', ok: true, at: '', arrive: '' }
   const mi = miles(spot, place), w = walkMins(mi), mode = w <= FAR ? 'walk' : 'drive', mins = mode === 'walk' ? w : driveMins(mi)
   const a = arrival(place, now, mins), real = spot.real && !spot.rough

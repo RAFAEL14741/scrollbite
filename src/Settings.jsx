@@ -11,6 +11,7 @@ import { Icon, Bite, Button, Face, Field, Dots } from './ui'
 import { Quiet, Card, Row, Toggle, Note } from './quiet/parts'
 import { account, foodOfTone, useShare, useTone, wear } from './quiet/state'
 import { pushReady } from './push'
+import { useSellRow } from './sell/entry'
 import Edit from './quiet/Edit'
 import { TryLine, useReal } from './try/parts'
 
@@ -23,7 +24,7 @@ const useWhere = () => { const { gps, phone } = useApp(); return gps ? 'Where yo
 /** Notifications can work today: the switch is on and the server has its key. Else there is no row. */
 function useBuzz() { const { uid, flags } = useApp(), [on, setOn] = useState(false); useEffect(() => { if (uid) pushReady().then(setOn) }, [uid, flags]); return on }
 function Home() {
-  const buzz = useBuzz()
+  const buzz = useBuzz(), sell = useSellRow()
   const { me, guest, tester, nav, phone, setP, setSheet, signOut, demo, say } = useApp(), { real, out: endTest } = useReal(), [tone] = useTone(), where = useWhere(), [share, , known] = useShare(), skip = skipWords(phone.skip), [out, setOut] = useState(false)
   const leave = async () => { setOut(true); if (await signOut()) say('Signed out'); else setOut(false) }
   return (
@@ -43,6 +44,7 @@ function Home() {
         {demo.on && <Toggle food={T.demo} title="Demo places" sub="Made up, to try things on" on={!demo.hidden} onChange={v => (v ? show() : hide())} />}
         <Row food={T.help} title="Help" sub={guest ? 'Take something down, our rules' : 'Tell Rafael what broke, our rules'} onClick={() => nav('/settings/help')} />
       </Card>
+      {sell && !tester && <Card><Row food={{ name: 'hot dog' }} title="Sell your food here" sub="Trucks, pop-ups, caterers, rented kitchens" onClick={() => nav('/sell')} /></Card>}
       {tester && <Card><Row title="Sign out" sub="Deletes this test account and what you posted" plain onClick={endTest} /></Card>}
       {!guest && !tester && <Card><Row title={out ? 'Signing out' : 'Sign out'} plain onClick={() => setSheet({ type: 'sure', title: 'Sign out?', text: 'Your saves and check-ins stay in your account. You need your email and password to come back.', yes: 'Sign out', no: 'Stay', onYes: leave })} /><Row title="Delete account" danger onClick={() => nav('/settings/delete')} /></Card>}
     </Quiet>)

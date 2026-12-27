@@ -13,6 +13,7 @@ import { cutOf, TONES } from './cuts'
 import { current, parse } from './router'
 import { useShopPage, shopState, withHours } from './db/shops'
 import { placeTell } from './db/truth'
+import SellerLine from './SellerLine'
 import { wear } from './quiet/state'
 import { shopTone } from './shop/Hero'
 import PageView from './shop/PageView'
@@ -86,7 +87,7 @@ function Front({ p, page, onAllergy }) {
   const at = useMemo(() => withHours(p, page, now), [p, page, now]), leg = legOf(at, spot, now), saved = isSaved(p), been = visited(p), fr = friendsAt(p), dishes = page ? [] : menu?.dishes || [], shot = dishes.some(shotOf), hero = clips.map(coverUrl).find(Boolean), photo = !!hero || shot, toDish = d => nav(`/place/${p.key}/menu/${d.id}`), food = cutOf(p), st = page ? shopState(p, page, now) : openState(p, now), shut = !fake && (!leg.ok || !!p.gone || (!!page && st.known && !st.open)), other = shut ? nextOpen(p, spot, now) : null
   const reviews = rev.list.filter(r => !blocks[r.user_id]), avg = reviews.length ? reviews.reduce((a, r) => a + r.stars, 0) / reviews.length : 0, own = r => r.mine || (!!uid && r.user_id === uid), mine = myRating(p) || reviews.find(own)
   const kind = (p.cuisine || '').split(',')[0], busy = checking(check, p)
-  const open = st.known && !p.gone ? st.label : null, W = Math.min(useFrame(), 480), land = layout === 'land', small = W < 360, px = land ? 180 : small ? 200 : 270, pad = small ? 150 : 190 // pad = what the food takes of the width
+  const open = st.known && !p.gone && !p.seller ? st.label : null, W = Math.min(useFrame(), 480), land = layout === 'land', small = W < 360, px = land ? 180 : small ? 200 : 270, pad = small ? 150 : 190 // pad = what the food takes of the width
   const size = photo ? fitName(p.name, W - 104, 48, 2) : fitName(p.name, W - 40, land ? 48 : small ? 58 : 76, 3), cutName = breakName(p.name, size, W - (photo ? 104 : 40))
   // The food may touch the foot of the last line, never more: long names push it down.
   const foot = 72 + cutName.lines.length * size * 1.04, top = land ? 48 : Math.max(160, Math.round(foot - size * (20 + cutName.lines.at(-1) * size > W - pad ? 0.14 : 0.9))), hang = Math.max(90, top + px - 340), roll = !photo && dishes.length > 0, room = land ? 150 : small ? 236 : 308, lift = Math.max(0, Math.ceil(cutName.lines.length * size * 1.04 + 26 - 40)) // roll = no photo, but dishes we know by name: they roll by under the name. lift = what the name sign takes from the foot of the photos
@@ -99,7 +100,7 @@ function Front({ p, page, onAllergy }) {
           {fr.length > 0 && <p className="mt-3 flex items-center gap-2 text-cap font-semibold text-soft"><FaceStack people={fr.map(f => f.person)} size={26} />{fr[0].person.name} was here{fr[0].demo ? '' : ' ' + dayWord(fr[0].at)}</p>}
           {been && <p className="mt-2 text-cap font-semibold text-soft flex items-center gap-1.5"><Icon.Check size={14} />You were here {dayWord(lastVisit(p))}</p>}
   </>
-  const some = !!(p.street || p.phone || p.website || p.hours || p.facts) // else there is nothing to list, and one line under the name says so
+  const some = !!(p.street || p.phone || p.website || p.hours || p.facts || p.seller) // else there is nothing to list, and one line under the name says so
   const bare = useMemo(() => (p.facts ? { ...p, facts: { ...p.facts, dishes: [] } } : p), [p])
   const clipsPart = (
         <section className={page || clips.length ? 'mt-9' : 'mt-6'} data-testid="place-clips">
@@ -118,20 +119,20 @@ function Front({ p, page, onAllergy }) {
                 <Reply r={page?.replies?.[r.id]} place={p} />{me && <button type="button" className="h-11 min-w-11 text-left text-cap font-semibold text-muted" onClick={() => removeRating(p)}>Delete</button>}{!me && !fake && r.id && <button type="button" className="h-11 min-w-11 text-left text-cap font-semibold text-muted" onClick={() => setSheet({ type: 'report', target: { review_id: r.id }, what: 'rating' })}>Report</button>}</div></article>) })}
           </div>
         </section>)
-  const end = <>{!page && <Near place={p} />}
+  const end = <>{!page && !p.seller && <Near place={p} />}
         <section className="pb-6">
           {!fake && <Wrong p={p} />}
           {isPractice(p) && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">This shop is made up. You run it.</span><button type="button" className="btn-text" onClick={() => nav('/shop/practice/page')}>Change it</button></div>}
-          {!fake && !page && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">Do you run this place?</span><button type="button" className="btn-text" onClick={() => nav('/run')}>Make it yours</button></div>}
-          {!fake && <OsmCredit className="px-5 mt-2" />}
+          {!fake && !page && !p.seller && <div className="mx-5 mt-5 pt-2 border-t border-hair flex items-center justify-between gap-3"><span className="text-ui font-bold">Do you run this place?</span><button type="button" className="btn-text" onClick={() => nav('/run')}>Make it yours</button></div>}
+          {!fake && !p.seller && <OsmCredit className="px-5 mt-2" />}
         </section></>
-  const gone = p.gone && <p data-testid="gone" className="mt-3 text-body font-bold">{p.off ? 'This shop is not on ScrollBite.' : p.goneMine ? 'You told us it closed for good.' : 'Closed for good, people told us.'}</p>
+  const gone = p.gone && !p.away && <p data-testid="gone" className="mt-3 text-body font-bold">{p.off ? 'This shop is not on ScrollBite.' : p.goneMine ? 'You told us it closed for good.' : 'Closed for good, people told us.'}</p>
   const nextButton = other && <button type="button" className="btn-text max-w-full text-left" onClick={() => openPlace(other.place)}>Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</button>
   return (
     <div className="min-h-full flex flex-col" data-testid="place">
       <div className="flex-1 w-full max-w-[720px] land:max-w-none mx-auto">
-        {page ? <PageView place={p} page={page} cover={hero} rating={reviews.length > 2 ? <>{avg.toFixed(1)} stars from {many(reviews.length, 'visit')}</> : null} top={<div className="shop-top">{buttons}</div>} notes={<>{gone}{p.gone && nextButton}{notes}</>} clips={clips.length > 0 || been ? clipsPart : null} ask={flags.ask && !p.gone ? <AskSlot place={p} page={page} /> : null} reviews={<>{ratings}{end}</>} onAllergy={onAllergy} /> : <>
-        <div className={`on-food relative ${photo ? 'h-[56dvh] max-h-[500px] min-h-[280px] land:min-h-[220px]' : roll ? '' : 'min-h-[340px] land:min-h-[200px] pb-6'}`} style={roll ? { height: Math.round(foot) + room + 64 } : undefined}>
+        {page ? <PageView place={p} page={page} cover={hero} rating={reviews.length > 2 ? <>{avg.toFixed(1)} stars from {many(reviews.length, 'visit')}</> : null} top={<div className="shop-top">{buttons}</div>} seller={p.seller ? <SellerLine place={p} /> : null} notes={<>{gone}{p.gone && !p.away && nextButton}{notes}</>} clips={clips.length > 0 || been ? clipsPart : null} ask={flags.ask && !p.gone ? <AskSlot place={p} page={page} /> : null} reviews={<>{ratings}{end}</>} onAllergy={onAllergy} /> : <>
+        <div className={`on-food relative ${photo ? 'h-[56dvh] max-h-[500px] min-h-[280px] land:min-h-[220px]' : roll ? '' : 'min-h-[340px] land:min-h-[200px] pb-6'}`} style={roll ? { height: Math.round(foot) + room + 64 } : p.seller && !photo && !land ? { minHeight: `calc(${340 + hang}px + env(safe-area-inset-top))` } : undefined}>
           <div data-hero={p.key} className="absolute inset-0 overflow-hidden">
             {shot || (!photo && roll) ? <DishDeck place={p} dishes={dishes} W={W} lift={photo ? lift : 0} poster={roll} head={Math.round(foot)} room={room} onOpen={toDish} /> : hero ? <button type="button" className="absolute inset-0 w-full !scale-100" aria-label={`Play the clip of ${p.name}`} onClick={() => setSheet({ type: 'clip', clip: clips.find(coverUrl), place: p, play: true })}><img src={hero} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" /></button> : <span aria-hidden className="absolute rounded-full bg-circle w-[360px] h-[360px] -right-[96px] top-[96px]" />}
             {photo && <span aria-hidden className="shade-top !h-20 pointer-events-none" />}</div>
@@ -140,16 +141,16 @@ function Front({ p, page, onAllergy }) {
             : <><div className="relative z-10 px-5 mt-3.5 pointer-events-none"><BigName name={p.name} max={size} lines={3} width={W - 40} />{!roll && <p className="human text-say2 mt-3" style={{ maxWidth: land ? undefined : W - pad - 8 }}>{kind}{away}</p>}</div>
               {!roll && <div aria-hidden className="absolute inset-x-0 top-0 -bottom-[240px] overflow-clip pointer-events-none"><Food id={food.id} px={px} eager shadow style={{ top: `calc(${top}px + env(safe-area-inset-top))`, right: land ? 90 : small ? -52 : -70 }} className="absolute" /></div>}</>}
         </div>
-        <div className={`px-5 ${photo ? 'mt-[60px]' : 'mt-5'}`} style={photo || roll || land ? undefined : { minHeight: hang - 12, paddingRight: pad }}>
-          {photo || roll ? <p className="text-ui font-bold flex flex-wrap items-center gap-x-2">{fake ? <>{kind}, made up place<DemoTag onClick={() => setSheet({ type: 'demo' })} /></> : <span>{[reviews.length ? many(avg.toFixed(1).replace('.0', ''), 'star') : null, kind + away, open && low(open)].filter(Boolean).join(', ')}</span>}</p>
+        <div className={`px-5 ${photo ? 'mt-[60px]' : 'mt-5'}`} style={photo || roll || land || p.seller ? undefined : { minHeight: hang - 12, paddingRight: pad }}>
+          {p.seller ? <SellerLine place={p} /> : photo || roll ? <p className="text-ui font-bold flex flex-wrap items-center gap-x-2">{fake ? <>{kind}, made up place<DemoTag onClick={() => setSheet({ type: 'demo' })} /></> : <span>{[reviews.length ? many(avg.toFixed(1).replace('.0', ''), 'star') : null, kind + away, open && low(open)].filter(Boolean).join(', ')}</span>}</p>
             : <><p className="text-ui font-bold">{open || 'No clips yet'}</p><p className="mt-1 text-ui text-soft">{open ? 'No clips yet. ' : ''}Yours could be the first.{!some && ' We know the name and the spot, not more yet.'}</p>{food.known && <p data-testid="example" className="mt-2 text-mini font-semibold text-muted">Example dish</p>}</>}
-          {gone}{nextButton}
+          {gone}{!p.away && nextButton}
           {notes}
         </div>
         {orderKey(p) && <div className="px-5 mt-5"><Button full variant="outline" onClick={() => nav(`/order/${orderKey(p)}`)}>Order for pickup</Button></div>}
         {dishes.length > 2 && <SwipeCard menu={menu} onOpen={toDish} />}
-        {Facts && !fake && some && <Facts place={bare} />}
-        {Facts && !fake && <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>}
+        {Facts && !fake && !p.seller && some && <Facts place={bare} />}
+        {Facts && !fake && !p.away && <div className="px-5 pt-9" data-testid="place-info"><button type="button" className="find-street w-full text-left" onClick={() => nav(`/go/${p.key}`)}><span className="flex-1 min-w-0"><span className="block display name text-t2">On the map</span><span className="block mt-1 text-ui font-medium text-soft">{leg.real ? `${leg.mins} minute${leg.mins === 1 ? '' : 's'} away` : leg.dist}</span></span><span aria-hidden className="find-pin"><Icon.Pin size={26} /></span></button></div>}
         {(menu?.kind === 'demo' || dishes.length > 2) && <MenuWords menu={menu} onOpen={toDish} />}
 
         {clipsPart}

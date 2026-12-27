@@ -1,0 +1,31 @@
+/* sell.css — /sell only. Tokens, buttons and fields come from index.css, the cards from quiet.css. */
+.sell-note { margin: 16px 20px 0; padding: 14px 18px; border-radius: 20px; background: #FFF0CC; box-shadow: inset 0 0 0 1.5px #E5C27A; }
+.sell-need { padding: 6px 18px; }
+.sell-need > li { display: flex; align-items: center; gap: 14px; padding: 11px 0; }
+.sell-need > li + li { border-top: 1px solid #F1E3C8; }
+.sell-dot { flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--color-gold); }
+.sell-num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #22130C; color: #FFFBF2; font-size: 20px; }
+.sell-kinds { display: grid; gap: 8px; }
+.sell-kinds > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 18px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px #8A6F55; font-size: 17px; font-weight: 700; text-align: left; }
+.sell-kinds > button[aria-checked=true] { background: #22130C; color: #FFFBF2; box-shadow: none; }
+.sell-kinds[aria-invalid=true] > button { box-shadow: inset 0 0 0 1.5px #B3231B; }
+/* iPhone draws date boxes short and centred by itself */
+[data-testid=sell-form] input[type=date], [data-testid=sell-spot] input:is([type=time], [type=datetime-local]) { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; }
+.sell-select { -webkit-appearance: none; appearance: none; font-size: 16px; }
+.sell-area { resize: none; font-size: 16px; line-height: 22px; }
+.sell-paper { padding: 14px 16px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-float); }
+.sell-thumb { flex-shrink: 0; width: 72px; height: 88px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: #FFF0CC; color: #22130C; }
+.sell-thumb img { width: 100%; height: 100%; object-fit: cover; }
+[data-done] .sell-thumb { background: var(--color-gold); color: var(--color-on-gold); }
+.sell-bar { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: #F6E8CF; overflow: hidden; }
+.sell-bar > i { display: block; height: 100%; background: #22130C; border-radius: 4px; transition: width .2s; }
+.sell-list { background: #fff; border-radius: 24px; box-shadow: var(--shadow-float); overflow: clip; }
+.sell-list > li + li { border-top: 1px solid #F1E3C8; }
+.sell-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 18px; text-align: left; }
+.sell-list button[data-bad] { box-shadow: inset 4px 0 0 #B3231B; }
+.sell-map { position: relative; height: clamp(150px, 27dvh, 300px); border-radius: 24px; overflow: hidden; box-shadow: var(--shadow-float); }
+/* The pin stands still in the middle, the map moves under it: its tip is the spot. */
+.sell-pin { position: absolute; left: 50%; top: 50%; translate: -50% -91%; z-index: 2; color: #22130C; opacity: .5; pointer-events: none; filter: drop-shadow(0 4px 4px rgb(34 19 12 / .3)); }
+.sell-pin[data-on] { opacity: 1; }
+.sell-live { margin-top: 18px; padding: 18px; border-radius: 28px; background: #fff; box-shadow: var(--shadow-float); }
+@media (prefers-reduced-motion: reduce) { .sell-bar > i { transition: none; } }

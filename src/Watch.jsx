@@ -134,8 +134,8 @@ const Foot = memo(function Foot({ row, c }) {
         {shut ? <Bite icon={<span ref={mark}><Icon.Save solid /></span>} done={saved} onClick={() => toggleSave(place)} aria-label={saved ? `Remove ${place.name} from Saved` : `Save ${place.name}`} sub={st.open ? 'Closes before you get there' : undefined}>{saved ? 'Saved' : saveFor(st)}</Bite>
           : <Bite mins={leg.real ? leg.mins : undefined} icon={<Icon.Go />} sub={demo ? 'Try it, no walking' : !st.known && LATE(now.mins) ? (st.holiday ? 'Holiday, call first' : 'Hours not listed, call first') : whereOf(place, leg)} onClick={() => { chose(); if (!demo) log('clip_go', place, c); nav(`/go/${place.key}`) }} aria-label={`Go there: ${place.name}`}>Go there</Bite>}
       </div>
-      {(shut || real) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
-        {shut && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
+      {((shut && !place.away) || other || real) && <div className="-mb-[22px] mt-0.5 flex gap-x-6 text-white [&>button]:decoration-white">
+        {shut && !place.away && <button type="button" className="btn-text" onClick={() => nav(`/go/${place.key}`)} aria-label={`Go there: ${place.name}`}>Go there</button>}
         {other && <button type="button" className="btn-text min-w-0" onClick={() => { chose(); openPlace(other.place) }}><span className="truncate">Open now: {other.place.name}{other.leg.real ? `, ${other.leg.mins} min` : ''}</span></button>}
         {real && <button type="button" className="btn-text" onClick={() => { setCrave(food.id); go('discover') }}>Real {low(food.many)} near {spot.real ? 'you' : whereLabel}</button>}
       </div>}
